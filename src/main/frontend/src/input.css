@@ -6,6 +6,8 @@
 @import 'tailwindcss' source(none);
 @import './tokens.css';
 @import './legacy-palette.css';
+/* Components of the rebuilt UI. In the `components` layer, so utilities can override them. */
+@import './components/index.css' layer(components);
 
 @source '../../resources/templates/**/*.html';
 @source '../../resources/static/js/**/*.js';
@@ -88,6 +90,9 @@
 
   --font-ui: var(--f-ui);
   --font-cond: var(--f-cond);
+
+  /* The one step of the type scale Tailwind has no name for (14px, 說明文字): `text-md` */
+  --text-md: 0.875rem;
 
   --ease-spring: var(--spring);
   --ease-spring-soft: var(--spring-soft);

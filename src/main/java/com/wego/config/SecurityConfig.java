@@ -96,6 +96,7 @@ public class SecurityConfig {
                     "/api/health",
                     "/api/weather/**",
                     "/api/test/auth/**",  // Test auth endpoint (only available in test/e2e profile)
+                    "/dev/**",            // Component page (DevUiController exists in dev/e2e profile only)
                     "/demo/**",
                     "/api/demo/**"
                 ).permitAll()

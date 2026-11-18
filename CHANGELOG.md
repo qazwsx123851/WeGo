@@ -23,6 +23,7 @@
 - 新增 `e2e/tests/frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`（打包檔載入、伺服器訊息、htmx 局部置換的九項驗證），三支都在 Chromium、WebKit、Firefox 執行
 - 新增 `LayoutAssertions`（`@WebMvcTest` 用）：驗證頁面經過共用版面、導覽種類正確、伺服器訊息只顯示一次；19 個 controller 測試類別套用
 - Java 測試 1206 → 1252 個；E2E 319 → 394 個通過（5 個 project，0 失敗）
+- 介面重構第 2 階段：新增 JS 單元測試（`cd src/main/frontend && npm test`，Node 內建的測試執行器，CI 會跑）與 `e2e/tests/components.spec.ts`（在元件頁 `/dev/ui` 上測元件的焦點與鍵盤行為，五個引擎）；`a11y.spec.ts` 掃 `/dev/ui`，有違規就失敗
 
 ### Changed - 變更
 - Tailwind CSS 3.4 → 4.3（介面重構 1.4）：設定從 `tailwind.config.js` 搬進 `src/main/frontend/src/input.css`；建置直接輸出 `static/css/styles.css`，刪除重複的 `output.css` 與 `pom.xml`、CI 的複製步驟；40 個模板與 JS 的 class 依新版改名。既有頁面外觀不變（固定 Tailwind 3 色票，48 張截圖比對通過）
@@ -34,6 +35,7 @@
 - 伺服器的成功與錯誤訊息現在會顯示在畫面上（介面重構 1.7）：儲存、刪除、加入行程之後的 31 則訊息原本沒有任何頁面顯示。成功訊息 5 秒後自動關閉，錯誤訊息要手動關閉
 - 待辦頁切換狀態不再重新載入整頁（介面重構 1.8）：用 htmx 4.0.1 只更新那一列、進度與分頁計數；新增 `POST /trips/{tripId}/todos/{todoId}/status`，沒有 JavaScript 時同一顆按鈕以表單送出
 - 找不到景點或沒有編輯權限時，儲存景點會回到路線清單並顯示原因（原本轉向到同樣打不開的編輯頁）
+- 介面重構第 2 階段的地基：共用工具 `lib/motion.js`（彈簧、FLIP）、`lib/focus.js`（浮動層的焦點）、`lib/announce.js`（給螢幕閱讀器的播報）；圖示集中成一份 sprite（`static/images/icons.svg`）；新增元件頁 `/dev/ui`（只在 `dev`、`e2e` profile 存在）。既有頁面外觀不變
 
 ### Fixed - 修正
 - 日期選擇器選中的日子沒有底色（主色變數原本不是有效的顏色值）

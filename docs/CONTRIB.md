@@ -118,6 +118,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `npm run build` | 建置 CSS 與 JS（壓縮過，提交前用這個） |
 | `npm run dev` | 同上，不壓縮 |
 | `npm run watch` | 監看並自動重建 CSS 與 JS |
+| `npm test` | JS 單元測試（Node 內建的測試執行器，不需要瀏覽器） |
 
 建置直接寫到 Spring 的靜態目錄，不需要再複製：
 
@@ -140,6 +141,27 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `server-messages.js` | 伺服器訊息（`success`、`error`）的關閉與自動消失 |
 | `notify.js` | 從打包的程式顯示通知 |
 | `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
+| `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP，取代 anime.js |
+| `lib/focus.js` | 浮動層的焦點：背景設為 `inert`、Tab 在層內循環、Esc、關閉後焦點返回 |
+| `lib/announce.js` | 給螢幕閱讀器的播報（版面裡的 `#live-region`） |
+| `lib/reduced-motion.js` | 「減少動態效果」的統一判斷 |
+| `lib/icon.js` | 在腳本裡產生圖示（與模板的 `fragments/ui/icon` 用同一份 sprite） |
+
+舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`。
+
+### 新介面的元件（重構第 2 階段起）
+
+| 東西 | 位置 |
+|------|------|
+| 元件樣式 | `src/main/frontend/src/components/*.css`，類別一律以 `ui-` 開頭，值只用 token |
+| 片段 | `templates/fragments/ui/*.html` |
+| 自訂元素 | `src/main/frontend/src/js/elements/wego-*.js` |
+| 圖示 | `static/images/icons.svg`（一份 sprite）；模板用 `~{fragments/ui/icon :: icon('plane', 20)}`，尺寸只有 16、20、24 |
+| 每個元件的每種狀態 | `/dev/ui`（只在 `dev`、`e2e` profile；`DevUiController`、`templates/dev/ui.html`） |
+
+- 用新元件寫的頁面在 `layout :: page` 傳 `ui='v3'`（`<html data-ui="v3">`），字級、顏色、焦點樣式才會切到新規格。放在舊頁面上的新元件（導覽、通知）自己的根元素帶 `data-ui="v3"`。
+- 頁面的排版用 Tailwind 的 token utility（`bg-surface`、`text-ink-2`、`rounded-card`、`border-line`…）；元件內部的樣式寫在元件的 CSS 檔。
+- 新增元件時，在 `/dev/ui` 加一節。`a11y.spec.ts` 掃這一頁，有違規就失敗。
 
 ### 頁面版面
 

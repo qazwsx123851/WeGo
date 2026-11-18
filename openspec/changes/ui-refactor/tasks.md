@@ -169,7 +169,7 @@
 - [x] 1.9.3 a11y 基準已記錄 — 基準在 `baseline.md`（1.3.3）。版面改動後重跑：規則數沒有增加（亮色 14、暗色 13）
 - [x] 1.9.4 26 則 flash 訊息全部看得到 — 26 則加上原本送不到的 5 則，共 31 則；`@WebMvcTest` 逐則驗證，E2E 抽三則實際看到畫面
 - [x] 1.9.5 htmx 版本已決定 — htmx 4，鎖定 4.0.1（ADR-004）
-- [ ] 1.9.6 上線，觀察一週沒有回報樣式或建置問題
+- [ ] 1.9.6 上線，觀察一週沒有回報樣式或建置問題 — 2026-11-18 使用者決定：第 2 階段接著在同一個分支做，兩個階段一起上線；這一項併到 2.7.5 一起完成。本機沒有 Docker，Dockerfile 的建置（Alpine 上的 Tailwind 4）仍未驗證，上線前要先試一次
 
 ---
 
@@ -179,11 +179,11 @@
 
 ### 2.1 共用工具（ES module）
 
-- [ ] 2.1.1 `motion.js`：彈簧、可帶初速度的補間、FLIP；從提案頁搬過來並補上單元測試（數值收斂、可中途停止）
-- [ ] 2.1.2 `focus.js`：鎖焦點、關閉後焦點返回、背景設為 `inert`
-- [ ] 2.1.3 `announce.js`：`aria-live` 播報區，供排序、送出結果使用
-- [ ] 2.1.4 `reduced-motion`：統一判斷，所有元件共用
-- [ ] 2.1.5 JS 單元測試怎麼跑要先決定（建議 Playwright component 或 `node --test` + jsdom），寫進 `docs/testing-guide.md`
+- [x] 2.1.1 `motion.js`：彈簧、可帶初速度的補間、FLIP；從提案頁搬過來並補上單元測試（數值收斂、可中途停止） — `src/main/frontend/src/js/lib/motion.js`；`test/motion.test.js` 9 個測試（收斂、過衝、帶初速度、中途停止、背景分頁回來不暴衝、減少動態時直接到終點）
+- [x] 2.1.2 `focus.js`：鎖焦點、關閉後焦點返回、背景設為 `inert` — `lib/focus.js` 的 `openLayer()`。可以疊層；通知區與播報區（`data-layer-keep`）不會被關掉；開啟它的元素不見時焦點落在 `#main-content`。Tab 由程式移動：macOS 的 Safari 預設不會停在按鈕上，交給瀏覽器會直接跳出浮動層。`components.spec.ts` E2E-UI-010～012，五個引擎通過
+- [x] 2.1.3 `announce.js`：`aria-live` 播報區，供排序、送出結果使用 — `lib/announce.js`；播報區 `#live-region` 在版面片段裡，每頁一個。E2E-UI-013
+- [x] 2.1.4 `reduced-motion`：統一判斷，所有元件共用 — `lib/reduced-motion.js`
+- [x] 2.1.5 JS 單元測試怎麼跑要先決定（建議 Playwright component 或 `node --test` + jsdom），寫進 `docs/testing-guide.md` — 決定：不需要瀏覽器的邏輯用 Node 內建的 `node --test`（`npm test`，不加套件，CI 會跑）；元件在頁面上的行為用 Playwright 在 `/dev/ui` 上測（`components.spec.ts`，五個引擎）。不用 jsdom：它沒有 `inert`、版面與 Web Animations
 
 ### 2.2 自訂元素
 
@@ -211,7 +211,7 @@
 - [ ] 2.3.7 待辦列、結算卡（含結清章）
 - [ ] 2.3.8 文件列
 - [ ] 2.3.9 空狀態、骨架、錯誤區塊（含「再試一次」）
-- [ ] 2.3.10 SVG 圖示集中成一份 sprite，尺寸只用 16／20／24
+- [x] 2.3.10 SVG 圖示集中成一份 sprite，尺寸只用 16／20／24 — `static/images/icons.svg`（34 個，取自提案頁）、片段 `fragments/ui/icon :: icon(name, size)`、腳本用 `lib/icon.js`。舊頁面裡的 453 個內嵌 SVG 在第 3 階段隨各頁改用 sprite
 
 ### 2.4 兩條導覽
 
@@ -236,7 +236,7 @@
 
 ### 2.6 活的元件頁
 
-- [ ] 2.6.1 新增 `/dev/ui`（只在 `dev` 與 `e2e` profile 啟用），用真的片段與自訂元素渲染每個元件的每種狀態
+- [ ] 2.6.1 新增 `/dev/ui`（只在 `dev` 與 `e2e` profile 啟用），用真的片段與自訂元素渲染每個元件的每種狀態 — 頁面與 `DevUiController` 已建立（色彩、字級、圖示）；其他 profile 回 404 有測試。元件隨各批加入，全部到齊再打勾
 - [ ] 2.6.2 a11y spec 把這一頁納入
 - [ ] 2.6.3 `docs/design-system/wego-ui-kit.html` 保留為設計提案；`docs/ui-design-guide.md` 註明實作以 `/dev/ui` 為準
 

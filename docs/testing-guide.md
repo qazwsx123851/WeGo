@@ -282,17 +282,17 @@ JaCoCo 排除以下類別的覆蓋率計算：
 
 #### GitHub Actions 工作流程
 
-CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull request 到 `main`/`develop` 時觸發。
+CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 到 `main`/`develop` 時觸發。
 
-**執行步驟：**
+**執行步驟（`build` job）：**
 
-1. 啟動 PostgreSQL 15 服務容器（用於整合測試）
-2. 設定 JDK 17（Temurin 發行版），啟用 Maven 快取
-3. 執行單元測試（`./mvnw test`）
-4. 執行整合測試（`./mvnw verify -DskipUnitTests`），連接測試用 PostgreSQL
-5. 產生 JaCoCo 覆蓋率報告
-6. 上傳覆蓋率至 Codecov
-7. 檢查覆蓋率門檻（低於 80% 則失敗）
+1. 設定 JDK 17（Temurin 發行版）與 Node 20，啟用 Maven 與 npm 快取
+2. 安裝前端相依套件，執行 JS 單元測試（`npm test`）
+3. 建置 CSS 與 JS（`npm run build`），並檢查提交的 `styles.css` 與 `js/dist/` 是不是最新的；過期就失敗
+4. `./mvnw clean verify -DskipTests`，再執行 `./mvnw test`
+5. 產生 JaCoCo 覆蓋率報告並上傳；低於 80% 只發出警告
+
+另有 `lint` job 執行 checkstyle（不擋合併）。**CI 不執行 Playwright**，E2E 要在本機跑（見 12.0）。
 
 ---
 
@@ -790,6 +790,21 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 | `leavesServerMessagesToThePage()` | 傳 `serverMessages=false` 的頁面，版面不重複顯示 |
 
 比對輸出的 HTML 時先把空白正規化（`replaceAll("\\s+", " ")`）：模板把屬性寫成多行，直接比對 `name="status" value="…"` 會因為換行而不成立。
+
+**JS 的測試（2026-11-18 新增，介面重構第 2 階段）**
+
+分兩種，依「需不需要瀏覽器」決定寫在哪裡：
+
+| 測什麼 | 寫在哪裡 | 怎麼跑 |
+|--------|----------|--------|
+| 不需要瀏覽器的邏輯：彈簧的數值、金額格式化、資料轉換 | `src/main/frontend/test/*.test.js`，用 Node 內建的 `node:test` 與 `node:assert` | `cd src/main/frontend && npm test` |
+| 元件在頁面上的行為：焦點、鍵盤、版面、動畫、無障礙 | `e2e/tests/components.spec.ts`，在元件頁 `/dev/ui` 上操作 | `cd e2e && npx playwright test components.spec.ts` |
+
+- 不用 jsdom。它沒有 `inert`、版面與 Web Animations，測得過不代表瀏覽器裡是對的；元件的行為直接在五個引擎上測。
+- 要讓邏輯能在 Node 測，就不要在模組載入時碰 `document`、`window`；時間來源用參數傳入（範例：`lib/motion.js` 的 `run({ clock })` 與 `test/motion.test.js`）。
+- `/dev/ui` 只在 `dev` 與 `e2e` profile 存在（`DevUiController`），用真的片段與打包檔渲染每個元件。新增元件時在這一頁加一節，並在 `components.spec.ts` 補鍵盤與焦點的測試。
+- `a11y.spec.ts` 的 E2E-A11Y-003／004 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_STRICT` 影響。
+- 舊的 `static/js` 腳本與測試可以從 `WeGo.ui` 取用共用工具（`announce`、`openLayer`、`motion`）。
 
 **htmx 片段端點的測試**
 

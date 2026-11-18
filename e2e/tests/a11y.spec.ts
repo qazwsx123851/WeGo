@@ -10,6 +10,8 @@ import { createTestTrip, createTestActivity } from '../fixtures/test-setup';
  * Test ID mapping:
  * - E2E-A11Y-001: Main pages have no WCAG 2.2 AA violations (light theme)
  * - E2E-A11Y-002: Main pages have no WCAG 2.2 AA violations (dark theme)
+ * - E2E-A11Y-003: The component page /dev/ui has no violations (light theme) — always strict
+ * - E2E-A11Y-004: The component page /dev/ui has no violations (dark theme) — always strict
  *
  * Mode:
  * - Default is report-only: violations are printed and attached to the report,
@@ -149,4 +151,25 @@ test.describe('Accessibility', () => {
   test('E2E-A11Y-002: main pages, dark theme', async ({ page }, testInfo) => {
     await runSuite(page, testInfo, 'dark');
   });
+});
+
+/**
+ * The component page holds every component of the rebuilt UI, so it is held to the final
+ * standard from the start: any violation fails, whatever A11Y_STRICT says. A component that
+ * passes here does not add violations to the pages that use it.
+ */
+test.describe('Accessibility: component page', () => {
+  for (const [id, theme] of [['003', 'light'], ['004', 'dark']] as const) {
+    test(`E2E-A11Y-${id}: /dev/ui, ${theme} theme`, async ({ page }, testInfo) => {
+      await setTheme(page, theme);
+      const result = await scan(page, 'component-page', '/dev/ui');
+
+      await testInfo.attach(`a11y-dev-ui-${theme}.json`, {
+        body: JSON.stringify(result, null, 2),
+        contentType: 'application/json',
+      });
+      const detail = result.violations.map((v) => `${v.id}(${v.impact ?? 'n/a'})x${v.nodes}: ${v.help}`);
+      expect(detail, 'WCAG 2.2 AA violations on /dev/ui').toEqual([]);
+    });
+  }
 });

@@ -8,7 +8,8 @@ import { defineConfig, devices } from '@playwright/test';
 /* Specs that also run on WebKit and Firefox. Add navigation.spec.ts in phase 2. */
 const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/frontend-build.spec.ts',
   '**/server-messages.spec.ts',
-  '**/todo-htmx.spec.ts'];
+  '**/todo-htmx.spec.ts',
+  '**/components.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

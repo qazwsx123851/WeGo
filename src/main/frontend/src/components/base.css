@@ -1,0 +1,45 @@
+/*
+ * Base of the rebuilt UI. Applies inside `[data-ui="v3"]` only, so pages that have not been
+ * rebuilt are untouched.
+ */
+
+[data-ui='v3'] {
+  font-family: var(--f-ui);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A rebuilt page: the scope is on <html> */
+html[data-ui='v3'] body {
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+html[data-ui='v3'] :is(h1, h2) {
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+/*
+ * Focus: one visible outline in the ink of the accent colour. The older base style draws a
+ * ring with box-shadow; switch that off here so a component's own shadow stays as it is.
+ */
+[data-ui='v3']:focus-visible,
+[data-ui='v3'] :focus-visible {
+  --tw-ring-shadow: 0 0 #0000;
+  --tw-ring-offset-shadow: 0 0 #0000;
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* Codes, amounts, times: condensed face with digits of equal width, so columns line up */
+.ui-num {
+  font-family: var(--f-cond);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}

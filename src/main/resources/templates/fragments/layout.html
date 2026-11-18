@@ -32,19 +32,25 @@
       scripts    script tags placed last
       serverMessages  false when the page shows the server's `success` / `error` message in
                  its own place (a form error next to the field, a full-page error state)
+      ui         'v3' on a page built with the new components (docs/ui-design-guide.md v3):
+                 sets data-ui="v3" on <html>, which switches the page to the new type scale,
+                 colours and focus style. Pages that have not been rebuilt leave it out.
 
     Server messages: a controller's `success` and `error` attributes (flash or model) are
     shown in the notification region on every page, so a redirect never loses its message.
 
-    Order inside <body>: skip link and notifications, content, navigation, assistant,
-    overlays, scripts.
+    Order inside <body>: skip link and notifications, live region, content, navigation,
+    assistant, overlays, scripts.
 */-->
-<html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org" th:attr="data-ui=${ui}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
 <body data-testid="app-shell" th:class="${bodyClass}" th:attr="data-nav=${nav ?: 'none'}"
       th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}">
     <!--/* Skip link and notification region */-->
     <th:block th:replace="~{fragments/components :: toast-container}"></th:block>
+    <!--/* What scripts announce to screen readers (lib/announce.js). data-layer-keep: stays
+           readable while a sheet or dialog makes the rest of the page inert. */-->
+    <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true" data-layer-keep></div>
 
     <th:block th:replace="${content}"></th:block>
 

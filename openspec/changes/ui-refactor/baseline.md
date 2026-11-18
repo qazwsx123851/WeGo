@@ -328,3 +328,36 @@ a11y（`a11y.spec.ts`，Chromium）重跑：亮色 14 條規則、43 個元素�
 - 待辦的新增對話框（`z-50`）在文件中排在全站導覽之前，重構前就是這樣；目前沒有按鈕被蓋住。
 - htmx 4 在 npm 還是 `next` 標籤（`latest` 是 2.0.11）。處理方式見 ADR-004。
 - `todo-htmx.spec.ts` 的返回鍵測試曾經逾時一次（`goForward` 等不到 load 事件），已改成不等 load 事件、只等內容。之後如果再出現，先看是不是同一個原因。
+
+---
+
+## 第 2 階段（元件與導覽）
+
+每一批結束時記錄一次。比較對象是「1.5～1.8 完成後」那一節。
+
+### 批 1：共用工具、JS 測試、元件頁（2026-11-18）
+
+| 項目 | 之前 | 現在 |
+|------|------|------|
+| `static/css/styles.css` | 142,404 bytes | 144,745 bytes（gzip 21,837）：新增 `components/` 的基底與圖示樣式、`/dev/ui` 用到的 token utility |
+| `static/js/dist/app.js` | 39,828 bytes（gzip 14,612） | 44,725 bytes（gzip 16,634）：`lib/motion`、`focus`、`announce` |
+| JS 單元測試 | 沒有 | 9 個（`npm test`） |
+| `./mvnw test` | 1252 | 1257，全數通過 |
+| E2E（5 個 project） | 394 通過、0 失敗、6 略過 | 434 通過、0 失敗、6 略過 |
+
+新增的 40 個 E2E：`components.spec.ts` 6 個 × 5 個 project、`a11y.spec.ts` 的 `/dev/ui` 亮暗各 1 個 × 5 個 project。
+
+截圖比對：48 張裡 47 張沒有差異，剩下一張是已知的 1px 抖動（文件清單、1280px、亮色）。這一批沒有改到既有畫面。
+
+a11y（Chromium）：首頁以外的 11 頁逐頁與上次相同（亮色 14 條規則、暗色 13 條）。首頁有進場動畫，掃到的對比違規數隨時機變動，連跑三次是 0～5 個元素；不是這一批造成的。`/dev/ui` 亮暗都是 0。
+
+過程中發現的：
+
+- macOS 的 Safari 按 Tab 預設不會停在按鈕與連結上。浮動層裡如果把 Tab 交給瀏覽器，焦點會直接離開浮動層；`lib/focus.js` 因此自己移動焦點（WebKit 上的 E2E 抓到）。
+- WebKit 會在 console 回報不認得 `<meta name="viewport">` 的 `interactive-widget`。Chrome 與 Firefox 用它在螢幕鍵盤出現時調整版面，Safari 忽略；每一頁都有這則訊息，不影響功能。
+
+找到但沒有修的：
+
+- `src/main/frontend/node/` 底下的 Node 執行檔（約 94 MB）在很早的提交就被加進版控，`.gitignore` 沒有排除。它是 `frontend-maven-plugin` 下載的，不需要進版控。移除要動到 git 追蹤的檔案，留給使用者決定。
+- 本機沒有 Docker，Dockerfile 的建置仍未驗證。
+

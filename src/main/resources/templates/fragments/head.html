@@ -38,13 +38,18 @@
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
 
+    <!-- Icon sprite address for icons created in script (lib/icon.js); the URL carries a content hash -->
+    <meta name="wego-icons" th:content="@{/images/icons.svg}">
+
     <!-- Styles -->
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Sofia Sans and Sofia Sans Condensed are the faces of the rebuilt UI (--f-ui, --f-cond);
+         a browser only downloads a face a page actually uses. -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Anime.js v4 for stagger, timeline, scroll-triggered animations -->
     <script src="https://cdn.jsdelivr.net/npm/animejs@4.0.2/lib/anime.umd.min.js"
