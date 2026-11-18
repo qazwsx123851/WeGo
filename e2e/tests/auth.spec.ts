@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, logoutTestUser, isTestAuthAvailable, DEFAULT_TEST_USER } from '../fixtures/auth-helper';
+import { fillDate } from '../fixtures/test-setup';
 
 /**
  * Authentication E2E Tests
@@ -178,7 +179,7 @@ test.describe('Authentication Flow', () => {
         const isRedirectedToLogin = url.includes('login');
         const statusCode = await page.evaluate(() => {
           // Check if page shows error state
-          const errorElement = document.querySelector('[data-error-code], .error-401');
+          const errorElement = document.querySelector('[data-error-code]');
           return errorElement ? 401 : 200;
         });
 
@@ -212,6 +213,7 @@ test.describe('E2E-AUTH-004: Multi-User Isolation', () => {
   test('User B cannot see User A trip', async ({ browser }) => {
     // Create context for User A
     const contextA = await browser.newContext();
+    await prepareContext(contextA);
     const pageA = await contextA.newPage();
 
     const isAvailable = await isTestAuthAvailable(pageA);
@@ -237,18 +239,19 @@ test.describe('E2E-AUTH-004: Multi-User Isolation', () => {
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + 3);
 
-    await pageA.fill('input[name="startDate"], #startDate', startDate.toISOString().split('T')[0]);
-    await pageA.fill('input[name="endDate"], #endDate', endDate.toISOString().split('T')[0]);
+    await fillDate(pageA, '#startDate', startDate.toISOString().split('T')[0]);
+    await fillDate(pageA, '#endDate', endDate.toISOString().split('T')[0]);
     await pageA.click('button[type="submit"], button:has-text("建立")');
     await pageA.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
     // Verify User A can see the trip on dashboard
     await pageA.goto('/dashboard');
     await pageA.waitForLoadState('networkidle');
-    await expect(pageA.locator(`text=${tripTitle}`)).toBeVisible();
+    await expect(pageA.locator(`text=${tripTitle}`).first()).toBeVisible();
 
     // Create context for User B
     const contextB = await browser.newContext();
+    await prepareContext(contextB);
     const pageB = await contextB.newPage();
 
     // Authenticate User B

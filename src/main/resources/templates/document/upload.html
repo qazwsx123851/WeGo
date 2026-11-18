@@ -1,14 +1,15 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/head :: head(title='上傳文件')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900">
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page(title='上傳文件', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', content=~{::content}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
                 <!-- Back Button -->
-                <a th:href="@{/trips/{tripId}/documents(tripId=${tripId})}"
+                <a data-testid="nav-back" th:href="@{/trips/{tripId}/documents(tripId=${tripId})}"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                    aria-label="返回檔案列表">
                     <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -21,7 +22,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6">
+    <main data-testid="document-upload-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6">
         <!-- Trip Info Banner -->
         <section class="glass-card p-4 mb-6" th:if="${trip}">
             <div class="flex items-center gap-3">
@@ -42,7 +43,7 @@
 
         <!-- Upload Form Card -->
         <section class="glass-card p-6">
-            <form id="upload-form"
+            <form data-testid="document-upload-form" id="upload-form"
                   th:action="@{/api/trips/{tripId}/documents(tripId=${tripId})}"
                   th:data-redirect-url="@{/trips/{id}/documents(id=${tripId})}"
                   method="POST"
@@ -54,11 +55,11 @@
                 <input type="hidden" name="_csrf" th:value="${_csrf?.token}"/>
 
                 <!-- Drag & Drop Zone -->
-                <div id="drop-zone"
+                <div data-testid="document-drop-zone" id="drop-zone"
                      role="button"
                      tabindex="0"
                      aria-label="點擊或拖放檔案至此處上傳"
-                     class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-2xl p-8 text-center transition-all duration-200 hover:border-primary-400 dark:hover:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 cursor-pointer"
+                     class="border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-2xl p-8 text-center transition-all duration-200 hover:border-primary-400 dark:hover:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 cursor-pointer"
                      onclick="document.getElementById('file-input').click()"
                      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('file-input').click()}">
                     <div class="w-20 h-20 mx-auto mb-4 bg-primary-100 dark:bg-primary-900/30 rounded-full flex items-center justify-center">
@@ -69,14 +70,14 @@
                     <p class="text-lg text-gray-700 dark:text-gray-200 font-medium mb-2">拖放檔案至此處</p>
                     <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">或點擊此區域選擇檔案</p>
                     <div class="flex flex-wrap items-center justify-center gap-2 text-xs text-gray-400 dark:text-gray-500">
-                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">PDF</span>
-                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">JPG</span>
-                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">PNG</span>
-                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">GIF</span>
-                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded">WebP</span>
+                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded-sm">PDF</span>
+                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded-sm">JPG</span>
+                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded-sm">PNG</span>
+                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded-sm">GIF</span>
+                        <span class="px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded-sm">WebP</span>
                         <span class="text-gray-400 dark:text-gray-500">最大 10MB</span>
                     </div>
-                    <input type="file"
+                    <input data-testid="document-file-input" type="file"
                            id="file-input"
                            name="file"
                            class="hidden"
@@ -102,7 +103,7 @@
                             </div>
 
                             <!-- Remove Button -->
-                            <button type="button"
+                            <button data-testid="document-file-clear" type="button"
                                     onclick="clearFileSelection()"
                                     class="p-2 rounded-full hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors cursor-pointer flex-shrink-0"
                                     aria-label="移除檔案">
@@ -176,12 +177,12 @@
                         備註說明
                         <span class="text-gray-400 dark:text-gray-500 font-normal">(選填)</span>
                     </label>
-                    <textarea id="description"
+                    <textarea data-testid="document-description-input" id="description"
                               name="description"
                               rows="3"
                               maxlength="500"
                               placeholder="例如：3/15 東京迪士尼門票、JR Pass 兌換券..."
-                              class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 resize-none"></textarea>
+                              class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 resize-none"></textarea>
                     <p class="text-xs text-gray-400 dark:text-gray-500">
                         加入描述可以讓團員更容易找到需要的檔案
                     </p>
@@ -196,9 +197,9 @@
                         關聯景點
                         <span class="text-gray-400 dark:text-gray-500 font-normal">(選填)</span>
                     </label>
-                    <select id="activityId"
+                    <select data-testid="document-activity-select" id="activityId"
                             name="relatedActivityId"
-                            class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 cursor-pointer">
+                            class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 cursor-pointer">
                         <option value="">不關聯</option>
                         <option th:each="activity : ${activities}"
                                 th:value="${activity.id}"
@@ -208,7 +209,7 @@
                 </div>
 
                 <!-- Upload Progress (Hidden by default) -->
-                <div id="upload-progress" class="hidden">
+                <div data-testid="document-upload-progress" id="upload-progress" class="hidden">
                     <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-4">
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-sm font-medium text-gray-700 dark:text-gray-300">上傳中...</span>
@@ -222,11 +223,11 @@
 
                 <!-- Action Buttons -->
                 <div class="flex gap-3 pt-4">
-                    <a th:href="@{/trips/{tripId}/documents(tripId=${tripId})}"
+                    <a data-testid="document-upload-cancel" th:href="@{/trips/{tripId}/documents(tripId=${tripId})}"
                        class="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 font-medium text-center hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer flex items-center justify-center">
                         取消
                     </a>
-                    <button type="submit"
+                    <button data-testid="document-upload-submit" type="submit"
                             id="submit-btn"
                             class="flex-1 btn-cta flex items-center justify-center gap-2"
                             disabled>
@@ -260,7 +261,7 @@
     </main>
 
     <!-- Upload Success Overlay -->
-    <div id="upload-success-overlay" class="fixed inset-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 motion-reduce:duration-0">
+    <div data-testid="document-upload-success" id="upload-success-overlay" class="fixed inset-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xs flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 motion-reduce:duration-0">
         <div id="success-lottie" class="w-48 h-48 sm:w-56 sm:h-56 mb-4"></div>
         <div id="success-fallback" class="hidden w-48 h-48 sm:w-56 sm:h-56 mb-4 flex items-center justify-center">
             <svg class="w-20 h-20 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -270,9 +271,9 @@
         <p class="text-lg font-semibold text-gray-800 dark:text-gray-100">上傳成功！</p>
     </div>
 
-    <!-- Toast Container -->
-    <div id="toast-container" role="status" aria-live="polite" class="fixed top-4 right-4 z-50 space-y-3"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <script src="https://unpkg.com/lottie-web@5.12.2/build/player/lottie.min.js"></script>
     <script>
         const form = document.getElementById('upload-form');
@@ -564,5 +565,6 @@
             }, 3000);
         }
     </script>
+</th:block>
 </body>
 </html>

@@ -13,6 +13,8 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,9 +40,16 @@ import java.util.concurrent.TimeUnit;
 public class RateLimitConfig {
 
     /**
-     * Rate limit: 100 requests per minute per IP address.
+     * Default rate limit: 100 requests per minute per IP address.
      */
-    private static final int REQUESTS_PER_MINUTE = 100;
+    private static final int DEFAULT_REQUESTS_PER_MINUTE = 100;
+
+    /**
+     * Requests allowed per minute per IP address.
+     * Set with {@code wego.rate-limit.requests-per-minute}; the e2e profile raises it
+     * because every browser of a parallel test run shares one IP address.
+     */
+    private final int requestsPerMinute;
 
     /**
      * Maximum number of IP addresses to track (prevents memory exhaustion).
@@ -61,6 +70,34 @@ public class RateLimitConfig {
             .build();
 
     /**
+     * Creates the configuration with the default limit.
+     *
+     * @contract
+     *   - post: Limit is 100 requests per minute per IP
+     */
+    public RateLimitConfig() {
+        this(DEFAULT_REQUESTS_PER_MINUTE);
+    }
+
+    /**
+     * Creates the configuration with a configured limit.
+     *
+     * @contract
+     *   - pre: requestsPerMinute > 0
+     *   - post: Limit is requestsPerMinute per IP
+     *
+     * @param requestsPerMinute Requests allowed per minute per IP address
+     */
+    @Autowired
+    public RateLimitConfig(
+            @Value("${wego.rate-limit.requests-per-minute:100}") int requestsPerMinute) {
+        if (requestsPerMinute <= 0) {
+            throw new IllegalArgumentException("wego.rate-limit.requests-per-minute must be positive");
+        }
+        this.requestsPerMinute = requestsPerMinute;
+    }
+
+    /**
      * Creates a new rate limiting bucket.
      *
      * @contract
@@ -70,8 +107,8 @@ public class RateLimitConfig {
      */
     private Bucket createNewBucket() {
         Bandwidth limit = Bandwidth.classic(
-            REQUESTS_PER_MINUTE,
-            Refill.greedy(REQUESTS_PER_MINUTE, Duration.ofMinutes(1))
+            requestsPerMinute,
+            Refill.greedy(requestsPerMinute, Duration.ofMinutes(1))
         );
         return Bucket.builder().addLimit(limit).build();
     }

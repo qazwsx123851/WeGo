@@ -688,6 +688,125 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 
 > 使用 Playwright 執行，模擬真實使用者操作流程。
 
+#### 12.0 選擇器、無障礙檢查與跨引擎（2026-11-18 新增，介面重構第 1 階段）
+
+**選擇器的優先順序**
+
+1. 角色與名稱：`getByRole('button', { name: '儲存' })`、`getByLabel('金額')`
+2. 測試標記：`getByTestId('expense-row')`
+3. 表單欄位的 `name` 或 `id`（例如 `input[name="title"]`）
+
+不要用樣式 class（`.glass-card`、`.text-red-500`、`.flex.gap-2`）當選擇器。介面重構會換掉所有樣式 class，綁在上面的測試會全部失效。檢查指令：
+
+```bash
+grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
+```
+
+**`data-testid` 命名規則**：`{區域}-{元件}[-{動作或狀態}]`，全小寫、用連字號。
+
+| 種類 | 寫法 | 例子 |
+|------|------|------|
+| 頁面的 `<main>` | `{區域}-page`、`{區域}-{檢視}-page` | `todo-page`、`expense-list-page`、`trip-form-page` |
+| 清單與列 | `{區域}-list`、`{區域}-row`（卡片用 `-card`） | `todo-list`、`expense-row`、`trip-card` |
+| 動作 | `{區域}-{動作}` | `expense-add`、`trip-edit`、`document-delete` |
+| 空狀態 | `{區域}-empty`，裡面的按鈕 `{區域}-empty-add` | `todo-empty`、`todo-empty-add` |
+| 表單 | `{區域}-form`、`-form-submit`、`-form-cancel` | `trip-form-submit` |
+| 欄位 | `{區域}-{欄位}-input`（下拉為 `-select`） | `expense-amount-input`、`expense-payer-select` |
+| 對話框 | `{區域}-{用途}-dialog`、`-cancel`、`-confirm` | `activity-delete-dialog`、`activity-delete-confirm` |
+| 導覽 | `nav-global-*`、`nav-trip-*`、`nav-back` | `nav-trip-expenses` |
+| 通知 | `toast-region`、`toast-{success\|error\|warning\|info}` | `toast-error` |
+| 欄位錯誤 | `field-error` | — |
+
+- 區域名稱：`trip`、`activity`、`expense`、`personal-expense`、`settlement`、`statistics`、`todo`、`document`、`member`、`invite`、`profile`、`chat`、`auth`、`nav`、`toast`、`error`。
+- 同一個清單的每一列用同一個標記，用 `.filter({ hasText })` 或 `.first()` 選出要的那一列。
+- 同一個畫面會同時出現的兩個元素不能用同一個標記（清單列除外）。
+- 由 JS 產生的元素也要加（`todo.js` 的待辦列、`app.js` 的通知、`chat.js` 的訊息泡泡）。
+- 新增或改動互動元素時，同一個 PR 補上標記。
+
+**無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
+
+- 掃描 12 個主要頁面，亮、暗主題各一次，規則為 WCAG 2.2 AA。
+- 預設只報告、不失敗：違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
+- `A11Y_STRICT=1` 時有違規就失敗。介面重構第 3 階段結束時改為預設。
+- axe 的 `violations` 是確定的違規；`incomplete` 需要人工判斷。違規數為 0 不代表頁面就是無障礙的。
+
+```bash
+cd e2e
+npm run test:a11y          # 只報告
+npm run test:a11y:strict   # 有違規就失敗
+```
+
+**跨引擎**
+
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts` 與 `todo-htmx.spec.ts`（模組載入、htmx、通知這些和瀏覽器引擎有關的行為）。第一次執行前要安裝瀏覽器：
+
+```bash
+cd e2e
+npx playwright install webkit firefox
+npm run test:engines
+```
+
+Playwright 的 WebKit 不等於真的 Safari，也測不到螢幕閱讀器；實機驗證排在介面重構的第 5 階段。
+
+**在本機執行**
+
+E2E 用 `e2e` 設定檔啟動應用程式（H2 記憶體資料庫、測試登入端點、外部 API 走假資料）。Playwright 會自己啟動伺服器；也可以先手動啟動，Playwright 會沿用：
+
+```bash
+./mvnw spring-boot:run -DskipTests -Dspring-boot.run.profiles=e2e -Dspring-boot.run.useTestClasspath=true
+```
+
+- `useTestClasspath=true` 不能省：H2 是 test scope 的相依套件。
+- 資料庫在記憶體裡，重啟伺服器就清空。同一個伺服器跑很多輪之後，共用測試帳號的行程會超過儀表板顯示的 10 筆。
+- `e2e` 設定檔把 API 限流調高（`wego.rate-limit.requests-per-minute`）。平行執行的瀏覽器共用同一個 IP，用預設的每分鐘 100 次會被擋。
+
+**截圖比對**
+
+`e2e/tests/visual-baseline.spec.ts` 對 12 個主要頁面在 390px、1280px、亮暗主題各截一張（共 48 張），用來確認建置或樣式的變更沒有改到畫面。平常不執行，要設 `VISUAL_BASELINE=1`：
+
+```bash
+# 錄基準（先重啟伺服器，資料庫要是空的）
+VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=chromium --update-snapshots
+
+# 改完之後比對（同樣先重啟伺服器）
+VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=chromium
+```
+
+截圖存在 `e2e/tests/visual-baseline.spec.ts-snapshots/`，不進版控。問候語、倒數、天氣、邀請連結會被遮住；其餘畫面仍有跟日期有關的內容，錄製與比對要在同一天做。
+
+讀結果時要知道的兩件事：
+
+- 只在 `chromium` 這個 project 執行，其他 project 會略過。spec 自己設定兩種寬度，換 project 不會多測到東西
+- 文件清單（1280px、亮色）偶爾會差 1px：排序選單那一列的高度是 24.5px，進位結果每次不一定相同。同一個建置跑四次，兩次 48 張全過、兩次只有這一張不同。只有這一張、差異是整塊上下移 1px 時，再跑一次確認
+
+**`@WebMvcTest` 的頁面斷言**
+
+`src/test/java/com/wego/controller/web/LayoutAssertions.java` 提供三個共用的斷言，新的頁面測試照著用：
+
+| 斷言 | 驗證什麼 |
+|------|----------|
+| `usesPageLayout(NAV_GLOBAL｜NAV_TRIP｜NAV_NONE)` | 頁面經過 `fragments/layout :: page`、導覽種類正確、有通知區 |
+| `showsServerMessages()` | 給 `success`、`error` 屬性時，版面各顯示一次 |
+| `leavesServerMessagesToThePage()` | 傳 `serverMessages=false` 的頁面，版面不重複顯示 |
+
+比對輸出的 HTML 時先把空白正規化（`replaceAll("\\s+", " ")`）：模板把屬性寫成多行，直接比對 `name="status" value="…"` 會因為換行而不成立。
+
+**htmx 片段端點的測試**
+
+每個回片段的端點至少測：帶 `HX-Request` 回片段（沒有外層頁面）、不帶時轉向、沒有權限 403、找不到 404、沒有 CSRF token 403。範例是 `TodoWebControllerTest` 的 `changeStatus_*`。E2E 的範例是 `todo-htmx.spec.ts`。
+
+**寫 spec 時的慣例**
+
+| 要做的事 | 用法 | 原因 |
+|----------|------|------|
+| 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把首次造訪的導覽標成已看過。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，儀表板的點擊會被遮罩擋住 |
+| 自己開的 context | `await prepareContext(context)` | `browser.newContext()` 開的 context 不會自動套用上面的處理 |
+| 填行程日期 | `fillDate(page, '#startDate', '2027-03-15')` | 日期選擇器把原欄位變成隱藏欄位，`page.fill()` 填不到 |
+| 選景點日期 | `setActivityDate(locator, '2027-03-15')` | 這個欄位是下拉選單 |
+| 呼叫需要 CSRF 的 API | `apiPost`、`apiPut`、`apiDelete` | token 從 `<meta name="_csrf">` 讀。`XSRF-TOKEN` cookie 的原始值放進標頭會被拒絕（403） |
+| 斷言開關狀態 | `toHaveAttribute('data-state', 'open')`、`aria-expanded` | 不要斷言樣式 class（`scale-100`、`text-red-500`） |
+| 刪除確認 | 點頁面裡的確認按鈕（`*-delete-confirm`） | 專案不用瀏覽器的 `confirm()` |
+
 #### 12.1 使用者登入流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |

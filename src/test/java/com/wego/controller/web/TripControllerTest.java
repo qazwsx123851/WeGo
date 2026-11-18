@@ -36,6 +36,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
+import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -139,6 +146,7 @@ class TripControllerTest {
             mockMvc.perform(get("/trips").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/list"))
+                    .andExpect(usesPageLayout(NAV_GLOBAL))
                     .andExpect(model().attributeExists("trips", "name", "picture"))
                     .andExpect(model().attribute("name", "Test User"));
         }
@@ -188,6 +196,30 @@ class TripControllerTest {
             mockMvc.perform(get("/trips/{id}", tripId).with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/view"))
+                    .andExpect(usesPageLayout(NAV_TRIP))
+                    .andExpect(model().attributeExists(
+                            "trip", "currentMember", "canEdit", "isOwner",
+                            "name", "picture", "tripDays", "tripNights",
+                            "members", "memberCount", "activityCount",
+                            "expenseCount", "documentCount", "totalExpense",
+                            "averageExpense", "todoCount", "todoCompletedCount",
+                            "upcomingTodos", "weatherFallbackLat", "weatherFallbackLng"))
+                    .andExpect(model().attribute("canEdit", true))
+                    .andExpect(model().attribute("isOwner", true))
+                    .andExpect(model().attribute("expenseCount", 3L))
+                    .andExpect(model().attribute("documentCount", 1L));
+        }
+
+        @Test
+        @DisplayName("shows the server's success and error messages (showTripDetail)")
+        void showTripDetail_shouldReturnViewWithAttributes_showsServerMessages() throws Exception {
+            mockMvc.perform(get("/trips/{id}", tripId).with(oidcLogin())
+                            .flashAttr("success", SAMPLE_SUCCESS)
+                            .flashAttr("error", SAMPLE_ERROR))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("trip/view"))
+                    .andExpect(usesPageLayout(NAV_TRIP))
+                    .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "currentMember", "canEdit", "isOwner",
                             "name", "picture", "tripDays", "tripNights",
@@ -256,6 +288,7 @@ class TripControllerTest {
             mockMvc.perform(get("/trips/create").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/create"))
+                    .andExpect(usesPageLayout(NAV_NONE))
                     .andExpect(model().attributeExists("name", "picture", "minDate", "isEdit", "trip"))
                     .andExpect(model().attribute("isEdit", false));
         }

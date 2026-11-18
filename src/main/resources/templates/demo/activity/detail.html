@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${activity.place?.name ?: '景點詳情'} + ' - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Activity Detail View
 
@@ -11,8 +12,8 @@
     - Chat widget → demo/fragments/chat-widget
     - Map: no API key in demo, uses fallback link to Google Maps
 -->
-<head th:replace="~{fragments/head :: head(title=${activity.place?.name ?: '景點詳情'} + ' - Demo')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -73,7 +74,7 @@
             </div>
 
             <div th:if="${activity.place != null}" class="relative">
-                <div class="w-full aspect-video sm:aspect-[16/9] min-h-[200px] max-h-[300px] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                <div class="w-full aspect-video sm:aspect-video min-h-[200px] max-h-[300px] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                     <!-- Google Maps Embed (when API key is configured) -->
                     <iframe th:if="${googleMapsApiKey != null and googleMapsApiKey != ''}"
                             th:src="'https://www.google.com/maps/embed/v1/place?key=' + ${googleMapsApiKey} + '&q=' + ${activity.place?.latitude} + ',' + ${activity.place?.longitude} + '&zoom=15'"
@@ -107,7 +108,7 @@
                    target="_blank"
                    rel="noopener noreferrer"
                    class="absolute bottom-3 right-3 px-3 py-2
-                          bg-white/95 dark:bg-gray-800/95 backdrop-blur-sm rounded-lg shadow-lg
+                          bg-white/95 dark:bg-gray-800/95 backdrop-blur-xs rounded-lg shadow-lg
                           text-sm font-medium text-gray-700 dark:text-gray-200
                           hover:bg-white dark:hover:bg-gray-700
                           transition-all duration-200 cursor-pointer
@@ -276,18 +277,17 @@
         </div>
     </main>
 
-    <!-- Dynamic Pill Bar (demo mode) -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=true)}"></div>
 
-    <!-- Demo AI Chat Widget -->
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
 
     <!-- CTA Modal -->
     <div th:replace="~{demo/fragments/cta-modal :: cta-modal}"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/demo.js}" defer></script>
     <script th:src="@{/js/demo-chat.js}" defer></script>
+</th:block>
 </body>
 </html>

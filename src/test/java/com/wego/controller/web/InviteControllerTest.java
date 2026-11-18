@@ -23,6 +23,9 @@ import java.time.ZonedDateTime;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.leavesServerMessagesToThePage;
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -104,6 +107,7 @@ class InviteControllerTest {
             mockMvc.perform(get("/invite/{token}", "valid-token-123").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/invite"))
+                    .andExpect(usesPageLayout(NAV_NONE))
                     .andExpect(model().attribute("tripTitle", "Tokyo Trip"))
                     .andExpect(model().attribute("inviteRole", "EDITOR"));
         }
@@ -114,6 +118,16 @@ class InviteControllerTest {
             mockMvc.perform(get("/invite/{token}", "invalid!@#token").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/invite"))
+                    .andExpect(model().attributeExists("error"));
+        }
+
+        @Test
+        @DisplayName("shows the message in its own place, not twice (showInvitePage)")
+        void showInvitePage_invalidFormat_shouldShowError_showsMessageOnce() throws Exception {
+            mockMvc.perform(get("/invite/{token}", "invalid!@#token").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("trip/invite"))
+                    .andExpect(leavesServerMessagesToThePage())
                     .andExpect(model().attributeExists("error"));
         }
 
@@ -164,7 +178,8 @@ class InviteControllerTest {
                             .with(oidcLogin())
                             .with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId));
+                    .andExpect(redirectedUrl("/trips/" + tripId))
+                    .andExpect(flash().attribute("success", "已成功加入行程！"));
         }
 
         @Test
@@ -177,7 +192,22 @@ class InviteControllerTest {
                             .with(oidcLogin())
                             .with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/invite/bad-token"));
+                    .andExpect(redirectedUrl("/invite/bad-token"))
+                    .andExpect(flash().attribute("error", "邀請連結無效或已過期，請向行程擁有者索取新的連結"));
+        }
+
+        @Test
+        @DisplayName("should not show the exception text for an unknown error code")
+        void acceptInvite_unknownErrorCode_shouldShowReaderMessage() throws Exception {
+            when(inviteLinkService.acceptInvite("some-token", userId))
+                    .thenThrow(new ValidationException("SOMETHING_NEW", "InviteLink row 42 is in state X"));
+
+            mockMvc.perform(post("/invite/{token}/accept", "some-token")
+                            .with(oidcLogin())
+                            .with(csrf()))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/invite/some-token"))
+                    .andExpect(flash().attribute("error", "無法加入行程，請向行程擁有者索取新的邀請連結"));
         }
 
         @Test
@@ -187,7 +217,8 @@ class InviteControllerTest {
                             .with(oidcLogin())
                             .with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard"));
+                    .andExpect(redirectedUrl("/dashboard"))
+                    .andExpect(flash().attribute("error", "邀請連結無效，請向行程擁有者索取新的連結。"));
         }
     }
 }

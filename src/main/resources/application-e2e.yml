@@ -1,7 +1,7 @@
 spring:
   # H2 In-Memory Database for E2E Testing
   datasource:
-    url: jdbc:h2:mem:e2edb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    url: jdbc:h2:mem:e2edb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL;NON_KEYWORDS=DAY
     username: sa
     password:
     driver-class-name: org.h2.Driver
@@ -40,6 +40,10 @@ logging:
 
 # Application Properties
 wego:
+  # All browsers of a parallel E2E run share one IP address; the default of 100/min blocks them
+  rate-limit:
+    requests-per-minute: 100000
+
   supabase:
     url: ""
     service-key: ""

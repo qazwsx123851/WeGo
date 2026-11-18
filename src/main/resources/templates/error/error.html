@@ -1,14 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title='錯誤')}">
-    <!-- Static fallback if Thymeleaf fails -->
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>錯誤 - WeGo</title>
-    <link rel="stylesheet" href="/css/styles.css">
-</head>
-<body class="min-h-screen bg-gradient-to-br from-primary-50 via-white to-sky-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex flex-col items-center justify-center p-6">
-    <div class="text-center max-w-md mx-auto animate-fade-in">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='錯誤', bodyClass='min-h-screen bg-linear-to-br from-primary-50 via-white to-sky-100 dark:from-gray-900 dark:via-gray-800 dark:to-gray-900 flex flex-col items-center justify-center p-6', serverMessages=false, content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <div id="main-content" class="text-center max-w-md mx-auto animate-fade-in">
         <!-- Error Icon - Dynamic based on error type -->
         <div class="w-48 h-48 mx-auto mb-6 flex items-center justify-center">
             <!-- 404: Map/Search Icon -->
@@ -63,7 +58,7 @@
                 <!-- Primary action based on error type -->
                 <th:block th:switch="${statusCode}">
                     <!-- 401: Login button -->
-                    <a th:case="401" th:href="@{/oauth2/authorization/google}" class="btn-cta">
+                    <a data-testid="error-login" th:case="401" th:href="@{/oauth2/authorization/google}" class="btn-cta">
                         <svg class="w-5 h-5 mr-2 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
                         </svg>
@@ -71,7 +66,7 @@
                     </a>
 
                     <!-- 500+: Refresh button -->
-                    <button th:case="*" th:if="${statusCode >= 500}" onclick="location.reload()" class="btn-cta">
+                    <button data-testid="error-retry" th:case="*" th:if="${statusCode >= 500}" onclick="location.reload()" class="btn-cta">
                         <svg class="w-5 h-5 mr-2 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                         </svg>
@@ -79,7 +74,7 @@
                     </button>
 
                     <!-- 403, 404, others: Dashboard button -->
-                    <a th:case="*" th:if="${statusCode < 500}" th:href="@{/dashboard}" class="btn-cta">
+                    <a data-testid="error-home" th:case="*" th:if="${statusCode < 500}" th:href="@{/dashboard}" class="btn-cta">
                         <svg class="w-5 h-5 mr-2 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                         </svg>
@@ -88,7 +83,7 @@
                 </th:block>
 
                 <!-- Secondary action: Go back -->
-                <button onclick="history.back()" class="btn-text">
+                <button data-testid="error-back" onclick="history.back()" class="btn-text">
                     <svg class="w-5 h-5 mr-2 inline-block" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
                     </svg>
@@ -131,6 +126,6 @@
             錯誤代碼：<span th:text="${statusCode != null ? statusCode : '未知'}">500</span>
         </p>
     </div>
-
+</th:block>
 </body>
 </html>

@@ -1,18 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='景點詳情', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, assistant=true, content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <!--
     Activity Detail View
     Displays full activity information including map preview,
     activity details, notes, and related actions.
 -->
-<head th:replace="~{fragments/head :: head(title='景點詳情')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <!-- Back Button & Title -->
             <div class="flex items-center gap-3">
-                <a th:href="@{/trips/{tripId}/activities(tripId=${trip.id})}"
+                <a data-testid="nav-back" th:href="@{/trips/{tripId}/activities(tripId=${trip.id})}"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800
                           transition-colors duration-200 cursor-pointer"
                    aria-label="返回景點列表">
@@ -27,7 +28,7 @@
             <!-- Actions -->
             <div class="flex items-center gap-2">
                 <!-- Edit Button -->
-                <a th:href="@{/trips/{tripId}/activities/{activityId}/edit(tripId=${trip.id}, activityId=${activity.id})}"
+                <a data-testid="activity-edit" th:href="@{/trips/{tripId}/activities/{activityId}/edit(tripId=${trip.id}, activityId=${activity.id})}"
                    class="p-2.5 min-w-[44px] min-h-[44px] rounded-full cursor-pointer
                           text-gray-500 hover:text-gray-700 dark:hover:text-gray-200
                           hover:bg-gray-100 dark:hover:bg-gray-800
@@ -40,7 +41,7 @@
                 </a>
 
                 <!-- More Options -->
-                <button type="button"
+                <button data-testid="activity-more" type="button"
                         id="more-options-btn"
                         class="p-2.5 min-w-[44px] min-h-[44px] rounded-full cursor-pointer
                                text-gray-500 hover:text-gray-700 dark:hover:text-gray-200
@@ -57,7 +58,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto">
+    <main data-testid="activity-detail-page" id="main-content" class="max-w-4xl mx-auto">
         <!-- Map Preview -->
         <section class="relative">
             <!-- No location data -->
@@ -76,7 +77,7 @@
             <!-- Has location - show interactive map embed -->
             <div th:if="${activity.place != null}" class="relative">
                 <!-- Map Container with aspect ratio -->
-                <div class="w-full aspect-video sm:aspect-[16/9] min-h-[200px] max-h-[300px] bg-gray-200 dark:bg-gray-700 overflow-hidden">
+                <div class="w-full aspect-video sm:aspect-video min-h-[200px] max-h-[300px] bg-gray-200 dark:bg-gray-700 overflow-hidden">
                     <!-- Google Maps Embed iframe -->
                     <iframe th:if="${googleMapsApiKey != null and googleMapsApiKey != ''}"
                             th:src="'https://www.google.com/maps/embed/v1/place?key=' + ${googleMapsApiKey} + '&q=' + ${activity.place?.latitude} + ',' + ${activity.place?.longitude} + '&zoom=15'"
@@ -107,12 +108,12 @@
                 </div>
 
                 <!-- Open in Maps Button (floating overlay) -->
-                <a th:href="'https://www.google.com/maps/search/?api=1&query=' + ${activity.place?.latitude} + ',' + ${activity.place?.longitude}"
+                <a data-testid="activity-open-map" th:href="'https://www.google.com/maps/search/?api=1&query=' + ${activity.place?.latitude} + ',' + ${activity.place?.longitude}"
                    target="_blank"
                    rel="noopener noreferrer"
                    class="absolute bottom-3 right-3 px-3 py-2
                           bg-white/95 dark:bg-gray-800/95
-                          backdrop-blur-sm rounded-lg shadow-lg
+                          backdrop-blur-xs rounded-lg shadow-lg
                           text-sm font-medium text-gray-700 dark:text-gray-200
                           hover:bg-white dark:hover:bg-gray-700
                           transition-all duration-200 cursor-pointer
@@ -310,7 +311,7 @@
             <section th:if="${not #lists.isEmpty(relatedExpenses)}" class="glass-card p-4">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300">相關支出</h3>
-                    <a th:href="@{/trips/{tripId}/expenses/new(tripId=${trip.id}, activityId=${activity.id})}"
+                    <a data-testid="activity-expense-add" th:href="@{/trips/{tripId}/expenses/new(tripId=${trip.id}, activityId=${activity.id})}"
                        class="text-sm text-primary-600 dark:text-primary-400 font-medium
                               hover:text-primary-700 dark:hover:text-primary-300
                               transition-colors duration-200 cursor-pointer">
@@ -319,7 +320,7 @@
                 </div>
                 <div class="space-y-2">
                     <th:block th:each="expense : ${relatedExpenses}">
-                        <a th:href="@{/trips/{tripId}/expenses/{expenseId}(tripId=${trip.id}, expenseId=${expense.id})}"
+                        <a data-testid="activity-expense-row" th:href="@{/trips/{tripId}/expenses/{expenseId}(tripId=${trip.id}, expenseId=${expense.id})}"
                            class="flex items-center justify-between p-2 -mx-2 rounded-lg
                                   hover:bg-gray-50 dark:hover:bg-gray-700/50
                                   transition-colors duration-200 cursor-pointer">
@@ -362,7 +363,7 @@
 
             <!-- Quick Actions -->
             <section class="grid grid-cols-2 gap-3">
-                <a th:href="@{/trips/{tripId}/expenses/new(tripId=${trip.id}, activityId=${activity.id})}"
+                <a data-testid="activity-expense-empty-add" th:href="@{/trips/{tripId}/expenses/new(tripId=${trip.id}, activityId=${activity.id})}"
                    class="glass-card p-4 flex items-center gap-3
                           hover:bg-white/80 dark:hover:bg-gray-800/80
                           transition-colors duration-200 cursor-pointer">
@@ -377,7 +378,7 @@
                     <span class="text-sm font-medium text-gray-700 dark:text-gray-200">記帳</span>
                 </a>
 
-                <a th:href="@{/trips/{tripId}/documents/new(tripId=${trip.id}, activityId=${activity.id})}"
+                <a data-testid="activity-document-add" th:href="@{/trips/{tripId}/documents/new(tripId=${trip.id}, activityId=${activity.id})}"
                    class="glass-card p-4 flex items-center gap-3
                           hover:bg-white/80 dark:hover:bg-gray-800/80
                           transition-colors duration-200 cursor-pointer">
@@ -394,7 +395,7 @@
             </section>
 
             <!-- Activity Info (metadata) -->
-            <section class="text-xs text-gray-400 dark:text-gray-500 text-center space-y-1">
+            <section data-testid="activity-meta" class="text-xs text-gray-400 dark:text-gray-500 text-center space-y-1">
                 <p th:if="${activity.createdAt}">
                     建立於 <span th:text="${#temporals.format(activity.createdAt, 'yyyy/MM/dd HH:mm')}">2024/03/10 14:30</span>
                 </p>
@@ -404,18 +405,17 @@
             </section>
         </div>
     </main>
+</th:block>
 
-    <!-- Dynamic Pill Bar -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=false)}"></div>
-
+<th:block th:fragment="overlays">
     <!-- More Options Dropdown (hidden by default) -->
-    <div id="more-options-menu"
+    <div data-testid="activity-more-menu" id="more-options-menu"
          class="hidden fixed right-4 top-16 z-50
                 bg-white dark:bg-gray-800
                 border border-gray-200 dark:border-gray-700
                 rounded-xl shadow-lg
                 py-2 min-w-[160px]">
-        <a th:href="@{/trips/{tripId}/activities/{activityId}/edit(tripId=${trip.id}, activityId=${activity.id})}"
+        <a data-testid="activity-menu-edit" th:href="@{/trips/{tripId}/activities/{activityId}/edit(tripId=${trip.id}, activityId=${activity.id})}"
            class="flex items-center gap-3 px-4 py-2.5
                   text-gray-700 dark:text-gray-200
                   hover:bg-gray-50 dark:hover:bg-gray-700
@@ -426,7 +426,7 @@
             </svg>
             編輯
         </a>
-        <a th:href="@{/trips/{tripId}/activities/{activityId}/duplicate(tripId=${trip.id}, activityId=${activity.id})}"
+        <a data-testid="activity-menu-duplicate" th:href="@{/trips/{tripId}/activities/{activityId}/duplicate(tripId=${trip.id}, activityId=${activity.id})}"
            class="flex items-center gap-3 px-4 py-2.5
                   text-gray-700 dark:text-gray-200
                   hover:bg-gray-50 dark:hover:bg-gray-700
@@ -438,7 +438,7 @@
             複製
         </a>
         <div class="border-t border-gray-100 dark:border-gray-700 my-2"></div>
-        <button type="button"
+        <button data-testid="activity-menu-delete" type="button"
                 id="delete-from-menu-btn"
                 class="w-full flex items-center gap-3 px-4 py-2.5
                        text-error hover:bg-error-light dark:hover:bg-red-900/20
@@ -452,8 +452,8 @@
     </div>
 
     <!-- Delete Confirmation Dialog (hidden by default) -->
-    <div id="delete-dialog"
-         class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div data-testid="activity-delete-dialog" id="delete-dialog"
+         class="hidden fixed inset-0 bg-black/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
         <div role="alertdialog"
              aria-modal="true"
              aria-labelledby="delete-dialog-title"
@@ -468,7 +468,7 @@
                 </p>
             </div>
             <div class="px-6 pb-6 flex gap-3">
-                <button type="button"
+                <button data-testid="activity-delete-cancel" type="button"
                         id="cancel-delete-btn"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                border border-gray-200 dark:border-gray-600
@@ -477,9 +477,9 @@
                                transition-colors duration-200 cursor-pointer">
                     取消
                 </button>
-                <form th:action="@{/trips/{tripId}/activities/{activityId}/delete(tripId=${trip.id}, activityId=${activity.id})}"
+                <form data-testid="activity-delete-form" th:action="@{/trips/{tripId}/activities/{activityId}/delete(tripId=${trip.id}, activityId=${activity.id})}"
                       method="post">
-                    <button type="submit"
+                    <button data-testid="activity-delete-confirm" type="submit"
                             class="flex-1 px-4 py-2.5 rounded-xl
                                    bg-error hover:bg-red-600
                                    text-white font-medium
@@ -490,7 +490,9 @@
             </div>
         </div>
     </div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/app.js}" defer></script>
     <script>
@@ -541,8 +543,6 @@
             }
         });
     </script>
-
-    <!-- AI Chat Widget -->
-    <div th:replace="~{fragments/chat-widget :: chat-widget(tripId=${trip.id})}"></div>
+</th:block>
 </body>
 </html>

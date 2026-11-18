@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip } from '../fixtures/test-data';
-import { createTestTodo, apiPost, getCSRFToken } from '../fixtures/test-setup';
+import { createTestTodo, apiPost, getCSRFToken, fillDate, setActivityDate } from '../fixtures/test-setup';
 
 /**
  * Complete User Journey E2E Test
@@ -37,8 +37,8 @@ test.describe('User Journey: Complete Happy Path', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect to trip detail
@@ -50,7 +50,7 @@ test.describe('User Journey: Complete Happy Path', () => {
     // === Step 5: Verify Trip on Dashboard ===
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
-    await expect(page.locator(`text=${trip.title}`)).toBeVisible();
+    await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
 
     // === Step 6: Add Activity ===
     await page.goto(`/trips/${tripId}/activities/new`);
@@ -61,7 +61,7 @@ test.describe('User Journey: Complete Happy Path', () => {
 
       const dateInput = page.locator('input[name="activityDate"], #activityDate').first();
       if (await dateInput.count() > 0) {
-        await dateInput.fill(trip.startDate);
+        await setActivityDate(dateInput, trip.startDate);
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
@@ -125,13 +125,14 @@ test.describe('User Journey: Complete Happy Path', () => {
       await nicknameInput.fill(newNickname);
       await page.click('button[type="submit"], button:has-text("儲存"), button:has-text("更新")');
 
-      // Should redirect to profile
-      await page.waitForURL(/profile/, { timeout: 10000 });
+      // Should redirect to the profile page. `/profile/edit` must not match, and the wait
+      // ends at DOM ready: the page's third-party scripts and fonts can be slow to finish.
+      await page.waitForURL(/\/profile(\?.*)?$/, { timeout: 10000, waitUntil: 'domcontentloaded' });
     }
 
     // === Final: Verify we can still access dashboard ===
     await page.goto('/dashboard');
     await expect(page).not.toHaveURL(/login/);
-    await expect(page.locator(`text=${trip.title}`)).toBeVisible();
+    await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
   });
 });

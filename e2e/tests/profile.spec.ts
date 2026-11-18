@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 
 /**
@@ -100,7 +100,7 @@ test.describe('Profile Management', () => {
       const pageUrl = page.url();
       const isOnEditPage = pageUrl.includes('edit');
       const hasError = await page.locator('text=/不可為空|required|error|暱稱/i').count() > 0;
-      const hasValidation = await page.locator('.error, .text-red-500, [data-error]').count() > 0;
+      const hasValidation = await page.locator('[data-testid="field-error"], [data-testid="toast-error"], [data-error]').count() > 0;
 
       // HTML5 validation may prevent submission entirely
       expect(isOnEditPage || hasError || hasValidation).toBe(true);
@@ -112,10 +112,19 @@ test.describe('Profile Management', () => {
       await page.goto('/profile/edit');
       await page.waitForLoadState('networkidle');
 
-      // Fill with 51 character nickname
       const longNickname = 'a'.repeat(51);
       const nicknameInput = page.locator('input[name="nickname"], #nickname').first();
+
+      // The field itself stops at 50 characters
       await nicknameInput.fill(longNickname);
+      expect((await nicknameInput.inputValue()).length).toBeLessThanOrEqual(50);
+
+      // Bypass the field limit to check that the server rejects 51 characters too
+      await nicknameInput.evaluate((el, value) => {
+        const input = el as HTMLInputElement;
+        input.removeAttribute('maxlength');
+        input.value = value;
+      }, longNickname);
 
       // Submit
       await page.click('button[type="submit"], button:has-text("儲存"), button:has-text("更新")');
@@ -124,7 +133,7 @@ test.describe('Profile Management', () => {
       const pageUrl = page.url();
       const isOnEditPage = pageUrl.includes('edit');
       const hasError = await page.locator('text=/超過|too long|50|error|暱稱/i').count() > 0;
-      const hasValidation = await page.locator('.error, .text-red-500, [data-error]').count() > 0;
+      const hasValidation = await page.locator('[data-testid="field-error"], [data-testid="toast-error"], [data-error]').count() > 0;
 
       expect(isOnEditPage || hasError || hasValidation).toBe(true);
     });

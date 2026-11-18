@@ -130,7 +130,7 @@
 
 **症狀**: 頁面無樣式
 
-**修復**: 進入 `src/main/frontend` 目錄，依序執行 `npm install` 和 `npm run build`，確認產出的 `dist/styles.css` 存在。
+**修復**: 進入 `src/main/frontend` 目錄，依序執行 `npm install` 和 `npm run build`，確認 `src/main/resources/static/css/styles.css` 有更新。
 
 ### 5. 測試覆蓋率不足
 

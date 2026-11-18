@@ -113,7 +113,7 @@ const ExpenseForm = {
     initializeSplitTabs() {
         const activeTab = document.querySelector('.split-tab.active');
         if (activeTab) {
-            activeTab.classList.add('bg-white', 'dark:bg-gray-700', 'shadow-sm', 'text-gray-800', 'dark:text-gray-100');
+            activeTab.classList.add('bg-white', 'dark:bg-gray-700', 'shadow-xs', 'text-gray-800', 'dark:text-gray-100');
             activeTab.classList.remove('text-gray-500', 'dark:text-gray-400');
         }
     },
@@ -129,10 +129,10 @@ const ExpenseForm = {
 
         // Update active tab styling
         splitTabs.forEach(t => {
-            t.classList.remove('active', 'bg-white', 'dark:bg-gray-700', 'shadow-sm', 'text-gray-800', 'dark:text-gray-100');
+            t.classList.remove('active', 'bg-white', 'dark:bg-gray-700', 'shadow-xs', 'text-gray-800', 'dark:text-gray-100');
             t.classList.add('text-gray-500', 'dark:text-gray-400');
         });
-        tab.classList.add('active', 'bg-white', 'dark:bg-gray-700', 'shadow-sm', 'text-gray-800', 'dark:text-gray-100');
+        tab.classList.add('active', 'bg-white', 'dark:bg-gray-700', 'shadow-xs', 'text-gray-800', 'dark:text-gray-100');
         tab.classList.remove('text-gray-500', 'dark:text-gray-400');
 
         // Update hidden input

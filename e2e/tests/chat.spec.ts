@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { apiPost, createTestTrip } from '../fixtures/test-setup';
 
@@ -44,7 +44,10 @@ test.describe('AI Chat Widget', () => {
       await expect(chatBtn).toBeVisible();
     });
 
-    test('chat toggle button is visible on todos page', async ({ page }) => {
+    // The todos page does not include the chat widget (only the trip overview and the
+    // activity list do). The assistant entry moves to the page header in phase 3.8 of the
+    // UI refactor, which puts it on every trip page; enable this test then.
+    test.fixme('chat toggle button is visible on todos page', async ({ page }) => {
       await page.goto(`/trips/${tripId}/todos`);
       await page.waitForLoadState('networkidle');
 
@@ -58,38 +61,41 @@ test.describe('AI Chat Widget', () => {
       await page.goto(`/trips/${tripId}`);
       await page.waitForLoadState('networkidle');
 
-      const chatWindow = page.locator('#chat-window');
+      const chatWindow = page.getByTestId('chat-panel');
+      const toggle = page.getByTestId('chat-toggle');
 
-      // Chat window should start hidden (scale-0)
-      await expect(chatWindow).toHaveClass(/scale-0/);
+      // Chat window starts closed
+      await expect(chatWindow).toHaveAttribute('data-state', 'closed');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
       // Click toggle button to open
-      await page.click('#chat-toggle-btn');
+      await toggle.click();
 
-      // Chat window should now be visible (scale-100)
-      await expect(chatWindow).toHaveClass(/scale-100/);
-      await expect(chatWindow).toHaveClass(/opacity-100/);
-
-      // Close icon should be visible, open icon hidden
-      await expect(page.locator('#chat-icon-close')).toBeVisible();
-      await expect(page.locator('#chat-icon-open')).toBeHidden();
+      // Chat window is open and usable; the floating button gives way to the panel
+      await expect(chatWindow).toHaveAttribute('data-state', 'open');
+      await expect(page.getByTestId('chat-input')).toBeVisible();
+      await expect(page.getByTestId('chat-close')).toBeVisible();
+      await expect(toggle).toBeHidden();
     });
 
-    test('clicking toggle again closes chat window', async ({ page }) => {
+    test('close button closes chat window', async ({ page }) => {
       await page.goto(`/trips/${tripId}`);
       await page.waitForLoadState('networkidle');
 
+      const chatWindow = page.getByTestId('chat-panel');
+      const toggle = page.getByTestId('chat-toggle');
+
       // Open
-      await page.click('#chat-toggle-btn');
-      await expect(page.locator('#chat-window')).toHaveClass(/scale-100/);
+      await toggle.click();
+      await expect(chatWindow).toHaveAttribute('data-state', 'open');
 
-      // Close
-      await page.click('#chat-toggle-btn');
-      await expect(page.locator('#chat-window')).toHaveClass(/scale-0/);
+      // Close with the button inside the panel (the floating button is hidden while open)
+      await page.getByTestId('chat-close').click();
+      await expect(chatWindow).toHaveAttribute('data-state', 'closed');
 
-      // Open icon should be visible again
-      await expect(page.locator('#chat-icon-open')).toBeVisible();
-      await expect(page.locator('#chat-icon-close')).toBeHidden();
+      // The floating button is back
+      await expect(toggle).toBeVisible();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     });
 
     test('chat window shows welcome message', async ({ page }) => {
@@ -135,7 +141,7 @@ test.describe('AI Chat Widget', () => {
       await sendBtn.click();
 
       // User message should appear
-      const userMsg = page.locator('#chat-messages .flex.justify-end').last();
+      const userMsg = page.getByTestId('chat-message-user').last();
       await expect(userMsg).toContainText('推薦一家好吃的餐廳');
 
       // Loading dots should appear briefly
@@ -143,8 +149,8 @@ test.describe('AI Chat Widget', () => {
       // Dots may disappear quickly with mock, so just check the flow completes
 
       // Bot reply should eventually appear (mock returns quickly)
-      // Wait for a bot reply bubble (the second .flex.gap-2, after welcome message)
-      const botReply = page.locator('#chat-messages .flex.gap-2').nth(1);
+      // Wait for a bot reply bubble (the second bot message, after the welcome message)
+      const botReply = page.getByTestId('chat-message-bot').nth(1);
       await expect(botReply).toBeVisible({ timeout: 40000 });
 
       // Input should be re-enabled after reply
@@ -162,11 +168,11 @@ test.describe('AI Chat Widget', () => {
       await chatInput.press('Enter');
 
       // User message should appear
-      const userMsg = page.locator('#chat-messages .flex.justify-end').last();
+      const userMsg = page.getByTestId('chat-message-user').last();
       await expect(userMsg).toContainText('附近有什麼景點');
 
       // Wait for bot reply
-      const botReplies = page.locator('#chat-messages .flex.gap-2');
+      const botReplies = page.getByTestId('chat-message-bot');
       await expect(botReplies).toHaveCount(2, { timeout: 40000 }); // welcome + reply
     });
   });
@@ -202,7 +208,7 @@ test.describe('AI Chat Widget', () => {
       await chatInput.fill(longText);
 
       await expect(charCount).toHaveText('460/500');
-      await expect(charCount).toHaveClass(/text-red-500/);
+      await expect(charCount).toHaveAttribute('data-state', 'limit');
     });
   });
 

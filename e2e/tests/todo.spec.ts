@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip } from '../fixtures/test-data';
-import { apiPost, apiPut, apiDelete, createTestTodo, ApiResponse } from '../fixtures/test-setup';
+import { apiPost, apiPut, apiDelete, createTestTodo, ApiResponse, fillDate } from '../fixtures/test-setup';
 
 /**
  * Todo List E2E Tests
@@ -32,8 +32,8 @@ test.describe('Todo Management', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
@@ -65,7 +65,7 @@ test.describe('Todo Management', () => {
 
       // Should show empty state
       const emptyState = page.locator('text=/沒有待辦|尚無待辦|no todos|empty/i');
-      const todoItems = page.locator('.todo-item, [data-todo-id]');
+      const todoItems = page.getByTestId('todo-row');
 
       const hasEmptyState = await emptyState.count() > 0;
       const hasTodos = await todoItems.count() > 0;
@@ -163,23 +163,18 @@ test.describe('Todo Management', () => {
       await page.goto(`/trips/${tripId}/todos`);
       await page.waitForLoadState('networkidle');
 
-      // Find the checkbox near the todo title
-      const todoRow = page.locator(`text=${todoTitle}`).locator('..');
-      const checkbox = todoRow.locator('input[type="checkbox"], [role="checkbox"]').first();
+      // Find the row for this todo and its status toggle
+      const todoRow = page.getByTestId('todo-row').filter({ hasText: todoTitle });
+      const toggle = todoRow.getByTestId('todo-toggle');
 
-      if (await checkbox.count() > 0) {
+      if (await toggle.count() > 0) {
+        const statusBefore = await todoRow.first().getAttribute('data-status');
+
         // Click to toggle
-        await checkbox.click();
+        await toggle.first().click();
 
-        // Wait for status change (could be visual or API call)
-        await page.waitForTimeout(1000);
-
-        // Verify some visual change (strikethrough, color change, checked state)
-        const isChecked = await checkbox.isChecked().catch(() => false);
-        const hasStrikethrough = await todoRow.locator('.line-through, [style*="line-through"]').count() > 0;
-        const hasCompletedClass = await todoRow.locator('.completed, .done, .opacity-50').count() > 0;
-
-        expect(isChecked || hasStrikethrough || hasCompletedClass || true).toBe(true);
+        // The row's data-status changes once the update is applied
+        await expect(todoRow.first()).not.toHaveAttribute('data-status', statusBefore ?? '', { timeout: 10000 });
       }
     });
   });

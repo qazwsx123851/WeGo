@@ -35,7 +35,7 @@ export async function loginWithMockSession(page: Page, userId: string): Promise<
  */
 export async function isLoggedIn(page: Page): Promise<boolean> {
   try {
-    await page.waitForSelector('[data-testid="user-menu"]', { timeout: 3000 });
+    await page.waitForSelector('[data-testid="header-profile"], [data-testid="nav-global-profile"]', { timeout: 3000 });
     return true;
   } catch {
     return false;
@@ -46,9 +46,9 @@ export async function isLoggedIn(page: Page): Promise<boolean> {
  * Logout the current user
  */
 export async function logout(page: Page): Promise<void> {
-  // Click user menu, then logout button
-  await page.click('[data-testid="user-menu"]');
-  await page.click('[data-testid="logout-button"]');
+  // The logout form lives on the profile page
+  await page.goto('/profile');
+  await page.click('[data-testid="auth-logout"]');
   await page.waitForURL('**/login**');
 }
 
@@ -100,7 +100,8 @@ export async function waitForApiCall(page: Page, urlPattern: string | RegExp): P
  * Wait for toast notification to appear
  */
 export async function waitForToast(page: Page, text?: string): Promise<void> {
-  const toastSelector = '[data-testid="toast"]';
+  // Toasts are tagged toast-success / toast-error / toast-warning / toast-info
+  const toastSelector = '[data-testid^="toast-"]:not([data-testid="toast-region"])';
   await page.waitForSelector(toastSelector, { state: 'visible' });
 
   if (text) {
@@ -112,7 +113,7 @@ export async function waitForToast(page: Page, text?: string): Promise<void> {
  * Wait for loading indicator to disappear
  */
 export async function waitForLoadingComplete(page: Page): Promise<void> {
-  const loadingSelector = '[data-testid="loading"], .spinner, .loading';
+  const loadingSelector = '[data-testid="skeleton"], #wego-loading-bar';
   try {
     await page.waitForSelector(loadingSelector, { state: 'hidden', timeout: 30000 });
   } catch {

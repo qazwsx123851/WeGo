@@ -1,23 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='建立行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', content=~{::content}, scripts=~{::scripts})}">
 <!--
     Create Trip Page
     Form for creating a new trip with title, description, dates, and cover image.
 -->
-
-<head th:replace="~{fragments/head :: head(title='建立行程')}"></head>
-
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900">
-    <!-- Toast Container -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none"></div>
-
+<body>
+<th:block th:fragment="content">
     <!-- Header with Back Button -->
     <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
                    border-b border-gray-100 dark:border-gray-800">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Back Button -->
-                <a th:href="@{/dashboard}" class="flex items-center gap-2 text-gray-600 dark:text-gray-300
+                <a data-testid="nav-back" th:href="@{/dashboard}" class="flex items-center gap-2 text-gray-600 dark:text-gray-300
                           hover:text-gray-800 dark:hover:text-gray-100
                           transition-colors duration-200 cursor-pointer min-w-[44px] min-h-[44px]" aria-label="返回">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -37,10 +33,10 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main data-testid="trip-form-page" id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <!-- Form Card -->
         <div class="glass-card p-6 sm:p-8">
-            <form th:action="${isEdit ? '/trips/' + trip.id + '/edit' : '/trips/create'}" method="post"
+            <form data-testid="trip-form" th:action="${isEdit ? '/trips/' + trip.id + '/edit' : '/trips/create'}" method="post"
                 enctype="multipart/form-data" data-validate-form novalidate data-prevent-double-submit
                 class="space-y-6">
                 <!-- CSRF Token -->
@@ -55,7 +51,7 @@
                     </label>
                     <div class="relative">
                         <!-- Preview Area -->
-                        <div id="cover-preview" class="aspect-[16/9] w-full rounded-xl border-2 border-dashed
+                        <div id="cover-preview" class="aspect-video w-full rounded-xl border-2 border-dashed
                                     border-gray-200 dark:border-gray-700
                                     bg-gray-50 dark:bg-gray-800
                                     flex flex-col items-center justify-center
@@ -79,7 +75,7 @@
                                 </p>
                             </div>
                         </div>
-                        <input type="file" id="coverImage" name="coverImage" accept="image/jpeg,image/png,image/webp"
+                        <input data-testid="trip-cover-input" type="file" id="coverImage" name="coverImage" accept="image/jpeg,image/png,image/webp"
                             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
                     </div>
                     <!-- Cover Image Error -->
@@ -92,7 +88,7 @@
                     <label for="title"
                         class="flex justify-between items-center text-sm font-medium text-gray-700 dark:text-gray-300">
                         <span>行程名稱 <span class="text-error">*</span></span>
-                        <button type="button" onclick="generateAiTitle()"
+                        <button data-testid="trip-title-ai" type="button" onclick="generateAiTitle()"
                             class="text-xs text-primary-500 hover:text-primary-600 dark:text-primary-400 dark:hover:text-primary-300 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity">
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -101,14 +97,14 @@
                             AI 靈感
                         </button>
                     </label>
-                    <input type="text" id="title" name="title" required maxlength="100" data-validate="required"
+                    <input data-testid="trip-title-input" type="text" id="title" name="title" required maxlength="100" data-validate="required"
                         data-validate-message="請輸入行程名稱" placeholder="例如：東京五日遊" th:value="${trip?.title}" class="w-full px-4 py-3
                                   bg-white dark:bg-gray-800
                                   border border-gray-200 dark:border-gray-700
                                   rounded-xl
                                   text-gray-800 dark:text-gray-100
                                   placeholder:text-gray-400 dark:placeholder:text-gray-500
-                                  focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                                  focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                                   transition-all duration-200" />
                     <!-- Field errors shown via controller model attribute -->
                     <p th:if="${titleError}" th:text="${titleError}" class="text-xs text-error" role="alert"></p>
@@ -119,14 +115,14 @@
                     <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                         行程簡介
                     </label>
-                    <textarea id="description" name="description" rows="3" maxlength="500" placeholder="描述這趟旅程的亮點..."
+                    <textarea data-testid="trip-description-input" id="description" name="description" rows="3" maxlength="500" placeholder="描述這趟旅程的亮點..."
                         th:text="${trip?.description}" class="w-full px-4 py-3
                                      bg-white dark:bg-gray-800
                                      border border-gray-200 dark:border-gray-700
                                      rounded-xl
                                      text-gray-800 dark:text-gray-100
                                      placeholder:text-gray-400 dark:placeholder:text-gray-500
-                                     focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                                     focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                                      transition-all duration-200 resize-none"></textarea>
                     <p class="text-xs text-gray-400 dark:text-gray-500 text-right">
                         <span id="desc-count">0</span>/500
@@ -140,14 +136,14 @@
                         <label for="startDate" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                             開始日期 <span class="text-error">*</span>
                         </label>
-                        <input type="text" id="startDate" name="startDate" required data-validate="required"
+                        <input data-testid="trip-start-date-input" type="text" id="startDate" name="startDate" required data-validate="required"
                             data-validate-message="請選擇開始日期" data-datepicker="trip-start" th:value="${trip?.startDate}"
                             placeholder="選擇開始日期" class="w-full px-4 py-3
                                       bg-white dark:bg-gray-800
                                       border border-gray-200 dark:border-gray-700
                                       rounded-xl
                                       text-gray-800 dark:text-gray-100
-                                      focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                                      focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                                       transition-all duration-200" />
                         <p th:if="${startDateError}" th:text="${startDateError}" class="text-xs text-error"
                             role="alert"></p>
@@ -158,14 +154,14 @@
                         <label for="endDate" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                             結束日期 <span class="text-error">*</span>
                         </label>
-                        <input type="text" id="endDate" name="endDate" required data-validate="required"
+                        <input data-testid="trip-end-date-input" type="text" id="endDate" name="endDate" required data-validate="required"
                             data-validate-message="請選擇結束日期" data-datepicker="trip-end" th:value="${trip?.endDate}"
                             placeholder="選擇結束日期" class="w-full px-4 py-3
                                       bg-white dark:bg-gray-800
                                       border border-gray-200 dark:border-gray-700
                                       rounded-xl
                                       text-gray-800 dark:text-gray-100
-                                      focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                                      focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                                       transition-all duration-200" />
                         <p th:if="${endDateError}" th:text="${endDateError}" class="text-xs text-error" role="alert">
                         </p>
@@ -185,15 +181,15 @@
 
                 <!-- Form Actions -->
                 <div class="flex flex-col sm:flex-row gap-3 pt-4">
-                    <a th:href="@{/dashboard}" class="min-h-[44px] cursor-pointer rounded-xl border border-gray-200 dark:border-gray-600
+                    <a data-testid="trip-form-cancel" th:href="@{/dashboard}" class="min-h-[44px] cursor-pointer rounded-xl border border-gray-200 dark:border-gray-600
                               bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700
                               px-6 py-3 font-medium text-gray-700 dark:text-gray-200
                               transition-all duration-200 active:scale-[0.98]
-                              focus:outline-none focus:ring-2 focus:ring-primary-500/50
+                              focus:outline-hidden focus:ring-2 focus:ring-primary-500/50
                               text-center">
                         取消
                     </a>
-                    <button type="submit" class="btn-cta flex-1 flex items-center justify-center gap-2">
+                    <button data-testid="trip-form-submit" type="submit" class="btn-cta flex-1 flex items-center justify-center gap-2">
                         <!-- Create mode icon -->
                         <svg th:if="${!isEdit}" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                             aria-hidden="true">
@@ -210,8 +206,9 @@
             </form>
         </div>
     </main>
+</th:block>
 
-
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script>
         document.addEventListener('DOMContentLoaded', function () {
@@ -302,6 +299,7 @@
     </script>
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/app.js}" defer></script>
+</th:block>
 </body>
 
 </html>

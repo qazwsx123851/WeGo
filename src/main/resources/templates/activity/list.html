@@ -1,18 +1,19 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='景點列表', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, assistant=true, content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <!--
     Activity List - Timeline View
     Displays activities grouped by date in a timeline format.
     Supports drag-and-drop reordering (visual handles only, JS in separate file).
 -->
-<head th:replace="~{fragments/head :: head(title='景點列表')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <!-- Back Button & Title -->
             <div class="flex items-center gap-3">
-                <a th:href="@{/trips/{tripId}(tripId=${trip.id})}"
+                <a data-testid="nav-back" th:href="@{/trips/{tripId}(tripId=${trip.id})}"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800
                           transition-colors duration-200 cursor-pointer"
                    aria-label="返回行程">
@@ -33,7 +34,7 @@
             <!-- Actions -->
             <div class="flex items-center gap-2">
                 <!-- Route Optimization Button - Only show if canEdit AND activityCount >= 2 -->
-                <button type="button"
+                <button data-testid="activity-optimize" type="button"
                         th:if="${canEdit and totalActivityCount >= 2}"
                         id="optimize-route-btn"
                         th:data-trip-id="${trip.id}"
@@ -50,7 +51,7 @@
                 </button>
 
                 <!-- Recalculate Transport Button - Only show if canEdit AND activityCount >= 2 -->
-                <button type="button"
+                <button data-testid="activity-recalculate" type="button"
                         th:if="${canEdit and totalActivityCount >= 2}"
                         id="recalculate-transport-btn"
                         th:data-trip-id="${trip.id}"
@@ -70,12 +71,12 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6">
+    <main data-testid="activity-list-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6">
         <!-- Date Navigation (horizontal scroll) -->
         <div class="mb-6 -mx-4 px-4 overflow-x-auto">
             <div class="flex gap-2 min-w-max pb-2">
                 <th:block th:each="date, dateStat : ${dates}">
-                    <button type="button"
+                    <button data-testid="activity-day-tab" type="button"
                             th:classappend="${dateStat.first} ? 'bg-primary-500 text-white' : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200'"
                             th:data-date="${#temporals.format(date, 'yyyy-MM-dd')}"
                             class="flex-shrink-0 px-4 py-2 rounded-xl font-medium text-sm
@@ -96,7 +97,7 @@
                 <section th:id="'day-' + ${#temporals.format(dayGroup.key, 'yyyy-MM-dd')}"
                          style="scroll-margin-top: 80px;">
                     <!-- Day Header - Clickable & Sticky (top offset = main header height ~52px) -->
-                    <div class="sticky top-[52px] z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-sm
+                    <div class="sticky top-[52px] z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-xs
                                 py-2 -mx-4 px-4 cursor-pointer select-none"
                          role="button"
                          tabindex="0"
@@ -148,13 +149,13 @@
                          th:style="${groupStat.first} ? '' : 'max-height: 0px'">
 
                     <!-- Activity Cards (only render if there are activities) -->
-                    <div th:if="${!#lists.isEmpty(dayGroup.value)}"
+                    <div data-testid="activity-day-list" th:if="${!#lists.isEmpty(dayGroup.value)}"
                          class="space-y-0 sortable-activities"
                          th:data-day="${dayGroup.value[0].day}"
                          th:data-trip-id="${trip.id}">
                         <th:block th:each="activity, activityStat : ${dayGroup.value}">
                             <!-- Activity Card -->
-                            <div class="activity-card stagger-timeline-item relative bg-white dark:bg-gray-800 rounded-xl
+                            <div data-testid="activity-card" class="activity-card stagger-timeline-item relative bg-white dark:bg-gray-800 rounded-xl
                                       border border-gray-100 dark:border-gray-700
                                       p-3 flex gap-3
                                       hover:bg-gray-50 dark:hover:bg-gray-750
@@ -162,7 +163,7 @@
                                       transition-colors duration-200
                                       touch-manipulation"
                                  th:data-activity-id="${activity.id}">
-                                <a th:href="@{/trips/{tripId}/activities/{activityId}(tripId=${trip.id}, activityId=${activity.id})}"
+                                <a data-testid="activity-card-link" th:href="@{/trips/{tripId}/activities/{activityId}(tripId=${trip.id}, activityId=${activity.id})}"
                                    class="activity-link flex gap-3 items-start flex-1 cursor-pointer">
                                     <!-- Activity Type Icon (based on place category) -->
                                     <div th:switch="${activity.place?.category}">
@@ -307,7 +308,7 @@
                                             <span th:if="${nextActivity.transportWarning != null and nextActivity.transportWarning.name() != 'NONE'}"
                                                   th:switch="${nextActivity.transportWarning.name()}"
                                                   th:title="${nextActivity.transportWarning.displayMessage}"
-                                                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium cursor-help">
+                                                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-medium cursor-help">
                                                 <!-- Estimated Distance (info level) -->
                                                 <span th:case="'ESTIMATED_DISTANCE'"
                                                       class="bg-info-light dark:bg-blue-900/30 text-info-dark dark:text-blue-400">
@@ -339,7 +340,7 @@
                                             <span th:if="${nextActivity.transportSource != null and nextActivity.transportSource.name() != 'NOT_APPLICABLE'}"
                                                   th:title="${nextActivity.transportSource.tooltip}"
                                                   th:classappend="${nextActivity.transportSource.badgeClass}"
-                                                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium cursor-help">
+                                                  class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm text-[10px] font-medium cursor-help">
                                                 <!-- Icon based on source type -->
                                                 <svg th:if="${nextActivity.transportSource.name() == 'GOOGLE_API'}"
                                                      class="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -371,7 +372,7 @@
         </div>
 
         <!-- Empty State -->
-        <div th:if="${#maps.isEmpty(activitiesByDate)}"
+        <div data-testid="activity-empty" th:if="${#maps.isEmpty(activitiesByDate)}"
              class="glass-card p-8 text-center">
             <div class="w-24 h-24 mx-auto mb-4 bg-gray-100 dark:bg-gray-700 rounded-full flex items-center justify-center">
                 <svg class="w-12 h-12 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -383,7 +384,7 @@
             </div>
             <h3 class="text-h4 text-gray-700 dark:text-gray-200 mb-2">還沒有任何景點</h3>
             <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-6">開始新增景點，規劃您的完美行程！</p>
-            <a th:href="@{/trips/{tripId}/activities/new(tripId=${trip.id})}"
+            <a data-testid="activity-empty-add" th:href="@{/trips/{tripId}/activities/new(tripId=${trip.id})}"
                class="btn-cta inline-flex items-center gap-2">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
@@ -394,24 +395,23 @@
     </main>
 
     <!-- Floating Action Button -->
-    <a th:href="@{/trips/{tripId}/activities/new(tripId=${trip.id})}"
+    <a data-testid="activity-add" th:href="@{/trips/{tripId}/activities/new(tripId=${trip.id})}"
        th:if="${!#maps.isEmpty(activitiesByDate)}"
        class="fixed bottom-24 right-6 w-14 h-14
               bg-adventure-500 hover:bg-adventure-600
               rounded-full text-white shadow-lg shadow-adventure-500/30
               flex items-center justify-center
-              transition-all duration-200 active:scale-95 cursor-pointer z-[52]"
+              transition-all duration-200 active:scale-95 cursor-pointer z-52"
        aria-label="新增景點">
         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
         </svg>
     </a>
+</th:block>
 
-    <!-- Dynamic Pill Bar -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=false)}"></div>
-
+<th:block th:fragment="overlays">
     <!-- Route Optimization Modal -->
-    <div id="optimization-modal"
+    <div data-testid="activity-optimize-dialog" id="optimization-modal"
          data-modal
          class="hidden fixed inset-0 z-50 items-center justify-center p-4"
          role="dialog"
@@ -419,7 +419,7 @@
          aria-labelledby="optimization-modal-title">
         <!-- Backdrop -->
         <div data-modal-backdrop
-             class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+             class="absolute inset-0 bg-black/50 backdrop-blur-xs"></div>
 
         <!-- Modal Content -->
         <div class="relative w-full max-w-md bg-white/95 dark:bg-gray-800/95
@@ -502,7 +502,7 @@
             <div id="optimization-footer" class="px-6 py-4 border-t border-gray-100 dark:border-gray-700 flex gap-3">
                 <!-- Loading Footer -->
                 <div id="footer-loading" class="w-full">
-                    <button type="button"
+                    <button data-testid="activity-optimize-cancel" type="button"
                             data-modal-close
                             class="w-full px-4 py-2.5 min-h-[44px] rounded-xl cursor-pointer
                                    border border-gray-200 dark:border-gray-600
@@ -515,7 +515,7 @@
 
                 <!-- Result Footer -->
                 <div id="footer-result" class="hidden w-full flex gap-3">
-                    <button type="button"
+                    <button data-testid="activity-optimize-cancel" type="button"
                             data-modal-close
                             class="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl cursor-pointer
                                    border border-gray-200 dark:border-gray-600
@@ -524,7 +524,7 @@
                                    transition-colors duration-200">
                         取消
                     </button>
-                    <button type="button"
+                    <button data-testid="activity-optimize-apply" type="button"
                             id="apply-optimization-btn"
                             class="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl cursor-pointer
                                    bg-adventure-500 hover:bg-adventure-600
@@ -542,7 +542,7 @@
 
                 <!-- No Improvement / Error Footer -->
                 <div id="footer-close" class="hidden w-full">
-                    <button type="button"
+                    <button data-testid="activity-optimize-close" type="button"
                             data-modal-close
                             class="w-full px-4 py-2.5 min-h-[44px] rounded-xl cursor-pointer
                                    bg-primary-500 hover:bg-primary-600
@@ -554,7 +554,7 @@
 
                 <!-- Error Retry Footer -->
                 <div id="footer-retry" class="hidden w-full flex gap-3">
-                    <button type="button"
+                    <button data-testid="activity-optimize-cancel" type="button"
                             data-modal-close
                             class="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl cursor-pointer
                                    border border-gray-200 dark:border-gray-600
@@ -563,7 +563,7 @@
                                    transition-colors duration-200">
                         取消
                     </button>
-                    <button type="button"
+                    <button data-testid="activity-optimize-retry" type="button"
                             id="retry-optimization-btn"
                             class="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl cursor-pointer
                                    bg-adventure-500 hover:bg-adventure-600
@@ -577,9 +577,9 @@
     </div>
 
     <!-- Recalculate Transport Loading Modal -->
-    <div id="recalculate-modal" class="hidden fixed inset-0 z-50">
+    <div data-testid="activity-recalculate-dialog" id="recalculate-modal" class="hidden fixed inset-0 z-50">
         <!-- Backdrop -->
-        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm"></div>
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-xs"></div>
 
         <!-- Modal Content -->
         <div class="absolute inset-0 flex items-center justify-center p-4">
@@ -605,14 +605,16 @@
     </div>
 
     <!-- Drag Reorder Loading Overlay -->
-    <div id="reorder-loading-overlay" class="fixed inset-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 motion-reduce:duration-0">
+    <div data-testid="activity-reorder-overlay" id="reorder-loading-overlay" class="fixed inset-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xs flex flex-col items-center justify-center opacity-0 pointer-events-none transition-opacity duration-200 motion-reduce:duration-0">
         <div id="reorder-lottie" class="size-36 mb-4"></div>
         <div id="reorder-css-spinner" class="hidden size-36 mb-4 flex items-center justify-center">
             <div class="animate-spin rounded-full size-24 border-[5px] border-primary-500 border-t-transparent"></div>
         </div>
         <p class="text-gray-600 dark:text-gray-300 font-medium">正在更新行程順序...</p>
     </div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Activity data for JS (hidden) -->
     <script th:inline="javascript">
         /*<![CDATA[*/
@@ -636,8 +638,6 @@
     <script th:src="@{/js/activity-list.js}" defer></script>
     <script th:src="@{/js/route-optimizer.js}" defer></script>
     <script th:src="@{/js/sortable-reorder.js}" defer></script>
-
-    <!-- AI Chat Widget -->
-    <div th:replace="~{fragments/chat-widget :: chat-widget(tripId=${trip.id})}"></div>
+</th:block>
 </body>
 </html>

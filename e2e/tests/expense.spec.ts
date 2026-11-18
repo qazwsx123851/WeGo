@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip, generateRandomExpense } from '../fixtures/test-data';
-import { apiPost, apiDelete, createTestTrip, ApiResponse } from '../fixtures/test-setup';
+import { apiPost, apiDelete, createTestTrip, ApiResponse, fillDate } from '../fixtures/test-setup';
 
 /**
  * Expense and Settlement E2E Tests
@@ -31,8 +31,8 @@ test.describe('Expense Management', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
@@ -63,7 +63,7 @@ test.describe('Expense Management', () => {
       await page.waitForLoadState('networkidle');
 
       // Should show empty state or expense items
-      const hasExpenses = await page.locator('.expense-item, [data-expense-id]').count() > 0;
+      const hasExpenses = await page.getByTestId('expense-row').count() > 0;
       const hasEmptyState = await page.locator('text=/沒有支出|尚無支出|no expenses|新增/i').count() > 0;
       const hasPageContent = await page.locator('main, [role="main"]').count() > 0;
 
@@ -242,7 +242,7 @@ test.describe('Expense Management', () => {
       await page.waitForLoadState('networkidle');
 
       // Click on an expense to view details
-      const expenseItem = page.locator('.expense-item, [data-expense-id], a[href*="expenses/"]').first();
+      const expenseItem = page.getByTestId('expense-row').first();
       if (await expenseItem.count() > 0) {
         await expenseItem.click();
         await page.waitForLoadState('networkidle');
@@ -276,10 +276,10 @@ test.describe('Expense Management', () => {
       await page.waitForLoadState('networkidle');
 
       // Should show charts, statistics content, or empty state
-      const hasCharts = await page.locator('canvas, .chart-container, svg').count() > 0;
+      const hasCharts = await page.locator('canvas, svg').count() > 0;
       const hasStats = await page.locator('text=/統計|分類|成員|趨勢/i').count() > 0;
       const hasEmptyState = await page.locator('text=/沒有|尚無|no data/i').count() > 0;
-      const hasPageContent = await page.locator('main section, .glass-card, main').count() > 0;
+      const hasPageContent = await page.getByTestId('statistics-page').count() > 0;
 
       expect(hasCharts || hasStats || hasEmptyState || hasPageContent).toBe(true);
     });
@@ -300,8 +300,8 @@ test.describe('Expense Statistics', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     await page.waitForURL(/trips\/[a-f0-9-]+/);
@@ -327,10 +327,10 @@ test.describe('Expense Statistics', () => {
     await page.waitForLoadState('networkidle');
 
     // Should show charts, statistics content, or empty state
-    const hasCharts = await page.locator('canvas, .chart-container').count() > 0;
+    const hasCharts = await page.locator('canvas').count() > 0;
     const hasStats = await page.locator('text=/統計|分類|成員|趨勢/i').count() > 0;
     const hasEmptyState = await page.locator('text=/沒有|尚無|no data/i').count() > 0;
-    const hasPageContent = await page.locator('main section, .glass-card').count() > 0;
+    const hasPageContent = await page.getByTestId('statistics-page').count() > 0;
 
     expect(hasCharts || hasStats || hasEmptyState || hasPageContent).toBe(true);
   });

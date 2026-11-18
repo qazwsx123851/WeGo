@@ -32,14 +32,18 @@ jobs:
         working-directory: src/main/frontend
         run: npm install
 
-      - name: Build Tailwind CSS
+      - name: Build CSS and JS
         working-directory: src/main/frontend
         run: npm run build
 
-      - name: Copy CSS to static resources
+      # The build writes static/css/styles.css and static/js/dist/, which are committed so
+      # that a build without Node (-Dskip.frontend=true) still works. Fail when they are stale.
+      - name: Check that the committed build output is up to date
         run: |
-          mkdir -p src/main/resources/static/css
-          cp src/main/frontend/dist/styles.css src/main/resources/static/css/
+          git diff --exit-code -- src/main/resources/static/css/styles.css src/main/resources/static/js/dist || {
+            echo "::error::The committed CSS or JS bundle is out of date. Run 'npm run build' in src/main/frontend and commit the result."
+            exit 1
+          }
 
       - name: Build with Maven
         run: ./mvnw clean verify -DskipTests

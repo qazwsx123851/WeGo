@@ -1,6 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { sampleTrips, generateRandomTrip, formatDateForInput, getDaysFromNow } from '../fixtures/test-data';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
+import { fillDate } from '../fixtures/test-setup';
 
 /**
  * Trip Management E2E Tests
@@ -27,8 +28,9 @@ test.describe('Trip Management', () => {
 
       // Should show form fields
       await expect(page.locator('input[name="title"], #title')).toBeVisible();
-      await expect(page.locator('input[name="startDate"], #startDate')).toBeVisible();
-      await expect(page.locator('input[name="endDate"], #endDate')).toBeVisible();
+      // The date picker hides the original inputs and shows formatted copies
+      await expect(page.getByTestId('trip-start-date-input')).toBeAttached();
+      await expect(page.getByTestId('trip-end-date-input')).toBeAttached();
     });
 
     test('validates required fields', async ({ page }) => {
@@ -47,8 +49,9 @@ test.describe('Trip Management', () => {
 
       // Fill form with invalid date range (end before start)
       await page.fill('input[name="title"], #title', 'Test Trip');
-      await page.fill('input[name="startDate"], #startDate', '2026-03-05');
-      await page.fill('input[name="endDate"], #endDate', '2026-03-01');
+      // The picker would not allow this range; write it directly to test the server
+      await fillDate(page, '#startDate', '2027-03-05', { bypassPicker: true });
+      await fillDate(page, '#endDate', '2027-03-01', { bypassPicker: true });
 
       await page.click('button[type="submit"], button:has-text("建立")');
 
@@ -56,7 +59,7 @@ test.describe('Trip Management', () => {
       // This depends on frontend/backend validation
       const pageUrl = page.url();
       const hasError = pageUrl.includes('create') || pageUrl.includes('error');
-      const errorMessage = page.locator('.error, [data-error], .text-red-500, .text-rose-500');
+      const errorMessage = page.locator('[data-testid="field-error"], [data-testid="toast-error"], [data-error]');
 
       // Either stays on create page or shows error
       expect(hasError || await errorMessage.count() > 0).toBe(true);
@@ -75,8 +78,8 @@ test.describe('Trip Management', () => {
         await descriptionField.fill(trip.description);
       }
 
-      await page.fill('input[name="startDate"], #startDate', trip.startDate);
-      await page.fill('input[name="endDate"], #endDate', trip.endDate);
+      await fillDate(page, '#startDate', trip.startDate);
+      await fillDate(page, '#endDate', trip.endDate);
 
       // Submit
       await page.click('button[type="submit"], button:has-text("建立")');
@@ -105,7 +108,7 @@ test.describe('Trip Management', () => {
       await expect(page).not.toHaveURL(/login/);
 
       // Should show dashboard content
-      const pageContent = page.locator('main, [role="main"], .content');
+      const pageContent = page.locator('main, [role="main"]');
       await expect(pageContent.first()).toBeVisible();
     });
   });
@@ -158,9 +161,9 @@ test.describe('Trip List View', () => {
     await page.waitForLoadState('networkidle');
 
     // Should show either trips or empty state
-    const hasTripCards = await page.locator('.trip-card, [data-testid="trip-card"]').count() > 0;
+    const hasTripCards = await page.getByTestId('trip-card').count() > 0;
     const hasEmptyStateText = await page.locator('text=/沒有行程|no trips|建立第一個|開始規劃/i').count() > 0;
-    const hasEmptyStateTestId = await page.locator('[data-testid="empty-state"]').count() > 0;
+    const hasEmptyStateTestId = await page.getByTestId('empty-state').count() > 0;
 
     // Either has trips or shows empty state
     expect(hasTripCards || hasEmptyStateText || hasEmptyStateTestId).toBe(true);
@@ -177,13 +180,20 @@ test.describe('E2E-TRIP-005: Dashboard Shows Created Trip', () => {
   });
 
   test('created trip appears on dashboard', async ({ page }) => {
+    // The dashboard lists the 10 most recent trips. The shared test user owns many more,
+    // so this test uses its own user to be sure the new trip is among them.
+    await authenticateTestUser(page, {
+      email: `dashboard-${Date.now()}@wego.test`,
+      name: 'Dashboard User',
+    });
+
     const trip = generateRandomTrip();
 
     // Create trip
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
@@ -191,8 +201,8 @@ test.describe('E2E-TRIP-005: Dashboard Shows Created Trip', () => {
     await page.goto('/dashboard');
     await page.waitForLoadState('networkidle');
 
-    // Trip title should be visible on dashboard
-    await expect(page.locator(`text=${trip.title}`)).toBeVisible();
+    // Trip title should be visible on dashboard (it can appear in more than one section)
+    await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
   });
 });
 
@@ -211,8 +221,8 @@ test.describe('E2E-TRIP-006: Trip Detail Page', () => {
     // Create trip
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
@@ -243,8 +253,8 @@ test.describe('E2E-TRIP-007: Edit Trip', () => {
     // Create trip
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
@@ -284,8 +294,8 @@ test.describe('E2E-TRIP-008: Edit Trip Date Validation', () => {
     // Create trip
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
@@ -295,15 +305,16 @@ test.describe('E2E-TRIP-008: Edit Trip Date Validation', () => {
     await page.goto(`/trips/${tripId}/edit`);
 
     // Set invalid date range
-    await page.fill('input[name="endDate"], #endDate', trip.startDate);
-    await page.fill('input[name="startDate"], #startDate', trip.endDate);
+    // The picker would not allow this range; write it directly to test the server
+    await fillDate(page, '#endDate', trip.startDate, { bypassPicker: true });
+    await fillDate(page, '#startDate', trip.endDate, { bypassPicker: true });
 
     await page.click('button[type="submit"], button:has-text("儲存"), button:has-text("更新")');
 
     // Should stay on edit page or show error
     const pageUrl = page.url();
     const hasError = pageUrl.includes('edit') || pageUrl.includes('error');
-    const errorMessage = page.locator('.error, [data-error], .text-red-500, .text-rose-500, text=/日期/i');
+    const errorMessage = page.locator('[data-testid="field-error"], [data-testid="toast-error"], [data-error], text=/日期/i');
     expect(hasError || await errorMessage.count() > 0).toBe(true);
   });
 });
@@ -323,8 +334,8 @@ test.describe('E2E-TRIP-009: Members Page', () => {
     // Create trip
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 

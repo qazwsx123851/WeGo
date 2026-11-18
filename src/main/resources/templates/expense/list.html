@@ -1,10 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/head :: head(title=${trip.title} + ' - 分帳')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 分帳', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content" th:with="isPersonalTab=${param.tab != null and param.tab[0] == 'personal'}">
 
     <!-- Hidden data for JavaScript -->
     <input type="hidden" id="trip-id" th:value="${trip.id}"/>
@@ -13,7 +12,7 @@
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <a th:href="@{/trips/{tripId}(tripId=${trip.id})}"
+                <a data-testid="nav-back" th:href="@{/trips/{tripId}(tripId=${trip.id})}"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                    aria-label="返回行程">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -22,7 +21,7 @@
                 </a>
                 <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">分帳</h1>
             </div>
-            <a id="header-add-btn"
+            <a data-testid="expense-add" id="header-add-btn"
                th:href="@{/trips/{tripId}/expenses/create(tripId=${trip.id})}"
                th:data-team-href="@{/trips/{tripId}/expenses/create(tripId=${trip.id})}"
                th:data-personal-href="|/trips/${trip.id}/personal-expenses/create|"
@@ -41,37 +40,37 @@
         <div class="relative flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
             <!-- Indicator: left/width offset by parent p-1 (4px) padding -->
             <div id="main-tab-indicator"
-                 class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-sm transition-all duration-300 ease-out"
-                 th:style="${param.tab == 'personal'} ? 'left: calc(50% + 2px); width: calc(50% - 6px);' : 'left: 4px; width: calc(50% - 6px);'"></div>
-            <button id="tab-team"
-                    th:classappend="${param.tab != 'personal'} ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
+                 class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-xs transition-all duration-300 ease-out"
+                 th:style="${isPersonalTab} ? 'left: calc(50% + 2px); width: calc(50% - 6px);' : 'left: 4px; width: calc(50% - 6px);'"></div>
+            <button data-testid="expense-tab-team" id="tab-team"
+                    th:classappend="${!isPersonalTab} ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
                     class="relative z-10 flex-1 py-2.5 px-3 rounded-lg text-sm font-medium transition-colors duration-200"
                     data-action="switch-tab" data-tab="team">團隊分帳</button>
-            <button id="tab-personal"
-                    th:classappend="${param.tab == 'personal'} ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
+            <button data-testid="expense-tab-personal" id="tab-personal"
+                    th:classappend="${isPersonalTab} ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
                     class="relative z-10 flex-1 py-2.5 px-3 rounded-lg text-sm font-medium transition-colors duration-200"
                     data-action="switch-tab" data-tab="personal">個人記帳</button>
         </div>
     </div>
 
     <!-- Team Content -->
-    <div id="content-team" th:classappend="${param.tab == 'personal'} ? 'hidden' : ''">
+    <div data-testid="expense-team-panel" id="content-team" th:classappend="${isPersonalTab} ? 'hidden' : ''">
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6">
+    <main data-testid="expense-list-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6">
         <!-- Summary Card -->
         <section class="glass-card p-6 mb-6">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-100">總覽</h2>
                 <div class="flex items-center gap-2">
-                    <a th:href="@{/trips/{tripId}/expenses/statistics(tripId=${trip.id})}"
+                    <a data-testid="expense-statistics-link" th:href="@{/trips/{tripId}/expenses/statistics(tripId=${trip.id})}"
                        class="btn-text text-sm flex items-center gap-1">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
                         </svg>
                         統計
                     </a>
-                    <a th:href="@{/trips/{tripId}/settlement(tripId=${trip.id})}"
+                    <a data-testid="expense-settlement-link" th:href="@{/trips/{tripId}/settlement(tripId=${trip.id})}"
                        class="btn-text text-sm flex items-center gap-1">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
@@ -133,7 +132,7 @@
         <!-- Expense List -->
         <section>
             <!-- Empty State -->
-            <div th:if="${#lists.isEmpty(expensesByDate)}" class="glass-card p-8 text-center">
+            <div data-testid="expense-empty" th:if="${#lists.isEmpty(expensesByDate)}" class="glass-card p-8 text-center">
                 <div class="w-24 h-24 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
                     <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -142,7 +141,7 @@
                 </div>
                 <h3 class="text-h4 text-gray-700 dark:text-gray-300 mb-2">還沒有任何支出</h3>
                 <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-6">記錄旅途中的支出，輕鬆進行分帳！</p>
-                <a th:href="@{/trips/{tripId}/expenses/create(tripId=${trip.id})}"
+                <a data-testid="expense-empty-add" th:href="@{/trips/{tripId}/expenses/create(tripId=${trip.id})}"
                    class="btn-cta inline-flex items-center gap-2">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
@@ -152,9 +151,9 @@
             </div>
 
             <!-- Grouped by Date -->
-            <div th:each="dateGroup, groupStat : ${expensesByDate}" class="mb-4">
+            <div data-testid="expense-date-group" th:each="dateGroup, groupStat : ${expensesByDate}" class="mb-4">
                 <!-- Date Header - Clickable & Sticky -->
-                <div class="sticky top-0 z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-sm py-2 -mx-4 px-4 cursor-pointer select-none"
+                <div class="sticky top-0 z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-xs py-2 -mx-4 px-4 cursor-pointer select-none"
                      data-action="toggle-date-group">
                     <div class="flex items-center gap-3">
                         <div class="flex-shrink-0 w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-xl flex flex-col items-center justify-center">
@@ -187,7 +186,7 @@
                 <div class="expense-group-content space-y-2 mt-2 overflow-hidden transition-all duration-200 ease-out"
                      th:classappend="${groupStat.first} ? '' : 'max-h-0'"
                      th:style="${groupStat.first} ? '' : 'max-height: 0px'">
-                    <div th:each="expense : ${dateGroup.value}"
+                    <div data-testid="expense-row" th:each="expense : ${dateGroup.value}"
                          class="expense-card bg-white dark:bg-gray-800 rounded-xl px-4 py-3 shadow-card hover:shadow-card-hover transition-all duration-200 cursor-pointer"
                          th:data-expense-id="${expense.id}"
                          th:data-expense-description="${expense.description}"
@@ -258,7 +257,7 @@
                         </div>
 
                         <!-- Split summary row (always visible) -->
-                        <div th:if="${expense.splits != null and #lists.size(expense.splits) > 0}"
+                        <div data-testid="expense-split-toggle" th:if="${expense.splits != null and #lists.size(expense.splits) > 0}"
                              class="mt-2 flex items-center justify-between min-h-[44px] px-2 -mx-1 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700/50 active:bg-gray-100 dark:active:bg-gray-700 transition-colors cursor-pointer"
                              data-action="toggle-split-detail"
                              th:data-expense-id="${expense.id}"
@@ -347,14 +346,14 @@
     </div><!-- end #content-team -->
 
     <!-- Personal Content -->
-    <div id="content-personal" th:classappend="${param.tab != 'personal'} ? 'hidden' : ''">
+    <div data-testid="expense-personal-panel" id="content-personal" th:classappend="${!isPersonalTab} ? 'hidden' : ''">
         <div th:replace="~{expense/personal-tab :: personalTab}"></div>
     </div>
 
     <!-- Expense Detail Modal -->
-    <div id="expense-detail-modal" class="fixed inset-0 z-[55] hidden" aria-modal="true" role="dialog" aria-labelledby="expense-modal-title">
+    <div data-testid="expense-detail-dialog" id="expense-detail-modal" class="fixed inset-0 z-55 hidden" aria-modal="true" role="dialog" aria-labelledby="expense-modal-title">
         <!-- Backdrop -->
-        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-200" data-action="close-expense-modal"></div>
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-200" data-action="close-expense-modal"></div>
 
         <!-- Modal Content -->
         <div id="expense-modal-panel"
@@ -365,7 +364,7 @@
             <!-- Header -->
             <div class="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between flex-shrink-0">
                 <h3 id="expense-modal-title" class="text-lg font-semibold text-gray-800 dark:text-gray-100">支出詳情</h3>
-                <button data-action="close-expense-modal"
+                <button data-testid="expense-detail-close" data-action="close-expense-modal"
                         class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                         aria-label="關閉">
                     <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -387,14 +386,14 @@
 
             <!-- Footer with actions -->
             <div class="px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-100 dark:border-gray-800 flex gap-3 flex-shrink-0">
-                <button data-action="edit-expense"
+                <button data-testid="expense-detail-edit" data-action="edit-expense"
                         class="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer flex items-center justify-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                     </svg>
                     編輯
                 </button>
-                <button data-action="confirm-delete-expense"
+                <button data-testid="expense-detail-delete" data-action="confirm-delete-expense"
                         class="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-error hover:bg-red-600 text-white font-medium transition-colors cursor-pointer flex items-center justify-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -406,9 +405,9 @@
     </div>
 
     <!-- Delete Confirmation Modal -->
-    <div id="delete-expense-modal" class="fixed inset-0 z-[60] hidden" aria-modal="true" role="alertdialog" aria-labelledby="delete-modal-title">
+    <div data-testid="expense-delete-dialog" id="delete-expense-modal" class="fixed inset-0 z-60 hidden" aria-modal="true" role="alertdialog" aria-labelledby="delete-modal-title">
         <!-- Backdrop -->
-        <div class="absolute inset-0 bg-black/50 backdrop-blur-sm transition-opacity duration-200" data-action="close-delete-modal"></div>
+        <div class="absolute inset-0 bg-black/50 backdrop-blur-xs transition-opacity duration-200" data-action="close-delete-modal"></div>
 
         <!-- Modal Content -->
         <div class="absolute inset-x-4 top-1/2 -translate-y-1/2 max-w-sm mx-auto
@@ -424,11 +423,11 @@
             <p class="text-sm text-gray-500 dark:text-gray-400 text-center mb-6">刪除後無法復原，相關的分帳記錄也會一併刪除。</p>
 
             <div class="flex gap-3">
-                <button data-action="close-delete-modal"
+                <button data-testid="expense-delete-cancel" data-action="close-delete-modal"
                         class="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-200 font-medium hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer">
                     取消
                 </button>
-                <button data-action="delete-expense"
+                <button data-testid="expense-delete-confirm" data-action="delete-expense"
                         id="confirm-delete-btn"
                         class="flex-1 min-h-[44px] px-4 py-2.5 rounded-xl bg-error hover:bg-red-600 text-white font-medium transition-colors cursor-pointer">
                     刪除
@@ -436,10 +435,9 @@
             </div>
         </div>
     </div>
+</th:block>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="scripts">
     <script th:src="@{/js/app.js}" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
     <script th:src="@{/js/personal-expense.js}" defer></script>
@@ -487,6 +485,6 @@
             animation: slide-out 300ms ease-out;
         }
     </style>
-
+</th:block>
 </body>
 </html>

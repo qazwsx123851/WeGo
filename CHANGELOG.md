@@ -12,11 +12,44 @@
 - 套件異動（尚未實作）：Tailwind 3.4 → 4；新增 htmx、Cally、esbuild、`@axe-core/playwright`；移除 anime.js、Lottie、Chart.js、flatpickr
 - 瀏覽器下限將提高到 Safari 16.4、Chrome 111、Firefox 128
 
+### Tests - 測試
+- 介面重構第 1 階段（進行中）：33 個正式模板與 JS 產生的元素加上 `data-testid`（命名規則見 `docs/testing-guide.md` 12.0）；E2E 不再使用樣式 class 當選擇器
+- 新增 `e2e/tests/a11y.spec.ts`（`@axe-core/playwright`，WCAG 2.2 AA，預設只報告）與 `test:a11y`、`test:a11y:strict`、`test:engines` 指令
+- `e2e/playwright.config.ts` 新增 `webkit`、`mobile-safari`、`firefox` 三個 project（只跑 `user-journey` 與 `a11y`）
+- E2E 現在可以在本機跑完：5 個 project 共 319 個通過、0 失敗（原本的 spec 是 130 通過、180 失敗，原因列在 `openspec/changes/ui-refactor/baseline.md`）。修正包含日期欄位的填法、CSRF token 的取法、`e2e` 設定檔的 H2 保留字與限流、測試帳號建立的競爭
+- 新增共用的測試基底 `e2e/fixtures/test.ts`（在本機回應第三方圖片、略過首次造訪導覽）與 `fillDate()`、`setActivityDate()`
+- 新增 `e2e/tests/visual-baseline.spec.ts`（12 頁 × 2 種寬度 × 亮暗的截圖比對，設 `VISUAL_BASELINE=1` 才執行）
+- 助手視窗與字數計數加上 `data-state`，開關按鈕加上 `aria-expanded`，測試不再斷言樣式 class
+- 新增 `e2e/tests/frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`（打包檔載入、伺服器訊息、htmx 局部置換的九項驗證），三支都在 Chromium、WebKit、Firefox 執行
+- 新增 `LayoutAssertions`（`@WebMvcTest` 用）：驗證頁面經過共用版面、導覽種類正確、伺服器訊息只顯示一次；19 個 controller 測試類別套用
+- Java 測試 1206 → 1252 個；E2E 319 → 394 個通過（5 個 project，0 失敗）
+
+### Changed - 變更
+- Tailwind CSS 3.4 → 4.3（介面重構 1.4）：設定從 `tailwind.config.js` 搬進 `src/main/frontend/src/input.css`；建置直接輸出 `static/css/styles.css`，刪除重複的 `output.css` 與 `pom.xml`、CI 的複製步驟；40 個模板與 JS 的 class 依新版改名。既有頁面外觀不變（固定 Tailwind 3 色票，48 張截圖比對通過）
+- 新增 esbuild（介面重構 1.5）：`src/main/frontend/src/js/` 的 ES module 打包成 `static/js/dist/app.js`，由 `fragments/head.html` 載入；`npm run build`、`npm run watch` 同時處理 CSS 與 JS。既有的 20 支腳本不受影響
+- 錯誤頁（403、404、500）的樣式改用帶內容雜湊的網址，樣式更新後不會被瀏覽器快取到舊檔
+- 新增 `src/main/frontend/src/tokens.css`：新設計語言的 token（亮暗兩組），可用 `bg-paper`、`text-ink`、`rounded-card` 等 class；還沒有頁面使用
+- API 限流的上限可用 `wego.rate-limit.requests-per-minute` 設定（預設仍是每分鐘 100 次）
+- 所有頁面改用同一個版面 `fragments/layout :: page`（介面重構 1.6）：37 個頁面不再各自寫 `<head>`、通知區與導覽列；每頁都有「跳至主要內容」連結與 `#main-content`。外觀不變
+- 伺服器的成功與錯誤訊息現在會顯示在畫面上（介面重構 1.7）：儲存、刪除、加入行程之後的 31 則訊息原本沒有任何頁面顯示。成功訊息 5 秒後自動關閉，錯誤訊息要手動關閉
+- 待辦頁切換狀態不再重新載入整頁（介面重構 1.8）：用 htmx 4.0.1 只更新那一列、進度與分頁計數；新增 `POST /trips/{tripId}/todos/{todoId}/status`，沒有 JavaScript 時同一顆按鈕以表單送出
+- 找不到景點或沒有編輯權限時，儲存景點會回到路線清單並顯示原因（原本轉向到同樣打不開的編輯頁）
+
+### Fixed - 修正
+- 日期選擇器選中的日子沒有底色（主色變數原本不是有效的顏色值）
+- 存完個人記帳回到花費頁時停在團隊分頁：`expense/list.html` 判斷 `?tab=personal` 的寫法永遠不成立
+- 手動輸入的地點只有第一筆存得進去：空白的 Google 地點 ID 改存成 null（`PlaceService.findOrCreate`）
+- 新增景點失敗時的錯誤訊息從未送達：訊息寫在 `Model` 上就轉向，改用 flash
+- 錯誤訊息不再夾帶程式內部的例外文字（例如 `Activity not found with id: …`），改寫成說明原因與下一步的文字
+- 網址或參數格式錯誤（例如 id 不是 UUID、缺少必填參數）回 400 的錯誤頁，原本回 500
+
 ### Docs - 文件
 - 新增 `docs/design-system/wego-ui-kit.html`：可操作的介面重構提案頁（現況、原則、導覽地圖、手機原型、互動對照、設計系統、技術與階段）
 - 新增 `openspec/changes/ui-refactor/`：proposal、design、三份規格（navigation、design-system、interaction-feedback）與詳細 checklist
 - `docs/ui-design-guide.md` 改版為 v3.0.0（目標規格）；上一版移至 `docs/archive/ui-design-guide-v2.1.md`
 - `docs/software-design-document.md` 新增 ADR-004～007（狀態：提案中）
+- ADR-004 定案：採用 htmx 4（鎖定 4.0.1），附驗證結果、退路與模板使用規則
+- `docs/CONTRIB.md` 新增「頁面版面」與打包模組的說明；`CLAUDE.md` 新增第 1 階段留下的做法
 - `CLAUDE.md`、`openspec/config.yaml`、`README.md`、`docs/CONTRIB.md` 補上重構期間的規則與文件索引
 - 介面重構第 0 階段定案（2026-11-18）：設計方向、改名、瀏覽器下限、助手入口改放頁首；Safari／iOS 實機與螢幕閱讀器驗證排到第 5 階段
 - 封存 OpenSpec change `demo-full-session`（實作已完成；人工驗證未做，移交 `ui-refactor` 的 1.1.4），規格併入 `openspec/specs/demo-session/`

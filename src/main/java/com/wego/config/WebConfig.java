@@ -27,7 +27,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     /**
      * Enables automatic URL rewriting in Thymeleaf templates.
-     * Transforms @{/css/output.css} → /css/output-<hash>.css
+     * Transforms @{/css/styles.css} → /css/styles-<hash>.css
      */
     @Bean
     public ResourceUrlEncodingFilter resourceUrlEncodingFilter() {

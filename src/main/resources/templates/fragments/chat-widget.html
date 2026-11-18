@@ -5,17 +5,17 @@
     Floating chat button + expandable chat window for AI travel assistant.
     Mobile: bottom sheet (full-width, slide-up, backdrop)
     Desktop: floating card (right-side, scale animation)
-    Include in trip pages: th:replace="~{fragments/chat-widget :: chat-widget(tripId=${trip.id})}"
+    Included by fragments/layout.html when a page passes assistant=true and tripId.
 -->
 
 <th:block th:fragment="chat-widget(tripId)">
 
     <!-- Backdrop (mobile only) -->
-    <div id="chat-backdrop" class="fixed inset-0 bg-black/30 z-[51]
+    <div id="chat-backdrop" class="fixed inset-0 bg-black/30 z-51
                 hidden transition-opacity duration-300"></div>
 
     <!-- Floating Chat Button -->
-    <button id="chat-toggle-btn" th:data-trip-id="${tripId}" aria-label="開啟 AI 旅遊助手" class="fixed right-6 bottom-40 z-[52]
+    <button data-testid="chat-toggle" id="chat-toggle-btn" th:data-trip-id="${tripId}" aria-label="開啟 AI 旅遊助手" aria-expanded="false" aria-controls="chat-window" class="fixed right-6 bottom-40 z-52
                    w-14 h-14 rounded-full
                    bg-primary-500 hover:bg-primary-600 active:bg-primary-700
                    text-white shadow-lg shadow-primary-500/30
@@ -34,8 +34,8 @@
     </button>
 
     <!-- Chat Window -->
-    <div id="chat-window" class="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-[13rem] z-[52]
-                w-full sm:w-[26rem] h-[85dvh] sm:h-[32rem] sm:max-h-[calc(100dvh-10rem)]
+    <div data-testid="chat-panel" id="chat-window" data-state="closed" class="fixed inset-x-0 bottom-0 sm:inset-x-auto sm:right-6 sm:bottom-52 z-52
+                w-full sm:w-104 h-[85dvh] sm:h-128 sm:max-h-[calc(100dvh-10rem)]
                 bg-white dark:bg-gray-800
                 rounded-t-2xl sm:rounded-2xl shadow-2xl
                 border border-gray-200 dark:border-gray-700
@@ -59,7 +59,7 @@
                 <p class="text-xs text-white/80">旅遊、美食、景點推薦</p>
             </div>
             <!-- Expand button (desktop only) -->
-            <button id="chat-expand-btn" aria-label="展開聊天視窗" class="hidden sm:flex w-8 h-8 rounded-full bg-white/20
+            <button data-testid="chat-expand" id="chat-expand-btn" aria-label="展開聊天視窗" class="hidden sm:flex w-8 h-8 rounded-full bg-white/20
                            items-center justify-center
                            hover:bg-white/30 transition-colors cursor-pointer">
                 <svg id="chat-expand-icon" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
@@ -74,7 +74,7 @@
                 </svg>
             </button>
             <!-- Close button in header -->
-            <button id="chat-close-header" aria-label="關閉聊天" class="w-8 h-8 rounded-full bg-white/20
+            <button data-testid="chat-close" id="chat-close-header" aria-label="關閉聊天" class="w-8 h-8 rounded-full bg-white/20
                            flex items-center justify-center
                            hover:bg-white/30 transition-colors cursor-pointer">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -84,9 +84,9 @@
         </div>
 
         <!-- Messages Area -->
-        <div id="chat-messages" class="flex-1 overflow-y-auto overscroll-y-contain px-4 py-3 space-y-3">
+        <div data-testid="chat-messages" id="chat-messages" class="flex-1 overflow-y-auto overscroll-y-contain px-4 py-3 space-y-3">
             <!-- Welcome message -->
-            <div class="flex gap-2">
+            <div data-testid="chat-message-bot" class="flex gap-2">
                 <div class="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/30
                             flex items-center justify-center flex-shrink-0 mt-0.5">
                     <svg class="w-4 h-4 text-primary-600 dark:text-primary-400" fill="currentColor" viewBox="0 0 24 24"
@@ -114,7 +114,7 @@
                         transition-all duration-200
                         pl-2 pr-1.5 py-1.5">
                 <!-- Search grounding toggle (inside input) -->
-                <button id="chat-search-toggle" type="button" aria-label="切換即時搜尋功能" aria-pressed="false"
+                <button data-testid="chat-search-toggle" id="chat-search-toggle" type="button" aria-label="切換即時搜尋功能" aria-pressed="false"
                     title="啟用即時搜尋 — 使用 Google 搜尋取得最新資訊" class="flex-shrink-0 flex items-center justify-center gap-1
                                min-w-[36px] min-h-[36px] px-2 py-1
                                rounded-full
@@ -122,7 +122,7 @@
                                border border-gray-300 dark:border-gray-500
                                hover:bg-gray-100 dark:hover:bg-gray-600
                                transition-all duration-200 cursor-pointer
-                               focus:outline-none focus:ring-2 focus:ring-primary-500/50
+                               focus:outline-hidden focus:ring-2 focus:ring-primary-500/50
                                mr-1">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
@@ -134,13 +134,13 @@
                         即時搜尋
                     </span>
                 </button>
-                <textarea id="chat-input" rows="1" maxlength="500" aria-label="輸入訊息" placeholder="輸入你的問題..." class="flex-1 resize-none bg-transparent border-0
+                <textarea data-testid="chat-input" id="chat-input" rows="1" maxlength="500" aria-label="輸入訊息" placeholder="輸入你的問題..." class="flex-1 resize-none bg-transparent border-0
                                  py-1.5 text-base
                                  text-gray-800 dark:text-gray-200
                                  placeholder-gray-400 dark:placeholder-gray-500
-                                 focus:outline-none focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0
+                                 focus:outline-hidden focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0
                                  max-h-20 overflow-y-auto"></textarea>
-                <button id="chat-send-btn" disabled aria-label="發送訊息" class="w-10 h-10 rounded-xl
+                <button data-testid="chat-send" id="chat-send-btn" disabled aria-label="發送訊息" class="w-10 h-10 rounded-xl
                                bg-primary-500 hover:bg-primary-600
                                disabled:bg-gray-300 dark:disabled:bg-gray-600
                                disabled:cursor-not-allowed
@@ -158,7 +158,7 @@
                 <p class="text-[11px] text-gray-400 dark:text-gray-500">
                     Gemini 2.5 Flash
                 </p>
-                <span id="chat-char-count" aria-live="polite"
+                <span data-testid="chat-char-count" id="chat-char-count" data-state="normal" aria-live="polite"
                     class="text-[11px] text-gray-400 dark:text-gray-500 tabular-nums">
                     0/500
                 </span>

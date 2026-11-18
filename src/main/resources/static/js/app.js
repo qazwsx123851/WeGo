@@ -18,6 +18,7 @@ const Toast = {
         if (!this.container) {
             this.container = document.createElement('div');
             this.container.id = 'toast-container';
+            this.container.dataset.testid = 'toast-region';
             this.container.className = 'fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none';
             document.body.appendChild(this.container);
         }
@@ -34,6 +35,7 @@ const Toast = {
 
         const toast = document.createElement('div');
         toast.className = this.getToastClasses(type);
+        toast.dataset.testid = 'toast-' + type;
         toast.innerHTML = this.getToastContent(message, type);
 
         // Add close button handler
@@ -266,6 +268,7 @@ const FormValidation = {
         const errorEl = document.createElement('p');
         errorEl.className = 'field-error-message form-error';
         errorEl.id = errorId;
+        errorEl.dataset.testid = 'field-error';
         errorEl.setAttribute('role', 'status');
         errorEl.setAttribute('aria-live', 'polite');
         errorEl.textContent = message;

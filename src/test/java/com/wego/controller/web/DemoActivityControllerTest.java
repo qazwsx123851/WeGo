@@ -15,6 +15,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -50,6 +52,7 @@ class DemoActivityControllerTest {
             mockMvc.perform(get("/demo/trip/activities"))
                     .andExpect(status().isOk())
                     .andExpect(view().name("demo/activity/list"))
+                    .andExpect(usesPageLayout(NAV_TRIP))
                     .andExpect(model().attributeExists("trip"))
                     .andExpect(model().attributeExists("dates"))
                     .andExpect(model().attributeExists("activitiesByDate"))
@@ -72,6 +75,7 @@ class DemoActivityControllerTest {
             mockMvc.perform(get("/demo/trip/activities/{activityId}", validId))
                     .andExpect(status().isOk())
                     .andExpect(view().name("demo/activity/detail"))
+                    .andExpect(usesPageLayout(NAV_TRIP))
                     .andExpect(model().attributeExists("trip"))
                     .andExpect(model().attributeExists("activity"))
                     .andExpect(model().attribute("isDemo", true));

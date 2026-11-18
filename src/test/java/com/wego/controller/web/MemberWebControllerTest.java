@@ -23,6 +23,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -110,6 +112,7 @@ class MemberWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/members", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("trip/members"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
                 .andExpect(model().attributeExists("trip", "members", "currentMember",
                         "currentUserId", "isOwner", "canEdit", "memberCount",
                         "name", "picture", "canInvite", "inviteLink", "inviteLinkExpiry"))

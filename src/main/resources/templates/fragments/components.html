@@ -48,13 +48,13 @@
                text-gray-500 hover:text-gray-700 dark:hover:text-gray-200
                hover:bg-gray-100 dark:hover:bg-gray-800
                transition-colors duration-200
-               focus:outline-none focus:ring-2 focus:ring-primary-500/50">
+               focus:outline-hidden focus:ring-2 focus:ring-primary-500/50">
     <!-- Icon slot - use th:insert to add icon -->
 </button>
 
 <!-- Dark Mode Toggle Switch (Animated Sun/Moon SVG) -->
 <th:block th:fragment="dark-mode-toggle">
-    <input type="checkbox" id="theme-switch" class="theme-toggle-checkbox" role="switch" aria-label="切換深色模式">
+    <input data-testid="theme-toggle" type="checkbox" id="theme-switch" class="theme-toggle-checkbox" role="switch" aria-label="切換深色模式">
     <label for="theme-switch" id="dark-mode-toggle" class="theme-toggle-label">
         <svg class="theme-toggle-svg" viewBox="0 0 220 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
             <defs>
@@ -177,13 +177,13 @@
 </div>
 
 <!-- Trip Card (2026 Spatial UI Parallax) -->
-<div th:fragment="trip-card(trip)" class="glass-card-2026-interactive overflow-hidden group">
+<div data-testid="trip-card" th:fragment="trip-card(trip)" class="glass-card-2026-interactive overflow-hidden group">
     <!-- Cover Image (Layer 1 Background) -->
-    <div class="aspect-[16/9] bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
+    <div class="aspect-video bg-gray-100 dark:bg-gray-700 overflow-hidden relative">
         <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}" th:alt="${trip.title} + ' 封面'"
             class="w-full h-full object-cover transform scale-105 group-hover:scale-110 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]"
             loading="lazy" />
-        <div class="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent opacity-60"></div>
+        <div class="absolute inset-0 bg-linear-to-t from-black/40 to-transparent opacity-60"></div>
         <div th:unless="${trip.coverImageUrl}" class="w-full h-full flex items-center justify-center text-gray-400">
             <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -194,8 +194,8 @@
 
     <!-- Content (Layer 2 Foreground) -->
     <div
-        class="p-4 space-y-3 relative z-10 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm -mt-4 transform -translate-y-2 group-hover:translate-y-0 transition-transform duration-500 rounded-t-[1.5rem] shadow-sm">
-        <h3 class="text-base font-bold text-gray-900 dark:text-gray-100 drop-shadow-sm" th:text="${trip.title}">
+        class="p-4 space-y-3 relative z-10 bg-white/40 dark:bg-gray-900/40 backdrop-blur-xs -mt-4 transform -translate-y-2 group-hover:translate-y-0 transition-transform duration-500 rounded-t-2xl shadow-xs">
+        <h3 class="text-base font-bold text-gray-900 dark:text-gray-100 drop-shadow-xs" th:text="${trip.title}">
             行程名稱
         </h3>
         <p class="text-sm text-gray-500 dark:text-gray-400">
@@ -233,7 +233,7 @@
                   rounded-xl
                   text-gray-800 dark:text-gray-100
                   placeholder:text-gray-400 dark:placeholder:text-gray-500
-                  focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                  focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                   transition-all duration-200" />
 </div>
 
@@ -248,7 +248,7 @@
                      rounded-xl
                      text-gray-800 dark:text-gray-100
                      placeholder:text-gray-400 dark:placeholder:text-gray-500
-                     focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                     focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                      transition-all duration-200 resize-none"></textarea>
 </div>
 
@@ -262,7 +262,7 @@
                    border border-gray-200 dark:border-gray-700
                    rounded-xl
                    text-gray-800 dark:text-gray-100
-                   focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
+                   focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
                    cursor-pointer">
         <!-- Options slot -->
     </select>
@@ -275,18 +275,50 @@
 
 <!-- Toast Container (includes skip-to-content for accessibility) -->
 <th:block th:fragment="toast-container">
-    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[9999]
+    <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-9999
           focus:px-4 focus:py-2 focus:bg-primary-600 focus:text-white focus:rounded-lg
-          focus:shadow-lg focus:outline-none">
+          focus:shadow-lg focus:outline-hidden">
         跳至主要內容
     </a>
-    <div id="toast-container" role="status" aria-live="polite" class="fixed top-4 right-4 z-50 space-y-3">
-        <!-- Toast messages will be inserted here dynamically -->
+    <div data-testid="toast-region" id="toast-container" role="status" aria-live="polite" class="fixed top-4 right-4 z-50 space-y-3">
+        <!--/*
+            Messages from the server: the `success` and `error` attributes a controller sets
+            before a redirect (flash) or before rendering. Same markup as the toasts app.js
+            creates; server-messages.js (in the bundle) handles closing. A page that shows the
+            message in its own place passes serverMessages=false to the layout.
+        */-->
+        <th:block th:if="${serverMessages ?: true}">
+        <div th:if="${success != null}" data-testid="toast-success" data-server-message="success"
+             class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg animate-slide-in max-w-sm bg-success-light text-success-dark border border-success/20">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span class="text-body-sm font-medium flex-1" th:text="${success}">成功訊息</span>
+            <button type="button" data-testid="toast-close" data-toast-close class="p-1 hover:bg-black/10 rounded-full transition-colors cursor-pointer" aria-label="關閉">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <div th:if="${error != null}" data-testid="toast-error" data-server-message="error" role="alert"
+             class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg animate-slide-in max-w-sm bg-error-light text-error-dark border border-error/20">
+            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+            <span class="text-body-sm font-medium flex-1" th:text="${error}">錯誤訊息</span>
+            <button type="button" data-testid="toast-close" data-toast-close class="p-1 hover:bg-black/10 rounded-full transition-colors cursor-pointer" aria-label="關閉">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        </th:block>
+        <!-- Toasts created in the browser are appended here -->
     </div>
 </th:block>
 
 <!-- Success Toast -->
-<div th:fragment="toast-success(title, message)" class="flex items-center gap-3
+<div data-testid="toast-success" th:fragment="toast-success(title, message)" class="flex items-center gap-3
             bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
             rounded-2xl shadow-glass-ambient
             border border-success/30
@@ -312,7 +344,7 @@
 </div>
 
 <!-- Error Toast -->
-<div th:fragment="toast-error(title, message)" class="flex items-center gap-3
+<div data-testid="toast-error" th:fragment="toast-error(title, message)" class="flex items-center gap-3
             bg-white dark:bg-gray-800
             rounded-xl shadow-lg
             border-l-4 border-error
@@ -337,7 +369,7 @@
 </div>
 
 <!-- Warning Toast -->
-<div th:fragment="toast-warning(title, message)" class="flex items-center gap-3
+<div data-testid="toast-warning" th:fragment="toast-warning(title, message)" class="flex items-center gap-3
             bg-white dark:bg-gray-800
             rounded-xl shadow-lg
             border-l-4 border-warning
@@ -367,7 +399,7 @@
      ===================================================== -->
 
 <!-- Header -->
-<header th:fragment="header(title)" class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
+<header data-testid="page-header" th:fragment="header(title)" class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
                border-b border-gray-100 dark:border-gray-800">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between h-16">
@@ -386,53 +418,53 @@
 </header>
 
 <!-- Global Dynamic Pill Bar (Top-level navigation) -->
-<div th:fragment="bottom-nav" id="global-pill-bar" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-50
+<div data-testid="nav-global" th:fragment="bottom-nav" id="global-pill-bar" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-50
                                       glass-card-2026 rounded-full px-1.5 py-1.5
                                       flex items-center gap-1 shadow-glass-ambient
                                       transition-all duration-500 ease-out hover:scale-[1.02]">
-    <a th:href="@{/dashboard}" th:classappend="${#strings.startsWith(currentPath, '/dashboard') ? 'bg-primary-100/60 dark:bg-primary-900/40' : ''}"
+    <a data-testid="nav-global-trips" th:href="@{/dashboard}" th:classappend="${#strings.startsWith(currentPath, '/dashboard') ? 'bg-primary-100/60 dark:bg-primary-900/40' : ''}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-primary-600 dark:text-primary-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">行程</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">行程</span>
     </a>
     <div class="w-px h-5 bg-gray-200 dark:bg-gray-700/50"></div>
-    <a th:href="@{/expenses}" th:classappend="${#strings.startsWith(currentPath, '/expenses') ? 'bg-adventure-100/60 dark:bg-adventure-900/40' : ''}"
+    <a data-testid="nav-global-expenses" th:href="@{/expenses}" th:classappend="${#strings.startsWith(currentPath, '/expenses') ? 'bg-adventure-100/60 dark:bg-adventure-900/40' : ''}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-adventure-600 dark:text-adventure-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">分帳</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">分帳</span>
     </a>
     <div class="w-px h-5 bg-gray-200 dark:bg-gray-700/50"></div>
-    <a th:href="@{/documents}" th:classappend="${#strings.startsWith(currentPath, '/documents') ? 'bg-success/10 dark:bg-success/20' : ''}"
+    <a data-testid="nav-global-documents" th:href="@{/documents}" th:classappend="${#strings.startsWith(currentPath, '/documents') ? 'bg-success/10 dark:bg-success/20' : ''}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-success dark:text-success-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">檔案</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">檔案</span>
     </a>
     <div class="w-px h-5 bg-gray-200 dark:bg-gray-700/50"></div>
-    <a th:href="@{/profile}" th:classappend="${#strings.startsWith(currentPath, '/profile') ? 'bg-purple-100/60 dark:bg-purple-900/40' : ''}"
+    <a data-testid="nav-global-profile" th:href="@{/profile}" th:classappend="${#strings.startsWith(currentPath, '/profile') ? 'bg-purple-100/60 dark:bg-purple-900/40' : ''}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-purple-600 dark:text-purple-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">我的</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">我的</span>
     </a>
 </div>
 
 <!-- Trip Dynamic Pill Bar (Trip sub-page navigation) -->
-<div th:fragment="trip-pill-bar(tripId, isDemo)" id="dynamic-pill-bar" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-[51]
+<div data-testid="nav-trip" th:fragment="trip-pill-bar(tripId, isDemo)" id="dynamic-pill-bar" class="fixed left-1/2 -translate-x-1/2 bottom-6 z-51
                                       glass-card-2026 rounded-full px-1.5 py-1.5
                                       flex items-center gap-1 shadow-glass-ambient
                                       transition-all duration-500 ease-out hover:scale-[1.02]">
-    <a th:href="${isDemo} ? '/demo/trip/activities' : @{/trips/{id}/activities(id=${tripId})}"
+    <a data-testid="nav-trip-activities" th:href="${isDemo} ? '/demo/trip/activities' : @{/trips/{id}/activities(id=${tripId})}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-primary-600 dark:text-primary-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -440,35 +472,35 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">景點</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">景點</span>
     </a>
     <div class="w-px h-5 bg-gray-200 dark:bg-gray-700/50"></div>
-    <a th:href="${isDemo} ? '/demo/trip/expenses' : @{/trips/{id}/expenses(id=${tripId})}"
+    <a data-testid="nav-trip-expenses" th:href="${isDemo} ? '/demo/trip/expenses' : @{/trips/{id}/expenses(id=${tripId})}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-adventure-600 dark:text-adventure-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">分帳</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">分帳</span>
     </a>
     <div class="w-px h-5 bg-gray-200 dark:bg-gray-700/50"></div>
-    <a th:href="${isDemo} ? '#' : @{/trips/{id}/documents(id=${tripId})}"
+    <a data-testid="nav-trip-documents" th:href="${isDemo} ? '#' : @{/trips/{id}/documents(id=${tripId})}"
         th:attr="data-demo-cta=${isDemo} ? 'upload-document' : null"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-success dark:text-success-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">檔案</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">檔案</span>
     </a>
     <div class="w-px h-5 bg-gray-200 dark:bg-gray-700/50"></div>
-    <a th:href="${isDemo} ? '/demo/trip/todos' : @{/trips/{id}/todos(id=${tripId})}"
+    <a data-testid="nav-trip-todos" th:href="${isDemo} ? '/demo/trip/todos' : @{/trips/{id}/todos(id=${tripId})}"
         class="flex items-center gap-1.5 px-3 py-2 rounded-full hover:bg-gray-100/50 dark:hover:bg-gray-800/50 transition-colors text-orange-600 dark:text-orange-400 group">
         <svg class="w-5 h-5 flex-shrink-0 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                 d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
         </svg>
-        <span class="text-sm font-medium transition-all duration-300 max-w-[4rem] pill-text whitespace-nowrap overflow-hidden">代辦</span>
+        <span class="text-sm font-medium transition-all duration-300 max-w-16 pill-text whitespace-nowrap overflow-hidden">代辦</span>
     </a>
 </div>
 
@@ -478,7 +510,7 @@
      ===================================================== -->
 
 <!-- Text-based AI Loading State -->
-<div th:fragment="skeleton-card"
+<div data-testid="skeleton" th:fragment="skeleton-card"
     class="glass-card-2026 flex flex-col items-center justify-center p-8 min-h-[240px] text-center animate-pulse-slow">
     <div class="mb-4 relative">
         <div class="absolute inset-0 bg-primary-400 blur-xl opacity-30 rounded-full"></div>
@@ -510,7 +542,7 @@
 
 <!-- Empty State -->
 <!-- Basic empty state (no CTA) -->
-<div th:fragment="empty-state(title, description)" class="glass-card p-8 text-center animate-fade-in">
+<div data-testid="empty-state" th:fragment="empty-state(title, description)" class="glass-card p-8 text-center animate-fade-in">
     <div class="w-24 h-24 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
         <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
@@ -526,7 +558,7 @@
 </div>
 
 <!-- Empty state with CTA button -->
-<div th:fragment="empty-state-cta(title, description, ctaText, ctaHref)"
+<div data-testid="empty-state" th:fragment="empty-state-cta(title, description, ctaText, ctaHref)"
     class="glass-card p-8 text-center animate-fade-in">
     <div class="w-24 h-24 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
         <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -540,7 +572,7 @@
     <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-6" th:text="${description}">
         描述文字
     </p>
-    <a th:href="${ctaHref}" class="btn-primary" th:text="${ctaText}">動作</a>
+    <a data-testid="empty-state-action" th:href="${ctaHref}" class="btn-primary" th:text="${ctaText}">動作</a>
 </div>
 
 </html>

@@ -1,11 +1,8 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-
-<head th:replace="~{fragments/head :: head(title='我的行程')}"></head>
-
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20 mesh-gradient-bg">
-    <!-- Toast Container (with skip-to-content a11y link) -->
-    <th:block th:replace="~{fragments/components :: toast-container}"></th:block>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page(title='我的行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20 mesh-gradient-bg', nav='global', content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
 
     <!-- Header -->
     <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
@@ -22,7 +19,7 @@
                     <!-- Dark Mode Toggle -->
                     <div th:replace="~{fragments/components :: dark-mode-toggle}"></div>
 
-                    <a th:href="@{/profile}" class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30
+                    <a data-testid="header-profile" th:href="@{/profile}" class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30
                               flex items-center justify-center
                               text-primary-600 dark:text-primary-400 font-medium
                               hover:ring-2 hover:ring-primary-500/50
@@ -37,10 +34,10 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main data-testid="dashboard-page" id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <!-- Welcome Section -->
         <section class="mb-8 animate-fade-in">
-            <h1 class="text-h2 text-gray-800 dark:text-gray-100 mb-2 font-heading">
+            <h1 data-testid="dashboard-greeting" class="text-h2 text-gray-800 dark:text-gray-100 mb-2 font-heading">
                 <span th:text="${greeting != null ? greeting : '嗨'}">嗨</span>，<span th:text="${name}">User</span>
             </h1>
             <p class="text-body text-gray-500 dark:text-gray-400">準備開始規劃下一趟旅程了嗎？</p>
@@ -48,7 +45,7 @@
 
         <!-- Quick Actions -->
         <section class="mb-8">
-            <a th:href="@{/trips/create}" class="btn-cta inline-flex items-center gap-2" aria-label="建立新行程">
+            <a data-testid="trip-create" th:href="@{/trips/create}" class="btn-cta inline-flex items-center gap-2" aria-label="建立新行程">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                 </svg>
@@ -62,20 +59,20 @@
                 <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">即將出發</h2>
             </div>
             <div class="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 grid-flow-row-dense">
-                <a th:each="trip, iterStat : ${upcomingTrips}" th:href="@{/trips/{id}(id=${trip.id})}"
+                <a data-testid="trip-card" th:each="trip, iterStat : ${upcomingTrips}" th:href="@{/trips/{id}(id=${trip.id})}"
                     th:classappend="${iterStat.index == 0}? 'sm:col-span-2 sm:row-span-2' : ''"
                     class="stagger-item glass-card-2026-interactive group overflow-hidden block">
                     <!-- Cover Image -->
                     <div th:classappend="${iterStat.index == 0}? 'h-64 sm:h-80' : 'h-40'"
-                        class="relative bg-gradient-to-br from-primary-400 to-primary-600 overflow-hidden">
+                        class="relative bg-linear-to-br from-primary-400 to-primary-600 overflow-hidden">
                         <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}"
                             th:alt="${trip.title + ' 封面圖片'}"
                             class="w-full h-full object-cover transform scale-105 group-hover:scale-110 transition-transform duration-700 ease-[cubic-bezier(0.175,0.885,0.32,1.275)]"
                             loading="lazy">
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent opacity-60"></div>
+                        <div class="absolute inset-0 bg-linear-to-t from-black/50 to-transparent opacity-60"></div>
                         <!-- Days Until -->
-                        <div th:if="${daysUntilMap?.get(trip.id) != null}"
-                            class="absolute top-4 right-4 bg-white/90 dark:bg-gray-900/90 rounded-xl px-3 py-1.5 text-sm font-bold shadow-sm backdrop-blur-md">
+                        <div data-testid="trip-card-countdown" th:if="${daysUntilMap?.get(trip.id) != null}"
+                            class="absolute top-4 right-4 bg-white/90 dark:bg-gray-900/90 rounded-xl px-3 py-1.5 text-sm font-bold shadow-xs backdrop-blur-md">
                             <span th:if="${daysUntilMap?.get(trip.id) == 0}" class="text-adventure-500">今天出發!</span>
                             <span th:if="${daysUntilMap?.get(trip.id) == 1}" class="text-adventure-500">明天出發</span>
                             <span th:if="${daysUntilMap?.get(trip.id) > 1}"
@@ -85,9 +82,9 @@
                     </div>
                     <!-- Info -->
                     <div
-                        class="p-5 space-y-3 relative z-10 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm -mt-4 transform -translate-y-2 group-hover:translate-y-0 transition-transform duration-500 rounded-t-[1.5rem] shadow-sm">
+                        class="p-5 space-y-3 relative z-10 bg-white/40 dark:bg-gray-900/40 backdrop-blur-xs -mt-4 transform -translate-y-2 group-hover:translate-y-0 transition-transform duration-500 rounded-t-2xl shadow-xs">
                         <h3 th:classappend="${iterStat.index == 0}? 'text-h3' : 'text-base'"
-                            class="font-bold text-gray-900 dark:text-gray-100 drop-shadow-sm transition-colors"
+                            class="font-bold text-gray-900 dark:text-gray-100 drop-shadow-xs transition-colors"
                             th:text="${trip.title}">行程名稱</h3>
                         <p class="text-sm font-medium text-gray-600 dark:text-gray-300"
                             th:text="${#temporals.format(trip.startDate, 'M/d')} + ' - ' + ${#temporals.format(trip.endDate, 'M/d')}">
@@ -100,7 +97,7 @@
                                     th:if="${iterStatMember.index < 3}"
                                     class="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/30
                                              flex items-center justify-center text-xs font-bold text-primary-600
-                                             dark:text-primary-400 border-2 border-white dark:border-gray-800 shadow-sm"
+                                             dark:text-primary-400 border-2 border-white dark:border-gray-800 shadow-xs"
                                     th:text="${member.nickname?.length() > 0 ? #strings.substring(member.nickname, 0, 1) : 'U'}">M</span>
                             </div>
                             <span th:if="${#lists.size(trip.members) > 3}" class="text-xs font-medium text-gray-500"
@@ -115,12 +112,12 @@
         <section th:if="${trips != null and !trips.isEmpty()}">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">所有行程</h2>
-                <a th:href="@{/trips}" class="text-body-sm text-primary-600 hover:text-primary-700 font-medium">
+                <a data-testid="trip-view-all" th:href="@{/trips}" class="text-body-sm text-primary-600 hover:text-primary-700 font-medium">
                     查看全部
                 </a>
             </div>
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-4 lg:grid-flow-row-dense">
-                <a th:each="trip : ${trips}" th:href="@{/trips/{id}(id=${trip.id})}"
+                <a data-testid="trip-card" th:each="trip : ${trips}" th:href="@{/trips/{id}(id=${trip.id})}"
                     class="stagger-item glass-card-2026-interactive group overflow-hidden block">
                     <!-- Cover Image -->
                     <div class="relative h-32 bg-gray-300 dark:bg-gray-700 overflow-hidden">
@@ -131,8 +128,8 @@
                     </div>
                     <!-- Info -->
                     <div
-                        class="p-4 space-y-2 relative z-10 bg-white/40 dark:bg-gray-900/40 backdrop-blur-sm -mt-3 transform -translate-y-2 group-hover:translate-y-0 transition-transform duration-500 rounded-t-[1.5rem] shadow-sm">
-                        <h3 class="text-base font-bold text-gray-900 dark:text-gray-100 drop-shadow-sm"
+                        class="p-4 space-y-2 relative z-10 bg-white/40 dark:bg-gray-900/40 backdrop-blur-xs -mt-3 transform -translate-y-2 group-hover:translate-y-0 transition-transform duration-500 rounded-t-2xl shadow-xs">
+                        <h3 class="text-base font-bold text-gray-900 dark:text-gray-100 drop-shadow-xs"
                             th:text="${trip.title}">行程名稱</h3>
                         <p class="text-sm font-medium text-gray-600 dark:text-gray-400"
                             th:text="${#temporals.format(trip.startDate, 'yyyy/M/d')} + ' - ' + ${#temporals.format(trip.endDate, 'M/d')}">
@@ -150,14 +147,13 @@
             </div>
         </section>
     </main>
+</th:block>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="overlays">
     <!-- Onboarding Tooltip (first-time users only) -->
-    <div id="onboarding-overlay" class="hidden fixed inset-0 z-[60] bg-black/30 backdrop-blur-sm" aria-hidden="true">
+    <div id="onboarding-overlay" class="hidden fixed inset-0 z-60 bg-black/30 backdrop-blur-xs" aria-hidden="true">
     </div>
-    <div id="onboarding-tooltip" class="hidden fixed z-[61] glass-card p-4 sm:p-5 max-w-[calc(100vw-2rem)] sm:max-w-xs shadow-lg animate-scale-in"
+    <div data-testid="onboarding-dialog" id="onboarding-tooltip" class="hidden fixed z-61 glass-card p-4 sm:p-5 max-w-[calc(100vw-2rem)] sm:max-w-xs shadow-lg animate-scale-in"
         role="dialog" aria-label="歡迎導覽">
         <div id="onboarding-content">
             <h3 id="onboarding-title" class="text-body font-semibold text-gray-800 dark:text-gray-100 mb-2"></h3>
@@ -166,12 +162,14 @@
         <div class="flex items-center justify-between gap-2">
             <span id="onboarding-step" class="text-caption text-gray-400 shrink-0"></span>
             <div class="flex gap-2">
-                <button id="onboarding-skip" class="btn-text text-body-sm py-1 px-2 sm:px-3">跳過</button>
-                <button id="onboarding-next" class="btn-primary text-body-sm py-1.5 px-3 sm:px-4">下一步</button>
+                <button data-testid="onboarding-skip" id="onboarding-skip" class="btn-text text-body-sm py-1 px-2 sm:px-3">跳過</button>
+                <button data-testid="onboarding-next" id="onboarding-next" class="btn-primary text-body-sm py-1.5 px-3 sm:px-4">下一步</button>
             </div>
         </div>
     </div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/app.js}" defer></script>
@@ -239,6 +237,7 @@
             show(0);
         });
     </script>
+</th:block>
 </body>
 
 </html>

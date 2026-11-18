@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title='編輯個人費用')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='編輯個人費用', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', content=~{::content}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <a th:href="|/trips/${tripId}/expenses?tab=personal|"
+                <a data-testid="nav-back" th:href="|/trips/${tripId}/expenses?tab=personal|"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                    aria-label="返回個人記帳">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -19,8 +20,8 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6">
-        <form th:action="|/trips/${tripId}/personal-expenses/${expenseId}|"
+    <main data-testid="personal-expense-form-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6">
+        <form data-testid="personal-expense-form" th:action="|/trips/${tripId}/personal-expenses/${expenseId}|"
               method="post"
               id="personal-expense-edit-form"
               data-validate-form
@@ -41,7 +42,7 @@
                         </label>
                         <div class="relative">
                             <span class="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 font-medium">$</span>
-                            <input type="number"
+                            <input data-testid="personal-expense-amount-input" type="number"
                                    id="amount"
                                    name="amount"
                                    th:value="${request?.amount}"
@@ -52,10 +53,10 @@
                                    data-validate="required,min"
                                    data-validate-message="請輸入金額"
                                    placeholder="0.00"
-                                   class="w-full pl-8 pr-20 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 text-lg font-mono">
-                            <select id="currency"
+                                   class="w-full pl-8 pr-20 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 text-lg font-mono">
+                            <select data-testid="personal-expense-currency-select" id="currency"
                                     name="currency"
-                                    class="absolute right-2 top-1/2 -translate-y-1/2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg py-1.5 px-2 text-sm font-medium text-gray-700 dark:text-gray-300 focus:outline-none focus:ring-2 focus:ring-primary-500/50 cursor-pointer">
+                                    class="absolute right-2 top-1/2 -translate-y-1/2 bg-gray-100 dark:bg-gray-700 border-0 rounded-lg py-1.5 px-2 text-sm font-medium text-gray-700 dark:text-gray-300 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 cursor-pointer">
                                 <option value="TWD" th:selected="${request?.currency == 'TWD' or request?.currency == null}">TWD</option>
                                 <option value="USD" th:selected="${request?.currency == 'USD'}">USD</option>
                                 <option value="JPY" th:selected="${request?.currency == 'JPY'}">JPY</option>
@@ -74,7 +75,7 @@
                             </label>
                             <div class="flex items-center gap-2">
                                 <span class="text-sm text-gray-500 dark:text-gray-400 whitespace-nowrap">1 <span id="rate-from" class="font-medium"></span> =</span>
-                                <input type="number"
+                                <input data-testid="personal-expense-rate-input" type="number"
                                        id="exchangeRate"
                                        name="exchangeRate"
                                        th:value="${request?.exchangeRate}"
@@ -82,7 +83,7 @@
                                        min="0.0001"
                                        inputmode="decimal"
                                        placeholder="取得中..."
-                                       class="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 font-mono tabular-nums">
+                                       class="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-800 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 font-mono tabular-nums">
                                 <span id="rate-to" class="text-sm font-medium text-gray-500 dark:text-gray-400" th:text="${baseCurrency ?: 'TWD'}">TWD</span>
                             </div>
                             <p id="rate-error" class="hidden text-[11px] text-amber-600 dark:text-amber-400 flex items-center gap-1">
@@ -99,7 +100,7 @@
                         <label for="description" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
                             描述 <span class="text-error">*</span>
                         </label>
-                        <input type="text"
+                        <input data-testid="personal-expense-description-input" type="text"
                                id="description"
                                name="description"
                                th:value="${request?.description}"
@@ -108,7 +109,7 @@
                                data-validate="required"
                                data-validate-message="請輸入描述"
                                placeholder="例如：午餐、計程車、門票..."
-                               class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200">
+                               class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200">
                     </div>
 
                     <!-- Category -->
@@ -221,9 +222,9 @@
 
                         <!-- Quick Date Chips -->
                         <div id="date-chips" class="flex flex-wrap gap-2">
-                            <button type="button" class="date-chip min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 cursor-pointer"
+                            <button data-testid="personal-expense-date-today" type="button" class="date-chip min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 cursor-pointer"
                                     data-date-offset="0">今天</button>
-                            <button type="button" class="date-chip min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 cursor-pointer"
+                            <button data-testid="personal-expense-date-yesterday" type="button" class="date-chip min-h-[44px] px-4 py-2 rounded-xl text-sm font-medium border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:border-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-all duration-200 cursor-pointer"
                                     data-date-offset="-1">昨天</button>
                         </div>
 
@@ -231,7 +232,7 @@
                             <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                             </svg>
-                            <input type="text"
+                            <input data-testid="personal-expense-date-input" type="text"
                                    id="expenseDate"
                                    name="expenseDate"
                                    data-datepicker
@@ -240,7 +241,7 @@
                                    th:data-min-date="${tripStartDate != null ? #temporals.format(tripStartDate, 'yyyy-MM-dd') : ''}"
                                    th:data-max-date="${tripEndDate != null ? #temporals.format(tripEndDate, 'yyyy-MM-dd') : ''}"
                                    placeholder="選擇日期（選填）"
-                                   class="w-full pl-10 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 cursor-pointer">
+                                   class="w-full pl-10 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 cursor-pointer">
                         </div>
                         <p th:if="${dateError != null}" class="text-sm text-red-500 mt-1" th:text="${dateError}"></p>
                     </div>
@@ -250,13 +251,13 @@
             <!-- Notes Section -->
             <section class="glass-card p-6">
                 <h2 class="text-lg font-semibold text-gray-800 dark:text-gray-100 mb-4">備註</h2>
-                <textarea id="note"
+                <textarea data-testid="personal-expense-note-input" id="note"
                           name="note"
                           th:text="${request?.note}"
                           rows="3"
                           maxlength="500"
                           placeholder="可選填的備註資訊..."
-                          class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 resize-none"
+                          class="w-full px-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500 transition-all duration-200 resize-none"
                           data-char-counter="note-count"></textarea>
                 <div class="mt-1 text-right text-xs text-gray-400 dark:text-gray-500">
                     <span id="note-count" th:text="${request?.note != null ? #strings.length(request.note) : 0}">0</span> / 500
@@ -266,17 +267,20 @@
             <!-- Submit Button -->
             <div class="fixed bottom-0 left-0 right-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800">
                 <div class="max-w-4xl mx-auto flex gap-3">
-                    <a th:href="|/trips/${tripId}/expenses?tab=personal|"
+                    <a data-testid="personal-expense-form-cancel" th:href="|/trips/${tripId}/expenses?tab=personal|"
                        class="flex-1 btn-text text-center py-3 rounded-xl border border-gray-200 dark:border-gray-700 min-h-[44px] flex items-center justify-center">
                         取消
                     </a>
-                    <button type="submit" class="flex-1 btn-cta py-3 min-h-[44px]">儲存變更</button>
+                    <button data-testid="personal-expense-form-submit" type="submit" class="flex-1 btn-cta py-3 min-h-[44px]">儲存變更</button>
                 </div>
             </div>
         </form>
     </main>
+</th:block>
 
+<th:block th:fragment="scripts">
     <script th:src="@{/js/app.js}" defer></script>
     <script th:src="@{/js/personal-expense.js}" defer></script>
+</th:block>
 </body>
 </html>

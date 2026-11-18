@@ -18,6 +18,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.Instant;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.leavesServerMessagesToThePage;
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
+import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -93,6 +99,23 @@ class ProfileControllerTest {
         mockMvc.perform(get("/profile").with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/index"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(model().attributeExists("profile", "name", "picture"))
+                .andExpect(model().attribute("name", "Test User"));
+    }
+
+    @Test
+    @DisplayName("shows the server's success and error messages (showProfile)")
+    void showProfile_authenticated_shouldReturnProfileView_showsServerMessages() throws Exception {
+        when(userService.getUserProfile(testUser)).thenReturn(testProfile);
+
+        mockMvc.perform(get("/profile").with(oidcLogin())
+                            .flashAttr("success", SAMPLE_SUCCESS)
+                            .flashAttr("error", SAMPLE_ERROR))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/index"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(showsServerMessages())
                 .andExpect(model().attributeExists("profile", "name", "picture"))
                 .andExpect(model().attribute("name", "Test User"));
     }
@@ -110,6 +133,7 @@ class ProfileControllerTest {
         mockMvc.perform(get("/profile/edit").with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/edit"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
                 .andExpect(model().attributeExists("user", "name", "picture"));
     }
 
@@ -135,6 +159,19 @@ class ProfileControllerTest {
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/edit"))
+                .andExpect(model().attributeExists("error"));
+    }
+
+    @Test
+    @DisplayName("shows the message in its own place, not twice (updateProfile)")
+    void updateProfile_blankNickname_shouldReturnForm_showsMessageOnce() throws Exception {
+        mockMvc.perform(post("/profile/edit")
+                        .param("nickname", "")
+                        .with(oidcLogin())
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(view().name("profile/edit"))
+                .andExpect(leavesServerMessagesToThePage())
                 .andExpect(model().attributeExists("error"));
     }
 

@@ -58,6 +58,9 @@
 
     <!-- WeGo Common Utilities (must load before page-specific JS) -->
     <script th:src="@{/js/common.js}" defer></script>
+
+    <!-- Bundled modules (src/main/frontend/src/js, built by esbuild). Runs after common.js. -->
+    <script type="module" th:src="@{/js/dist/app.js}"></script>
 </head>
 
 </html>

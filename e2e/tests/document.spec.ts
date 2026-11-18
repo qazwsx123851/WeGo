@@ -1,6 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip } from '../fixtures/test-data';
+import { fillDate } from '../fixtures/test-setup';
 
 /**
  * Document Management E2E Tests
@@ -25,8 +26,8 @@ test.describe('Document Management', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
@@ -57,7 +58,7 @@ test.describe('Document Management', () => {
       await page.waitForLoadState('networkidle');
 
       // Should show empty state or documents
-      const hasDocuments = await page.locator('.document-item, [data-document-id]').count() > 0;
+      const hasDocuments = await page.getByTestId('document-card').count() > 0;
       const hasEmptyState = await page.locator('text=/沒有檔案|尚無檔案|no documents|上傳/i').count() > 0;
       const hasPageContent = await page.locator('main, [role="main"]').count() > 0;
 
@@ -82,7 +83,7 @@ test.describe('Document Management', () => {
       await uploadButton.click();
 
       // Should show modal or upload area
-      const uploadModal = page.locator('[role="dialog"], .modal, .upload-modal, input[type="file"]');
+      const uploadModal = page.locator('[data-testid="document-upload-dialog"], input[type="file"]');
       const modalVisible = await uploadModal.count() > 0;
 
       expect(modalVisible).toBe(true);
@@ -112,7 +113,7 @@ test.describe('Document Management', () => {
 
       // Should show storage info or usage indicator
       const storageInfo = page.locator('text=/儲存|storage|已使用|MB|GB/i');
-      const progressBar = page.locator('.progress-bar, progress, [role="progressbar"]');
+      const progressBar = page.locator('progress, [role="progressbar"]');
 
       const hasStorageInfo = await storageInfo.count() > 0;
       const hasProgressBar = await progressBar.count() > 0;
@@ -138,8 +139,8 @@ test.describe('Document List Interactions', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     await page.waitForURL(/trips\/[a-f0-9-]+/);
@@ -190,8 +191,8 @@ test.describe('E2E-DOC-004: Upload Document', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     await page.waitForURL(/trips\/[a-f0-9-]+/);
@@ -251,8 +252,8 @@ test.describe('E2E-DOC-005: Delete Document', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     await page.waitForURL(/trips\/[a-f0-9-]+/);
@@ -268,18 +269,16 @@ test.describe('E2E-DOC-005: Delete Document', () => {
     await page.waitForLoadState('networkidle');
 
     // Check if there are any documents
-    const documentItems = page.locator('.document-item, [data-document-id]');
+    const documentItems = page.getByTestId('document-card');
     if (await documentItems.count() > 0) {
-      // Click delete button on first document
-      const deleteButton = page.locator('button:has-text("刪除"), [aria-label*="刪除"], button.delete-btn').first();
+      // Open the first document, then delete it from the detail dialog
+      await documentItems.first().click();
+      const deleteButton = page.getByTestId('document-delete');
       if (await deleteButton.count() > 0) {
         await deleteButton.click();
 
-        // Handle confirmation dialog if any
-        const confirmButton = page.locator('button:has-text("確認"), button:has-text("確定")').first();
-        if (await confirmButton.count() > 0) {
-          await confirmButton.click();
-        }
+        // Confirm in the delete dialog
+        await page.getByTestId('document-delete-confirm').click();
 
         await page.waitForLoadState('networkidle');
 
@@ -304,8 +303,8 @@ test.describe('E2E-DOC-006: Storage Usage After Upload', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     await page.waitForURL(/trips\/[a-f0-9-]+/);

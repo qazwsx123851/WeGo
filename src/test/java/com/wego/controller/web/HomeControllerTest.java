@@ -15,6 +15,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.Collections;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
+import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -53,7 +59,8 @@ class HomeControllerTest {
     void home_shouldReturnIndexView() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(view().name("index"));
+                .andExpect(view().name("index"))
+                .andExpect(usesPageLayout(NAV_NONE));
     }
 
     @Test
@@ -64,6 +71,25 @@ class HomeControllerTest {
                                 .oauth2User(testPrincipal)))
                 .andExpect(status().isOk())
                 .andExpect(view().name("dashboard"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(model().attribute("userId", testUser.getId()))
+                .andExpect(model().attribute("name", "Test User"))
+                .andExpect(model().attribute("email", "test@example.com"))
+                .andExpect(model().attribute("picture", "https://example.com/avatar.jpg"));
+    }
+
+    @Test
+    @DisplayName("shows the server's success and error messages (dashboard)")
+    void dashboard_whenAuthenticated_shouldReturnDashboardView_showsServerMessages() throws Exception {
+        mockMvc.perform(get("/dashboard")
+                        .with(SecurityMockMvcRequestPostProcessors.oauth2Login()
+                                .oauth2User(testPrincipal))
+                            .flashAttr("success", SAMPLE_SUCCESS)
+                            .flashAttr("error", SAMPLE_ERROR))
+                .andExpect(status().isOk())
+                .andExpect(view().name("dashboard"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(showsServerMessages())
                 .andExpect(model().attribute("userId", testUser.getId()))
                 .andExpect(model().attribute("name", "Test User"))
                 .andExpect(model().attribute("email", "test@example.com"))

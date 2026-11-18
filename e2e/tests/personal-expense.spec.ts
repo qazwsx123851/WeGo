@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { apiPost, apiDelete, createTestTrip, ApiResponse } from '../fixtures/test-setup';
 
@@ -147,11 +147,11 @@ test.describe('Personal Expense Feature', () => {
       const editLink = page.locator(`a[href*="personal-expenses"][href*="edit"]`).first();
       const hasEditLink = await editLink.count() > 0;
 
-      // Also check for the orange icon that marks manual items
-      const orangeIcon = page.locator('.bg-orange-100, .bg-orange-900').first();
-      const hasOrangeIcon = await orangeIcon.count() > 0;
+      // Only MANUAL items render a delete button
+      const deleteButton = page.getByTestId('personal-expense-delete').first();
+      const hasDeleteButton = await deleteButton.count() > 0;
 
-      expect(hasEditLink || hasOrangeIcon).toBe(true);
+      expect(hasEditLink || hasDeleteButton).toBe(true);
     });
   });
 
@@ -202,7 +202,7 @@ test.describe('Personal Expense Feature', () => {
         await page.goto(`/trips/${tripId}/expenses?tab=personal`);
         await page.waitForLoadState('networkidle');
 
-        const progressBar = page.locator('div.rounded-full.h-2').first();
+        const progressBar = page.getByTestId('personal-expense-budget-progress').first();
         const hasProgressBar = await progressBar.count() > 0;
 
         // Also accept that budget section is now showing
@@ -335,15 +335,12 @@ test.describe('Personal Expense Feature', () => {
       // Find the delete button for this expense (button[data-expense-id])
       const deleteBtn = page.locator(`button[data-expense-id="${expenseId}"]`);
       if (await deleteBtn.count() > 0) {
-        // Set up dialog handler to confirm any browser confirm() dialog
-        page.on('dialog', async (dialog) => {
-          await dialog.accept();
-        });
-
+        // Deleting asks for confirmation in the page's own dialog
         await deleteBtn.click();
+        await page.getByTestId('personal-expense-delete-confirm').click();
 
-        // Wait for network idle after deletion
-        await page.waitForTimeout(1500);
+        // The row goes away once the server has deleted it
+        await expect(expenseEl).toHaveCount(0, { timeout: 10000 });
 
         // Reload to confirm item is gone
         await page.goto(`/trips/${tripId}/expenses?tab=personal`);
@@ -446,7 +443,7 @@ test.describe('Personal Expense Feature', () => {
         // The daily chart container should become visible
         const dailyChart = page.locator('div#chart-daily');
         await expect(dailyChart).toBeVisible({ timeout: 3000 });
-        await expect(dailyChart).not.toHaveClass(/hidden/);
+        await expect(dailyChart).toBeVisible();
 
         // Category chart should become hidden
         const categoryChart = page.locator('div#chart-category');
@@ -490,7 +487,7 @@ test.describe('Personal Expense Feature', () => {
 
         // Daily chart should be hidden again
         const dailyChart = page.locator('div#chart-daily');
-        await expect(dailyChart).toHaveClass(/hidden/);
+        await expect(dailyChart).toBeHidden();
       } else {
         // Charts only render with data; skip gracefully
         const personalContent = page.locator('div#content-personal');

@@ -6,7 +6,9 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.time.LocalDateTime;
@@ -72,6 +74,20 @@ public class WebExceptionHandler {
     public ModelAndView handleValidationException(ValidationException ex, HttpServletRequest request) {
         log.warn("Web validation error: {}", ex.getMessage());
         return createErrorView(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", ex.getMessage(), request);
+    }
+
+    /**
+     * Handles a request whose path or parameter has the wrong format or is missing,
+     * for example a path id that is not a UUID or an unknown status value.
+     *
+     * @contract
+     *   - post: 400 with the error page; without this handler these fell through to the
+     *           generic handler and were reported as a server error (500)
+     */
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    public ModelAndView handleMalformedRequest(Exception ex, HttpServletRequest request) {
+        log.warn("Web malformed request: {} {}", request.getRequestURI(), ex.getMessage());
+        return createErrorView(HttpStatus.BAD_REQUEST, "BAD_REQUEST", null, request);
     }
 
     /**

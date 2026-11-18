@@ -1,15 +1,16 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/head :: head(title='編輯個人資料')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page(title='編輯個人資料', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', serverMessages=false, content=~{::content}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
                    border-b border-gray-100 dark:border-gray-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Back Button -->
-                <a th:href="@{/profile}" class="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 transition-colors">
+                <a data-testid="nav-back" th:href="@{/profile}" class="flex items-center gap-2 text-gray-600 dark:text-gray-300 hover:text-gray-800 dark:hover:text-gray-100 transition-colors">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>
@@ -26,7 +27,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main data-testid="profile-form-page" id="main-content" class="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <!-- Avatar Section -->
         <section class="glass-card p-6 mb-6 text-center animate-fade-in">
             <div class="w-24 h-24 mx-auto rounded-full bg-primary-100 dark:bg-primary-900/30
@@ -47,7 +48,7 @@
                 <p class="text-body-sm text-rose-600 dark:text-rose-400" th:text="${error}">錯誤訊息</p>
             </div>
 
-            <form th:action="@{/profile/edit}" method="post" data-validate-form novalidate data-prevent-double-submit class="space-y-6">
+            <form data-testid="profile-form" th:action="@{/profile/edit}" method="post" data-validate-form novalidate data-prevent-double-submit class="space-y-6">
                 <!-- CSRF Token -->
                 <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
 
@@ -56,7 +57,7 @@
                     <label for="nickname" class="block text-body-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         暱稱
                     </label>
-                    <input type="text" id="nickname" name="nickname"
+                    <input data-testid="profile-nickname-input" type="text" id="nickname" name="nickname"
                            th:value="${user.nickname}"
                            maxlength="50"
                            required
@@ -76,7 +77,7 @@
                     <label for="email" class="block text-body-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                         電子郵件
                     </label>
-                    <input type="email" id="email" name="email"
+                    <input data-testid="profile-email-input" type="email" id="email" name="email"
                            th:value="${user.email}"
                            readonly
                            disabled
@@ -89,7 +90,7 @@
 
                 <!-- Submit Button -->
                 <div class="flex gap-3 pt-4">
-                    <a th:href="@{/profile}"
+                    <a data-testid="profile-form-cancel" th:href="@{/profile}"
                        class="flex-1 px-6 py-3 bg-gray-100 dark:bg-gray-800
                               text-gray-700 dark:text-gray-300
                               rounded-lg font-medium text-center
@@ -97,7 +98,7 @@
                               transition-colors duration-200 cursor-pointer">
                         取消
                     </a>
-                    <button type="submit"
+                    <button data-testid="profile-form-submit" type="submit"
                             class="flex-1 px-6 py-3 bg-primary-600 hover:bg-primary-700
                                    text-white rounded-lg font-medium
                                    transition-colors duration-200 cursor-pointer">
@@ -107,10 +108,9 @@
             </form>
         </section>
     </main>
+</th:block>
 
-    <!-- Dynamic Pill Bar -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script>
     document.addEventListener('DOMContentLoaded', function() {
@@ -134,5 +134,6 @@
     });
     </script>
     <script th:src="@{/js/app.js}" defer></script>
+</th:block>
 </body>
 </html>

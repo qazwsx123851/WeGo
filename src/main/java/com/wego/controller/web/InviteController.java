@@ -97,7 +97,7 @@ public class InviteController extends BaseWebController {
                                 @CurrentUser UserPrincipal principal,
                                 RedirectAttributes redirectAttributes) {
         if (!isValidTokenFormat(token)) {
-            redirectAttributes.addFlashAttribute("error", "邀請連結無效");
+            redirectAttributes.addFlashAttribute("error", "邀請連結無效，請向行程擁有者索取新的連結。");
             return "redirect:/dashboard";
         }
 
@@ -115,11 +115,14 @@ public class InviteController extends BaseWebController {
         } catch (ValidationException e) {
             String errorCode = e.getErrorCode();
             String message = switch (errorCode) {
-                case "INVALID_INVITE_LINK" -> "邀請連結無效或已過期";
+                case "INVALID_INVITE_LINK" -> "邀請連結無效或已過期，請向行程擁有者索取新的連結";
                 case "DUPLICATE_MEMBER" -> "您已經是此行程的成員";
-                case "MEMBER_LIMIT_EXCEEDED" -> "行程成員已達上限";
-                default -> "加入行程失敗：" + e.getMessage();
+                case "MEMBER_LIMIT_EXCEEDED" -> "行程成員已達上限，請行程擁有者移除成員後再加入";
+                // An error code this page does not know: the exception text is for the log,
+                // not for the reader
+                default -> "無法加入行程，請向行程擁有者索取新的邀請連結";
             };
+            log.warn("Accept invite failed: {} {}", errorCode, e.getMessage());
 
             if ("DUPLICATE_MEMBER".equals(errorCode)) {
                 Optional<UUID> tripId = inviteLinkService.findTripIdByToken(token);

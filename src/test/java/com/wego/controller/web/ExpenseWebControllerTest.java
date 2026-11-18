@@ -6,6 +6,7 @@ import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
 import com.wego.entity.SplitType;
 import com.wego.entity.User;
+import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
@@ -19,6 +20,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.ResultMatcher;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
+import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
+import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -35,6 +46,9 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -168,6 +182,33 @@ class ExpenseWebControllerTest {
             mockMvc.perform(get("/trips/{tripId}/expenses", tripId).with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/list"))
+                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(model().attributeExists(
+                            "trip", "expenses", "expensesByDate",
+                            "totalExpense", "perPersonAverage", "userBalance",
+                            "defaultCurrency", "conversionWarnings", "name", "picture"));
+        }
+
+        @Test
+        @DisplayName("shows the server's success and error messages (listExpenses)")
+        void listExpenses_authenticated_shouldReturnListView_showsServerMessages() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            when(expenseService.getExpensesByTrip(tripId, userId)).thenReturn(List.of(testExpense));
+            when(settlementService.calculateSettlement(tripId, userId))
+                    .thenReturn(SettlementResponse.builder()
+                            .totalExpenses(new BigDecimal("500.00"))
+                            .baseCurrency("TWD")
+                            .expenseCount(1)
+                            .userBalances(Map.of(userId, new BigDecimal("250.00")))
+                            .build());
+
+            mockMvc.perform(get("/trips/{tripId}/expenses", tripId).with(oauth2Login())
+                            .flashAttr("success", SAMPLE_SUCCESS)
+                            .flashAttr("error", SAMPLE_ERROR))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("expense/list"))
+                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "expenses", "expensesByDate",
                             "totalExpense", "perPersonAverage", "userBalance",
@@ -197,6 +238,24 @@ class ExpenseWebControllerTest {
             mockMvc.perform(get("/trips/{tripId}/expenses/create", tripId).with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/create"))
+                    .andExpect(usesPageLayout(NAV_NONE))
+                    .andExpect(model().attributeExists(
+                            "trip", "tripId", "members", "currentUserId",
+                            "name", "picture"));
+        }
+
+        @Test
+        @DisplayName("shows the server's success and error messages (showCreateForm)")
+        void showCreateForm_owner_shouldReturnView_showsServerMessages() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+
+            mockMvc.perform(get("/trips/{tripId}/expenses/create", tripId).with(oauth2Login())
+                            .flashAttr("success", SAMPLE_SUCCESS)
+                            .flashAttr("error", SAMPLE_ERROR))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("expense/create"))
+                    .andExpect(usesPageLayout(NAV_NONE))
+                    .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "tripId", "members", "currentUserId",
                             "name", "picture"));
@@ -282,6 +341,7 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/detail"))
+                    .andExpect(usesPageLayout(NAV_GLOBAL))
                     .andExpect(model().attributeExists(
                             "trip", "expense", "canEdit", "isOwner",
                             "name", "picture"))
@@ -317,6 +377,24 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/create"))
+                    .andExpect(model().attributeExists(
+                            "trip", "tripId", "members", "currentUserId",
+                            "expense", "name", "picture"));
+        }
+
+        @Test
+        @DisplayName("shows the server's success and error messages (showEditForm)")
+        void showEditForm_owner_shouldReturnView_showsServerMessages() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            when(expenseService.getExpense(expenseId, userId)).thenReturn(testExpense);
+
+            mockMvc.perform(get("/trips/{tripId}/expenses/{expenseId}/edit", tripId, expenseId)
+                            .with(oauth2Login())
+                            .flashAttr("success", SAMPLE_SUCCESS)
+                            .flashAttr("error", SAMPLE_ERROR))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("expense/create"))
+                    .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "tripId", "members", "currentUserId",
                             "expense", "name", "picture"));
@@ -401,6 +479,7 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/statistics"))
+                    .andExpect(usesPageLayout(NAV_GLOBAL))
                     .andExpect(model().attributeExists("trip", "tripId", "name", "picture"));
         }
 
@@ -413,6 +492,164 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login()))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+        }
+    }
+
+    /**
+     * Every message this controller hands to the next page (UI refactor 1.7): where the
+     * redirect goes and that the message travels as a flash attribute for the layout to show.
+     */
+    @Nested
+    @DisplayName("Messages shown after a redirect")
+    class ServerMessageTests {
+
+        private static final String INTERNAL = "internal detail that must not reach the page";
+
+        private MockHttpServletRequestBuilder createRequest() {
+            return post("/trips/{tripId}/expenses", tripId)
+                    .param("amount", "500.00")
+                    .param("currency", "TWD")
+                    .param("description", "Lunch")
+                    .param("category", "food")
+                    .param("expenseDate", LocalDate.now().toString())
+                    .param("payerId", userId.toString())
+                    .param("splitMethod", "EQUAL")
+                    .with(oauth2Login())
+                    .with(csrf());
+        }
+
+        private MockHttpServletRequestBuilder updateRequest() {
+            return post("/trips/{tripId}/expenses/{expenseId}", tripId, expenseId)
+                    .param("amount", "600.00")
+                    .param("currency", "TWD")
+                    .param("description", "Dinner")
+                    .param("category", "food")
+                    .param("expenseDate", LocalDate.now().toString())
+                    .param("payerId", userId.toString())
+                    .param("splitMethod", "EQUAL")
+                    .with(oauth2Login())
+                    .with(csrf());
+        }
+
+        private TripResponse tripWhereUserIsViewer() {
+            TripResponse.MemberSummary viewer = TripResponse.MemberSummary.builder()
+                    .userId(userId)
+                    .nickname("Test User")
+                    .role(Role.VIEWER)
+                    .build();
+            return TripResponse.builder()
+                    .id(tripId)
+                    .title("Tokyo Trip")
+                    .baseCurrency("TWD")
+                    .members(List.of(viewer))
+                    .build();
+        }
+
+        private ResultMatcher errorMessageWithoutInternals() {
+            return flash().attribute("error", allOf(
+                    instanceOf(String.class),
+                    not(containsString(INTERNAL)),
+                    not(containsString("not found with id")),
+                    not(containsString("You do not have permission"))));
+        }
+
+        @Test
+        @DisplayName("create: success goes to the list with a success message")
+        void create_success_shouldFlashSuccess() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenReturn(testExpense);
+
+            mockMvc.perform(createRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses"))
+                    .andExpect(flash().attribute("success", "支出新增成功"));
+        }
+
+        @Test
+        @DisplayName("create: a viewer goes to the list with an error message")
+        void create_viewer_shouldFlashError() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(tripWhereUserIsViewer());
+
+            mockMvc.perform(createRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses"))
+                    .andExpect(errorMessageWithoutInternals());
+        }
+
+        @Test
+        @DisplayName("create: no permission in the service goes to the list with an error message")
+        void create_forbidden_shouldFlashError() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            when(expenseService.createExpense(eq(tripId), any(), eq(userId)))
+                    .thenThrow(new ForbiddenException("expense", "create"));
+
+            mockMvc.perform(createRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses"))
+                    .andExpect(errorMessageWithoutInternals());
+        }
+
+        @Test
+        @DisplayName("create: a missing trip goes to the dashboard with an error message")
+        void create_tripNotFound_shouldFlashErrorOnDashboard() throws Exception {
+            when(tripService.getTrip(tripId, userId))
+                    .thenThrow(new ResourceNotFoundException("Trip", tripId.toString()));
+
+            mockMvc.perform(createRequest())
+                    .andExpect(redirectedUrl("/dashboard"))
+                    .andExpect(errorMessageWithoutInternals());
+        }
+
+        @Test
+        @DisplayName("create: an unexpected failure returns to the form with an error message")
+        void create_unexpected_shouldFlashErrorOnForm() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            when(expenseService.createExpense(eq(tripId), any(), eq(userId)))
+                    .thenThrow(new RuntimeException(INTERNAL));
+
+            mockMvc.perform(createRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses/create"))
+                    .andExpect(errorMessageWithoutInternals());
+        }
+
+        @Test
+        @DisplayName("update: success goes to the list with a success message")
+        void update_success_shouldFlashSuccess() throws Exception {
+            when(expenseService.updateExpense(eq(expenseId), any(), eq(userId))).thenReturn(testExpense);
+
+            mockMvc.perform(updateRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses"))
+                    .andExpect(flash().attribute("success", "支出更新成功"));
+        }
+
+        @Test
+        @DisplayName("update: no permission goes to the list with an error message")
+        void update_forbidden_shouldFlashError() throws Exception {
+            when(expenseService.updateExpense(eq(expenseId), any(), eq(userId)))
+                    .thenThrow(new ForbiddenException("expense", "update"));
+
+            mockMvc.perform(updateRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses"))
+                    .andExpect(errorMessageWithoutInternals());
+        }
+
+        @Test
+        @DisplayName("update: a missing expense goes to the list with an error message")
+        void update_notFound_shouldFlashError() throws Exception {
+            when(expenseService.updateExpense(eq(expenseId), any(), eq(userId)))
+                    .thenThrow(new ResourceNotFoundException("Expense", expenseId.toString()));
+
+            mockMvc.perform(updateRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses"))
+                    .andExpect(errorMessageWithoutInternals());
+        }
+
+        @Test
+        @DisplayName("update: an unexpected failure returns to the form with an error message")
+        void update_unexpected_shouldFlashErrorOnForm() throws Exception {
+            when(expenseService.updateExpense(eq(expenseId), any(), eq(userId)))
+                    .thenThrow(new RuntimeException(INTERNAL));
+
+            mockMvc.perform(updateRequest())
+                    .andExpect(redirectedUrl("/trips/" + tripId + "/expenses/" + expenseId + "/edit"))
+                    .andExpect(errorMessageWithoutInternals());
         }
     }
 }

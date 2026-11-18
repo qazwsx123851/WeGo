@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 
 /**
@@ -38,7 +38,8 @@ test.describe('Dark Mode', () => {
       await page.waitForLoadState('networkidle');
 
       // Look for dark mode toggle
-      const toggleButton = page.locator('#dark-mode-toggle, [aria-label*="深色"], [aria-label*="dark"]').first();
+      // The switch itself is a visually hidden checkbox; people click its label
+      const toggleButton = page.locator('#dark-mode-toggle');
 
       if (await toggleButton.count() > 0) {
         // Get initial state

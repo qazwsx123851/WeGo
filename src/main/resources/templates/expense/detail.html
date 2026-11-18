@@ -1,15 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title=(${expense?.description} ?: '支出詳情'))}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=(${expense?.description} ?: '支出詳情'), bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
 
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <a th:href="|/trips/${trip?.id}/expenses|"
+                <a data-testid="nav-back" th:href="|/trips/${trip?.id}/expenses|"
                    class="p-2 -ml-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 cursor-pointer flex items-center justify-center"
                    aria-label="返回分帳列表">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -20,14 +19,14 @@
             </div>
             <!-- Actions -->
             <div th:if="${canEdit}" class="flex items-center gap-2">
-                <a th:href="|/trips/${trip?.id}/expenses/${expense?.id}/edit|"
+                <a data-testid="expense-edit" th:href="|/trips/${trip?.id}/expenses/${expense?.id}/edit|"
                    class="p-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 cursor-pointer flex items-center justify-center"
                    aria-label="編輯支出">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                     </svg>
                 </a>
-                <button th:if="${isOwner}" id="delete-btn"
+                <button data-testid="expense-delete" th:if="${isOwner}" id="delete-btn"
                         class="p-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-200 cursor-pointer flex items-center justify-center"
                         aria-label="刪除支出">
                     <svg class="w-5 h-5 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -38,7 +37,7 @@
         </div>
     </header>
 
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6 space-y-4">
+    <main data-testid="expense-detail-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6 space-y-4">
         <!-- Amount Section -->
         <div class="glass-card p-6 text-center">
             <p class="text-4xl font-bold text-gray-800 dark:text-gray-100 font-mono"
@@ -135,7 +134,7 @@
         <div th:if="${expense?.splits != null and !expense.splits.isEmpty()}" class="glass-card p-4">
             <p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">分攤明細</p>
             <div class="space-y-2">
-                <div th:each="split : ${expense.splits}"
+                <div data-testid="expense-split-row" th:each="split : ${expense.splits}"
                      class="flex items-center justify-between bg-gray-50 dark:bg-gray-800 rounded-lg px-3 py-2">
                     <div class="flex items-center gap-2">
                         <div class="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
@@ -155,10 +154,9 @@
             </div>
         </div>
     </main>
+</th:block>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="scripts">
     <!-- Delete Confirmation Script -->
     <script th:if="${canEdit and isOwner}" th:inline="javascript">
         document.addEventListener('DOMContentLoaded', function() {
@@ -190,6 +188,6 @@
     </script>
 
     <script th:src="@{/js/app.js}" defer></script>
-
+</th:block>
 </body>
 </html>

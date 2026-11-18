@@ -1,7 +1,7 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip } from '../fixtures/test-data';
-import { createTestTrip, createTestActivity, apiDelete } from '../fixtures/test-setup';
+import { createTestTrip, createTestActivity, apiDelete, fillDate, setActivityDate } from '../fixtures/test-setup';
 
 /**
  * Activity Management E2E Tests
@@ -32,8 +32,8 @@ test.describe('Activity Management', () => {
     const trip = generateRandomTrip();
     await page.goto('/trips/create');
     await page.fill('input[name="title"], #title', trip.title);
-    await page.fill('input[name="startDate"], #startDate', trip.startDate);
-    await page.fill('input[name="endDate"], #endDate', trip.endDate);
+    await fillDate(page, '#startDate', trip.startDate);
+    await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
@@ -88,8 +88,8 @@ test.describe('Activity Management', () => {
       await page.waitForLoadState('networkidle');
 
       // Should show empty state or activity list or page content
-      const hasActivities = await page.locator('.activity-card, [data-activity-id]').count() > 0;
-      const hasEmptyState = await page.locator('text=/尚無景點|沒有景點|no activities|empty|新增/i').count() > 0;
+      const hasActivities = await page.getByTestId('activity-card').count() > 0;
+      const hasEmptyState = await page.getByTestId('activity-empty').count() > 0;
       const hasPageContent = await page.locator('main, [role="main"]').count() > 0;
 
       // Either has activities, empty state, or valid page content
@@ -102,7 +102,7 @@ test.describe('Activity Management', () => {
       await page.goto(`/trips/${tripId}/activities`);
 
       // Click add button
-      const addButton = page.locator('a[href*="new"], [aria-label*="新增景點"]').first();
+      const addButton = page.getByTestId('activity-add').first();
       await addButton.click();
 
       // Should navigate to new activity form
@@ -137,7 +137,7 @@ test.describe('Activity Management', () => {
         // Get trip start date from URL context — use a future date
         const startDate = new Date();
         startDate.setDate(startDate.getDate() + 7);
-        await dateInput.fill(startDate.toISOString().split('T')[0]);
+        await setActivityDate(dateInput, startDate.toISOString().split('T')[0]);
       }
 
       // Submit form
@@ -166,7 +166,7 @@ test.describe('Activity Management', () => {
       if (await dateInput.count() > 0) {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() + 7);
-        await dateInput.fill(startDate.toISOString().split('T')[0]);
+        await setActivityDate(dateInput, startDate.toISOString().split('T')[0]);
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
@@ -177,7 +177,7 @@ test.describe('Activity Management', () => {
       await page.waitForLoadState('networkidle');
 
       // Should show some indicator of activities
-      const hasActivityRef = await page.locator('text=/景點|活動|activity|行程/i').count() > 0;
+      const hasActivityRef = await page.getByTestId('trip-activity-row').count() > 0;
       const hasPageContent = await page.locator('main, [role="main"]').count() > 0;
 
       expect(hasActivityRef || hasPageContent).toBe(true);
@@ -195,14 +195,14 @@ test.describe('Activity Management', () => {
       if (await dateInput.count() > 0) {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() + 7);
-        await dateInput.fill(startDate.toISOString().split('T')[0]);
+        await setActivityDate(dateInput, startDate.toISOString().split('T')[0]);
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
       await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
 
       // Click on the activity card to view details
-      const activityCard = page.locator('.activity-card, [data-activity-id], a[href*="activities/"]').first();
+      const activityCard = page.getByTestId('activity-card-link').first();
       if (await activityCard.count() > 0) {
         await activityCard.click();
         await page.waitForLoadState('networkidle');
@@ -227,7 +227,7 @@ test.describe('Activity Management', () => {
       if (await dateInput.count() > 0) {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() + 7);
-        await dateInput.fill(startDate.toISOString().split('T')[0]);
+        await setActivityDate(dateInput, startDate.toISOString().split('T')[0]);
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
@@ -261,7 +261,7 @@ test.describe('Activity Management', () => {
       if (await dateInput.count() > 0) {
         const startDate = new Date();
         startDate.setDate(startDate.getDate() + 7);
-        await dateInput.fill(startDate.toISOString().split('T')[0]);
+        await setActivityDate(dateInput, startDate.toISOString().split('T')[0]);
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
@@ -309,7 +309,7 @@ test.describe('Activity List Interactions', () => {
     await page.waitForLoadState('networkidle');
 
     // Check if there are any trips
-    const tripCards = page.locator('.trip-card, [data-trip-id], a[href*="/trips/"]');
+    const tripCards = page.getByTestId('trip-card');
     const tripCount = await tripCards.count();
 
     if (tripCount > 0) {
@@ -324,7 +324,7 @@ test.describe('Activity List Interactions', () => {
         await page.waitForLoadState('networkidle');
 
         // Check for activity cards
-        const activityCards = page.locator('.activity-card, [data-activity-id]');
+        const activityCards = page.getByTestId('activity-card');
         if (await activityCards.count() > 0) {
           // Activity cards should have cursor pointer
           const card = activityCards.first();

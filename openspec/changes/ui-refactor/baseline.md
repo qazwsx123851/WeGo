@@ -1,0 +1,330 @@
+# 重構前的基準
+
+> 對應 `tasks.md` 的 1.1。第 5 階段（5.1.7）用這裡的數字做比較。
+> 記錄日：2026-11-18，commit `43bf377` 之後、加上測試標記的版本。
+
+## 記錄狀態
+
+2026-11-18 全部實際執行過，結果在本文件最後的「實際執行的結果」。
+
+| 項目 | 對應 | 狀態 |
+|------|------|------|
+| `./mvnw test` 與 E2E 的通過數 | 1.1.1 | 已記錄 |
+| 12 個頁面的截圖（390px、1280px × 亮、暗） | 1.1.2 | 已錄 48 張 |
+| a11y 違規數 | 1.3.3 | 已記錄 |
+| demo 流程的補驗證 | 1.1.4 | 完成 |
+
+## 換標記時變成真的會執行的測試
+
+第 1.2 節把綁樣式 class 的選擇器換成測試標記。其中幾個選擇器原本對不到任何元素，測試靠 `if (count > 0)` 靜默跳過；換成對得到的標記之後，這些分支會真的執行。2026-11-18 實際執行，全數通過。
+
+| 測試 | 改了什麼 | 風險 |
+|------|----------|------|
+| `todo.spec.ts`「toggle」 | 原本找 `input[type=checkbox]`（不存在，整段跳過，且斷言含 `\|\| true`）。現在點 `todo-toggle`，斷言該列的 `data-status` 會改變 | 第一次真的執行 |
+| `activity.spec.ts`「activity cards are interactive」 | 原本第一個命中的可能是「建立新行程」連結；現在點 `trip-card` | 流程變成進入真的行程 |
+| `activity.spec.ts` 詳情、`expense.spec.ts` 詳情 | 改點 `activity-card-link`、`expense-row` | 花費列點了會開對話框而不是換頁 |
+| `document.spec.ts`「can delete a document from list」 | 原本的選擇器對不到，整段跳過。改成實際流程：點卡片 → `document-delete` → `document-delete-confirm` | 行程沒有文件時仍會跳過 |
+| `chat.spec.ts` 送出訊息兩則 | 泡泡改用 `chat-message-user`、`chat-message-bot`（歡迎訊息也算一則 bot 訊息，維持原本「第二則是回覆」的寫法） | 載入中的點點不再被算進去 |
+| `personal-expense.spec.ts` 預算進度條 | 原本 `div.rounded-full.h-2` 對不到（實際 class 是 `h-2.5`）。改用 `personal-expense-budget-progress` | 原斷言另有備援條件 |
+
+`chat.spec.ts` 原本用 `toHaveClass(/text-red-500/)`、`scale-100` 判斷狀態。已在助手視窗與字數計數加上 `data-state`，開關按鈕加上 `aria-expanded`，測試改斷言這些屬性。
+
+## CSS
+
+| 檔案 | 大小 | gzip |
+|------|------|------|
+| `static/css/styles.css` | 100,959 bytes | 15,918 bytes |
+| `static/css/output.css`（重複的一份） | 100,993 bytes | 15,922 bytes |
+
+## JS（`static/js/`，20 支）
+
+合計 379,419 bytes（gzip 89,248 bytes），9,913 行。行數比盤點時的 9,906 多 7 行，是這次加測試標記的程式碼。
+
+| 檔案 | bytes | gzip | 行數 |
+|------|------:|-----:|-----:|
+| `app.js` | 56,780 | 14,179 | 1,532 |
+| `landing-animation.js` | 44,139 | 8,541 | 1,024 |
+| `personal-expense.js` | 35,825 | 7,810 | 839 |
+| `expense-statistics.js` | 27,379 | 5,941 | 657 |
+| `document-list.js` | 26,280 | 5,381 | 635 |
+| `todo.js` | 24,012 | 5,520 | 739 |
+| `chat.js` | 22,503 | 5,447 | 569 |
+| `expense-list.js` | 19,800 | 4,399 | 511 |
+| `activity-form.js` | 17,966 | 3,793 | 464 |
+| `expense.js` | 16,367 | 4,341 | 454 |
+| `route-optimizer.js` | 14,408 | 3,522 | 436 |
+| `common.js` | 13,441 | 4,136 | 357 |
+| `demo-chat.js` | 12,790 | 3,109 | 335 |
+| `member-management.js` | 12,579 | 2,832 | 373 |
+| `activity-list.js` | 11,743 | 2,868 | 317 |
+| `ghost-member.js` | 9,044 | 2,110 | 272 |
+| `sortable-reorder.js` | 5,578 | 2,027 | 168 |
+| `demo.js` | 4,477 | 1,512 | 111 |
+| `settlement.js` | 2,175 | 1,022 | 61 |
+| `theme-engine.js` | 2,133 | 758 | 59 |
+
+## 每頁載入的資源
+
+**每一頁都有（`fragments/head.html`）**：`/css/styles.css`、`/js/common.js`，以及來自 jsdelivr 的 anime.js 4.0.2、flatpickr 4.6.13（CSS、JS、zh-tw 語系）。
+
+**各頁另外載入的**（CDN 的以斜體標示；「行內」是模板裡沒有 `src` 的 `<script>` 數量）：
+
+| 模板 | 腳本 | 行內 |
+|------|------|-----:|
+| `index.html` | `landing-animation.js` | 1 |
+| `login.html` | — | 0 |
+| `dashboard.html` | `theme-engine.js`、`app.js` | 1 |
+| `trip/list.html` | `app.js` | 0 |
+| `trip/view.html` | `theme-engine.js`、`app.js` | 1 |
+| `trip/create.html` | `theme-engine.js`、`app.js` | 1 |
+| `trip/members.html` | `app.js`、`member-management.js`、`ghost-member.js` | 0 |
+| `trip/invite.html` | — | 0 |
+| `activity/list.html` | *lottie*、*SortableJS*、`app.js`、`activity-list.js`、`route-optimizer.js`、`sortable-reorder.js` | 1 |
+| `activity/detail.html` | `app.js` | 1 |
+| `activity/create.html` | `app.js`、`activity-form.js` | 1 |
+| `expense/list.html` | `app.js`、*Chart.js*、`personal-expense.js`、`expense-list.js` | 0 |
+| `expense/detail.html` | `app.js` | 1 |
+| `expense/create.html` | `app.js`、`expense.js` | 0 |
+| `expense/personal-create.html`、`personal-edit.html` | `app.js`、`personal-expense.js` | 0 |
+| `expense/settlement.html` | `app.js`、`settlement.js` | 0 |
+| `expense/statistics.html` | *Chart.js*、`expense-statistics.js` | 0 |
+| `expense/global-overview.html` | `app.js` | 0 |
+| `todo/list.html` | `app.js`、`todo.js` | 1 |
+| `document/list.html` | *lottie*、`app.js`、`document-list.js` | 0 |
+| `document/upload.html` | *lottie* | 1 |
+| `document/global-overview.html` | `app.js` | 1 |
+| `profile/index.html` | `app.js` | 0 |
+| `profile/edit.html` | `app.js` | 1 |
+| `error/*.html` | — | 0 |
+
+行內腳本合計 13 段，第 5.2.4 節評估移除 CSP 的 `'unsafe-inline'` 時要處理。
+
+## 測試標記
+
+- 33 個正式模板加上 `data-testid`，共 389 個屬性；連同 `todo.js`、`app.js`、`chat.js` 產生的元素，合計 319 個不同的名稱。
+- `templates/demo/**` 沒有加：這些複本在第 3 階段會刪除，改用正式模板。
+- 命名規則在 `docs/testing-guide.md` 的 12.0 節。
+
+## 2026-11-18 實際執行的結果
+
+環境：Homebrew 的 openjdk@17（17.0.21）、Playwright 1.58（Chromium、WebKit 26.0、Firefox 146）。啟動指令：
+
+```bash
+./mvnw spring-boot:run -DskipTests -Dspring-boot.run.profiles=e2e -Dspring-boot.run.useTestClasspath=true
+```
+
+### 通過數（1.1.1）
+
+| 項目 | 結果 |
+|------|------|
+| `./mvnw test` | 1206 個全數通過（`43bf377` 是 1203 個；這次補了 3 個單元測試） |
+| E2E，`43bf377` 的 spec（chromium + mobile-chrome） | 310 個：130 通過、180 失敗 |
+| E2E，修正後（5 個 project） | 325 個：319 通過、0 失敗、6 略過 |
+
+修正後各 project：
+
+| project | 通過 | 略過 |
+|---------|------|------|
+| chromium | 155 | 3 |
+| mobile-chrome | 155 | 3 |
+| webkit | 3 | 0 |
+| mobile-safari | 3 | 0 |
+| firefox | 3 | 0 |
+
+略過的 3 個（兩個 project 各一次）：`chat.spec.ts` 待辦頁的助手入口（`fixme`，等 3.8）；`personal-expense.spec.ts` 的「展開自動帶入項目」（測試資料沒有這種項目時自己略過）；`visual-baseline.spec.ts`（要設 `VISUAL_BASELINE=1` 才跑）。
+
+**之後的比較基準是「319 通過、0 失敗」**（1.9.2）。
+
+### 基準 E2E 為什麼有 180 個失敗
+
+都與測試標記無關，是測試與設定本身的問題。E2E 在這之前沒有辦法在本機跑完。
+
+1. 測試用 `page.fill` 填行程日期，但 flatpickr 把原欄位變成 `type="hidden"`。已加 `fillDate()`（`e2e/fixtures/test-setup.ts`）。
+2. `application-e2e.yml`：H2 把欄位名 `day` 當保留字，`activities` 表建不起來。已加 `NON_KEYWORDS=DAY`。
+3. H2 是 test scope，`spring-boot:run` 需要 `useTestClasspath=true`。已改 `playwright.config.ts` 的啟動指令。
+4. API 每 IP 每分鐘 100 次的限流擋住平行測試。`RateLimitConfig` 改為可設定（`wego.rate-limit.requests-per-minute`，預設仍是 100），e2e 設定檔調高。
+5. 測試拿 `XSRF-TOKEN` cookie 的原始值當標頭，Spring Security 6 會回 403。改成讀 `<meta name="_csrf">`。
+6. 行程總覽的天氣圖示來自 openweathermap.org，連不到時頁面等不到網路閒置。`e2e/fixtures/test.ts` 在本機回應這些圖示，並把首次造訪的導覽標成已看過（遮罩會擋住點擊）。
+7. 景點日期是必填的 `<select>`。`createTestActivity()` 沒選日期就送出，表單被擋下，但輔助函式仍當作成功，所以用它的測試其實沒有景點。已改成預設選第一天，並確實等到離開表單頁。
+8. 平行 worker 同時建立測試帳號會回 500。登入輔助函式改成重試。
+9. 個別測試：刪除個人記帳要按頁面裡的確認鈕（測試在等瀏覽器的 `confirm()`）；暱稱欄位有 `maxlength`，要繞過才測得到伺服器驗證；儀表板只列最近 10 筆行程，共用帳號的測試找不到剛建立的那筆。
+
+### 找到並修正的程式問題
+
+| 問題 | 影響 | 修正 |
+|------|------|------|
+| `expense/list.html` 用 `${param.tab == 'personal'}` 判斷分頁。`param.tab` 是陣列，永遠不成立 | 存完個人記帳回到花費頁時，停在團隊分頁 | 改成 `param.tab[0]` |
+| `PlaceService.findOrCreate` 把表單送來的空字串存進 `google_place_id`，這個欄位有唯一限制 | 手動輸入（不是從搜尋結果選的）地點，全站只有第一筆存得進去，之後回「新增景點失敗」 | 空白存成 null；補單元測試 |
+
+第二個問題在正式環境是否發生，取決於正式資料庫的 `places.google_place_id` 有沒有唯一限制，這裡沒辦法確認。
+
+### 找到但沒有修的
+
+- ~~`/demo/trip/activities/not-a-uuid` 回 500（應為 404）。~~ 1.8.7 修正：id 格式錯誤現在回 400 的錯誤頁。
+- 320px 寬時行程導覽列左右被裁切（第 2 階段會換掉整條導覽）。
+- flatpickr 已選日期的底色用了 `var(--color-primary-600)`。這個變數是「R G B」三個數字，不是顏色，所以底色無效。1.4 升級 Tailwind 4 時一起處理。
+- 已提交的 `static/css/styles.css` 是舊的：重新建置為 101,881 bytes，比提交的多 15 個 class（`scale-95`、`z-[100]` 等）。正式環境每次重新建置，不受影響。1.4.6 之後只剩一份輸出。
+- demo 的天氣顯示今天起算的日期，demo 行程卻是 2026 年 4 月。
+
+### 截圖基準（1.1.2）
+
+48 張：12 頁 × 390px、1280px × 亮、暗。Chromium，用重新建置的 Tailwind 3 樣式（101,881 bytes）。錄完重啟伺服器再比對一次，48 張都一致。
+
+- 位置：`e2e/tests/visual-baseline.spec.ts-snapshots/`（不進版控，3.7 MB）。
+- 重錄：在 `43bf377` 之後、Tailwind 4 之前的提交上，重啟伺服器後執行 `VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=chromium --update-snapshots`。
+- 遮住的區域：邀請連結、儀表板的問候語、行程卡片的倒數、天氣。
+- 容許差異：每張 0.2% 的像素。
+
+### a11y 基準（1.3.3）
+
+axe，規則 WCAG 2.2 AA，Chromium，乾淨的資料庫，12 頁。數字是「違規的規則數」，括號內是有問題的元素數。
+
+| 頁面 | 亮色 | 暗色 |
+|------|------|------|
+| 首頁 | 0 | 1（1） |
+| 儀表板 | 1（1） | 1（1） |
+| 行程列表 | 2（5） | 2（2） |
+| 行程總覽 | 1（6） | 1（1） |
+| 景點列表 | 1（6） | 1（2） |
+| 景點詳情 | 1（3） | 1（3） |
+| 花費 | 1（7） | 1（2） |
+| 結算 | 1（1） | 0 |
+| 待辦 | 1（2） | 1（1） |
+| 文件 | 3（5） | 3（5） |
+| 成員 | 1（5） | 1（4） |
+| 個人資料 | 1（5） | 1（2） |
+| **合計** | **14（46）** | **14（24）** |
+
+違規只有四種規則：
+
+| 規則 | 嚴重度 | 出現在 |
+|------|--------|--------|
+| `color-contrast` | serious | 除了首頁亮色、結算暗色以外的每一頁 |
+| `select-name` | critical | 文件頁（下拉選單沒有名稱） |
+| `label-content-name-mismatch` | serious | 行程列表、文件頁 |
+| `scrollable-region-focusable` | serious | 行程總覽，只在 WebKit 與 Firefox 出現 |
+
+每頁另有 0～1 項 axe 判定「需要人工檢查」的項目，沒有計入。元素數會隨資料量與動畫時間點小幅變動（首頁暗色在 0～1 之間），比較時看規則數。WebKit、Firefox 的規則數與 Chromium 相同或多 1（上面那條捲動區域）。
+
+### demo 補驗證（1.1.4）
+
+6 個 `Demo*ControllerTest` 與正式的 web controller 測試通過；首頁可進 `/demo/trip`；6 頁皆 200；43 個可見的寫入按鈕都會跳註冊提示；第 4 次對話回 429；不存在的 id 回 404；320px、768px 無水平捲動，暗色主題正常，console 沒有錯誤。
+
+## 1.4 Tailwind 4 升級後（2026-11-18）
+
+### 大小
+
+| 檔案 | Tailwind 3（重新建置） | Tailwind 4 |
+|------|------------------------|------------|
+| `static/css/styles.css` | 101,881 bytes（gzip 約 16 KB） | 142,415 bytes（gzip 21,347） |
+
+變大的原因：Tailwind 4 把主題輸出成 CSS 變數、每個 utility 多了 `@property` 與 `@supports` 的寫法，再加上 token 與固定的舊色票。第 3 階段逐頁移除 `dark:` 變體與舊組件類別後會縮小，5.1.7 再比較一次。
+
+### 截圖比對（1.4.8）
+
+用 Tailwind 3 錄的 48 張基準比對 Tailwind 4 的畫面：
+
+| 比對 | 結果 |
+|------|------|
+| Playwright（容許每張 0.2% 像素） | 48 張通過 |
+| 逐像素、沒有固定色票 | 幾乎每張都有差：預設色票換了（紫色 `#9333ea`→`#9810fa`，灰階整體偏移數階） |
+| 逐像素、固定 Tailwind 3 色票之後 | 多數頁面只剩 1～5 階的色差（上限 255），出現在漸層背景；肉眼看不出來 |
+
+固定色票後還有差異的四個區塊，逐一裁圖確認都不是樣式造成的：
+
+| 區塊 | 原因 |
+|------|------|
+| 首頁的示意卡片 | 循環播放的動畫，兩次截圖停在不同位置（同一個建置截兩次也會不同） |
+| 頁首的深色模式開關 | SVG 動畫持續在跑 |
+| 景點詳情頁底部 | 「建立於」的時間，每次執行不同 |
+| 待辦頁一個 6×6 的小點 | 動畫 |
+
+### 截圖基準第二版
+
+為了讓之後的比對（1.5～1.9）可以用嚴格標準，`visual-baseline.spec.ts` 改成：模擬「減少動態效果」（首頁動畫與開關動畫會停）、多遮住深色開關與景點的建立時間、容許值降到 0.1%。基準在 Tailwind 4 的狀態重錄。同一個建置連截兩次，48 張有 42 張完全相同，其餘 6 張差 3～350 個像素（反鋸齒）。
+
+Tailwind 3 的原始基準備份不在版控裡；要重現的話，在 `43bf377` 加上測試修正、還沒升級 Tailwind 的狀態重錄。
+
+### 順帶修好的
+
+flatpickr 已選日期的底色（`var(--color-primary-600)`）現在有效：Tailwind 4 的主題變數是真正的顏色，不再是「R G B」三個數字。日期選擇器打開時，選中的日子會有底色。
+
+### 部署前要確認
+
+- **Docker 建置沒有驗證過**。`Dockerfile` 在 Alpine（加 `gcompat`）裡跑 `./mvnw package`，會下載 Node 並執行 `npm install`、`npm run build`。Tailwind 3 是純 JS；Tailwind 4 的 `@tailwindcss/oxide` 與 `lightningcss` 是原生二進位檔，在 Alpine 上要挑對版本（glibc 或 musl）才載得起來。這台機器沒有 Docker。合併到 `main` 之前先跑一次 `docker build`；如果失敗，最簡單的做法是在 `Dockerfile` 的 `./mvnw package` 加上 `-Dskip.frontend=true`（`styles.css` 有進版控，CI 會檢查它是不是最新的）。
+- CI 新增的「提交的 CSS 是不是最新」檢查，是假設 Linux 與 macOS 建置出來的檔案相同。Node 20.11 與 26 在這台機器上相同，Linux 還沒實測。
+
+### 原本就有的問題（與升級無關）
+
+`src/main/frontend/node/` 有進版控（93 MB 的 macOS 版 node 與 npm 的啟動腳本），但 `node/node_modules/npm` 沒有。在這台 Mac 上 `frontend-maven-plugin` 看到 node 已存在就不重新安裝，接著找不到 npm 而失敗，所以不加 `-Dskip.frontend=true` 的 `./mvnw` 在本機跑不了；CI 是 Linux，那個 node 執行不了，會重新下載，所以沒事。建議把 `src/main/frontend/node/` 移出版控並加進 `.gitignore`。這次沒有動它。
+
+## 1.5～1.8 完成後（2026-11-18）
+
+### 大小
+
+| 檔案 | 大小 | 說明 |
+|------|------|------|
+| `static/css/styles.css` | 142,404 bytes | 與 1.4 相比少 11 bytes |
+| `static/js/dist/app.js` | 39,828 bytes（gzip 14,612） | 新增。htmx 4.0.1 佔絕大部分，自己的程式不到 2 KB |
+
+`location.reload()`：`static/js` 22 處 → 21 處（待辦的切換狀態）；模板內嵌的腳本另有 2 處。
+
+### 版面盤點（1.6.1）
+
+轉換前 37 個頁面的狀況：
+
+| 項目 | 數量 |
+|------|------|
+| 使用 `fragments/layout` 三個版面片段的頁面 | 0（三個片段從來沒有被引用） |
+| 掛全站導覽／行程導覽／沒有導覽 | 13／11（3 頁正式 + 8 頁 demo）／13 |
+| 有跳至內容連結與通知區（引用片段） | 19 |
+| 自己手寫通知容器、沒有跳至內容連結 | 5 |
+| 兩者都沒有 | 13 |
+| 沒有 `#main-content`（跳至內容連結沒有目的地） | 8 |
+
+轉換後 37 頁都經過 `fragments/layout :: page`，上面四項都只定義一次。
+
+### 伺服器訊息盤點（1.7.1）
+
+| 項目 | 數量 |
+|------|------|
+| `addFlashAttribute` 的訊息 | 26 則（景點 14、花費 9、邀請 3） |
+| 寫在 `Model` 上就轉向、永遠不會送達的錯誤（新增景點） | 5 則 |
+| 轉換前會顯示這些訊息的頁面 | 0 |
+| 把例外內文接在訊息後面的 | 13 則（景點：flash 9 則、`Model` 4 則），另有邀請頁遇到未知錯誤代碼時的 1 則 |
+
+現在 31 則都有畫面出口，文字都改成給使用者看的說明。
+
+### 通過數（1.9.2）
+
+| 項目 | 1.1.1 的基準 | 現在 |
+|------|--------------|------|
+| `./mvnw test` | 1206 | 1252，全數通過 |
+| E2E（5 個 project） | 319 通過、0 失敗、6 略過 | 400 個：394 通過、0 失敗、6 略過 |
+
+新增的 75 個：`frontend-build.spec.ts`（3）、`server-messages.spec.ts`（3）、`todo-htmx.spec.ts`（9），各在 5 個 project 執行。略過的 6 個與基準相同。
+
+a11y（`a11y.spec.ts`，Chromium）重跑：亮色 14 條規則、43 個元素，暗色 13 條規則、23 個元素；基準是 14（46）與 14（24）。版面補上跳至內容連結與通知區之後沒有新增違規。暗色少的那一條是首頁，本來就在 0～1 之間變動。
+
+### 截圖比對（1.9.1）
+
+用第二版基準（Tailwind 4、還沒動版面時錄的）比對現在的畫面，容許值 0.1%：同一個建置跑四次，兩次 48 張全數通過，兩次只有「文件清單、1280px、亮色」一張不同。
+
+那一張的差異是清單卡片整塊上移 1px。排序選單那一列的高度是 24.5px，半個像素進位到哪一邊每次不一定相同；同一頁的暗色版與 390px 版都沒有差異，量測八次的版面數值也都相同。判定為截圖的抖動，不是版面改變。
+
+待辦頁的截圖沒有差異：勾選鈕從 `<button>` 變成表單裡的 `<button>`，表單用 `display: contents`，不佔版面。
+
+### 過程中發現、已修正的
+
+- 文件頁的對話框與導覽列同為 `z-50`，靠文件順序決定誰在上面。版面把導覽列移到內容之後，手機版上傳對話框的送出按鈕被導覽列蓋住（E2E `document.spec.ts` 兩個測試失敗）。版面加了 `overlays` 區塊（排在導覽列之後），五個頁面的對話框搬進去。
+- 新增景點的 5 則錯誤訊息從未送達（見上表）。
+- 網址的 id 不是 UUID、缺少必填參數時回 500，現在回 400。
+
+### 找到但沒有修的
+
+- **51 處 `?error=…` 轉向沒有頁面會顯示**。controller 用查詢參數帶錯誤代碼（例如 `?error=update_failed`），但沒有模板讀它。第 3 階段逐頁改成 flash 訊息。
+- `npm audit` 回報 3 個 high：`picomatch` 的 ReDoS，經由 `@parcel/watcher` ← `@tailwindcss/cli`。只在建置與 watch 時執行，不進瀏覽器；等 Tailwind 更新相依套件。
+- 景點詳情與路線清單的對話框（`z-50`）在行程導覽列（`z-51`）下面，重構前就是這樣。第 2 階段換導覽時一起處理。
+- 待辦的新增對話框（`z-50`）在文件中排在全站導覽之前，重構前就是這樣；目前沒有按鈕被蓋住。
+- htmx 4 在 npm 還是 `next` 標籤（`latest` 是 2.0.11）。處理方式見 ADR-004。
+- `todo-htmx.spec.ts` 的返回鍵測試曾經逾時一次（`goForward` 等不到 load 事件），已改成不等 load 事件、只等內容。之後如果再出現，先看是不是同一個原因。

@@ -24,6 +24,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -83,7 +85,8 @@ class PersonalExpenseWebControllerTest {
                     .andExpect(model().attribute("tripStartDate", TRIP_START))
                     .andExpect(model().attribute("tripEndDate", TRIP_END))
                     .andExpect(model().attributeExists("tripId", "categories"))
-                    .andExpect(view().name("expense/personal-create"));
+                    .andExpect(view().name("expense/personal-create"))
+                    .andExpect(usesPageLayout(NAV_NONE));
         }
 
         @Test
@@ -198,6 +201,7 @@ class PersonalExpenseWebControllerTest {
                             .oauth2User(testPrincipal)))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/personal-edit"))
+                    .andExpect(usesPageLayout(NAV_NONE))
                     .andExpect(model().attribute("expenseId", expenseId))
                     .andExpect(model().attribute("baseCurrency", "TWD"))
                     .andExpect(model().attribute("tripStartDate", TRIP_START))

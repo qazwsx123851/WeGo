@@ -1,15 +1,14 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title='所有行程')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='所有行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
 
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <a th:href="@{/dashboard}"
+                <a data-testid="nav-back" th:href="@{/dashboard}"
                    class="p-2 -ml-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 cursor-pointer flex items-center justify-center"
                    aria-label="返回首頁">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -18,7 +17,7 @@
                 </a>
                 <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">所有行程</h1>
             </div>
-            <a th:href="@{/trips/create}" class="btn-cta flex items-center gap-2" aria-label="建立新行程">
+            <a data-testid="trip-create" th:href="@{/trips/create}" class="btn-cta flex items-center gap-2" aria-label="建立新行程">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
                 </svg>
@@ -27,21 +26,21 @@
         </div>
     </header>
 
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6">
+    <main data-testid="trip-list-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6">
         <!-- Trip Grid -->
         <section th:if="${trips != null and !trips.isEmpty()}">
             <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-4"
                th:text="'共 ' + ${#lists.size(trips)} + ' 個行程'"></p>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <a th:each="trip : ${trips}" th:href="@{/trips/{id}(id=${trip.id})}"
+                <a data-testid="trip-card" th:each="trip : ${trips}" th:href="@{/trips/{id}(id=${trip.id})}"
                    class="stagger-item glass-card group hover:shadow-card-hover hover:scale-[1.02] transition-all duration-200 cursor-pointer overflow-hidden">
                     <!-- Cover Image -->
-                    <div class="relative h-40 bg-gradient-to-br from-primary-400 to-primary-600">
+                    <div class="relative h-40 bg-linear-to-br from-primary-400 to-primary-600">
                         <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}"
                              th:alt="${trip.title + ' 封面圖片'}" class="w-full h-full object-cover" loading="lazy">
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
+                        <div class="absolute inset-0 bg-linear-to-t from-black/50 to-transparent"></div>
                         <!-- Days Until Badge -->
-                        <div th:if="${trip.daysUntil != null and trip.daysUntil >= 0}"
+                        <div data-testid="trip-card-countdown" th:if="${trip.daysUntil != null and trip.daysUntil >= 0}"
                              class="absolute top-3 right-3 bg-white/90 dark:bg-gray-800/90 rounded-lg px-2 py-1 text-caption font-medium">
                             <span th:if="${trip.daysUntil == 0}" class="text-adventure-500">今天出發!</span>
                             <span th:if="${trip.daysUntil == 1}" class="text-adventure-500">明天出發</span>
@@ -85,10 +84,10 @@
             <div th:replace="~{fragments/components :: empty-state-cta(title='還沒有任何行程', description='建立您的第一個行程，開始規劃下一次冒險！', ctaText='開始規劃', ctaHref=@{/trips/create})}"></div>
         </section>
     </main>
+</th:block>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="scripts">
     <script th:src="@{/js/app.js}" defer></script>
+</th:block>
 </body>
 </html>

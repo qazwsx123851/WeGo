@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Todo fragments: the pieces of the todo page that change when a todo changes.
+
+    The list page (todo/list.html) includes them when it renders. TodoWebController returns
+    `status-update` to an htmx request after a status change, and htmx replaces just those
+    pieces in the open page (UI refactor 1.8, the first page to work this way).
+
+      row(todo, canEdit)        one todo
+      progress(oob)             "done / total" badge in the page header
+      count(key, value, oob)    the number on a filter tab; key: all, pending, in-progress, completed
+      status-update             response to a status change: the row and every counter
+
+    oob=true adds hx-swap-oob, which tells htmx to replace the element with the same id
+    wherever it is on the page, not at the request's target.
+*/-->
+<body>
+
+<!--/* One todo. Expects: todo (TodoResponse), canEdit (boolean). */-->
+<div th:fragment="row(todo, canEdit)" data-testid="todo-row" th:data-todo-id="${todo.id}"
+     th:data-status="${todo.status}"
+     class="todo-item glass-card p-4 flex items-start gap-4
+            hover:shadow-md transition-all duration-200">
+    <!--/*
+        Status toggle. A real form, so it works without JavaScript (the controller redirects
+        back to the list). With htmx the same post returns this row and the counters, and only
+        those are replaced. `contents` keeps the button itself as the flex item, as before.
+        The button has an id so focus returns to it after the row is replaced.
+    */-->
+    <form th:if="${canEdit}" class="contents" method="post"
+          th:action="@{/trips/{tripId}/todos/{todoId}/status(tripId=${todo.tripId}, todoId=${todo.id})}"
+          th:hx-post="@{/trips/{tripId}/todos/{todoId}/status(tripId=${todo.tripId}, todoId=${todo.id})}"
+          hx-target="closest .todo-item" hx-swap="outerHTML">
+        <input type="hidden" name="status"
+               th:value="${todo.status.name() == 'PENDING' ? 'IN_PROGRESS' : (todo.status.name() == 'IN_PROGRESS' ? 'COMPLETED' : 'PENDING')}"/>
+        <button data-testid="todo-toggle" type="submit"
+                th:id="'todo-toggle-' + ${todo.id}"
+                th:class="${'flex-shrink-0 w-6 h-6 mt-0.5 rounded-full border-2 flex items-center justify-center cursor-pointer transition-all duration-200 ' +
+                      (todo.status.name() == 'COMPLETED' ? 'bg-success border-success text-white' :
+                       (todo.status.name() == 'IN_PROGRESS' ? 'bg-primary-500 border-primary-500 text-white' :
+                        'border-gray-300 dark:border-gray-600 hover:border-primary-500'))}"
+                th:aria-label="'切換狀態: ' + ${todo.title}">
+            <svg th:if="${todo.status.name() == 'COMPLETED'}" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+            </svg>
+            <div th:if="${todo.status.name() == 'IN_PROGRESS'}" class="w-2 h-2 bg-white rounded-full"></div>
+        </button>
+    </form>
+    <div th:unless="${canEdit}"
+         th:class="${'flex-shrink-0 w-6 h-6 mt-0.5 rounded-full border-2 flex items-center justify-center ' +
+                   (todo.status.name() == 'COMPLETED' ? 'bg-success border-success text-white' :
+                    (todo.status.name() == 'IN_PROGRESS' ? 'bg-primary-500 border-primary-500 text-white' :
+                     'border-gray-300 dark:border-gray-600'))}">
+        <svg th:if="${todo.status.name() == 'COMPLETED'}" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+        </svg>
+        <div th:if="${todo.status.name() == 'IN_PROGRESS'}" class="w-2 h-2 bg-white rounded-full"></div>
+    </div>
+
+    <!-- Content -->
+    <div data-testid="todo-edit" class="flex-1 min-w-0 cursor-pointer"
+         th:if="${canEdit}"
+         th:data-todo-id="${todo.id}"
+         onclick="TodoUI.showEditModal(this.dataset.todoId)">
+        <h3 th:class="${'font-medium truncate ' + (todo.status.name() == 'COMPLETED' ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-800 dark:text-gray-100')}"
+            th:text="${todo.title}">待辦事項標題</h3>
+        <p th:if="${todo.description}"
+           class="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2"
+           th:text="${todo.description}">描述內容</p>
+
+        <!-- Meta Info -->
+        <div class="flex items-center gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <!-- Assignee -->
+            <div th:if="${todo.assigneeName}" class="flex items-center gap-1">
+                <img th:if="${todo.assigneeAvatarUrl}"
+                     th:src="${todo.assigneeAvatarUrl}"
+                     th:alt="${todo.assigneeName}"
+                     class="w-5 h-5 rounded-full object-cover"/>
+                <span th:unless="${todo.assigneeAvatarUrl}"
+                      class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30
+                             flex items-center justify-center text-[10px] font-medium
+                             text-primary-600 dark:text-primary-400"
+                      th:text="${todo.assigneeName?.length() > 0 ? #strings.substring(todo.assigneeName, 0, 1) : '?'}">M</span>
+                <span th:text="${todo.assigneeName}">指派人</span>
+            </div>
+
+            <!-- Due Date -->
+            <div th:if="${todo.dueDate}" class="flex items-center gap-1"
+                 th:classappend="${todo.isOverdue} ? 'text-error' : ''">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span th:text="${#temporals.format(todo.dueDate, 'MM/dd')}">01/15</span>
+                <span th:if="${todo.isOverdue}" class="text-error font-medium">逾期</span>
+            </div>
+        </div>
+    </div>
+    <div class="flex-1 min-w-0" th:unless="${canEdit}">
+        <h3 th:class="${'font-medium truncate ' + (todo.status.name() == 'COMPLETED' ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-800 dark:text-gray-100')}"
+            th:text="${todo.title}">待辦事項標題</h3>
+        <p th:if="${todo.description}"
+           class="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2"
+           th:text="${todo.description}">描述內容</p>
+
+        <!-- Meta Info -->
+        <div class="flex items-center gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
+            <!-- Assignee -->
+            <div th:if="${todo.assigneeName}" class="flex items-center gap-1">
+                <img th:if="${todo.assigneeAvatarUrl}"
+                     th:src="${todo.assigneeAvatarUrl}"
+                     th:alt="${todo.assigneeName}"
+                     class="w-5 h-5 rounded-full object-cover"/>
+                <span th:unless="${todo.assigneeAvatarUrl}"
+                      class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30
+                             flex items-center justify-center text-[10px] font-medium
+                             text-primary-600 dark:text-primary-400"
+                      th:text="${todo.assigneeName?.length() > 0 ? #strings.substring(todo.assigneeName, 0, 1) : '?'}">M</span>
+                <span th:text="${todo.assigneeName}">指派人</span>
+            </div>
+
+            <!-- Due Date -->
+            <div th:if="${todo.dueDate}" class="flex items-center gap-1"
+                 th:classappend="${todo.isOverdue} ? 'text-error' : ''">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                          d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+                <span th:text="${#temporals.format(todo.dueDate, 'MM/dd')}">01/15</span>
+                <span th:if="${todo.isOverdue}" class="text-error font-medium">逾期</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Status Badge -->
+    <span th:switch="${todo.status.name()}"
+          class="flex-shrink-0 px-2 py-1 rounded-full text-xs font-medium">
+        <span th:case="'PENDING'" class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">待處理</span>
+        <span th:case="'IN_PROGRESS'" class="bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400">進行中</span>
+        <span th:case="'COMPLETED'" class="bg-success-light text-success-dark">已完成</span>
+    </span>
+</div>
+
+<!--/* "done / total" in the page header. Expects: completedTodos, totalTodos. */-->
+<span th:fragment="progress(oob)" data-testid="todo-progress" id="todo-progress"
+      th:attr="hx-swap-oob=${oob} ? 'true'"
+      class="px-3 py-1 rounded-full text-xs font-medium
+             bg-primary-100 dark:bg-primary-900/30
+             text-primary-600 dark:text-primary-400"
+      th:text="${completedTodos} + '/' + ${totalTodos}">3/10</span>
+
+<!--/* The number on a filter tab. */-->
+<span th:fragment="count(key, value, oob)" th:id="'todo-count-' + ${key}"
+      th:attr="hx-swap-oob=${oob} ? 'true'"
+      class="ml-1 text-xs opacity-70" th:text="'(' + ${value} + ')'">(0)</span>
+
+<!--/*
+    Response to a status change. Expects: todo, canEdit, totalTodos, completedTodos,
+    pendingTodos, inProgressTodos. The row goes to the request's target; the counters carry
+    hx-swap-oob and go to their own places.
+*/-->
+<th:block th:fragment="status-update">
+<div th:replace="~{todo/fragments :: row(todo=${todo}, canEdit=${canEdit})}"></div>
+<span th:replace="~{todo/fragments :: progress(oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='all', value=${totalTodos}, oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='pending', value=${pendingTodos}, oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='in-progress', value=${inProgressTodos}, oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='completed', value=${completedTodos}, oob=true)}"></span>
+</th:block>
+
+</body>
+</html>

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=(${expense?.description} ?: '支出詳情') + ' - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Team Expense Detail
 
@@ -9,10 +10,8 @@
     - Removed: delete confirmation fetch script
     - Pill bar / chat-widget / cta-modal (demo)
 -->
-<head th:replace="~{fragments/head :: head(title=(${expense?.description} ?: '支出詳情') + ' - Demo')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body>
+<th:block th:fragment="content">
 
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
@@ -166,18 +165,17 @@
         </div>
     </main>
 
-    <!-- Dynamic Pill Bar (demo mode) -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=true)}"></div>
 
-    <!-- Demo AI Chat Widget -->
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
 
     <!-- CTA Modal -->
     <div th:replace="~{demo/fragments/cta-modal :: cta-modal}"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/demo.js}" defer></script>
     <script th:src="@{/js/demo-chat.js}" defer></script>
+</th:block>
 </body>
 </html>

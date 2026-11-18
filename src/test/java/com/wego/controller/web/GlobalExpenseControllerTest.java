@@ -21,6 +21,8 @@ import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -90,6 +92,7 @@ class GlobalExpenseControllerTest {
         mockMvc.perform(get("/expenses").with(oauth2Login()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("expense/global-overview"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
                 .andExpect(model().attributeExists("overview", "unsettledTrips", "name", "picture"))
                 .andExpect(model().attribute("name", "Test User"));
     }

@@ -223,7 +223,9 @@ const TodoApi = {
  * @contract
  *   - Uses TodoApi for data operations
  *   - Uses Toast, Modal, Loading from app.js
- *   - Manages filter state and todo list rendering
+ *   - Manages filter state and the create/edit dialog
+ *   - Status changes are not handled here: each row's toggle is a form that htmx posts,
+ *     and the server answers with the updated row (templates/todo/fragments.html)
  */
 const TodoUI = {
     currentFilter: 'all',
@@ -510,51 +512,6 @@ const TodoUI = {
     },
 
     /**
-     * Toggles todo status.
-     *
-     * Cycle: PENDING -> IN_PROGRESS -> COMPLETED -> PENDING
-     *
-     * @contract
-     *   - pre: todoId is valid
-     *   - pre: currentStatus is valid TodoStatus
-     *   - post: Status is updated to next in cycle
-     *
-     * @param {string} todoId - Todo ID
-     * @param {string} currentStatus - Current status
-     */
-    async toggleStatus(todoId, currentStatus) {
-        if (!window.CAN_EDIT) return;
-
-        // Determine next status
-        const statusCycle = {
-            'PENDING': 'IN_PROGRESS',
-            'IN_PROGRESS': 'COMPLETED',
-            'COMPLETED': 'PENDING'
-        };
-        const newStatus = statusCycle[currentStatus] || 'PENDING';
-
-        try {
-            await TodoApi.update(todoId, { status: newStatus });
-
-            // Show success message based on status
-            const messages = {
-                'PENDING': '已設為待處理',
-                'IN_PROGRESS': '已設為進行中',
-                'COMPLETED': '已完成'
-            };
-            Toast.success(messages[newStatus] || '狀態已更新');
-
-            // Reload page to show updated status
-            setTimeout(() => {
-                window.location.reload();
-            }, 300);
-
-        } catch (error) {
-            Toast.error('無法更新狀態');
-        }
-    },
-
-    /**
      * Deletes the currently editing todo.
      *
      * @contract
@@ -594,139 +551,6 @@ const TodoUI = {
             }
         }
     },
-
-    /**
-     * Renders todos into the list container.
-     * Used for dynamic updates without page reload.
-     *
-     * @contract
-     *   - pre: todos is array of TodoResponse
-     *   - post: todo-list container is updated
-     *
-     * @param {Array} todos - Array of todo objects
-     */
-    renderTodos(todos) {
-        const container = document.getElementById('todo-list');
-        if (!container) return;
-
-        if (!todos || todos.length === 0) {
-            container.innerHTML = '';
-            this.filterTodos(this.currentFilter);
-            return;
-        }
-
-        container.innerHTML = todos.map(todo => this.renderTodoItem(todo)).join('');
-        this.filterTodos(this.currentFilter);
-    },
-
-    /**
-     * Renders a single todo item HTML.
-     *
-     * @param {Object} todo - Todo object
-     * @returns {string} HTML string
-     */
-    renderTodoItem(todo) {
-        const statusClasses = {
-            'PENDING': 'border-gray-300 dark:border-gray-600 hover:border-primary-500',
-            'IN_PROGRESS': 'bg-primary-500 border-primary-500 text-white',
-            'COMPLETED': 'bg-success border-success text-white'
-        };
-
-        const statusBadges = {
-            'PENDING': '<span class="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">待處理</span>',
-            'IN_PROGRESS': '<span class="bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400">進行中</span>',
-            'COMPLETED': '<span class="bg-success-light text-success-dark">已完成</span>'
-        };
-
-        const titleClass = todo.status === 'COMPLETED'
-            ? 'text-gray-400 dark:text-gray-500 line-through'
-            : 'text-gray-800 dark:text-gray-100';
-
-        const checkboxContent = todo.status === 'COMPLETED'
-            ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
-            : todo.status === 'IN_PROGRESS'
-                ? '<div class="w-2 h-2 bg-white rounded-full"></div>'
-                : '';
-
-        const dueDateHtml = todo.dueDate
-            ? `<div class="flex items-center gap-1 ${todo.overdue ? 'text-error' : ''}">
-                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                             d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                   </svg>
-                   <span>${this.formatDate(todo.dueDate)}</span>
-                   ${todo.overdue ? '<span class="text-error font-medium">逾期</span>' : ''}
-               </div>`
-            : '';
-
-        const assigneeHtml = todo.assigneeName
-            ? `<div class="flex items-center gap-1">
-                   ${todo.assigneeAvatarUrl
-                       ? `<img src="${this.escapeHtml(todo.assigneeAvatarUrl)}" alt="${this.escapeHtml(todo.assigneeName)}" class="w-5 h-5 rounded-full object-cover"/>`
-                       : `<span class="w-5 h-5 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center text-[10px] font-medium text-primary-600 dark:text-primary-400">${this.escapeHtml(todo.assigneeName.charAt(0))}</span>`
-                   }
-                   <span>${this.escapeHtml(todo.assigneeName)}</span>
-               </div>`
-            : '';
-
-        const clickHandler = window.CAN_EDIT
-            ? `onclick="TodoUI.showEditModal('${todo.id}')"`
-            : '';
-
-        const toggleHandler = window.CAN_EDIT
-            ? `onclick="TodoUI.toggleStatus('${todo.id}', '${todo.status}')"`
-            : '';
-
-        return `
-            <div data-todo-id="${todo.id}"
-                 data-status="${todo.status}"
-                 class="todo-item glass-card p-4 flex items-start gap-4
-                        hover:shadow-md transition-all duration-200">
-                <button type="button"
-                        ${toggleHandler}
-                        class="flex-shrink-0 w-6 h-6 mt-0.5 rounded-full border-2 flex items-center justify-center cursor-pointer transition-all duration-200 ${statusClasses[todo.status]}"
-                        aria-label="切換狀態">
-                    ${checkboxContent}
-                </button>
-
-                <div class="flex-1 min-w-0 ${window.CAN_EDIT ? 'cursor-pointer' : ''}" ${clickHandler}>
-                    <h3 class="font-medium truncate ${titleClass}">${this.escapeHtml(todo.title)}</h3>
-                    ${todo.description ? `<p class="text-sm text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">${this.escapeHtml(todo.description)}</p>` : ''}
-                    <div class="flex items-center gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
-                        ${assigneeHtml}
-                        ${dueDateHtml}
-                    </div>
-                </div>
-
-                <span class="flex-shrink-0 px-2 py-1 rounded-full text-xs font-medium">
-                    ${statusBadges[todo.status]}
-                </span>
-            </div>
-        `;
-    },
-
-    /**
-     * Formats a date string for display.
-     * @param {string} dateStr - Date string (YYYY-MM-DD)
-     * @returns {string} Formatted date (MM/DD)
-     */
-    formatDate(dateStr) {
-        if (!dateStr) return '';
-        const date = new Date(dateStr);
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${month}/${day}`;
-    },
-
-    /**
-     * Escapes HTML to prevent XSS.
-     * Delegates to WeGo.escapeHtml shared utility.
-     * @param {string} text - Text to escape
-     * @returns {string} Escaped text
-     */
-    escapeHtml(text) {
-        return WeGo.escapeHtml(text);
-    }
 };
 
 // Initialize on DOM ready

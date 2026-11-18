@@ -598,7 +598,7 @@ const ExpenseStatistics = {
                        </div>`);
 
             const ghostBadge = isGhost
-                ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-400 border border-dashed border-gray-300 dark:border-gray-600">虛擬</span>`
+                ? `<span class="text-[10px] px-1.5 py-0.5 rounded-sm bg-gray-100 dark:bg-gray-800 text-gray-400 border border-dashed border-gray-300 dark:border-gray-600">虛擬</span>`
                 : '';
 
             return `

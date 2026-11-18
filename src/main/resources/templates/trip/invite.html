@@ -1,15 +1,16 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='行程邀請', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center px-4 py-8', serverMessages=false, content=~{::content})}">
 <!--
     Invite Acceptance Page
     Displays trip invite details and accept/decline actions.
     States: normal (accept), error (invalid/expired), already-member (redirect).
 -->
-<head th:replace="~{fragments/head :: head(title='行程邀請')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 flex items-center justify-center px-4 py-8">
+<body>
+<th:block th:fragment="content">
 
     <!-- Error State -->
-    <div th:if="${error != null}" class="max-w-md w-full">
+    <div id="main-content" th:if="${error != null}" class="max-w-md w-full">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 sm:p-8 text-center">
             <!-- Error Icon -->
             <div class="inline-flex items-center justify-center w-16 h-16
@@ -28,7 +29,7 @@
                 請向行程擁有者索取新的邀請連結
             </p>
 
-            <a th:href="@{/dashboard}"
+            <a data-testid="invite-home" th:href="@{/dashboard}"
                class="inline-block bg-gray-200 dark:bg-gray-700
                       hover:bg-gray-300 dark:hover:bg-gray-600
                       text-gray-900 dark:text-white font-medium
@@ -39,7 +40,7 @@
     </div>
 
     <!-- Normal State: Accept Invite -->
-    <div th:if="${error == null}" class="max-w-md w-full">
+    <div id="main-content" th:if="${error == null}" class="max-w-md w-full">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 sm:p-8">
 
             <!-- Header Icon -->
@@ -110,13 +111,13 @@
             <!-- Action Buttons -->
             <div class="space-y-3">
                 <!-- Accept Button -->
-                <form method="post" th:action="@{/invite/{token}/accept(token=${token})}">
-                    <button type="submit"
+                <form data-testid="invite-accept-form" method="post" th:action="@{/invite/{token}/accept(token=${token})}">
+                    <button data-testid="invite-accept" type="submit"
                             class="w-full bg-blue-600 hover:bg-blue-700
                                    dark:bg-blue-500 dark:hover:bg-blue-600
                                    text-white font-semibold py-3 px-4 rounded-xl
-                                   transition-colors shadow-sm cursor-pointer
-                                   focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
+                                   transition-colors shadow-xs cursor-pointer
+                                   focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:ring-offset-2
                                    dark:focus:ring-offset-gray-800">
                         接受邀請並加入行程
                     </button>
@@ -124,7 +125,7 @@
 
                 <!-- Decline Link -->
                 <div class="text-center">
-                    <a th:href="@{/dashboard}"
+                    <a data-testid="invite-decline" th:href="@{/dashboard}"
                        class="inline-block text-sm text-gray-600 dark:text-gray-400
                               hover:text-gray-900 dark:hover:text-gray-200 hover:underline">
                         暫不加入，返回我的行程
@@ -151,6 +152,6 @@
             </p>
         </div>
     </div>
-
+</th:block>
 </body>
 </html>

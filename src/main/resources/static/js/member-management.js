@@ -23,7 +23,7 @@ const MemberManagement = (() => {
      * @returns {string} Trip ID
      */
     function getTripId() {
-        const el = document.getElementById('member-management-container');
+        const el = document.getElementById('main-content');
         return el ? el.dataset.tripId : '';
     }
 

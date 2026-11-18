@@ -198,6 +198,9 @@
             </plugin>
 
             <!-- Frontend Maven Plugin for Node.js/Tailwind -->
+            <!-- `npm run build` writes src/main/resources/static/css/styles.css directly; -->
+            <!-- the normal resource copy then picks it up. The file is committed, so -->
+            <!-- `-Dskip.frontend=true` still gives a working build without Node. -->
             <!-- Skip with: mvn compile -Dskip.frontend=true -->
             <plugin>
                 <groupId>com.github.eirslett</groupId>
@@ -239,31 +242,6 @@
                 </executions>
             </plugin>
 
-            <!-- Copy compiled CSS to static resources -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-resources-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>copy-frontend-resources</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${project.build.directory}/classes/static/css</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>src/main/frontend/dist</directory>
-                                    <includes>
-                                        <include>**/*.css</include>
-                                    </includes>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
         </plugins>
     </build>
 </project>

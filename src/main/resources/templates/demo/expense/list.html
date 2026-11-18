@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 分帳 - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Team Expense List
 
@@ -10,10 +11,8 @@
     - Expense item link → /demo/trip/expenses/{id}
     - Pill bar / chat-widget / cta-modal (demo)
 -->
-<head th:replace="~{fragments/head :: head(title=${trip.title} + ' - 分帳 - Demo')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body>
+<th:block th:fragment="content">
 
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
@@ -42,7 +41,7 @@
     <!-- Tab Switcher (page navigation in demo) -->
     <div class="max-w-4xl mx-auto px-4 mt-2 mb-0">
         <div class="relative flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
-            <div class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-sm transition-all duration-300 ease-out"
+            <div class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-xs transition-all duration-300 ease-out"
                  style="left: 4px; width: calc(50% - 6px);"></div>
             <button type="button" class="relative z-10 flex-1 py-2.5 px-3 rounded-lg text-sm font-medium text-gray-800 dark:text-gray-100">團隊分帳</button>
             <a th:href="@{/demo/trip/personal-expenses}"
@@ -125,7 +124,7 @@
 
             <!-- Grouped by Date -->
             <div th:each="dateGroup, groupStat : ${expensesByDate}" class="mb-4">
-                <div class="sticky top-0 z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-sm py-2 -mx-4 px-4 cursor-pointer select-none"
+                <div class="sticky top-0 z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-xs py-2 -mx-4 px-4 cursor-pointer select-none"
                      data-action="toggle-date-group">
                     <div class="flex items-center gap-3">
                         <div class="flex-shrink-0 w-12 h-12 bg-primary-100 dark:bg-primary-900/30 rounded-xl flex flex-col items-center justify-center">
@@ -241,15 +240,13 @@
         </section>
     </main>
 
-    <!-- Dynamic Pill Bar (demo mode) -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=true)}"></div>
 
-    <!-- Demo AI Chat Widget -->
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
 
     <!-- CTA Modal -->
     <div th:replace="~{demo/fragments/cta-modal :: cta-modal}"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/demo.js}" defer></script>
@@ -275,5 +272,6 @@
             });
         });
     </script>
+</th:block>
 </body>
 </html>

@@ -25,7 +25,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | 層級 | 技術 |
 |------|------|
 | 後端 | Spring Boot 3.x (Java 17+) |
-| 前端 | Thymeleaf + Tailwind CSS |
+| 前端 | Thymeleaf + Tailwind CSS 4 + htmx 4；JS 由 esbuild 打包（`src/main/frontend/`） |
 | 資料庫 | Supabase (PostgreSQL 15+) |
 | 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API |
 
@@ -33,7 +33,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 ## UI 重構（進行中）
 
-介面正在分六個階段重構。第 0 階段（設計定案）已於 2026-11-18 完成，**下一步是第 1 階段：地基**。
+介面正在分六個階段重構。第 0 階段（設計定案）與第 1 階段（地基）的實作已完成，第 1 階段只剩「上線觀察一週」（`tasks.md` 1.9.6）；**下一步是第 2 階段：元件與導覽**。
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
@@ -56,7 +56,11 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **已定案、不需要再問使用者的事**（細節見 `tasks.md` 的 0.2、0.3）：設計方向、改名、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、Spring Boot 升級另開 change。Safari／iOS 實機與螢幕閱讀器的人工驗證排在第 5 階段，中間不要停下來等。
 
-下方「技術棧」是目前的現況。第 1 階段完成後會變成 Tailwind 4 + htmx + esbuild。
+**第 1 階段留下的做法**（寫新頁面或改舊頁面時照做）：
+- 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊
+- 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
+- 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController#changeStatus`）
+- 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交
 
 ---
 
@@ -214,7 +218,8 @@ GEMINI_API_KEY=
 | **Controller 類型** | `415 Unsupported Media Type` | Web 用 `@RequestParam`，API 用 `@RequestBody` |
 | **Supabase Key** | 檔案上傳失敗 | 使用 `service_role` key (JWT 格式) |
 | **CSP 阻擋** | Console 顯示 CSP violation | 更新 `SecurityConfig.java` |
-| **Tailwind JIT** | 動態 class 無效 | 用組件類別或 safelist |
+| **htmx 沒反應** | 點了沒送出請求，或 console 有 CSP 錯誤 | 屬性寫在元素本身；不用 `hx-on:*`／`js:`（見 ADR-004） |
+| **Tailwind 掃不到** | JS 動態組合的 class 無效 | 狀態用 `data-*`／`aria-*`，樣式寫在組件類別；不得已用 `@source inline()` |
 
 ---
 
@@ -227,6 +232,7 @@ GEMINI_API_KEY=
 - [ ] 無 `th:utext` 或 `th:onclick` 拼接
 
 **一般**:
+- [ ] 頁面使用 `fragments/layout :: page`
 - [ ] Fragment 無循環引用
 - [ ] 路由使用複數 (`/trips/`)
 - [ ] CSP 允許所需資源

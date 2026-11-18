@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='個人記帳 - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Personal Expense Page (standalone, not fragment)
 
@@ -12,10 +13,8 @@
     - Removed: budget modal, delete confirmation modal
     - Includes Chart.js CDN for category/daily charts
 -->
-<head th:replace="~{fragments/head :: head(title='個人記帳 - Demo')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body>
+<th:block th:fragment="content">
 
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
@@ -44,7 +43,7 @@
     <!-- Tab Switcher -->
     <div class="max-w-4xl mx-auto px-4 mt-2 mb-0">
         <div class="relative flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
-            <div class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-sm transition-all duration-300 ease-out"
+            <div class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-xs transition-all duration-300 ease-out"
                  style="left: calc(50% + 2px); width: calc(50% - 6px);"></div>
             <a th:href="@{/demo/trip/expenses}"
                class="relative z-10 flex-1 py-2.5 px-3 rounded-lg text-sm font-medium text-gray-500 dark:text-gray-400 text-center transition-colors">團隊分帳</a>
@@ -90,7 +89,7 @@
                             <th:block th:text="${currSymbol + #numbers.formatDecimal(personalSummary.budget, 0, 'COMMA', 0, 'POINT')}"/>
                         </span>
                         <button type="button" data-demo-cta="edit-budget"
-                                class="p-1 rounded text-gray-300 hover:text-gray-500 dark:hover:text-gray-300 transition-colors cursor-pointer"
+                                class="p-1 rounded-sm text-gray-300 hover:text-gray-500 dark:hover:text-gray-300 transition-colors cursor-pointer"
                                 aria-label="編輯預算">
                             <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
@@ -137,7 +136,7 @@
              th:if="${personalExpenses != null and not #lists.isEmpty(personalExpenses) and personalSummary != null}">
             <div class="relative flex gap-1 p-1 bg-gray-100 dark:bg-gray-900 rounded-lg mb-4">
                 <div id="chart-tab-indicator"
-                     class="absolute top-1 bottom-1 rounded-md bg-white dark:bg-gray-700 shadow-sm transition-all duration-300 ease-out"
+                     class="absolute top-1 bottom-1 rounded-md bg-white dark:bg-gray-700 shadow-xs transition-all duration-300 ease-out"
                      style="left: 4px; width: calc(50% - 6px);"></div>
                 <button type="button" data-action="show-chart" data-chart-type="category"
                         id="chart-tab-category"
@@ -283,15 +282,13 @@
         </div>
     </div>
 
-    <!-- Dynamic Pill Bar (demo mode) -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=true)}"></div>
 
-    <!-- Demo AI Chat Widget -->
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
 
     <!-- CTA Modal -->
     <div th:replace="~{demo/fragments/cta-modal :: cta-modal}"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
 
@@ -367,5 +364,6 @@
             });
         });
     </script>
+</th:block>
 </body>
 </html>

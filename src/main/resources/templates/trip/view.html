@@ -1,26 +1,23 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-36', nav='trip', tripId=${trip.id}, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Trip Detail View Page
     Displays trip information, quick actions, and navigation to activities/expenses/members.
 -->
-
-<head th:replace="~{fragments/head :: head(title=${trip.title})}"></head>
-
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-36">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body>
+<th:block th:fragment="content">
 
     <!-- Hero Header with Cover Image -->
     <header class="relative">
         <!-- Cover Image -->
-        <div class="aspect-[16/9] sm:aspect-[21/9] w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
+        <div class="aspect-video sm:aspect-21/9 w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
             style="transform-style: preserve-3d;">
             <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}" th:alt="${trip.title} + ' 封面'"
                 id="hero-cover-img"
                 class="w-full h-full object-cover transform translate-z-0 will-change-transform origin-bottom" />
             <div th:unless="${trip.coverImageUrl}" class="w-full h-full flex items-center justify-center
-                        bg-gradient-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
+                        bg-linear-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
                 <svg class="w-24 h-24 text-primary-300 dark:text-primary-700" fill="none" stroke="currentColor"
                     viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1"
@@ -30,11 +27,11 @@
         </div>
 
         <!-- Overlay Navigation -->
-        <div class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/50 to-transparent">
+        <div class="absolute top-0 left-0 right-0 bg-linear-to-b from-black/50 to-transparent">
             <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
                 <!-- Back Button -->
-                <a th:href="@{/dashboard}" class="flex items-center justify-center w-10 h-10 rounded-full
-                          bg-white/20 backdrop-blur-sm hover:bg-white/30
+                <a data-testid="nav-back" th:href="@{/dashboard}" class="flex items-center justify-center w-10 h-10 rounded-full
+                          bg-white/20 backdrop-blur-xs hover:bg-white/30
                           text-white transition-all duration-200 cursor-pointer" aria-label="返回">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -44,8 +41,8 @@
                 <!-- Action Buttons -->
                 <div class="flex items-center gap-2">
                     <!-- Edit Button (Owner/Editor only) -->
-                    <a th:if="${canEdit}" th:href="@{/trips/{id}/edit(id=${trip.id})}" aria-label="編輯行程" class="flex items-center justify-center w-10 h-10 rounded-full
-                              bg-white/20 backdrop-blur-sm hover:bg-white/30
+                    <a data-testid="trip-edit" th:if="${canEdit}" th:href="@{/trips/{id}/edit(id=${trip.id})}" aria-label="編輯行程" class="flex items-center justify-center w-10 h-10 rounded-full
+                              bg-white/20 backdrop-blur-xs hover:bg-white/30
                               text-white transition-all duration-200 cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -58,12 +55,12 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
+    <main data-testid="trip-overview-page" id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
         <!-- Trip Info Card -->
         <div class="glass-card p-6 mb-6">
             <!-- Title and Description -->
             <div class="mb-4">
-                <h1 class="text-h2 text-gray-800 dark:text-gray-100 font-heading mb-2" th:text="${trip.title}">東京五日遊
+                <h1 data-testid="trip-title" class="text-h2 text-gray-800 dark:text-gray-100 font-heading mb-2" th:text="${trip.title}">東京五日遊
                 </h1>
                 <p th:if="${trip.description}" class="text-body text-gray-600 dark:text-gray-400"
                     th:text="${trip.description}">
@@ -96,7 +93,7 @@
                 </div>
 
                 <!-- Member Count -->
-                <a th:href="@{/trips/{id}/members(id=${trip.id})}" class="flex items-center gap-2 hover:text-primary-600 dark:hover:text-primary-400
+                <a data-testid="trip-members-link" th:href="@{/trips/{id}/members(id=${trip.id})}" class="flex items-center gap-2 hover:text-primary-600 dark:hover:text-primary-400
                           transition-colors duration-200 cursor-pointer">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -123,7 +120,7 @@
                                  text-gray-600 dark:text-gray-300
                                  ring-2 ring-white dark:ring-gray-800" th:text="'+' + (${memberCount} - 5)">+2</span>
                 </div>
-                <a th:href="@{/trips/{id}/members(id=${trip.id})}" class="ml-3 text-sm text-primary-600 dark:text-primary-400
+                <a data-testid="trip-members-all" th:href="@{/trips/{id}/members(id=${trip.id})}" class="ml-3 text-sm text-primary-600 dark:text-primary-400
                           hover:text-primary-700 dark:hover:text-primary-300
                           font-medium transition-colors duration-200 cursor-pointer">
                     管理成員
@@ -132,7 +129,7 @@
         </div>
 
         <!-- Weather Forecast Section -->
-        <section id="weather-section" class="mb-6 scroll-reveal" th:data-fallback-lat="${weatherFallbackLat}"
+        <section data-testid="trip-weather" id="weather-section" class="mb-6 scroll-reveal" th:data-fallback-lat="${weatherFallbackLat}"
             th:data-fallback-lng="${weatherFallbackLng}">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading flex items-center gap-2">
@@ -149,10 +146,10 @@
             <div id="weather-loading" class="glass-card p-4">
                 <div class="flex gap-3 overflow-x-auto sm:overflow-visible pb-2 sm:pb-0 scrollbar-hide">
                     <div th:each="i : ${#numbers.sequence(1, 6)}" class="weather-card animate-pulse">
-                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded mb-2 w-10 mx-auto"></div>
-                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded mb-2 w-8 mx-auto"></div>
+                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded-sm mb-2 w-10 mx-auto"></div>
+                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded-sm mb-2 w-8 mx-auto"></div>
                         <div class="h-10 w-10 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full mb-2"></div>
-                        <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded w-12 mx-auto"></div>
+                        <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded-sm w-12 mx-auto"></div>
                     </div>
                 </div>
             </div>
@@ -198,7 +195,7 @@
         <section class="mb-6 scroll-reveal">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">行程概覽</h2>
-                <a th:href="@{/trips/{id}/activities(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
+                <a data-testid="trip-activities-all" th:href="@{/trips/{id}/activities(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
                           hover:text-primary-700 dark:hover:text-primary-300
                           font-medium transition-colors duration-200 cursor-pointer">
                     查看全部
@@ -206,7 +203,7 @@
             </div>
 
             <!-- Empty State -->
-            <div th:if="${#lists.isEmpty(upcomingActivities)}" class="glass-card p-8 text-center">
+            <div data-testid="trip-activities-empty" th:if="${#lists.isEmpty(upcomingActivities)}" class="glass-card p-8 text-center">
                 <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-gray-800
                             flex items-center justify-center">
                     <svg class="w-8 h-8 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor"
@@ -223,7 +220,7 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
                     開始新增想去的景點吧！
                 </p>
-                <a th:if="${canEdit}" th:href="@{/trips/{id}/activities/new(id=${trip.id})}"
+                <a data-testid="trip-activities-empty-add" th:if="${canEdit}" th:href="@{/trips/{id}/activities/new(id=${trip.id})}"
                     class="btn-primary inline-flex items-center gap-2">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -234,7 +231,7 @@
 
             <!-- Activity List -->
             <div th:unless="${#lists.isEmpty(upcomingActivities)}" class="space-y-3">
-                <a th:each="activity, iterStat : ${upcomingActivities}"
+                <a data-testid="trip-activity-row" th:each="activity, iterStat : ${upcomingActivities}"
                     th:href="@{/trips/{id}/activities/{activityId}(id=${trip.id}, activityId=${activity.id})}" class="glass-card p-4 flex items-center gap-4 group
                           hover:shadow-md transition-all duration-200 cursor-pointer block no-underline">
                     <!-- Activity Order -->
@@ -275,7 +272,7 @@
                     </svg>
                     待辦事項
                 </h2>
-                <a th:href="@{/trips/{id}/todos(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
+                <a data-testid="trip-todos-all" th:href="@{/trips/{id}/todos(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
                           hover:text-primary-700 dark:hover:text-primary-300
                           font-medium transition-colors duration-200 cursor-pointer">
                     查看全部
@@ -298,7 +295,7 @@
 
             <!-- Upcoming Todos List -->
             <div th:if="${upcomingTodos != null and !#lists.isEmpty(upcomingTodos)}" class="space-y-2">
-                <div th:each="todo : ${upcomingTodos}"
+                <div data-testid="trip-todo-row" th:each="todo : ${upcomingTodos}"
                     class="glass-card p-3 flex items-center gap-3 hover:shadow-md transition-all duration-200">
                     <!-- Status Indicator -->
                     <div th:switch="${todo.status.name()}"
@@ -345,7 +342,7 @@
             </div>
 
             <!-- Empty Todos State (has todos but none pending/in-progress) -->
-            <div th:if="${upcomingTodos == null or #lists.isEmpty(upcomingTodos)}" class="glass-card p-6 text-center">
+            <div data-testid="trip-todos-empty" th:if="${upcomingTodos == null or #lists.isEmpty(upcomingTodos)}" class="glass-card p-6 text-center">
                 <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-success-light flex items-center justify-center">
                     <svg class="w-6 h-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24"
                         aria-hidden="true">
@@ -382,7 +379,7 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
                     建立待辦事項追蹤行程準備
                 </p>
-                <a th:if="${canEdit}" th:href="@{/trips/{id}/todos(id=${trip.id})}"
+                <a data-testid="trip-todos-empty-add" th:if="${canEdit}" th:href="@{/trips/{id}/todos(id=${trip.id})}"
                     class="btn-primary inline-flex items-center gap-2 text-sm">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
@@ -396,7 +393,7 @@
         <section class="mb-6 scroll-reveal" th:if="${totalExpense != null && totalExpense > 0}">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">支出摘要</h2>
-                <a th:href="@{/trips/{id}/expenses(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
+                <a data-testid="trip-expenses-all" th:href="@{/trips/{id}/expenses(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
                           hover:text-primary-700 dark:hover:text-primary-300
                           font-medium transition-colors duration-200 cursor-pointer">
                     查看明細
@@ -419,7 +416,7 @@
     </main>
 
     <!-- Floating Action Button (Editor/Owner) - Link to add activity -->
-    <a th:if="${canEdit}" th:href="@{/trips/{id}/activities/new(id=${trip.id})}" aria-label="新增景點" class="fixed right-6 bottom-24 z-[52]
+    <a data-testid="activity-add" th:if="${canEdit}" th:href="@{/trips/{id}/activities/new(id=${trip.id})}" aria-label="新增景點" class="fixed right-6 bottom-24 z-52
               w-14 h-14 rounded-full
               bg-adventure-500 hover:bg-adventure-600 active:bg-adventure-700
               text-white shadow-lg shadow-adventure-500/30
@@ -429,13 +426,9 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
         </svg>
     </a>
+</th:block>
 
-    <!-- Dynamic Pill Bar -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=false)}"></div>
-
-    <!-- AI Chat Widget -->
-    <div th:replace="~{fragments/chat-widget :: chat-widget(tripId=${trip.id})}"></div>
-
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/app.js}" defer></script>
@@ -479,6 +472,7 @@
             }, { passive: true });
         });
     </script>
+</th:block>
 </body>
 
 </html>

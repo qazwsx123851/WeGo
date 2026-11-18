@@ -19,9 +19,11 @@ class ThemeEngine {
     }
 
     setPrimaryColor(rgbValue) {
-        this.root.style.setProperty('--color-primary-500', rgbValue);
-        this.root.style.setProperty('--color-primary-400', this.adjustLuminance(rgbValue, 0.2));
-        this.root.style.setProperty('--color-primary-600', this.adjustLuminance(rgbValue, -0.2));
+        // The value is an "R G B" triplet. The colours themselves (--color-primary-*) are
+        // defined in input.css as rgb(var(--rgb-primary-*)), so the triplets are what changes.
+        this.root.style.setProperty('--rgb-primary-500', rgbValue);
+        this.root.style.setProperty('--rgb-primary-400', this.adjustLuminance(rgbValue, 0.2));
+        this.root.style.setProperty('--rgb-primary-600', this.adjustLuminance(rgbValue, -0.2));
 
     }
 

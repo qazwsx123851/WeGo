@@ -78,95 +78,97 @@
 
 ### 1.1 基準線
 
-- [ ] 1.1.1 跑一次 `./mvnw test` 與 E2E，記錄通過數；有既存失敗就先列出來，不混進後面的判斷
-- [ ] 1.1.2 對 12 個主要頁面在 390px 與 1280px、亮暗主題各截一張圖存檔，當作第 1 階段的比對基準：`/`、`/dashboard`、`/trips`、`/trips/{id}`、`activities`、`activities/{id}`、`expenses`、`settlement`、`todos`、`documents`、`members`、`/profile`
-- [ ] 1.1.3 記錄現在的 `styles.css` 大小與每頁載入的 JS 清單，之後用來比較
-- [ ] 1.1.4 補做 `demo-full-session` 封存時沒驗證的項目（2026-11-18 封存當下的環境沒有 JDK，測試沒有重跑）：`./mvnw test` 裡 6 個 `Demo*ControllerTest` 與 13 個正式 web controller 測試通過；從首頁進 `/demo/trip`，走訪 activities、expenses、personal-expenses、todos、members；每個寫入按鈕會跳註冊提示；助手第 4 次對話回 429；不存在的 id 回 404；320px、768px 與暗色主題顯示正常
+- [x] 1.1.1 跑一次 `./mvnw test` 與 E2E，記錄通過數；有既存失敗就先列出來，不混進後面的判斷 — 後端 1206 個全過；E2E 5 個 project 共 325 個：319 通過、0 失敗、6 略過。`43bf377` 的 spec 原本是 130 通過、180 失敗，原因與修正列在 `baseline.md`
+- [x] 1.1.2 對 12 個主要頁面在 390px 與 1280px、亮暗主題各截一張圖存檔，當作第 1 階段的比對基準：`/`、`/dashboard`、`/trips`、`/trips/{id}`、`activities`、`activities/{id}`、`expenses`、`settlement`、`todos`、`documents`、`members`、`/profile` — 48 張，在 `e2e/tests/visual-baseline.spec.ts-snapshots/`（不進版控）；用 `VISUAL_BASELINE=1` 執行 `visual-baseline.spec.ts`，重啟後比對一致
+- [x] 1.1.3 記錄現在的 `styles.css` 大小與每頁載入的 JS 清單，之後用來比較 — 記在 `baseline.md`
+- [x] 1.1.4 補做 `demo-full-session` 封存時沒驗證的項目（2026-11-18 封存當下的環境沒有 JDK，測試沒有重跑）：`./mvnw test` 裡 6 個 `Demo*ControllerTest` 與 13 個正式 web controller 測試通過；從首頁進 `/demo/trip`，走訪 activities、expenses、personal-expenses、todos、members；每個寫入按鈕會跳註冊提示；助手第 4 次對話回 429；不存在的 id 回 404；320px、768px 與暗色主題顯示正常 — 全部符合預期，結果與 3 個小發現記在 `baseline.md`
 
 ### 1.2 測試掛鉤
 
-- [ ] 1.2.1 訂出 `data-testid` 命名規則並寫進 `docs/testing-guide.md`：`{區域}-{元件}[-{動作}]`，例如 `expense-list`、`expense-row`、`expense-add`
-- [ ] 1.2.2 為共用片段加上 `data-testid`：`fragments/components.html`（按鈕、卡片、通知、導覽、空狀態）、`fragments/chat-widget.html`
-- [ ] 1.2.3 行程：`trip/list.html`、`trip/view.html`、`trip/create.html`、`trip/members.html`、`trip/invite.html`、`dashboard.html`
-- [ ] 1.2.4 路線：`activity/list.html`、`activity/detail.html`、`activity/create.html`
-- [ ] 1.2.5 花費：`expense/list.html`、`expense/detail.html`、`expense/create.html`、`expense/personal-tab.html`、`expense/personal-create.html`、`expense/personal-edit.html`、`expense/settlement.html`、`expense/statistics.html`、`expense/global-overview.html`
-- [ ] 1.2.6 待辦與文件：`todo/list.html`、`document/list.html`、`document/upload.html`、`document/global-overview.html`
-- [ ] 1.2.7 個人：`profile/index.html`、`profile/edit.html`
-- [ ] 1.2.8 把 19 個綁樣式 class 的選擇器改掉：`activity.spec.ts`（4）、`todo.spec.ts`（4）、`document.spec.ts`（3）、`trip.spec.ts`（3）、`expense.spec.ts`（2）、`profile.spec.ts`（2）、`personal-expense.spec.ts`（1）
-- [ ] 1.2.9 其餘選擇器逐支檢查：優先用角色與名稱（`getByRole`、`getByLabel`），不行再用 `getByTestId`；`e2e/utils/helpers.ts` 與 `e2e/fixtures/test-setup.ts` 一併處理
-- [ ] 1.2.10 `trip.spec.ts:161-163` 目前引用模板裡不存在的 `data-testid`，改成真的會命中的寫法
-- [ ] 1.2.11 驗證：`grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts` 沒有結果；E2E 全數通過
+- [x] 1.2.1 訂出 `data-testid` 命名規則並寫進 `docs/testing-guide.md`：`{區域}-{元件}[-{動作}]`，例如 `expense-list`、`expense-row`、`expense-add` — `docs/testing-guide.md` 12.0 節
+- [x] 1.2.2 為共用片段加上 `data-testid`：`fragments/components.html`（按鈕、卡片、通知、導覽、空狀態）、`fragments/chat-widget.html`
+- [x] 1.2.3 行程：`trip/list.html`、`trip/view.html`、`trip/create.html`、`trip/members.html`、`trip/invite.html`、`dashboard.html`
+- [x] 1.2.4 路線：`activity/list.html`、`activity/detail.html`、`activity/create.html`
+- [x] 1.2.5 花費：`expense/list.html`、`expense/detail.html`、`expense/create.html`、`expense/personal-tab.html`、`expense/personal-create.html`、`expense/personal-edit.html`、`expense/settlement.html`、`expense/statistics.html`、`expense/global-overview.html`
+- [x] 1.2.6 待辦與文件：`todo/list.html`、`document/list.html`、`document/upload.html`、`document/global-overview.html`
+- [x] 1.2.7 個人：`profile/index.html`、`profile/edit.html`
+  - 共 33 個正式模板、389 個屬性；`todo.js`、`app.js`、`chat.js` 產生的元素也加了。`templates/demo/**` 不加（第 3 階段刪除）。模板的變更逐行比對過，只多了 `data-testid`；還沒有實際渲染驗證
+- [x] 1.2.8 把 19 個綁樣式 class 的選擇器改掉：`activity.spec.ts`（4）、`todo.spec.ts`（4）、`document.spec.ts`（3）、`trip.spec.ts`（3）、`expense.spec.ts`（2）、`profile.spec.ts`（2）、`personal-expense.spec.ts`（1） — 另外處理了同樣綁 class 但沒被原本的指令算到的 12 處（聊天泡泡、圖表容器、對話框、錯誤訊息等）
+- [x] 1.2.9 其餘選擇器逐支檢查：優先用角色與名稱（`getByRole`、`getByLabel`），不行再用 `getByTestId`；`e2e/utils/helpers.ts` 與 `e2e/fixtures/test-setup.ts` 一併處理 — 實際執行後逐支修正：對不到元素的、會被擋住的、命中兩個元素的都已改掉；狀態改斷言 `data-state`、`aria-expanded`、可見性，不再斷言 class。表單欄位維持用 `id`／`name`（它們是表單契約的一部分，不是樣式）；`getByRole`、`getByLabel` 留到各頁重做時（第 3 階段）隨新模板一起換，現在的模板很多控制項沒有可用的名稱（見 a11y 基準）
+- [x] 1.2.10 `trip.spec.ts:161-163` 目前引用模板裡不存在的 `data-testid`，改成真的會命中的寫法
+- [x] 1.2.11 驗證：`grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts` 沒有結果；E2E 全數通過 — 指令無結果；E2E 319 通過、0 失敗
 
 ### 1.3 無障礙自動檢查
 
-- [ ] 1.3.1 `e2e/` 加入 `@axe-core/playwright`
-- [ ] 1.3.2 新增 `e2e/tests/a11y.spec.ts`：對 1.1.2 的 12 個頁面在亮暗主題各跑一次，規則用 WCAG 2.2 AA
-- [ ] 1.3.3 第一次跑先記錄違規數當基準（只報告、不擋 CI），把清單附在 PR 說明
-- [ ] 1.3.4 `package.json` 加 `test:a11y` 指令；`docs/testing-guide.md` 補上說明
-- [ ] 1.3.5 `e2e/playwright.config.ts` 加入 `webkit`（Desktop Safari）、`mobile-safari`（iPhone）、`firefox` 三個 project（目前只有 `chromium` 與 `mobile-chrome`）。先跑 `user-journey.spec.ts` 與 `a11y.spec.ts`，第 2 階段加入 `navigation.spec.ts`。用途：人工的 Safari／iOS 驗證延到第 5 階段，這裡先用自動化頂著
+- [x] 1.3.1 `e2e/` 加入 `@axe-core/playwright` — 版本 4.14
+- [x] 1.3.2 新增 `e2e/tests/a11y.spec.ts`：對 1.1.2 的 12 個頁面在亮暗主題各跑一次，規則用 WCAG 2.2 AA — 實際掃 12 頁（含首頁與景點詳情），5 個 project 都執行過
+- [x] 1.3.3 第一次跑先記錄違規數當基準（只報告、不擋 CI），把清單附在 PR 說明 — 亮色 14 條規則（46 個元素）、暗色 14 條（24 個）；逐頁清單在 `baseline.md`。還沒有 PR，開 PR 時把那一節貼進說明
+- [x] 1.3.4 `package.json` 加 `test:a11y` 指令；`docs/testing-guide.md` 補上說明 — 另有 `test:a11y:strict`、`test:engines`
+- [x] 1.3.5 `e2e/playwright.config.ts` 加入 `webkit`（Desktop Safari）、`mobile-safari`（iPhone）、`firefox` 三個 project（目前只有 `chromium` 與 `mobile-chrome`）。先跑 `user-journey.spec.ts` 與 `a11y.spec.ts`，第 2 階段加入 `navigation.spec.ts`。用途：人工的 Safari／iOS 驗證延到第 5 階段，這裡先用自動化頂著 — 瀏覽器要另外安裝：`npx playwright install webkit firefox`；三個 project 的 9 個測試通過（WebKit 26.0、Firefox 146）
 
 ### 1.4 建置：Tailwind 4
 
-- [ ] 1.4.1 用 Context7 查 Tailwind 4 的升級指南與官方升級工具，確認 Node 版本需求（`pom.xml` 目前鎖 `v20.11.0`）
-- [ ] 1.4.2 在獨立分支執行升級：`package.json`、`postcss.config.js`、`tailwind.config.js` → CSS 內的 `@theme`、`src/input.css` 的 `@import`
-- [ ] 1.4.3 新增 `src/main/frontend/src/tokens.css`，把提案頁 `:root` 的變數搬進來（亮、暗兩組）
-- [ ] 1.4.4 `@theme` 引用 token 產生 utility；舊色名 `primary-*`、`adventure-*` 與既有的組件類別（`.glass-card`、`.btn-primary`、`.btn-cta`…）原樣保留
-- [ ] 1.4.5 處理 JS 裡動態組合的 class（現在靠 safelist 或組件類別），確認升級後仍會產生
-- [ ] 1.4.6 建置只輸出一份 CSS；刪除 `static/css/output.css`，確認沒有模板引用它
-- [ ] 1.4.7 `frontend-maven-plugin` 的 `npm run build` 把成品直接輸出到 `static/css/`，不再需要手動複製（更新 `docs/CONTRIB.md` 的說明）
-- [ ] 1.4.8 驗證：和 1.1.2 的截圖逐頁比對，沒有看得出來的差異；`./mvnw compile -Dskip.frontend=true` 仍可用
+- [x] 1.4.1 用 Context7 查 Tailwind 4 的升級指南與官方升級工具，確認 Node 版本需求（`pom.xml` 目前鎖 `v20.11.0`） — 需要 Node 20 以上，`pom.xml` 鎖的 v20.11.0 可用（實測與 Node 26 的輸出相同）。官方升級工具改的 class 名可用，但它產生的 `input.css` 不能用（主色變數自我參照），設定檔是手動搬的
+- [x] 1.4.2 在獨立分支執行升級：`package.json`、`postcss.config.js`、`tailwind.config.js` → CSS 內的 `@theme`、`src/input.css` 的 `@import` — 直接在 `ui-refactor` 分支做。`tailwindcss`、`@tailwindcss/cli` 4.3.5；`postcss.config.js`、`tailwind.config.js` 已刪除；40 個模板與 JS 的 26 種 class 改名（`shadow-sm`→`shadow-xs`、`bg-gradient-to-*`→`bg-linear-to-*`、`focus:outline-none`→`focus:outline-hidden`…）
+- [x] 1.4.3 新增 `src/main/frontend/src/tokens.css`，把提案頁 `:root` 的變數搬進來（亮、暗兩組） — 亮色在 `:root`，暗色在 `:root.dark`（沿用專案切換主題的方式）。字級與動效曲線和 Tailwind 預設同名但值不同，直接放進 `:root` 會改到舊頁面，所以只在 `[data-ui="v3"]` 範圍內生效；重做的頁面在 `<html>` 加這個屬性，第 5 階段再移到 `:root`
+- [x] 1.4.4 `@theme` 引用 token 產生 utility；舊色名 `primary-*`、`adventure-*` 與既有的組件類別（`.glass-card`、`.btn-primary`、`.btn-cta`…）原樣保留 — `@theme inline` 對應出 `bg-paper`、`text-ink`、`rounded-card`、`shadow-e2`、`font-ui`、`ease-spring` 等；層級與時長用變數寫法 `z-(--z-sheet)`、`duration-(--t2)`。舊色名改由 `--rgb-primary-*` 三元組組成（`theme-engine.js` 同步改）。另外新增 `legacy-palette.css` 固定 Tailwind 3 的色票：Tailwind 4 的預設色票比較鮮豔（紫色 `#9333ea`→`#9810fa`），不固定的話舊頁面顏色會變；第 5 階段移除（已併入 5.1.5 的範圍）
+- [x] 1.4.5 處理 JS 裡動態組合的 class（現在靠 safelist 或組件類別），確認升級後仍會產生 — 原本就沒有 safelist，JS 靠掃描；`static/js/**/*.js` 仍在掃描範圍。JS 字串裡原本會產生 class 的 273 個 token，新建置全部都有
+- [x] 1.4.6 建置只輸出一份 CSS；刪除 `static/css/output.css`，確認沒有模板引用它 — `output.css` 已刪除，沒有模板引用它
+- [x] 1.4.7 `frontend-maven-plugin` 的 `npm run build` 把成品直接輸出到 `static/css/`，不再需要手動複製（更新 `docs/CONTRIB.md` 的說明） — `npm run build` 直接寫到 `static/css/styles.css`；`pom.xml` 的複製步驟與 CI、部署流程的複製步驟已移除；CI 加了一步檢查提交的 `styles.css` 是不是最新的。`docs/CONTRIB.md`、`docs/RUNBOOK.md` 已更新
+- [x] 1.4.8 驗證：和 1.1.2 的截圖逐頁比對，沒有看得出來的差異；`./mvnw compile -Dskip.frontend=true` 仍可用 — 48 張截圖全部在容許範圍內；逐像素比對後，樣式造成的差異只剩漸層背景 1～5 階的色差（看不出來），其餘是動畫時間點的雜訊，細節在 `baseline.md`。`-Dskip.frontend=true` 可用。E2E 319 通過、0 失敗。**還沒驗證**：Docker（Alpine）裡的前端建置——Tailwind 4 用原生二進位檔，這台機器沒有 Docker，見 `baseline.md`「部署前要確認」
 
 ### 1.5 建置：esbuild 與 JS 模組
 
-- [ ] 1.5.1 `src/main/frontend` 加入 esbuild；訂出原始碼位置（`src/main/frontend/src/js/`）與輸出位置（`static/js/dist/`）
-- [ ] 1.5.2 建一個入口檔 `app.entry.js`，先只打包新寫的模組；既有 20 支 JS 這個階段不搬
-- [ ] 1.5.3 `fragments/head.html` 以 `type="module"` 載入打包結果；確認和既有 `defer` 腳本的執行順序沒有衝突
-- [ ] 1.5.4 檔名帶內容雜湊或版本參數，避免快取到舊檔；確認 `Dockerfile` 與 `railway.toml` 的建置流程會跑到
-- [ ] 1.5.5 `npm run watch` 同時監看 CSS 與 JS
-- [ ] 1.5.6 CSP：打包後的 JS 由本站提供，確認不需要新增任何來源
+- [x] 1.5.1 `src/main/frontend` 加入 esbuild；訂出原始碼位置（`src/main/frontend/src/js/`）與輸出位置（`static/js/dist/`） — esbuild 0.28；`build.mjs` 一次建 CSS 與 JS。`.gitignore` 原本忽略所有 `dist/`，已為 `static/js/dist/` 開例外（輸出要進版控，沒有 Node 的建置才能用）
+- [x] 1.5.2 建一個入口檔 `app.entry.js`，先只打包新寫的模組；既有 20 支 JS 這個階段不搬 — 目前只有 `boot.js`：在 `<html>` 標上 `data-app-js="ready"`，讓測試與除錯能確認打包檔有執行。htmx 在 1.8 加入
+- [x] 1.5.3 `fragments/head.html` 以 `type="module"` 載入打包結果；確認和既有 `defer` 腳本的執行順序沒有衝突 — 放在 `common.js` 之後。module 與 `defer` 腳本依文件順序執行，都在 `DOMContentLoaded` 之前；E2E 在 Chromium、WebKit、Firefox 確認兩者並存
+- [x] 1.5.4 檔名帶內容雜湊或版本參數，避免快取到舊檔；確認 `Dockerfile` 與 `railway.toml` 的建置流程會跑到 — 檔名不帶雜湊，由 Spring 既有的內容雜湊機制處理（`/js/dist/app-<hash>.js`，快取一年），E2E 有驗證。`Dockerfile`（Railway 用它）跑 `./mvnw package`，會執行同一個 `npm run build`。順手把 4 個錯誤頁的 `/css/styles.css` 改成帶雜湊的網址：原本是固定網址配一年快取，樣式更新後回訪者會拿到舊檔
+- [x] 1.5.5 `npm run watch` 同時監看 CSS 與 JS — `npm run watch` 同時啟動 esbuild 與 Tailwind 的監看，實測改檔會重建。監看模式的 JS 帶 inline source map，提交前要跑 `npm run build`
+- [x] 1.5.6 CSP：打包後的 JS 由本站提供，確認不需要新增任何來源 — 沒有新增來源；E2E 檢查載入時 console 沒有 CSP 違規
 
 ### 1.6 單一版面
 
-- [ ] 1.6.1 盤點 `fragments/layout.html` 的三個版面（`app-layout`、`simple-layout`、`dashboard-layout`）各被哪些模板使用，以及哪些模板完全沒用版面片段
-- [ ] 1.6.2 收斂成一個版面片段，參數為：標題、導覽種類（全站／行程／無）、行程 id
-- [ ] 1.6.3 每個模板改用同一個版面；`<head>`、skip link、通知區域、助手掛載點都只在版面裡出現一次
-- [ ] 1.6.4 檢查片段沒有循環引用
-- [ ] 1.6.5 `@WebMvcTest`：每個 web controller 的主要頁面回 200，且回應內含版面的標記（`data-testid="app-shell"`）
+- [x] 1.6.1 盤點 `fragments/layout.html` 的三個版面（`app-layout`、`simple-layout`、`dashboard-layout`）各被哪些模板使用，以及哪些模板完全沒用版面片段 — 三個版面片段**沒有任何模板在用**，37 個頁面各自手寫外殼。導覽：13 頁掛全站導覽、11 頁掛行程導覽（3 頁正式 + 8 頁 demo）、13 頁沒有。跳至內容連結與通知區：19 頁有、5 頁自己寫了通知容器（沒有跳至內容連結）、13 頁都沒有。8 頁沒有 `#main-content`，跳至內容連結會跳到不存在的位置
+- [x] 1.6.2 收斂成一個版面片段，參數為：標題、導覽種類（全站／行程／無）、行程 id — `fragments/layout :: page`。除了標題、導覽種類、行程 id，還有 `bodyClass`、`demo`、`assistant`、`serverMessages`，以及 `content`、`overlays`、`scripts` 三個內容區塊；舊的三個片段已刪除
+- [x] 1.6.3 每個模板改用同一個版面；`<head>`、skip link、通知區域、助手掛載點都只在版面裡出現一次 — 37 頁全部改用（`expense/personal-tab.html` 是片段不是頁面）。轉換前後逐頁比對伺服器輸出的 HTML：除了 `<body>` 多了 `data-testid`／`data-nav`、18 頁補上跳至內容連結與通知區、8 頁補上 `#main-content` 之外，內容沒有增減。對話框放 `overlays`（在導覽列之後），因為文件頁的對話框與導覽列同為 z-50，靠文件順序決定誰在上面——第一版漏了這點，手機版的上傳按鈕被導覽列蓋住，E2E 抓到後修正
+- [x] 1.6.4 檢查片段沒有循環引用 — 版面只引用 `head`、`components`、兩個助手片段，這些片段都不引用版面；37 頁在 E2E 與 `@WebMvcTest` 都實際輸出過
+- [x] 1.6.5 `@WebMvcTest`：每個 web controller 的主要頁面回 200，且回應內含版面的標記（`data-testid="app-shell"`） — `LayoutAssertions.usesPageLayout(nav)`：19 個 controller 測試類別、32 個頁面，除了 `app-shell` 也驗證導覽種類與通知區
 
 ### 1.7 伺服器訊息的統一出口
 
-- [ ] 1.7.1 列出 26 則 flash 訊息（20 則 `error`、6 則 `success`）：`ExpenseWebController`、`ActivityWebController`、`InviteController`，各自轉向到哪一頁
-- [ ] 1.7.2 在版面片段加入通知區域，讀取 `error`、`success` 兩個 flash 屬性並顯示；既有通知樣式這個階段不改
-- [ ] 1.7.3 逐則確認：轉向後的頁面真的看得到訊息；原本就有自己顯示邏輯的頁面（`profile/*`、`trip/invite.html`、`error/error.html`）移除重複
-- [ ] 1.7.4 訊息文字檢查：說明發生什麼事與怎麼處理，不只是「操作失敗」
-- [ ] 1.7.5 `@WebMvcTest`：每個會設 flash 的路徑，驗證轉向目標與 flash 屬性
-- [ ] 1.7.6 E2E：挑 3 則（一則成功、兩則錯誤）驗證畫面上看得到
+- [x] 1.7.1 列出 26 則 flash 訊息（20 則 `error`、6 則 `success`）：`ExpenseWebController`、`ActivityWebController`、`InviteController`，各自轉向到哪一頁 — 26 則確認無誤，轉向目標：路線清單 9、景點編輯頁 5、花費清單 6、花費新增／編輯頁 2、`/dashboard` 2、行程頁 1、邀請頁 1。另外發現新增景點的 5 則錯誤是寫在 `Model` 上再轉向，根本不會送達，已改成 flash（共 31 則）
+- [x] 1.7.2 在版面片段加入通知區域，讀取 `error`、`success` 兩個 flash 屬性並顯示；既有通知樣式這個階段不改 — 放在通知區（`components :: toast-container`），標記與 `app.js` 產生的通知相同。讀 `success`、`error` 兩個屬性，flash 與一般 model 屬性都會顯示。成功訊息 5 秒後自動關閉，錯誤要手動關閉；沒有 JS 時訊息照樣顯示
+- [x] 1.7.3 逐則確認：轉向後的頁面真的看得到訊息；原本就有自己顯示邏輯的頁面（`profile/*`、`trip/invite.html`、`error/error.html`）移除重複 — 所有頁面都經過版面，所以每個轉向目標都看得到（`@WebMvcTest` 逐頁驗證 9 個頁面）。`profile/index` 自己的成功提示已移除改用版面的；`profile/edit`（錯誤顯示在欄位旁）、`trip/invite`（整頁的錯誤狀態）、`error/*` 保留自己的顯示並以 `serverMessages=false` 關掉版面的，避免顯示兩次
+- [x] 1.7.4 訊息文字檢查：說明發生什麼事與怎麼處理，不只是「操作失敗」 — 原本有 9 則（加上新增景點的 4 則、邀請頁遇到未知錯誤代碼時的 1 則）會把例外的內部訊息直接接在後面（例如 `Activity not found with id: …`），因為從來沒顯示過所以沒人發現；全部改寫成說明原因與下一步的文字。找不到景點、沒有權限時改轉向到路線清單（原本轉向到編輯頁，但那一頁也開不了）
+- [x] 1.7.5 `@WebMvcTest`：每個會設 flash 的路徑，驗證轉向目標與 flash 屬性 — `ActivityWebControllerTest`、`ExpenseWebControllerTest`、`InviteControllerTest` 的 `ServerMessageTests`：31 則全部驗證轉向目標與 flash 屬性，錯誤訊息另外驗證不含例外內文
+- [x] 1.7.6 E2E：挑 3 則（一則成功、兩則錯誤）驗證畫面上看得到 — `e2e/tests/server-messages.spec.ts`：儲存景點成功、景點被別人刪除、邀請連結格式錯誤；在 Chromium、WebKit、Firefox 執行
 
 ### 1.8 htmx 驗證（只做待辦頁）
 
-- [ ] 1.8.1 用 Context7 查 htmx 4 的官方文件：安裝方式、局部置換、一次更新多個目標、事件、與 2.x 的差異
-- [ ] 1.8.2 htmx 由 npm 安裝、esbuild 打包，不走 CDN
-- [ ] 1.8.3 CSRF：每個 htmx 請求自動帶 `X-XSRF-TOKEN`（讀 `XSRF-TOKEN` cookie），沿用 `WeGo.getCsrfToken()` 的邏輯
-- [ ] 1.8.4 把 `todo/list.html` 的單一待辦列抽成片段；`TodoWebController` 新增回傳該片段的處理（htmx 請求回片段、一般請求回整頁）
-- [ ] 1.8.5 勾選待辦改成局部置換；`todo.js` 對應的 `location.reload()` 先移除這一處
-- [ ] 1.8.6 驗證項目逐一記錄結果：
-  - 片段回應正確置換，焦點與捲動位置不變
-  - 伺服器回 4xx／5xx 時畫面有錯誤回饋
-  - 登入過期時（回 302 到登入頁）不會把登入頁塞進清單
-  - 一次回應能同時更新清單與上方的進度數字
-  - CSP 沒有新的違規（特別是 inline script 與 `eval`）
-  - 瀏覽器返回鍵行為正常
-- [ ] 1.8.7 `@WebMvcTest`：片段端點的 200、403（Viewer）、404；整頁端點結果不變
-- [ ] 1.8.8 `todo.spec.ts` 全數通過
-- [ ] 1.8.9 做決定並寫進 `docs/software-design-document.md` 的 ADR-004：採用 htmx 4，或退回 2.0.8（寫明原因）
+- [x] 1.8.1 用 Context7 查 htmx 4 的官方文件：安裝方式、局部置換、一次更新多個目標、事件、與 2.x 的差異 — 已查 `/bigskysoftware/htmx/v4.0.0`，並對照安裝後的原始碼確認。與 2.x 的差異中影響到我們的：4xx／5xx 預設也會置換、屬性不再從父層繼承、事件改名（`htmx:config:request` 等）、改用 `fetch`
+- [x] 1.8.2 htmx 由 npm 安裝、esbuild 打包，不走 CDN — `htmx.org@4.0.1`（鎖定確切版本；4.0.2 當天才發佈，先不用）。打包後 `app.js` 39.8 KB（gzip 14.6 KB）
+- [x] 1.8.3 CSRF：每個 htmx 請求自動帶 `X-XSRF-TOKEN`（讀 `XSRF-TOKEN` cookie），沿用 `WeGo.getCsrfToken()` 的邏輯 — `src/js/htmx-setup.js` 在 `htmx:config:request` 加標頭。token 來自 `<meta name="_csrf">`，不是 cookie——`WeGo.getCsrfToken()` 實際就是讀 meta（Spring Security 6 不接受 cookie 的原始值）。E2E 驗證每個請求都帶標頭，`@WebMvcTest` 驗證沒有 token 會回 403
+- [x] 1.8.4 把 `todo/list.html` 的單一待辦列抽成片段；`TodoWebController` 新增回傳該片段的處理（htmx 請求回片段、一般請求回整頁） — 片段在 `templates/todo/fragments.html`（待辦列、進度、分頁計數）。新增 `POST /trips/{tripId}/todos/{todoId}/status`：帶 `HX-Request` 回片段，否則轉向回清單——所以勾選鈕是真的表單，沒有 JS 也能用
+- [x] 1.8.5 勾選待辦改成局部置換；`todo.js` 對應的 `location.reload()` 先移除這一處 — `todo.js` 的 `toggleStatus` 連同它的 `location.reload()` 移除（`static/js` 22 處 → 21 處；模板內嵌的腳本另有 2 處）；順手刪掉沒有人呼叫的 `renderTodos`／`renderTodoItem`。套用篩選時勾選的那一列會留在原位，切換分頁後才重新篩選：連按兩下才會到「已完成」，中途消失會按不到
+- [x] 1.8.6 驗證項目逐一記錄結果：（`e2e/tests/todo-htmx.spec.ts`，九個測試）
+  - 片段回應正確置換，焦點與捲動位置不變 — ✅ 沒有重新載入頁面；焦點留在勾選鈕（按鈕要有 `id`，htmx 才會還原焦點）；捲動位置不變
+  - 伺服器回 4xx／5xx 時畫面有錯誤回饋 — ✅ 顯示錯誤通知，清單不變。要設定 `noSwap`，否則 htmx 4 會把錯誤頁塞進清單
+  - 登入過期時（回 302 到登入頁）不會把登入頁塞進清單 — ✅ 實測伺服器回 302，`fetch` 會自動跟隨；在 `htmx:before:response` 檢查 `response.redirected`，改成整頁導向登入頁
+  - 一次回應能同時更新清單與上方的進度數字 — ✅ 用 `hx-swap-oob`（依 id 置換），一次更新待辦列、進度與四個分頁計數
+  - CSP 沒有新的違規（特別是 inline script 與 `eval`） — ✅ 沒有違規。條件是模板不用 `hx-on:*`、`js:`、觸發條件運算式（htmx 用 `new Function` 執行它們，CSP 不允許）
+  - 瀏覽器返回鍵行為正常 — ✅ 勾選不會新增歷史紀錄，返回一次就離開；前進回來時狀態正確
+  - （追加）沒有 JavaScript 時勾選鈕仍可用 — ✅ 表單送出後轉向回清單
+- [x] 1.8.7 `@WebMvcTest`：片段端點的 200、403（Viewer）、404；整頁端點結果不變 — `TodoWebControllerTest` 新增 7 個：片段 200、一般表單轉向、403、404、未知狀態 400、沒有 CSRF 403、整頁含表單。順便修正：參數格式錯誤（例如網址的 id 不是 UUID）原本被當成 500，現在回 400
+- [x] 1.8.8 `todo.spec.ts` 全數通過 — `todo.spec.ts` 與新增的 `todo-htmx.spec.ts` 全數通過
+- [x] 1.8.9 做決定並寫進 `docs/software-design-document.md` 的 ADR-004：採用 htmx 4，或退回 2.0.8（寫明原因） — 採用 htmx 4，鎖定 4.0.1；理由與退路見 ADR-004
 
 ### 1.9 出口條件
 
-- [ ] 1.9.1 既有畫面與 1.1.2 的截圖比對沒有差異（待辦頁的勾選行為除外）
-- [ ] 1.9.2 `./mvnw test` 與 E2E 全數通過，通過數不低於 1.1.1
-- [ ] 1.9.3 a11y 基準已記錄
-- [ ] 1.9.4 26 則 flash 訊息全部看得到
-- [ ] 1.9.5 htmx 版本已決定
+- [x] 1.9.1 既有畫面與 1.1.2 的截圖比對沒有差異（待辦頁的勾選行為除外） — 48 張通過（容許 0.1%）。「文件清單、1280px、亮色」那一張有 1px 的抖動（四次裡出現兩次），原因是一列 24.5px 的高度進位不固定，不是版面改變；細節在 `baseline.md`
+- [x] 1.9.2 `./mvnw test` 與 E2E 全數通過，通過數不低於 1.1.1 — `./mvnw test` 1252 個通過（基準 1206）；E2E 394 通過、0 失敗、6 略過（基準 319／0／6）
+- [x] 1.9.3 a11y 基準已記錄 — 基準在 `baseline.md`（1.3.3）。版面改動後重跑：規則數沒有增加（亮色 14、暗色 13）
+- [x] 1.9.4 26 則 flash 訊息全部看得到 — 26 則加上原本送不到的 5 則，共 31 則；`@WebMvcTest` 逐則驗證，E2E 抽三則實際看到畫面
+- [x] 1.9.5 htmx 版本已決定 — htmx 4，鎖定 4.0.1（ADR-004）
 - [ ] 1.9.6 上線，觀察一週沒有回報樣式或建置問題
 
 ---
@@ -468,7 +470,7 @@
 - [ ] 5.1.2 確認沒有任何模板載入 Lottie、Chart.js、SortableJS 的 CDN：`grep -rn "unpkg.com\|cdn.jsdelivr.net" src/main/resources/templates` 沒有結果
 - [ ] 5.1.3 刪除 `static/animations/`（`route-loading.json`、`Success.json`）
 - [ ] 5.1.4 刪除 `theme-engine.js`、`app.js` 與其餘已被模組取代的舊 JS；`static/js/` 只剩打包輸出
-- [ ] 5.1.5 `tokens.css` 移除舊色名對應；`input.css` 移除舊的組件類別（`.glass-card`、`.btn-cta`、`.bottom-nav`…）
+- [ ] 5.1.5 `tokens.css` 移除舊色名對應；`input.css` 移除舊的組件類別（`.glass-card`、`.btn-cta`、`.bottom-nav`…）；刪除 `legacy-palette.css`；把 `tokens.css` 裡 `[data-ui="v3"]` 的內容移到 `:root`，模板上的 `data-ui` 屬性一併移除
 - [ ] 5.1.6 `grep -rnE "primary-[0-9]|adventure-[0-9]|glass-card" src/main/resources` 沒有結果
 - [ ] 5.1.7 記錄 CSS 與 JS 的大小與行數，和 1.1.3 比較，寫進 `CHANGELOG.md`
 

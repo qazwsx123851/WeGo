@@ -1,11 +1,9 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/head :: head(title='文件總覽')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none"></div>
-
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:replace="~{fragments/layout :: page(title='文件總覽', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
                    border-b border-gray-100 dark:border-gray-800">
@@ -18,7 +16,7 @@
 
                 <!-- User Avatar/Menu -->
                 <div class="flex items-center gap-3">
-                    <a th:href="@{/profile}"
+                    <a data-testid="header-profile" th:href="@{/profile}"
                        class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30
                               flex items-center justify-center
                               text-primary-600 dark:text-primary-400 font-medium
@@ -34,7 +32,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <main data-testid="document-overview-page" id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <!-- Page Title -->
         <section class="mb-6 animate-fade-in">
             <h1 class="text-h2 text-gray-800 dark:text-gray-100 mb-2 font-heading">檔案總覽</h1>
@@ -59,10 +57,10 @@
 
         <!-- Filters -->
         <section class="mb-6">
-            <form th:action="@{/documents}" method="get" class="flex flex-col sm:flex-row gap-3">
+            <form data-testid="document-search-form" th:action="@{/documents}" method="get" class="flex flex-col sm:flex-row gap-3">
                 <!-- Search -->
                 <div class="flex-1">
-                    <input type="text" name="search" th:value="${search}"
+                    <input data-testid="document-search-input" type="text" name="search" th:value="${search}"
                            placeholder="搜尋檔案名稱..."
                            class="w-full px-4 py-2 border border-gray-200 dark:border-gray-700
                                   rounded-lg bg-white dark:bg-gray-800
@@ -72,7 +70,7 @@
                 </div>
 
                 <!-- Trip Filter -->
-                <select name="tripId"
+                <select data-testid="document-trip-filter-select" name="tripId"
                         class="px-4 py-2 border border-gray-200 dark:border-gray-700
                                rounded-lg bg-white dark:bg-gray-800
                                text-gray-800 dark:text-gray-100
@@ -86,7 +84,7 @@
                 </select>
 
                 <!-- Type Filter -->
-                <select name="type"
+                <select data-testid="document-type-filter-select" name="type"
                         class="px-4 py-2 border border-gray-200 dark:border-gray-700
                                rounded-lg bg-white dark:bg-gray-800
                                text-gray-800 dark:text-gray-100
@@ -98,7 +96,7 @@
                 </select>
 
                 <!-- Submit -->
-                <button type="submit"
+                <button data-testid="document-search-submit" type="submit"
                         class="px-6 py-2 bg-primary-600 hover:bg-primary-700 text-white
                                rounded-lg font-medium transition-colors duration-200 cursor-pointer">
                     搜尋
@@ -109,7 +107,7 @@
         <!-- Documents Grid -->
         <section th:if="${overview.documents != null and !overview.documents.isEmpty()}" class="mb-8">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                <div th:each="doc : ${overview.documents}"
+                <div data-testid="document-card" th:each="doc : ${overview.documents}"
                      onclick="openDocumentPreview(this)"
                      th:data-id="${doc.id}"
                      th:data-trip-id="${doc.tripId}"
@@ -136,7 +134,7 @@
                             </svg>
                         </div>
                         <!-- Trip Badge -->
-                        <div class="absolute top-2 left-2 px-2 py-1 bg-black/50 backdrop-blur-sm rounded text-caption text-white truncate max-w-[80%]"
+                        <div class="absolute top-2 left-2 px-2 py-1 bg-black/50 backdrop-blur-xs rounded-sm text-caption text-white truncate max-w-[80%]"
                              th:text="${doc.tripTitle}">行程名稱</div>
                     </div>
                     <!-- Info -->
@@ -156,7 +154,7 @@
 
         <!-- Pagination -->
         <section th:if="${overview.totalPages > 1}" class="flex justify-center gap-2 mb-8">
-            <a th:if="${overview.hasPrevious}"
+            <a data-testid="document-page-prev" th:if="${overview.hasPrevious}"
                th:href="@{/documents(search=${search}, tripId=${selectedTripId}, type=${selectedType}, page=${currentPage - 1})}"
                class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700
                       rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700
@@ -165,7 +163,7 @@
             </a>
             <span class="px-4 py-2 bg-primary-600 text-white rounded-lg"
                   th:text="${currentPage + 1} + ' / ' + ${overview.totalPages}">1 / 1</span>
-            <a th:if="${overview.hasNext}"
+            <a data-testid="document-page-next" th:if="${overview.hasNext}"
                th:href="@{/documents(search=${search}, tripId=${selectedTripId}, type=${selectedType}, page=${currentPage + 1})}"
                class="px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700
                       rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700
@@ -189,17 +187,16 @@
             <a th:href="@{/dashboard}" th:unless="${filter != null and filter.hasFilters()}" class="btn-primary">
                 前往行程
             </a>
-            <a th:href="@{/documents}" th:if="${filter != null and filter.hasFilters()}" class="btn-secondary">
+            <a data-testid="document-filter-clear" th:href="@{/documents}" th:if="${filter != null and filter.hasFilters()}" class="btn-secondary">
                 清除篩選
             </a>
         </section>
     </main>
+</th:block>
 
-    <!-- Dynamic Pill Bar -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="overlays">
     <!-- Document Preview Modal -->
-    <div id="preview-modal" class="fixed inset-0 z-50 hidden" aria-modal="true" role="dialog">
+    <div data-testid="document-preview-dialog" id="preview-modal" class="fixed inset-0 z-50 hidden" aria-modal="true" role="dialog">
         <!-- Backdrop -->
         <div class="absolute inset-0 bg-black/80" onclick="closePreviewModal()"></div>
 
@@ -209,14 +206,14 @@
             <div class="px-4 py-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between flex-shrink-0">
                 <h3 id="preview-title" class="text-base font-semibold text-gray-800 dark:text-gray-100 truncate">document.pdf</h3>
                 <div class="flex items-center gap-2">
-                    <a id="preview-download" href="#" download
+                    <a data-testid="document-preview-download" id="preview-download" href="#" download
                        class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                        aria-label="下載">
                         <svg class="w-5 h-5 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                         </svg>
                     </a>
-                    <button onclick="closePreviewModal()"
+                    <button data-testid="document-preview-close" onclick="closePreviewModal()"
                             class="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
                             aria-label="關閉">
                         <svg class="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -235,7 +232,9 @@
             </div>
         </div>
     </div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/app.js}" defer></script>
     <script>
@@ -368,5 +367,6 @@
             }
         });
     </script>
+</th:block>
 </body>
 </html>

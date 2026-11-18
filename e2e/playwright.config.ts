@@ -5,6 +5,11 @@ import { defineConfig, devices } from '@playwright/test';
  *
  * @see https://playwright.dev/docs/test-configuration
  */
+/* Specs that also run on WebKit and Firefox. Add navigation.spec.ts in phase 2. */
+const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/frontend-build.spec.ts',
+  '**/server-messages.spec.ts',
+  '**/todo-htmx.spec.ts'];
+
 export default defineConfig({
   testDir: './tests',
 
@@ -59,6 +64,28 @@ export default defineConfig({
       name: 'mobile-chrome',
       use: { ...devices['Pixel 5'] },
     },
+    /*
+     * Cross-engine smoke checks (WebKit / Firefox).
+     * Stand in for manual Safari / iOS / Firefox verification during the UI refactor
+     * (openspec/changes/ui-refactor/tasks.md 1.3.5). They only run the specs listed in
+     * CROSS_ENGINE_SPECS. Playwright WebKit is not real Safari and cannot test screen readers.
+     * Requires: npx playwright install webkit firefox
+     */
+    {
+      name: 'webkit',
+      testMatch: CROSS_ENGINE_SPECS,
+      use: { ...devices['Desktop Safari'] },
+    },
+    {
+      name: 'mobile-safari',
+      testMatch: CROSS_ENGINE_SPECS,
+      use: { ...devices['iPhone 13'] },
+    },
+    {
+      name: 'firefox',
+      testMatch: CROSS_ENGINE_SPECS,
+      use: { ...devices['Desktop Firefox'] },
+    },
   ],
 
   /* Global timeout for each test */
@@ -71,7 +98,8 @@ export default defineConfig({
 
   /* Run local dev server before starting the tests */
   webServer: {
-    command: 'cd .. && ./mvnw spring-boot:run -DskipTests -Dspring-boot.run.profiles=e2e',
+    // useTestClasspath: the e2e profile uses H2, which is a test-scoped dependency
+    command: 'cd .. && ./mvnw spring-boot:run -DskipTests -Dspring-boot.run.profiles=e2e -Dspring-boot.run.useTestClasspath=true',
     url: 'http://localhost:8080/api/health',
     reuseExistingServer: !process.env.CI,
     timeout: 120000,

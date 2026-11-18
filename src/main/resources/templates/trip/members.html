@@ -1,13 +1,12 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='成員管理', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
 <!--
     Trip Members Management Page
     Displays member list with roles, invite link functionality, and member management.
 -->
-<head th:replace="~{fragments/head :: head(title='成員管理')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body>
+<th:block th:fragment="content">
 
     <!-- Header with Back Button -->
     <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
@@ -15,7 +14,7 @@
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Back Button -->
-                <a th:href="@{/trips/{id}(id=${trip.id})}"
+                <a data-testid="nav-back" th:href="@{/trips/{id}(id=${trip.id})}"
                    class="flex items-center gap-2 text-gray-600 dark:text-gray-300
                           hover:text-gray-800 dark:hover:text-gray-100
                           transition-colors duration-200 cursor-pointer min-w-[44px] min-h-[44px]"
@@ -36,7 +35,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="member-management-container" th:data-trip-id="${trip.id}"
+    <main data-testid="member-page" id="main-content" th:data-trip-id="${trip.id}"
           class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <!-- Trip Info Header -->
         <div class="glass-card p-4 mb-6 flex items-center gap-4">
@@ -47,7 +46,7 @@
                      class="w-full h-full object-cover"/>
                 <div th:unless="${trip.coverImageUrl}"
                      class="w-full h-full flex items-center justify-center
-                            bg-gradient-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
+                            bg-linear-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
                     <svg class="w-8 h-8 text-primary-300 dark:text-primary-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
                               d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
@@ -73,7 +72,7 @@
                         邀請連結
                     </label>
                     <div class="flex gap-2">
-                        <input type="text"
+                        <input data-testid="member-invite-link" type="text"
                                id="inviteLink"
                                readonly
                                value=""
@@ -84,7 +83,7 @@
                                       rounded-xl
                                       text-gray-600 dark:text-gray-400
                                       text-sm truncate"/>
-                        <button type="button"
+                        <button data-testid="member-copy-invite-link" type="button"
                                 data-action="copy-invite-link"
                                 class="btn-primary flex items-center gap-2 whitespace-nowrap"
                                 aria-label="複製連結">
@@ -112,7 +111,7 @@
                 <!-- Generate New Link -->
                 <div class="flex items-center justify-between mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
                     <span class="text-sm text-gray-600 dark:text-gray-400">連結已過期或想產生新連結？</span>
-                    <button type="button"
+                    <button data-testid="member-generate-invite-link" type="button"
                             data-action="generate-invite-link"
                             class="btn-text text-sm cursor-pointer">
                         產生新連結
@@ -130,7 +129,7 @@
             </h3>
 
             <!-- Empty State -->
-            <div th:if="${#lists.isEmpty(members)}"
+            <div data-testid="member-empty" th:if="${#lists.isEmpty(members)}"
                  class="glass-card p-8 text-center">
                 <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-gray-800
                             flex items-center justify-center">
@@ -149,7 +148,7 @@
 
             <!-- Member Cards -->
             <div th:unless="${#lists.isEmpty(members)}" class="space-y-3">
-                <div th:each="member : ${members}"
+                <div data-testid="member-row" th:each="member : ${members}"
                      th:classappend="${member.isGhost() ? 'border-l-2 border-dashed border-gray-300 dark:border-gray-600' : ''}"
                      class="glass-card p-4 flex items-center gap-4">
                     <!-- Avatar: Real member -->
@@ -216,7 +215,7 @@
                     <div th:if="${isOwner && !member.isGhost() && member.userId != currentUserId}" class="flex items-center gap-2">
                         <!-- Change Role Dropdown -->
                         <div class="relative">
-                            <button type="button"
+                            <button data-testid="member-toggle-role-dropdown" type="button"
                                     data-action="toggle-role-dropdown"
                                     class="p-2 rounded-lg text-gray-500 dark:text-gray-400
                                            hover:bg-gray-100 dark:hover:bg-gray-800
@@ -237,7 +236,7 @@
                                         border border-gray-100 dark:border-gray-700
                                         py-1 z-10"
                                  style="bottom: 100%; margin-bottom: 0.5rem;">
-                                <button type="button"
+                                <button data-testid="member-change-role-editor" type="button"
                                         data-action="change-role"
                                         th:data-trip-id="${trip.id}"
                                         th:data-user-id="${member.userId}"
@@ -248,7 +247,7 @@
                                                transition-colors duration-200 cursor-pointer">
                                     設為編輯者
                                 </button>
-                                <button type="button"
+                                <button data-testid="member-change-role-viewer" type="button"
                                         data-action="change-role"
                                         th:data-trip-id="${trip.id}"
                                         th:data-user-id="${member.userId}"
@@ -263,7 +262,7 @@
                         </div>
 
                         <!-- Remove Member -->
-                        <button type="button"
+                        <button data-testid="member-confirm-remove-member" type="button"
                                 data-action="confirm-remove-member"
                                 th:data-member-id="${member.userId}"
                                 th:data-member-name="${member.nickname != null ? member.nickname : 'Unknown'}"
@@ -281,7 +280,7 @@
                     <!-- Actions for ghost members (Owner only) -->
                     <div th:if="${isOwner && member.isGhost()}" class="flex items-center gap-2">
                         <!-- Merge Ghost -->
-                        <button type="button"
+                        <button data-testid="member-open-merge-modal" type="button"
                                 data-action="open-merge-modal"
                                 th:data-ghost-id="${member.userId}"
                                 th:data-ghost-name="${member.nickname}"
@@ -294,7 +293,7 @@
                             合併
                         </button>
                         <!-- Remove Ghost -->
-                        <button type="button"
+                        <button data-testid="member-confirm-remove-ghost" type="button"
                                 data-action="confirm-remove-ghost"
                                 th:data-ghost-id="${member.userId}"
                                 th:data-ghost-name="${member.nickname}"
@@ -326,7 +325,7 @@
                     為未註冊的旅伴建立虛擬成員，讓他們也能參與分帳
                 </p>
                 <div class="flex gap-3">
-                    <input type="text"
+                    <input data-testid="member-ghost-name-input" type="text"
                            id="ghostName"
                            placeholder="輸入名稱"
                            maxlength="50"
@@ -334,9 +333,9 @@
                                   border border-gray-200 dark:border-gray-700
                                   rounded-xl text-gray-800 dark:text-gray-100
                                   text-sm placeholder-gray-400
-                                  focus:outline-none focus:ring-2 focus:ring-primary-500/50
+                                  focus:outline-hidden focus:ring-2 focus:ring-primary-500/50
                                   focus:border-primary-500 transition-all duration-200"/>
-                    <input type="text"
+                    <input data-testid="member-ghost-note-input" type="text"
                            id="ghostNote"
                            placeholder="備註（選填）"
                            maxlength="200"
@@ -344,10 +343,10 @@
                                   border border-gray-200 dark:border-gray-700
                                   rounded-xl text-gray-800 dark:text-gray-100
                                   text-sm placeholder-gray-400
-                                  focus:outline-none focus:ring-2 focus:ring-primary-500/50
+                                  focus:outline-hidden focus:ring-2 focus:ring-primary-500/50
                                   focus:border-primary-500 transition-all duration-200
                                   hidden sm:block"/>
-                    <button type="button"
+                    <button data-testid="member-create-ghost" type="button"
                             data-action="create-ghost"
                             class="btn-primary whitespace-nowrap cursor-pointer">
                         新增
@@ -358,7 +357,7 @@
 
         <!-- Leave Trip Button (for non-owners) -->
         <div th:if="${!isOwner}" class="mt-8">
-            <button type="button"
+            <button data-testid="member-confirm-leave-trip" type="button"
                     data-action="confirm-leave-trip"
                     class="w-full min-h-[44px] cursor-pointer rounded-xl
                            border border-error/30 dark:border-error/20
@@ -366,15 +365,15 @@
                            hover:bg-error-light dark:hover:bg-error/10
                            px-4 py-3 font-medium text-error
                            transition-all duration-200 active:scale-[0.98]
-                           focus:outline-none focus:ring-2 focus:ring-error/50">
+                           focus:outline-hidden focus:ring-2 focus:ring-error/50">
                 離開行程
             </button>
         </div>
     </main>
 
     <!-- Remove Ghost Confirmation Dialog -->
-    <div id="removeGhostDialog"
-         class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50
+    <div data-testid="member-ghost-remove-dialog" id="removeGhostDialog"
+         class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50
                 flex items-center justify-center p-4 hidden">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
              role="alertdialog" aria-modal="true" aria-labelledby="ghost-remove-title">
@@ -393,7 +392,7 @@
                 </p>
             </div>
             <div class="px-6 pb-6 flex gap-3">
-                <button type="button"
+                <button data-testid="member-ghost-remove-cancel" type="button"
                         data-action="close-ghost-remove-dialog"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                border border-gray-200 dark:border-gray-600
@@ -402,7 +401,7 @@
                                transition-colors duration-200 cursor-pointer">
                     取消
                 </button>
-                <button type="button"
+                <button data-testid="member-ghost-remove-confirm" type="button"
                         data-action="remove-ghost"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                bg-error hover:bg-red-600
@@ -415,8 +414,8 @@
     </div>
 
     <!-- Merge Ghost Modal -->
-    <div id="mergeGhostModal"
-         class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50
+    <div data-testid="member-merge-dialog" id="mergeGhostModal"
+         class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50
                 flex items-center justify-center p-4 hidden">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
              role="dialog" aria-modal="true" aria-labelledby="merge-title">
@@ -427,11 +426,11 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400 mt-2">
                     將「<span id="mergeGhostName" class="font-medium text-gray-700 dark:text-gray-300">虛擬成員</span>」的所有分帳記錄轉移給以下真實成員：
                 </p>
-                <select id="mergeTargetUser"
+                <select data-testid="member-merge-target-select" id="mergeTargetUser"
                         class="w-full mt-4 px-4 py-3 bg-white dark:bg-gray-700
                                border border-gray-200 dark:border-gray-600
                                rounded-xl text-gray-800 dark:text-gray-100
-                               text-sm focus:outline-none focus:ring-2
+                               text-sm focus:outline-hidden focus:ring-2
                                focus:ring-primary-500/50 focus:border-primary-500
                                transition-all duration-200 cursor-pointer">
                     <option value="">選擇成員</option>
@@ -449,7 +448,7 @@
                 </p>
             </div>
             <div class="px-6 pb-6 flex gap-3">
-                <button type="button"
+                <button data-testid="member-merge-cancel" type="button"
                         data-action="close-merge-modal"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                border border-gray-200 dark:border-gray-600
@@ -458,7 +457,7 @@
                                transition-colors duration-200 cursor-pointer">
                     取消
                 </button>
-                <button type="button"
+                <button data-testid="member-merge-confirm" type="button"
                         data-action="confirm-merge"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                bg-error hover:bg-red-600
@@ -471,8 +470,8 @@
     </div>
 
     <!-- Remove Member Confirmation Dialog -->
-    <div id="removeMemberDialog"
-         class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50
+    <div data-testid="member-remove-dialog" id="removeMemberDialog"
+         class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50
                 flex items-center justify-center p-4 hidden">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
              role="alertdialog" aria-modal="true" aria-labelledby="dialog-title">
@@ -485,7 +484,7 @@
                 </p>
             </div>
             <div class="px-6 pb-6 flex gap-3">
-                <button type="button"
+                <button data-testid="member-remove-cancel" type="button"
                         data-action="close-remove-dialog"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                border border-gray-200 dark:border-gray-600
@@ -494,7 +493,7 @@
                                transition-colors duration-200 cursor-pointer">
                     取消
                 </button>
-                <button type="button"
+                <button data-testid="member-remove-confirm" type="button"
                         data-action="remove-member"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                bg-error hover:bg-red-600
@@ -507,8 +506,8 @@
     </div>
 
     <!-- Leave Trip Confirmation Dialog -->
-    <div id="leaveTripDialog"
-         class="fixed inset-0 bg-black/50 backdrop-blur-sm z-50
+    <div data-testid="member-leave-dialog" id="leaveTripDialog"
+         class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50
                 flex items-center justify-center p-4 hidden">
         <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden"
              role="alertdialog" aria-modal="true">
@@ -521,7 +520,7 @@
                 </p>
             </div>
             <div class="px-6 pb-6 flex gap-3">
-                <button type="button"
+                <button data-testid="member-leave-cancel" type="button"
                         data-action="close-leave-dialog"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                border border-gray-200 dark:border-gray-600
@@ -530,7 +529,7 @@
                                transition-colors duration-200 cursor-pointer">
                     取消
                 </button>
-                <button type="button"
+                <button data-testid="member-leave-confirm" type="button"
                         data-action="leave-trip"
                         class="flex-1 px-4 py-2.5 rounded-xl
                                bg-error hover:bg-red-600
@@ -541,14 +540,13 @@
             </div>
         </div>
     </div>
+</th:block>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/app.js}" defer></script>
     <script th:src="@{/js/member-management.js}" defer></script>
     <script th:src="@{/js/ghost-member.js}" defer></script>
-
+</th:block>
 </body>
 </html>

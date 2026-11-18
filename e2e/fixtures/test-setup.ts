@@ -5,11 +5,77 @@
  * and making API calls during E2E tests.
  */
 
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { generateRandomTrip, TestTrip } from './test-data';
 import { authenticateTestUser, AuthenticatedUser } from './auth-helper';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
+
+/**
+ * Fills a date field.
+ *
+ * Date fields are enhanced by flatpickr with `altInput`: the original input becomes
+ * `type="hidden"` and a formatted copy is shown instead, so `page.fill()` can never reach it.
+ * This sets the date through the flatpickr instance, which is what picking a day does.
+ * A date the picker does not allow (before `minDate`, for example) leaves the field empty,
+ * the same as in the browser.
+ *
+ * `bypassPicker` writes straight to the submitted input. Use it only to check that the
+ * server rejects a value the picker would never let a person choose.
+ */
+export async function fillDate(
+  page: Page,
+  selector: string,
+  value: string,
+  opts?: { bypassPicker?: boolean }
+): Promise<void> {
+  const input = page.locator(selector).first();
+  await input.waitFor({ state: 'attached' });
+
+  const bypass = opts?.bypassPicker === true;
+  const handled = await input.evaluate(
+    async (el, { value, bypass }) => {
+      const field = el as HTMLInputElement & {
+        _flatpickr?: { setDate: (date: string, triggerChange: boolean) => void };
+      };
+      if (bypass) {
+        field.value = value;
+        return true;
+      }
+      // The picker is attached on DOMContentLoaded; give it a moment on slow loads
+      if (field.hasAttribute('data-datepicker')) {
+        for (let i = 0; i < 50 && !field._flatpickr; i++) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+      }
+      if (field._flatpickr) {
+        field._flatpickr.setDate(value, true);
+        return true;
+      }
+      return false;
+    },
+    { value, bypass }
+  );
+
+  if (!handled) {
+    await input.fill(value);
+  }
+}
+
+/**
+ * Sets the day of an activity. The field is a <select> of the trip's days, so `fill()`
+ * does not apply; a date outside the trip keeps the default (the first day).
+ */
+export async function setActivityDate(field: Locator, value: string): Promise<void> {
+  const isSelect = await field.evaluate((el) => el.tagName === 'SELECT');
+  if (!isSelect) {
+    await field.fill(value);
+    return;
+  }
+  if ((await field.locator(`option[value="${value}"]`).count()) > 0) {
+    await field.selectOption(value);
+  }
+}
 
 /**
  * Creates a trip via the web form and returns the trip ID.
@@ -30,8 +96,8 @@ export async function createTestTrip(
     await descField.fill(tripData.description);
   }
 
-  await page.fill('input[name="startDate"], #startDate', tripData.startDate);
-  await page.fill('input[name="endDate"], #endDate', tripData.endDate);
+  await fillDate(page, '#startDate', tripData.startDate);
+  await fillDate(page, '#endDate', tripData.endDate);
 
   await page.click('button[type="submit"], button:has-text("建立")');
 
@@ -53,26 +119,27 @@ export async function createTestTrip(
  * when using CookieCsrfTokenRepository.
  */
 export async function getCSRFToken(page: Page): Promise<string> {
-  // First visit a page to get the cookie set
-  const cookies = await page.context().cookies();
-  const csrfCookie = cookies.find(c => c.name === 'XSRF-TOKEN');
+  // Read the token the way the app does: from <meta name="_csrf">.
+  // The XSRF-TOKEN cookie holds the raw token, which Spring Security 6 rejects in a
+  // header (it expects the masked token that pages render), so the cookie is not used.
+  const readMeta = () =>
+    page
+      .evaluate(() => document.querySelector('meta[name="_csrf"]')?.getAttribute('content') ?? null)
+      .catch(() => null);
 
-  if (csrfCookie) {
-    return csrfCookie.value;
+  let token = await readMeta();
+
+  if (!token) {
+    // The current page has no token (about:blank, an error page): load one that does
+    await page.goto('/dashboard');
+    token = await readMeta();
   }
 
-  // If no cookie found, visit a page to trigger cookie creation
-  await page.goto('/dashboard');
-  await page.waitForLoadState('networkidle');
-
-  const refreshedCookies = await page.context().cookies();
-  const refreshedCsrf = refreshedCookies.find(c => c.name === 'XSRF-TOKEN');
-
-  if (!refreshedCsrf) {
-    throw new Error('CSRF token cookie (XSRF-TOKEN) not found');
+  if (!token) {
+    throw new Error('CSRF token not found in <meta name="_csrf">');
   }
 
-  return refreshedCsrf.value;
+  return token;
 }
 
 /**
@@ -216,18 +283,28 @@ export async function createTestActivity(
   const placeInput = page.locator('input[name="placeName"], #placeName, [data-place-search]').first();
   await placeInput.fill(opts?.placeName ?? '測試地點');
 
-  // Fill date
+  // Pick the date. It is required and starts empty, so without a date from the caller
+  // the first day of the trip is used; otherwise the form is rejected and nothing is created.
   const dateInput = page.locator('input[name="activityDate"], #activityDate').first();
-  if (await dateInput.count() > 0 && opts?.activityDate) {
-    await dateInput.fill(opts.activityDate);
+  if (await dateInput.count() > 0) {
+    if (opts?.activityDate) {
+      await setActivityDate(dateInput, opts.activityDate);
+    }
+    if ((await dateInput.inputValue()) === '') {
+      const firstDay = await dateInput
+        .locator('option:not([value=""])')
+        .first()
+        .getAttribute('value')
+        .catch(() => null);
+      if (firstDay) {
+        await dateInput.selectOption(firstDay);
+      }
+    }
   }
 
-  // Fill start time if provided
+  // Fill start time if provided (a time picker replaces the field with a hidden one)
   if (opts?.startTime) {
-    const timeInput = page.locator('input[name="startTime"], #startTime').first();
-    if (await timeInput.count() > 0) {
-      await timeInput.fill(opts.startTime);
-    }
+    await fillDate(page, '#startTime', opts.startTime);
   }
 
   // Fill notes if provided
@@ -241,8 +318,9 @@ export async function createTestActivity(
   // Submit form
   await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
 
-  // Wait for redirect back to activities list
-  await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
+  // Wait for the redirect away from the form. `/activities/new` must not match:
+  // staying on the form means the activity was rejected.
+  await page.waitForURL(/trips\/[a-f0-9-]+(\/activities)?\/?(\?.*)?$/, { timeout: 10000 });
 }
 
 /**

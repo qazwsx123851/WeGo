@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='景點列表 - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Activity List - Timeline View
 
@@ -11,8 +12,8 @@
     - Chat widget → demo/fragments/chat-widget
     - Removed: route optimizer, drag handle, recalculate transport, sortable JS
 -->
-<head th:replace="~{fragments/head :: head(title='景點列表 - Demo')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
+<body>
+<th:block th:fragment="content">
     <!-- Header -->
     <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
         <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
@@ -64,7 +65,7 @@
                 <section th:id="'day-' + ${#temporals.format(dayGroup.key, 'yyyy-MM-dd')}"
                          style="scroll-margin-top: 80px;">
                     <!-- Day Header -->
-                    <div class="sticky top-[52px] z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-sm
+                    <div class="sticky top-[52px] z-10 bg-gray-50/95 dark:bg-gray-900/95 backdrop-blur-xs
                                 py-2 -mx-4 px-4 cursor-pointer select-none"
                          role="button"
                          tabindex="0"
@@ -259,22 +260,20 @@
                    bg-adventure-500 hover:bg-adventure-600
                    rounded-full text-white shadow-lg shadow-adventure-500/30
                    flex items-center justify-center
-                   transition-all duration-200 active:scale-95 cursor-pointer z-[52]"
+                   transition-all duration-200 active:scale-95 cursor-pointer z-52"
             aria-label="新增景點">
         <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
         </svg>
     </button>
 
-    <!-- Dynamic Pill Bar (demo mode) -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=true)}"></div>
 
-    <!-- Demo AI Chat Widget -->
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
 
     <!-- CTA Modal -->
     <div th:replace="~{demo/fragments/cta-modal :: cta-modal}"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/demo.js}" defer></script>
@@ -321,5 +320,6 @@
             });
         });
     </script>
+</th:block>
 </body>
 </html>

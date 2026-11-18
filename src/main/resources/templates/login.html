@@ -1,10 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title='登入')}"></head>
-<body class="min-h-screen bg-gradient-to-br from-primary-50 via-white to-sky-100
-             dark:from-gray-900 dark:via-gray-900 dark:to-gray-800
-             flex items-center justify-center p-6">
-    <div class="glass-card p-8 max-w-sm w-full text-center animate-fade-in">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='登入', bodyClass='min-h-screen bg-linear-to-br from-primary-50 via-white to-sky-100 dark:from-gray-900 dark:via-gray-900 dark:to-gray-800 flex items-center justify-center p-6', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+    <div id="main-content" class="glass-card p-8 max-w-sm w-full text-center animate-fade-in">
         <!-- Logo -->
         <div class="mb-6">
             <h1 class="text-h1 text-primary-900 dark:text-primary-400 font-heading">WeGo</h1>
@@ -30,7 +29,7 @@
         </div>
 
         <!-- Google Login Button (Brand Guidelines Compliant) -->
-        <a th:href="@{/oauth2/authorization/google}"
+        <a data-testid="auth-google-login" th:href="@{/oauth2/authorization/google}"
            class="btn-google"
            aria-label="使用 Google 帳號登入">
             <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
@@ -43,9 +42,10 @@
         </a>
 
         <!-- Back to Home -->
-        <a th:href="@{/}" class="btn-text mt-4 inline-block">
+        <a data-testid="auth-back-home" th:href="@{/}" class="btn-text mt-4 inline-block">
             返回首頁
         </a>
     </div>
+</th:block>
 </body>
 </html>

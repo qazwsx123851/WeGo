@@ -25,6 +25,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -109,6 +112,7 @@ class DocumentWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/documents", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("document/list"))
+                .andExpect(usesPageLayout(NAV_GLOBAL))
                 .andExpect(model().attributeExists("trip", "tripId", "documents", "name", "picture"))
                 .andExpect(model().attribute("tripId", tripId));
     }
@@ -142,6 +146,7 @@ class DocumentWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/documents/new", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("document/upload"))
+                .andExpect(usesPageLayout(NAV_NONE))
                 .andExpect(model().attributeExists("trip", "tripId", "activities", "name", "picture"))
                 .andExpect(model().attribute("activityId", (Object) null));
     }

@@ -12,6 +12,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,6 +37,7 @@ class DemoTodoControllerTest {
         mockMvc.perform(get("/demo/trip/todos"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("demo/todo/list"))
+                .andExpect(usesPageLayout(NAV_TRIP))
                 .andExpect(model().attributeExists("trip"))
                 .andExpect(model().attributeExists("todos"))
                 .andExpect(model().attributeExists("totalTodos"))

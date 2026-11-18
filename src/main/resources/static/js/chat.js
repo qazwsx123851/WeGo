@@ -84,6 +84,9 @@
     // --- Open / Close Chat ---
     function openChat() {
         isOpen = true;
+        // State for assistive technology and tests (classes below are presentation only)
+        chatWindow.dataset.state = 'open';
+        toggleBtn.setAttribute('aria-expanded', 'true');
         toggleBtn.classList.add('hidden');
         chatWindow.classList.remove('opacity-0', 'pointer-events-none');
         chatWindow.classList.add('opacity-100', 'pointer-events-auto');
@@ -106,6 +109,8 @@
 
     function closeChat() {
         isOpen = false;
+        chatWindow.dataset.state = 'closed';
+        toggleBtn.setAttribute('aria-expanded', 'false');
         chatWindow.style.height = '';
         chatWindow.style.bottom = '';
         // Reset search grounding toggle
@@ -221,12 +226,15 @@
         charCount.textContent = len + '/' + MAX_LENGTH;
 
         if (len >= MAX_LENGTH * 0.9) {
+            charCount.dataset.state = 'limit';
             charCount.classList.add('text-red-500');
             charCount.classList.remove('text-amber-500', 'text-gray-400', 'dark:text-gray-500');
         } else if (len >= MAX_LENGTH * 0.7) {
+            charCount.dataset.state = 'warning';
             charCount.classList.add('text-amber-500');
             charCount.classList.remove('text-red-500', 'text-gray-400', 'dark:text-gray-500');
         } else {
+            charCount.dataset.state = 'normal';
             charCount.classList.remove('text-red-500', 'text-amber-500');
             charCount.classList.add('text-gray-400', 'dark:text-gray-500');
         }
@@ -270,6 +278,7 @@
         // Clear input
         chatInput.value = '';
         charCount.textContent = '0/' + MAX_LENGTH;
+        charCount.dataset.state = 'normal';
         charCount.classList.remove('text-red-500', 'text-amber-500');
         charCount.classList.add('text-gray-400', 'dark:text-gray-500');
         chatInput.style.height = 'auto';
@@ -337,12 +346,13 @@
     function appendUserMessage(text) {
         var wrapper = document.createElement('div');
         wrapper.className = 'flex justify-end';
+        wrapper.dataset.testid = 'chat-message-user';
 
         var bubble = document.createElement('div');
         bubble.className = 'bg-primary-500 text-white rounded-2xl rounded-tr-sm px-3 py-2 max-w-[80%]';
 
         var p = document.createElement('p');
-        p.className = 'text-sm whitespace-pre-wrap break-words';
+        p.className = 'text-sm whitespace-pre-wrap wrap-break-word';
         p.textContent = text;
 
         bubble.appendChild(p);
@@ -354,6 +364,7 @@
     function appendBotMessage(text) {
         var wrapper = document.createElement('div');
         wrapper.className = 'flex gap-2';
+        wrapper.dataset.testid = 'chat-message-bot';
 
         var avatar = createBotAvatar();
         wrapper.appendChild(avatar);
@@ -362,7 +373,7 @@
         bubble.className = 'bg-gray-100 dark:bg-gray-700 rounded-2xl rounded-tl-sm px-3 py-2 max-w-[88%]';
 
         var p = document.createElement('p');
-        p.className = 'text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap break-words';
+        p.className = 'text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap wrap-break-word';
         p.innerHTML = formatReply(text);
 
         bubble.appendChild(p);
@@ -375,6 +386,7 @@
         var wrapper = document.createElement('div');
         wrapper.className = 'flex gap-2';
         wrapper.id = 'chat-loading-dots';
+        wrapper.dataset.testid = 'chat-loading';
 
         var avatar = createBotAvatar();
         wrapper.appendChild(avatar);
@@ -419,6 +431,7 @@
     function typeMessage(fullText, sources) {
         var wrapper = document.createElement('div');
         wrapper.className = 'flex gap-2';
+        wrapper.dataset.testid = 'chat-message-bot';
 
         var avatar = createBotAvatar();
         wrapper.appendChild(avatar);
@@ -427,7 +440,7 @@
         bubble.className = 'bg-gray-100 dark:bg-gray-700 rounded-2xl rounded-tl-sm px-3 py-2 max-w-[88%]';
 
         var p = document.createElement('p');
-        p.className = 'text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap break-words';
+        p.className = 'text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap wrap-break-word';
 
         bubble.appendChild(p);
         wrapper.appendChild(bubble);

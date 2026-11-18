@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-36', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Trip Overview View
 
@@ -10,23 +11,19 @@
     - Chat widget → demo/fragments/chat-widget (hits /api/demo/chat)
     - Add CTA modal include + demo.js + demo-chat.js scripts
 -->
-
-<head th:replace="~{fragments/head :: head(title=${trip.title} + ' - Demo')}"></head>
-
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-36">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body>
+<th:block th:fragment="content">
 
     <!-- Hero Header with Cover Image -->
     <header class="relative">
         <!-- Cover Image -->
-        <div class="aspect-[16/9] sm:aspect-[21/9] w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
+        <div class="aspect-video sm:aspect-21/9 w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
             style="transform-style: preserve-3d;">
             <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}" th:alt="${trip.title} + ' 封面'"
                 id="hero-cover-img"
                 class="w-full h-full object-cover transform translate-z-0 will-change-transform origin-bottom" />
             <div th:unless="${trip.coverImageUrl}" class="w-full h-full flex items-center justify-center
-                        bg-gradient-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
+                        bg-linear-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
                 <svg class="w-24 h-24 text-primary-300 dark:text-primary-700" fill="none" stroke="currentColor"
                     viewBox="0 0 24 24" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1"
@@ -36,11 +33,11 @@
         </div>
 
         <!-- Overlay Navigation -->
-        <div class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/50 to-transparent">
+        <div class="absolute top-0 left-0 right-0 bg-linear-to-b from-black/50 to-transparent">
             <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
                 <!-- Back Button (demo: links to home page) -->
                 <a th:href="@{/}" class="flex items-center justify-center w-10 h-10 rounded-full
-                          bg-white/20 backdrop-blur-sm hover:bg-white/30
+                          bg-white/20 backdrop-blur-xs hover:bg-white/30
                           text-white transition-all duration-200 cursor-pointer" aria-label="返回首頁">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
@@ -51,7 +48,7 @@
                 <div class="flex items-center gap-2">
                     <!-- Edit Button (demo: CTA-intercepted) -->
                     <button type="button" data-demo-cta="edit-trip" aria-label="編輯行程" class="flex items-center justify-center w-10 h-10 rounded-full
-                              bg-white/20 backdrop-blur-sm hover:bg-white/30
+                              bg-white/20 backdrop-blur-xs hover:bg-white/30
                               text-white transition-all duration-200 cursor-pointer">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -155,10 +152,10 @@
             <div id="weather-loading" class="glass-card p-4">
                 <div class="flex gap-3 overflow-x-auto sm:overflow-visible pb-2 sm:pb-0 scrollbar-hide">
                     <div th:each="i : ${#numbers.sequence(1, 6)}" class="weather-card animate-pulse">
-                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded mb-2 w-10 mx-auto"></div>
-                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded mb-2 w-8 mx-auto"></div>
+                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded-sm mb-2 w-10 mx-auto"></div>
+                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded-sm mb-2 w-8 mx-auto"></div>
                         <div class="h-10 w-10 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full mb-2"></div>
-                        <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded w-12 mx-auto"></div>
+                        <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded-sm w-12 mx-auto"></div>
                     </div>
                 </div>
             </div>
@@ -378,7 +375,7 @@
     </main>
 
     <!-- Floating Action Button (demo: CTA-intercepted) -->
-    <button type="button" data-demo-cta="add-activity" aria-label="新增景點" class="fixed right-6 bottom-24 z-[52]
+    <button type="button" data-demo-cta="add-activity" aria-label="新增景點" class="fixed right-6 bottom-24 z-52
               w-14 h-14 rounded-full
               bg-adventure-500 hover:bg-adventure-600 active:bg-adventure-700
               text-white shadow-lg shadow-adventure-500/30
@@ -389,15 +386,13 @@
         </svg>
     </button>
 
-    <!-- Dynamic Pill Bar (demo mode) -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=true)}"></div>
 
-    <!-- Demo AI Chat Widget -->
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
 
     <!-- CTA Modal -->
     <div th:replace="~{demo/fragments/cta-modal :: cta-modal}"></div>
+</th:block>
 
+<th:block th:fragment="scripts">
     <!-- Scripts -->
     <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/app.js}" defer></script>
@@ -441,6 +436,7 @@
             }, { passive: true });
         });
     </script>
+</th:block>
 </body>
 
 </html>

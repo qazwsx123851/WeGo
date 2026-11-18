@@ -16,6 +16,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -88,6 +89,32 @@ class RateLimitConfigTest {
         verify(response).setStatus(429);
         verify(response).setContentType("application/json");
         assertThat(stringWriter.toString()).contains("RATE_LIMIT_EXCEEDED");
+    }
+
+    @Test
+    @DisplayName("Should apply the configured limit instead of the default")
+    void rateLimitFilter_withConfiguredLimit_shouldBlockAfterThatLimit() throws Exception {
+        // Arrange
+        Filter filter = new RateLimitConfig(3).rateLimitFilter().getFilter();
+
+        when(request.getRemoteAddr()).thenReturn("192.168.1.9");
+        when(response.getWriter()).thenReturn(new PrintWriter(new StringWriter()));
+
+        // Act - 4 requests against a limit of 3
+        for (int i = 0; i < 4; i++) {
+            filter.doFilter(request, response, filterChain);
+        }
+
+        // Assert
+        verify(filterChain, times(3)).doFilter(request, response);
+        verify(response).setStatus(429);
+    }
+
+    @Test
+    @DisplayName("Should reject a limit that is not positive")
+    void constructor_withNonPositiveLimit_shouldThrow() {
+        assertThatThrownBy(() -> new RateLimitConfig(0))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

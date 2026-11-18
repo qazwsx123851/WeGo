@@ -304,7 +304,7 @@ public class ExpenseWebController extends BaseWebController {
             TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
             if (!canEdit(currentMember)) {
                 log.warn("User {} has no edit permission for trip {}", user.getId(), tripId);
-                redirectAttributes.addFlashAttribute("error", "您沒有權限新增支出");
+                redirectAttributes.addFlashAttribute("error", "您沒有權限新增支出，請向行程擁有者確認您的角色。");
                 return "redirect:/trips/" + tripId + "/expenses";
             }
 
@@ -352,11 +352,11 @@ public class ExpenseWebController extends BaseWebController {
 
         } catch (ForbiddenException e) {
             log.warn("Permission denied creating expense for trip {}: {}", tripId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "您沒有權限新增支出");
+            redirectAttributes.addFlashAttribute("error", "您沒有權限新增支出，請向行程擁有者確認您的角色。");
             return "redirect:/trips/" + tripId + "/expenses";
         } catch (ResourceNotFoundException e) {
             log.warn("Resource not found creating expense for trip {}: {}", tripId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "找不到行程");
+            redirectAttributes.addFlashAttribute("error", "找不到這個行程，可能已被刪除。");
             return "redirect:/dashboard";
         } catch (Exception e) {
             log.error("Failed to create expense for trip {}: {}", tripId, e.getMessage(), e);
@@ -561,11 +561,11 @@ public class ExpenseWebController extends BaseWebController {
 
         } catch (ForbiddenException e) {
             log.warn("Permission denied updating expense {} for trip {}: {}", expenseId, tripId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "您沒有權限編輯支出");
+            redirectAttributes.addFlashAttribute("error", "您沒有權限編輯支出，請向行程擁有者確認您的角色。");
             return "redirect:/trips/" + tripId + "/expenses";
         } catch (ResourceNotFoundException e) {
             log.warn("Resource not found updating expense {}: {}", expenseId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "找不到支出");
+            redirectAttributes.addFlashAttribute("error", "找不到這筆支出，可能已被其他成員刪除。");
             return "redirect:/trips/" + tripId + "/expenses";
         } catch (Exception e) {
             log.error("Failed to update expense {} for trip {}: {}", expenseId, tripId, e.getMessage(), e);

@@ -250,7 +250,7 @@ public class ActivityWebController extends BaseWebController {
                                   @RequestParam(required = false, defaultValue = "WALKING") String transportMode,
                                   @RequestParam(required = false) Integer manualTransportMinutes,
                                   @CurrentUser UserPrincipal principal,
-                                  Model model) {
+                                  RedirectAttributes redirectAttributes) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
@@ -285,7 +285,7 @@ public class ActivityWebController extends BaseWebController {
             ActivityViewHelper.TransportValidationResult transportResult =
                     activityViewHelper.validateTransportInput(transportMode, manualTransportMinutes);
             if (!transportResult.isValid()) {
-                model.addAttribute("error", transportResult.errorMessage());
+                redirectAttributes.addFlashAttribute("error", transportResult.errorMessage());
                 return "redirect:/trips/" + tripId + "/activities/new?error=manual_time_required";
             }
 
@@ -308,19 +308,19 @@ public class ActivityWebController extends BaseWebController {
 
         } catch (ResourceNotFoundException e) {
             log.warn("Failed to create activity: {}", e.getMessage());
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "找不到這個行程或地點，可能已被刪除。請回到路線頁重新整理後再試一次。");
             return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
         } catch (ForbiddenException e) {
             log.warn("Failed to create activity: {}", e.getMessage());
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "您沒有權限在這個行程新增景點，請向行程擁有者確認您的角色。");
             return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
         } catch (IllegalArgumentException e) {
             log.warn("Failed to create activity: {}", e.getMessage());
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "新增景點失敗：輸入的資料格式不正確，請檢查後再試一次。");
             return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
         } catch (Exception e) {
             log.error("Failed to create activity: {}", e.getMessage(), e);
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "新增景點失敗，請稍後再試。");
             return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
         }
     }
@@ -477,19 +477,19 @@ public class ActivityWebController extends BaseWebController {
 
         } catch (ResourceNotFoundException e) {
             log.warn("Failed to update activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
+            redirectAttributes.addFlashAttribute("error", "找不到這個景點，可能已被其他成員刪除。");
+            return "redirect:/trips/" + tripId + "/activities";
         } catch (ForbiddenException e) {
             log.warn("Failed to update activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
+            redirectAttributes.addFlashAttribute("error", "您沒有權限編輯這個行程的景點，請向行程擁有者確認您的角色。");
+            return "redirect:/trips/" + tripId + "/activities";
         } catch (IllegalArgumentException e) {
             log.warn("Failed to update activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "更新景點失敗：輸入的資料格式不正確，請檢查後再試一次。");
             return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
         } catch (Exception e) {
             log.error("Failed to update activity: {}", e.getMessage(), e);
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "更新景點失敗，請稍後再試。");
             return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
         }
     }
@@ -520,13 +520,13 @@ public class ActivityWebController extends BaseWebController {
             redirectAttributes.addFlashAttribute("success", "景點已刪除");
         } catch (ResourceNotFoundException e) {
             log.warn("Failed to delete activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "刪除失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "找不到這個景點，可能已被其他成員刪除。");
         } catch (ForbiddenException e) {
             log.warn("Failed to delete activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "刪除失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "您沒有權限刪除這個行程的景點，請向行程擁有者確認您的角色。");
         } catch (Exception e) {
             log.error("Failed to delete activity: {}", e.getMessage(), e);
-            redirectAttributes.addFlashAttribute("error", "刪除失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "刪除景點失敗，請稍後再試。");
         }
 
         return "redirect:/trips/" + tripId + "/activities";
@@ -665,7 +665,7 @@ public class ActivityWebController extends BaseWebController {
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                         .body(Map.of("success", false, "message", "您沒有權限重新計算此行程的交通時間", "errorCode", "FORBIDDEN"));
             }
-            redirectAttributes.addFlashAttribute("error", "您沒有權限重新計算此行程的交通時間");
+            redirectAttributes.addFlashAttribute("error", "您沒有權限重新計算此行程的交通時間，請向行程擁有者確認您的角色。");
             return "redirect:/trips/" + tripId + "/activities";
         } catch (ResourceNotFoundException e) {
             log.warn("Failed to recalculate transport for trip {}: {}", tripId, e.getMessage());
@@ -673,7 +673,7 @@ public class ActivityWebController extends BaseWebController {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND)
                         .body(Map.of("success", false, "message", "找不到相關行程資料", "errorCode", "NOT_FOUND"));
             }
-            redirectAttributes.addFlashAttribute("error", "重新計算交通時間失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "找不到相關行程資料，無法重新計算交通時間。");
             return "redirect:/trips/" + tripId + "/activities";
         } catch (Exception e) {
             log.error("Failed to recalculate transport for trip {}: {}", tripId, e.getMessage(), e);
@@ -681,7 +681,7 @@ public class ActivityWebController extends BaseWebController {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                         .body(Map.of("success", false, "message", "重新計算交通時間時發生錯誤，請稍後再試", "errorCode", "SERVER_ERROR"));
             }
-            redirectAttributes.addFlashAttribute("error", "重新計算交通時間失敗：" + e.getMessage());
+            redirectAttributes.addFlashAttribute("error", "重新計算交通時間時發生錯誤，請稍後再試。");
             return "redirect:/trips/" + tripId + "/activities";
         }
     }

@@ -1,0 +1,74 @@
+/**
+ * Frontend build: CSS (Tailwind) and JS (esbuild) in one command.
+ *
+ *   npm run build   one production build of both
+ *   npm run dev     the same, not minified
+ *   npm run watch   rebuild both on change
+ *
+ * Output goes straight into the Spring static folder, where the app serves it:
+ *   src/main/resources/static/css/styles.css
+ *   src/main/resources/static/js/dist/app.js
+ *
+ * Both files are committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
+ * works. Run `npm run build` before committing a change to templates, scripts or anything
+ * under src/; CI fails when the committed files are stale.
+ *
+ * File names carry no hash: Spring adds a content hash to every `@{/css/…}` and `@{/js/…}`
+ * URL (WebConfig, VersionResourceResolver), so a changed file gets a new URL by itself.
+ */
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import * as esbuild from 'esbuild';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const staticDir = path.resolve(root, '../resources/static');
+
+const watch = process.argv.includes('--watch');
+const dev = watch || process.argv.includes('--dev');
+
+// Browser floor of the UI refactor (docs/ui-design-guide.md, appendix)
+const TARGET = ['chrome111', 'firefox128', 'safari16.4'];
+
+const jsOptions = {
+  entryPoints: [path.join(root, 'src/js/app.entry.js')],
+  outfile: path.join(staticDir, 'js/dist/app.js'),
+  bundle: true,
+  format: 'esm',
+  target: TARGET,
+  minify: !dev,
+  // Inline source maps only while developing; the committed build has none
+  sourcemap: watch ? 'inline' : false,
+  legalComments: 'none',
+  logLevel: 'info',
+};
+
+function tailwind() {
+  const bin = path.join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs');
+  const args = [bin, '-i', path.join(root, 'src/input.css'), '-o', path.join(staticDir, 'css/styles.css')];
+  if (!dev) args.push('--minify');
+  if (watch) args.push('--watch');
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, args, { cwd: root, stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`tailwindcss exited with ${code}`))));
+  });
+}
+
+async function javascript() {
+  if (!watch) {
+    await esbuild.build(jsOptions);
+    return;
+  }
+  const ctx = await esbuild.context(jsOptions);
+  await ctx.watch();
+}
+
+try {
+  // In watch mode both keep running; otherwise this resolves when both are done
+  await Promise.all([javascript(), tailwind()]);
+} catch (err) {
+  console.error(err.message ?? err);
+  process.exit(1);
+}

@@ -31,7 +31,7 @@
 | Java | OpenJDK | 17 |
 | 前端模板 | Thymeleaf | (Spring Boot managed) |
 | 安全 | Spring Security + OAuth2 | (Spring Boot managed) |
-| CSS 框架 | Tailwind CSS | 3.4.1 |
+| CSS 框架 | Tailwind CSS | 4.3 |
 | 動畫 | Lottie-web | CDN |
 | 資料庫 | PostgreSQL (Supabase) | 15+ |
 | 建置工具 | Maven | 3.9.x |
@@ -109,11 +109,72 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 覆蓋率報告產生於 `target/site/jacoco/index.html`。
 
-### 前端建置 (Tailwind CSS)
+### 前端建置（Tailwind CSS 與 esbuild）
 
-前端建置整合在 Maven 生命週期中，會自動執行。手動執行時，進入 `src/main/frontend` 目錄執行 `npm install` 與 `npm run build`（輸出至 `dist/styles.css`），開發時可使用 `npm run watch` 監聽變更。
+前端建置整合在 Maven 生命週期中，會自動執行。手動執行時，進入 `src/main/frontend` 目錄執行 `npm install`，再用下面的指令。需要 Node 20 以上。
 
-> **重要**: 若在 JavaScript 中動態使用 Tailwind class，需在 `input.css` 中定義組件類別或在 `tailwind.config.js` 中使用 safelist，否則 JIT 模式不會生成對應的 CSS。
+| 指令 | 說明 |
+|------|------|
+| `npm run build` | 建置 CSS 與 JS（壓縮過，提交前用這個） |
+| `npm run dev` | 同上，不壓縮 |
+| `npm run watch` | 監看並自動重建 CSS 與 JS |
+
+建置直接寫到 Spring 的靜態目錄，不需要再複製：
+
+| 輸出 | 來源 |
+|------|------|
+| `src/main/resources/static/css/styles.css` | `src/main/frontend/src/input.css` |
+| `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包） |
+
+這兩個輸出有進版控，所以沒有 Node 的環境可以用 `./mvnw compile -Dskip.frontend=true`。**改了模板、JS 或 `src/main/frontend/src/` 之後要執行 `npm run build`，並把輸出一起提交**；CI 會檢查提交的輸出是不是最新的。
+
+檔名不帶雜湊：模板用 `@{/css/…}`、`@{/js/…}` 引用時，Spring 會自動在網址加上內容雜湊（`WebConfig`），檔案一變網址就變。
+
+重構期間新寫的 JS 放在 `src/main/frontend/src/js/`，從 `app.entry.js` 匯入；`static/js/` 底下既有的腳本不在打包範圍，第 3 階段逐頁搬過來。
+
+目前打包的模組：
+
+| 模組 | 用途 |
+|------|------|
+| `htmx-setup.js` | htmx 與所有 htmx 請求共用的行為：CSRF 標頭、錯誤通知、登入過期的導向（規則見 ADR-004） |
+| `server-messages.js` | 伺服器訊息（`success`、`error`）的關閉與自動消失 |
+| `notify.js` | 從打包的程式顯示通知 |
+| `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
+
+### 頁面版面
+
+每個頁面都透過 `fragments/layout :: page` 輸出，`<head>`、跳至內容連結、通知區、導覽列、AI 助手都只在版面裡定義一次。頁面自己提供三個區塊：
+
+```html
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20',
+                   nav='trip', tripId=${trip.id}, assistant=true,
+                   content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">  <!-- 頁首與 <main id="main-content"> --> </th:block>
+<th:block th:fragment="overlays"> <!-- 對話框、選單（選填） -->        </th:block>
+<th:block th:fragment="scripts">  <!-- <script>（選填） -->            </th:block>
+</body>
+</html>
+```
+
+- `nav`：`'global'`（全站導覽）、`'trip'`（行程導覽，要給 `tripId`）或不給（沒有導覽）
+- 對話框放 `overlays`：它排在導覽列之後，z-index 相同時會蓋住導覽列
+- 伺服器訊息：controller 設 `success` 或 `error`（轉向時用 `RedirectAttributes#addFlashAttribute`），版面會顯示在通知區。頁面要自己顯示時（例如錯誤顯示在欄位旁）傳 `serverMessages=false`
+- 完整參數說明在 `templates/fragments/layout.html` 開頭
+
+Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
+
+| 檔案（`src/main/frontend/src/`） | 內容 |
+|------|------|
+| `input.css` | 入口。要掃描的來源（`@source`）、主題（`@theme`）、舊頁面用的組件類別 |
+| `tokens.css` | 設計 token 的唯一來源（顏色、字級、圓角、陰影、動效、層級），亮暗兩組 |
+| `legacy-palette.css` | 固定 Tailwind 3 的色票，讓還沒重構的頁面顏色不變。第 5 階段移除 |
+
+新介面用 token 產生的 class（`bg-paper`、`text-ink`、`rounded-card`、`shadow-e2`…），不用舊色名。字級與動效曲線這幾個與 Tailwind 預設同名的 token，只在 `data-ui="v3"` 的範圍內生效，說明在 `tokens.css` 開頭。
+
+> **重要**: 在 JavaScript 裡動態組合的 class，建置時掃不到就不會產生。狀態請用 `data-*` 或 `aria-*` 屬性表達，樣式寫在組件類別裡；真的需要時用 `@source inline("…")` 列出。
 
 ---
 
@@ -446,7 +507,7 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 - localStorage 記住使用者偏好
 
 **技術實作**:
-- Tailwind CSS `darkMode: 'class'`
+- Tailwind CSS 的 `dark:` 變體跟著 `<html>` 的 `.dark` class（`input.css` 的 `@custom-variant dark`）
 - `head` 內嵌同步腳本避免閃爍
 - `themechange` 自訂事件通知圖表重繪
 

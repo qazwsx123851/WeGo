@@ -40,13 +40,22 @@ export async function authenticateTestUser(
   const email = user?.email || DEFAULT_TEST_USER.email;
   const name = user?.name || DEFAULT_TEST_USER.name;
 
-  // Call test auth endpoint
-  const response = await page.request.post(`${baseURL}/api/test/auth/login`, {
-    data: { email, name },
-    headers: {
-      'Content-Type': 'application/json',
-    },
-  });
+  // Call test auth endpoint.
+  // On a fresh database, parallel workers race to create the same test user and the
+  // losers get a 500 (unique email). The user exists by then, so a retry succeeds.
+  const login = () =>
+    page.request.post(`${baseURL}/api/test/auth/login`, {
+      data: { email, name },
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+  let response = await login();
+  for (let attempt = 0; attempt < 2 && response.status() >= 500; attempt++) {
+    await page.waitForTimeout(250);
+    response = await login();
+  }
 
   if (!response.ok()) {
     const text = await response.text();
