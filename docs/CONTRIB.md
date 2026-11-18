@@ -1,8 +1,11 @@
 # WeGo 開發貢獻指南
 
-> 最後更新: 2026-02-20 | 自動生成自 pom.xml 和 .env.example
+> 最後更新: 2026-11-18 | 自動生成自 pom.xml 和 .env.example
+>
+> **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-18: 介面重構第 0 階段（設計定案）完成 — 新增提案頁、OpenSpec change `ui-refactor`、UI 設計指南 v3；`demo-full-session` 封存，規格併入 `openspec/specs/demo-session/`
 > - 2026-02-20: 拖曳排序遷移至 SortableJS — 移除自訂 HTML5 DnD 實作，改用 SortableJS 函式庫，新增 sortable-reorder.js 模組
 > - 2026-02-20: 前端品質改善 (7.8→9.0+) — 6 模板行內腳本抽取為外部 JS 模組、50+ onclick 改事件委派、Modal focus trap、skip-to-content、版權年份動態化
 > - 2026-02-20: 效能改善 — Settlement 快取 (1min TTL + eviction)、deleteTrip Storage 非同步刪除、ExpenseSplit 複合索引
@@ -496,4 +499,6 @@ Playwright E2E 測試覆蓋以下流程：
 | [RUNBOOK.md](./RUNBOOK.md) | 部署與維運手冊 |
 | [software-design-document.md](./software-design-document.md) | 軟體設計文件 |
 | [quality-review-report.md](./quality-review-report.md) | 品質審查報告 |
-| [ui-design-guide.md](./ui-design-guide.md) | UI 設計指南 |
+| [ui-design-guide.md](./ui-design-guide.md) | UI 設計指南 v3（重構的目標規格） |
+| [design-system/wego-ui-kit.html](./design-system/wego-ui-kit.html) | 介面重構提案頁（用瀏覽器開啟） |
+| [../openspec/changes/ui-refactor/tasks.md](../openspec/changes/ui-refactor/tasks.md) | 介面重構 checklist |

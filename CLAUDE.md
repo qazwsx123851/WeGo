@@ -31,6 +31,35 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 ---
 
+## UI 重構（進行中）
+
+介面正在分六個階段重構。第 0 階段（設計定案）已於 2026-11-18 完成，**下一步是第 1 階段：地基**。
+
+| 要找什麼 | 看哪裡 |
+|----------|--------|
+| 設計規則（目標規格） | `docs/ui-design-guide.md`（v3，設計語言「航廈」） |
+| 實際長相、動效、原型 | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
+| 進度與待辦 | `openspec/changes/ui-refactor/tasks.md` |
+| 為什麼這樣做 | `openspec/changes/ui-refactor/proposal.md`、`design.md` |
+| 還沒重構的舊頁面的規格 | `docs/archive/ui-design-guide-v2.1.md` |
+
+**做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md` 第 11 節「過渡期」，確認這一頁該照新規格還是維持舊樣式。
+
+**重構期間的規則**（新舊頁面都適用）：
+- ❌ 不新增 `location.reload()`
+- ❌ 不新增 CDN 來源，不新增 Lottie、anime.js、Chart.js、flatpickr 的用法
+- ❌ 不在 `templates/demo/` 新增模板複本
+- ❌ 不在模板或元件裡直接寫色碼（新 UI 一律用 token）
+- ✅ 新增的互動元素加 `data-testid`
+- ✅ 顯示文字用「路線、花費、待辦」（不用「分帳、代辦」）；URL 與類別命名不改
+- ✅ 完成 checklist 的項目後，在 `tasks.md` 打勾
+
+**已定案、不需要再問使用者的事**（細節見 `tasks.md` 的 0.2、0.3）：設計方向、改名、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、Spring Boot 升級另開 change。Safari／iOS 實機與螢幕閱讀器的人工驗證排在第 5 階段，中間不要停下來等。
+
+下方「技術棧」是目前的現況。第 1 階段完成後會變成 Tailwind 4 + htmx + esbuild。
+
+---
+
 ## 核心實體與權限
 
 ```
@@ -214,5 +243,8 @@ GEMINI_API_KEY=
 | `docs/testing-guide.md` | TDD 方法論、測試案例、API 端點清單 |
 | `docs/setup-guide.md` | 外部 API 設定、編碼標準 |
 | `docs/quality-review-report.md` | 品質審查報告（架構/安全/前端/效能/測試）|
+| `docs/ui-design-guide.md` | UI 設計指南 v3（重構的目標規格） |
+| `docs/design-system/wego-ui-kit.html` | 介面重構提案頁（可操作的原型與設計系統） |
+| `openspec/changes/ui-refactor/tasks.md` | 介面重構 checklist |
 | `~/.claude/skills/thymeleaf-spel.md` | Thymeleaf 完整參考 |
 | `~/.claude/rules/` | Agent、Git、測試規範 |

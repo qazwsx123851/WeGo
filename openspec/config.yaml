@@ -31,6 +31,13 @@ context: |
     invoke the /ui-ux-pro-max skill for guidance on styles, palettes, font pairings, and patterns
   - This applies to: new pages, component redesigns, color/theme changes, responsive layouts,
     animations, accessibility improvements, and any Thymeleaf template with visual impact
+  - UI refactor in progress (change: ui-refactor). Target spec: docs/ui-design-guide.md (v3,
+    design language "航廈"); interactive reference: docs/design-system/wego-ui-kit.html;
+    checklist: openspec/changes/ui-refactor/tasks.md
+  - During the refactor: no new location.reload(), no new CDN sources, no new usage of
+    Lottie / anime.js / Chart.js / flatpickr, no new copies under templates/demo/,
+    add data-testid to new interactive elements
+  - UI wording: 路線 (not 景點 as a tab name), 花費 (not 分帳), 待辦 (not 代辦); URLs stay unchanged
 
   ## Conventions
   - Conventional commits: feat, fix, refactor, docs, test, chore, perf

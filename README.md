@@ -116,6 +116,7 @@ wego/
 | Phase 3 | 完成 | 多幣別匯率、統計圖表、債務簡化、Caffeine 快取 |
 | Phase 4 | 完成 | 安全強化、深色模式、E2E 測試、無障礙支援、效能優化 |
 | Phase 5 | 完成 | 個人記帳（AUTO+MANUAL 合併、預算追蹤）、7 個費用類別、AI 聊天整合 |
+| UI 重構 | 第 0 階段完成，待開始第 1 階段 | 設計語言、導覽、互動方式重構，共六個階段。進度見 [checklist](openspec/changes/ui-refactor/tasks.md) |
 
 ---
 
@@ -127,7 +128,7 @@ wego/
 |------|------|
 | [CLAUDE.md](CLAUDE.md) | AI 開發指南與 Thymeleaf SpEL 規範 |
 | [docs/software-design-document.md](docs/software-design-document.md) | 軟體設計文件（架構、ADR、Entity 設計） |
-| [docs/requirements.md](docs/requirements.md) | 需求規格書 |
+| [docs/archive/requirements.md](docs/archive/requirements.md) | 需求規格書（封存） |
 | [docs/CONTRIB.md](docs/CONTRIB.md) | 貢獻指南與開發流程 |
 
 ### 開發指南
@@ -136,7 +137,9 @@ wego/
 |------|------|
 | [docs/testing-guide.md](docs/testing-guide.md) | 測試指南（TDD + 測試案例 + API 端點參考） |
 | [docs/setup-guide.md](docs/setup-guide.md) | 環境設定與 API Key 設定指南 |
-| [docs/ui-design-guide.md](docs/ui-design-guide.md) | UI 設計指南 |
+| [docs/ui-design-guide.md](docs/ui-design-guide.md) | UI 設計指南 v3（設計語言「航廈」，重構的目標規格） |
+| [docs/design-system/wego-ui-kit.html](docs/design-system/wego-ui-kit.html) | 介面重構提案頁（可操作的原型與設計系統，用瀏覽器開啟） |
+| [openspec/changes/ui-refactor/](openspec/changes/ui-refactor/) | 介面重構的提案、設計決策、規格與 [checklist](openspec/changes/ui-refactor/tasks.md) |
 | [docs/ai-coding-guidelines.md](docs/ai-coding-guidelines.md) | AI 輔助開發規範 |
 
 ### 運維與品質
