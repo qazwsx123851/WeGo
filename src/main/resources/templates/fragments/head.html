@@ -53,15 +53,23 @@
          a browser only downloads a face a page actually uses. -->
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 
+    <!--/* anime.js and flatpickr: only for pages that have not been rebuilt. A rebuilt page
+         (layout parameter ui='v3') animates with lib/motion.js and uses native date inputs. */-->
+    <th:block th:if="${ui != 'v3'}">
     <!-- Anime.js v4 for stagger, timeline, scroll-triggered animations -->
     <script src="https://cdn.jsdelivr.net/npm/animejs@4.0.2/lib/anime.umd.min.js"
             integrity="sha256-eYoXzWhAlC04pvV6/3nbaIRPo+LrT85bQ89TJbyOygQ="
             crossorigin="anonymous" defer></script>
 
-<!-- Flatpickr Date Picker -->
+    <!-- Flatpickr Date Picker -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/zh-tw.js" defer></script>
+    </th:block>
+
+    <!--/* htmx reads this when it starts, which is before any of our code can set it: its own
+         history handling is off (js/htmx-setup.js says why). */-->
+    <meta name="htmx-config" content='{"history": false}'>
 
     <!-- WeGo Common Utilities (must load before page-specific JS) -->
     <script th:src="@{/js/common.js}" defer></script>

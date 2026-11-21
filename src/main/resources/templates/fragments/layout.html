@@ -39,6 +39,12 @@
       ui         'v3' on a page built with the new components (docs/ui-design-guide.md v3):
                  sets data-ui="v3" on <html>, which switches the page to the new type scale,
                  colours and focus style. Pages that have not been rebuilt leave it out.
+                 A rebuilt page also gets the sheet whose content has an address
+                 (fragments/ui/sheet :: route-sheet) and does not load anime.js or flatpickr.
+      pageId     names the page for its own script: <html data-page="todos"> switches on
+                 js/pages/todos.js. Leave it out when the page has no script of its own.
+      demoNote   false to leave out the 「這是範例行程」 note on a page that passes demo=true
+                 but is not part of the demo trip (the component page)
 
     Server messages: a controller's `success` and `error` attributes (flash or model) are
     shown in the notification region on every page, so a redirect never loses its message.
@@ -47,14 +53,20 @@
     by the layout: components/nav.css reads data-nav on <body>. A page does not add bottom
     padding for it.
 
-    Order inside <body>: skip link and notifications, live region, navigation, content,
-    assistant, overlays, scripts. The skip link jumps over the navigation.
+    Demo: with demo=true the body carries data-demo, which switches on js/lib/demo.js (a
+    write is answered with the sign-in prompt instead of being sent), and the page starts
+    with the note that this is a sample trip and the way to sign up.
+
+    Order inside <body>: skip link and notifications, live region, navigation, demo note,
+    content, assistant, overlays, the route sheet, scripts. The skip link jumps over the
+    navigation.
 */-->
 <html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:attr="data-ui=${ui}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
+      th:attr="data-ui=${ui}, data-page=${pageId}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
-<body data-testid="app-shell" th:class="${bodyClass}" th:attr="data-nav=${nav ?: 'none'}"
-      th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}">
+<body data-testid="app-shell" th:class="${bodyClass}"
+      th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}"
+      th:attr="data-nav=${nav ?: 'none'}, data-demo=${demo == true} ? 'true'">
     <!--/* Skip link and notification region */-->
     <th:block th:replace="~{fragments/components :: toast-container}"></th:block>
     <!--/* What scripts announce to screen readers (lib/announce.js). data-layer-keep: stays
@@ -64,6 +76,14 @@
     <th:block th:if="${nav == 'global' or nav == 'trip'}">
     <wego-nav th:replace="~{fragments/nav :: nav(kind=${nav}, current=${navItem}, tripId=${tripId}, demo=${isDemo})}"></wego-nav>
     </th:block>
+
+    <!--/* The demo trip says what it is on every page, with the way out of the demo */-->
+    <aside th:if="${isDemo and demoNote != false}" class="ui-demo-note" data-ui="v3" data-testid="demo-note" aria-label="範例行程">
+        <p>這是範例行程，可以隨意看，內容不會被更改。</p>
+        <a class="ui-btn ui-btn--accent ui-btn--sm" th:href="@{/login}" data-testid="demo-signup">
+            <span class="ui-btn__label">免費註冊</span>
+        </a>
+    </aside>
 
     <th:block th:replace="${content}"></th:block>
 
@@ -75,6 +95,10 @@
     </th:block>
 
     <th:block th:replace="${overlays} ?: ~{}"></th:block>
+
+    <th:block th:if="${ui == 'v3'}">
+    <wego-sheet th:replace="~{fragments/ui/sheet :: route-sheet}"></wego-sheet>
+    </th:block>
 
     <th:block th:replace="${scripts} ?: ~{}"></th:block>
 </body>

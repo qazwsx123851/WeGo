@@ -85,7 +85,7 @@ public class ExpenseWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Get expenses for the trip
@@ -202,7 +202,7 @@ public class ExpenseWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Check permission - only OWNER or EDITOR can create expenses
@@ -297,7 +297,7 @@ public class ExpenseWebController extends BaseWebController {
             // Validate and get trip
             TripResponse trip = tripService.getTrip(tripId, user.getId());
             if (trip == null) {
-                return "redirect:/trips?error=trip_not_found";
+                return tripNotFound();
             }
 
             // Check permission
@@ -394,7 +394,7 @@ public class ExpenseWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Get the specific expense directly
@@ -452,7 +452,7 @@ public class ExpenseWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Check permission
@@ -600,7 +600,7 @@ public class ExpenseWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         model.addAttribute("trip", trip);

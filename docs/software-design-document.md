@@ -847,14 +847,21 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - **還很新**：4.0.0 在 2026-08-28 發佈，npm 的 `latest` 標籤到 2026-11-18 仍指向 2.0.11，4.x 在 `next`。所以用確切版本安裝（`--save-exact`），升級是有意識的動作，並且不採用發佈未滿兩週的版本
 - **退路**：和 htmx 版本有關的程式全部在 `src/main/frontend/src/js/htmx-setup.js` 一個檔案（事件名稱、標頭、`noSwap`、轉向判斷）。模板只用 2.x 與 4 都有的屬性，所以退回 2.0.x 只需要改寫那一個檔案。第 3 階段開始前重新評估一次
 
+第 3 階段開始前的重新評估（2026-11-21）：**維持 4.0.1**。4.0.2 在 2026-11-18 發佈，還沒滿兩週；待辦頁改寫成抽屜與整份清單置換之後，上面七項與下面新增的用法在五個引擎都通過（`todo-htmx.spec.ts`、`sheet-route.spec.ts`），沒有遇到需要新版才能解決的問題。npm 的 `latest` 仍是 2.0.11。
+
 使用規則（寫模板時遵守）：
-- 只用 `hx-get`／`hx-post`／`hx-put`／`hx-delete`、`hx-target`、`hx-swap`、`hx-swap-oob`、`hx-trigger`（不帶條件運算式）。要用其他屬性先更新這份清單
+- 只用 `hx-get`／`hx-post`／`hx-put`／`hx-delete`、`hx-target`、`hx-swap`、`hx-swap-oob`、`hx-trigger`（不帶條件運算式）、`hx-confirm`（純文字）。要用其他屬性先更新這份清單
+- `hx-confirm` 的問題由頁面自己的對話框顯示，不是瀏覽器的 `confirm()`（`htmx-setup.js` 接 `htmx:confirm`）。補充說明與按鈕文字寫在同一個元素的 `data-confirm-text`、`data-confirm-label`；不可復原的動作加 `data-confirm-danger`
 - 不用 `hx-on:*`、`js:` 值、觸發條件運算式：htmx 用 `new Function` 執行它們，CSP 不允許 `unsafe-eval`
 - 不用 `<hx-partial>`（htmx 4 才有），多處更新一律用 `hx-swap-oob`
 - 屬性寫在元素本身，不靠繼承
 - 觸發元素用真的 `<form>` 或 `<a>`，controller 依 `HX-Request` 標頭回片段或轉向，沒有 JS 時功能照常
 - 被置換的互動元素給固定的 `id`，鍵盤使用者的焦點才不會掉
 - CSRF 標頭、錯誤通知、轉向處理由 `htmx-setup.js` 統一處理，模板與 controller 不用各自處理
+- **驗證沒過回 200**，內容是帶錯誤訊息的表單片段（輸入的內容留著）。4xx／5xx 不置換，只會顯示通用的錯誤通知，所以「使用者可以修正的錯誤」不用 4xx 回
+- controller 可以用三個回應標頭：`HX-Retarget` 與 `HX-Reswap`（表單送進抽屜，成功時改成更新頁面上的清單）、`HX-Trigger`（告訴頁面發生了什麼事；值是 JSON，非 ASCII 字元要跳脫，用 `BaseWebController#sheetDone`）。其他 `HX-*` 回應標頭要用先更新這份清單
+- **htmx 的歷史功能是關掉的**（`fragments/head.html` 的 `<meta name="htmx-config">`；htmx 在載入時就讀設定，寫在腳本裡來不及）。不用 `hx-push-url`、`hx-replace-url`：按返回鍵時 htmx 會重新抓整頁。需要網址的地方只有抽屜，由 `lib/sheet-route.js` 自己管 `pushState`／`popstate`
+- 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js` 與 `lib/sheet-route.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx
 
 ---
 

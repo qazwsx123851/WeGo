@@ -242,7 +242,7 @@ test.describe('E2E-AUTH-004: Multi-User Isolation', () => {
     await fillDate(pageA, '#startDate', startDate.toISOString().split('T')[0]);
     await fillDate(pageA, '#endDate', endDate.toISOString().split('T')[0]);
     await pageA.click('button[type="submit"], button:has-text("建立")');
-    await pageA.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await pageA.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
     // Verify User A can see the trip on the trip list
     await pageA.goto('/trips');

@@ -216,7 +216,7 @@ public class TripController extends BaseWebController {
 
         TripResponse trip = loadTrip(id, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Permissions
@@ -288,7 +288,7 @@ public class TripController extends BaseWebController {
 
         TripResponse trip = loadTrip(id, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
@@ -332,7 +332,7 @@ public class TripController extends BaseWebController {
         // Get existing trip to verify permission
         TripResponse existingTrip = loadTrip(id, user.getId());
         if (existingTrip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Check permission

@@ -37,9 +37,9 @@ test.describe('Activity Management', () => {
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }
@@ -144,7 +144,7 @@ test.describe('Activity Management', () => {
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
 
       // Should redirect to activities list
-      await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
+      await page.waitForURL(/trips\/[a-f0-9-]{36}\/activities/, { timeout: 10000 });
 
       // Activity should appear in list
       await page.waitForLoadState('networkidle');
@@ -170,7 +170,7 @@ test.describe('Activity Management', () => {
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
-      await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
+      await page.waitForURL(/trips\/[a-f0-9-]{36}\/activities/, { timeout: 10000 });
 
       // Go to trip detail page
       await page.goto(`/trips/${tripId}`);
@@ -199,7 +199,7 @@ test.describe('Activity Management', () => {
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
-      await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
+      await page.waitForURL(/trips\/[a-f0-9-]{36}\/activities/, { timeout: 10000 });
 
       // Click on the activity card to view details
       const activityCard = page.getByTestId('activity-card-link').first();
@@ -231,7 +231,7 @@ test.describe('Activity Management', () => {
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
-      await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
+      await page.waitForURL(/trips\/[a-f0-9-]{36}\/activities/, { timeout: 10000 });
 
       // Find and click edit button on activity
       const editButton = page.locator('a[href*="edit"], button:has-text("編輯"), [aria-label*="編輯"]').first();
@@ -265,7 +265,7 @@ test.describe('Activity Management', () => {
       }
 
       await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
-      await page.waitForURL(/trips\/[a-f0-9-]+\/activities/, { timeout: 10000 });
+      await page.waitForURL(/trips\/[a-f0-9-]{36}\/activities/, { timeout: 10000 });
 
       // Get activity list from API to find the activity ID
       const baseURL = process.env.BASE_URL || 'http://localhost:8080';
@@ -315,7 +315,7 @@ test.describe('Activity List Interactions', () => {
     if (tripCount > 0) {
       // Click on first trip
       await tripCards.first().click();
-      await page.waitForURL(/trips\/[a-f0-9-]+/);
+      await page.waitForURL(/trips\/[a-f0-9-]{36}/);
 
       // Navigate to activities
       const activitiesLink = page.locator('a[href*="activities"]').first();

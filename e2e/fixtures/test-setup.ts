@@ -101,11 +101,12 @@ export async function createTestTrip(
 
   await page.click('button[type="submit"], button:has-text("建立")');
 
-  // Wait for redirect to trip detail page
-  await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 15000 });
+  // Wait for redirect to trip detail page. A whole id (36 characters): "/trips/create"
+  // itself starts with a hex letter and would pass a looser pattern before the redirect.
+  await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 15000 });
 
   const url = page.url();
-  const match = url.match(/trips\/([a-f0-9-]+)/);
+  const match = url.match(/trips\/([a-f0-9-]{36})/);
   if (!match) {
     throw new Error(`Failed to extract tripId from URL: ${url}`);
   }
@@ -320,7 +321,7 @@ export async function createTestActivity(
 
   // Wait for the redirect away from the form. `/activities/new` must not match:
   // staying on the form means the activity was rejected.
-  await page.waitForURL(/trips\/[a-f0-9-]+(\/activities)?\/?(\?.*)?$/, { timeout: 10000 });
+  await page.waitForURL(/trips\/[a-f0-9-]{36}(\/activities)?\/?(\?.*)?$/, { timeout: 10000 });
 }
 
 /**

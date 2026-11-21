@@ -25,9 +25,13 @@ import { setupHtmx } from './htmx-setup.js';
 import { installLegacyToast } from './legacy-toast.js';
 import { announce } from './lib/announce.js';
 import { busy, setupButtons } from './lib/button-state.js';
+import { setupDemo } from './lib/demo.js';
 import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
 import * as motion from './lib/motion.js';
+import { setupSheetRoute } from './lib/sheet-route.js';
+import { rememberTimeZone } from './lib/timezone.js';
+import { setupTodosPage } from './pages/todos.js';
 
 // The shared tools, for the older scripts in static/js (which are not modules and cannot
 // import) and for tests: WeGo.ui.announce(…), WeGo.ui.openLayer(…), WeGo.ui.motion.run(…),
@@ -35,6 +39,7 @@ import * as motion from './lib/motion.js';
 // WeGo.ui.busy(button, promise)
 (window.WeGo ??= {}).ui = { announce, busy, confirm, openLayer, motion, toast };
 
+rememberTimeZone();
 motion.installSpringTokens();
 defineToastRegion();
 defineNav();
@@ -50,4 +55,9 @@ setupButtons();
 setupFields();
 installLegacyToast();
 setupHtmx();
+// Before the sheet route: in the demo a link to a form is answered with the sign-in prompt
+setupDemo();
+setupSheetRoute();
+// The pages' own behaviour; each one runs on its page only (<html data-page>)
+setupTodosPage();
 markReady();

@@ -73,7 +73,7 @@ public class ActivityWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Find current member's role
@@ -128,7 +128,7 @@ public class ActivityWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Get activity details
@@ -200,7 +200,7 @@ public class ActivityWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Check permission
@@ -260,7 +260,7 @@ public class ActivityWebController extends BaseWebController {
             // Get trip to verify permission and calculate day
             TripResponse trip = loadTrip(tripId, user.getId());
             if (trip == null) {
-                return "redirect:/trips?error=trip_not_found";
+                return tripNotFound();
             }
 
             // Check permission
@@ -347,7 +347,7 @@ public class ActivityWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Check permission
@@ -428,7 +428,7 @@ public class ActivityWebController extends BaseWebController {
             // Get trip to verify permission and calculate day
             TripResponse trip = loadTrip(tripId, user.getId());
             if (trip == null) {
-                return "redirect:/trips?error=trip_not_found";
+                return tripNotFound();
             }
 
             // Check permission
@@ -555,7 +555,7 @@ public class ActivityWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Check permission

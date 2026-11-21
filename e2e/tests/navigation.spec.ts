@@ -290,7 +290,7 @@ test.describe('Navigation', () => {
     const folded = await box(page.getByTestId('nav-trip-todos'));
     expect(folded.height).toBeGreaterThanOrEqual(44);
     expect(folded.width).toBeGreaterThanOrEqual(44);
-    await expect(page.getByRole('link', { name: '待辦' })).toBeVisible();
+    await expect(page.getByRole('link', { name: '待辦', exact: true })).toBeVisible();
     // The indicator follows the smaller item
     const thumb = page.locator('wego-nav .ui-nav__thumb');
     await expect.poll(async () => Math.abs((await box(thumb)).x - (await box(page.getByTestId('nav-trip-todos'))).x)).toBeLessThan(2);

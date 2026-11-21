@@ -9,9 +9,17 @@
  * - No `hx-on:*`, no `js:` values, no trigger filters. htmx evaluates those with
  *   `new Function`, which the Content-Security-Policy does not allow.
  * - Put hx-* attributes on the element itself. htmx 4 does not inherit them from a parent.
+ *
+ * History: htmx's own history handling is switched off (fragments/head.html, the
+ * `htmx-config` meta — it has to be set before htmx starts, which is when this file is
+ * imported). With it on, htmx marks the history entry after every swap and fetches the whole
+ * page again when the reader goes back to it. The one place that changes the address without
+ * a page load is the sheet (lib/sheet-route.js), and it keeps its own history.
  */
 import htmx from 'htmx.org';
+import { confirm } from './elements/wego-dialog.js';
 import { notifyError } from './elements/wego-toast-region.js';
+import { setButtonState } from './lib/button-state.js';
 
 /* global WeGo */
 
@@ -55,8 +63,43 @@ export function setupHtmx() {
     notifyError(messageForStatus(event.detail.ctx.response.status));
   });
 
+  // hx-confirm="刪除這項待辦？": asked in the page's own dialog, not window.confirm. More
+  // about it comes from the element: data-confirm-text (what happens, can it be undone),
+  // data-confirm-label (the verb on the button), data-confirm-danger (it deletes something).
+  document.addEventListener('htmx:confirm', (event) => {
+    event.preventDefault();
+    const { ctx, issueRequest, dropRequest } = event.detail;
+    const source = ctx.sourceElement;
+    confirm({
+      title: ctx.confirm,
+      message: source.dataset.confirmText ?? '',
+      confirmLabel: source.dataset.confirmLabel ?? '確定',
+      danger: source.hasAttribute('data-confirm-danger'),
+      from: ctx.request?.submitter ?? source,
+    }).then((yes) => (yes ? issueRequest() : dropRequest()));
+  });
+
+  // A form sent by htmx: its button shows that it is being sent, and cannot be pressed twice
+  document.addEventListener('htmx:before:request', (event) => {
+    const button = submitButtonOf(event.detail.ctx);
+    if (button) setButtonState(button, 'loading');
+  });
+  document.addEventListener('htmx:finally:request', (event) => {
+    const button = submitButtonOf(event.detail.ctx);
+    if (button?.isConnected) setButtonState(button, null);
+  });
+
   // No response at all: offline, timeout, connection dropped
   document.addEventListener('htmx:error', () => {
     notifyError(MESSAGES.network);
   });
+}
+
+/** The `.ui-btn` that sent the form of this request, if a form sent it. */
+function submitButtonOf(ctx) {
+  const source = ctx.sourceElement;
+  if (!(source instanceof HTMLFormElement)) return null;
+  const submitter = ctx.request?.submitter;
+  if (submitter?.matches?.('.ui-btn')) return submitter;
+  return source.querySelector('.ui-btn[type="submit"]');
 }

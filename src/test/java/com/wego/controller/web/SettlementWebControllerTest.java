@@ -145,7 +145,8 @@ class SettlementWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/settlement", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips"))
+                .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
     }
 
     @Test

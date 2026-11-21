@@ -221,7 +221,8 @@ class ExpenseWebControllerTest {
 
             mockMvc.perform(get("/trips/{tripId}/expenses", tripId).with(oauth2Login()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips"))
+                    .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
         }
     }
 
@@ -490,7 +491,8 @@ class ExpenseWebControllerTest {
             mockMvc.perform(get("/trips/{tripId}/expenses/statistics", tripId)
                             .with(oauth2Login()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips"))
+                    .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
         }
     }
 

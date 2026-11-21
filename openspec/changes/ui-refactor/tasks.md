@@ -270,9 +270,14 @@
 ### 3.0 開始之前
 
 - [x] 3.0.1 `demo-full-session` 已封存（2026-11-18，見 0.2.4）
-- [ ] 3.0.2 新增 demo 寫入攔截器：`/demo/**` 的非 GET 請求與帶 `isDemo` 的寫入動作，一律回登入提示片段；補 `@WebMvcTest`
-- [ ] 3.0.3 版面片段在 `isDemo` 時顯示「這是範例行程」提示與註冊按鈕
-- [ ] 3.0.4 確認 Spring Boot 升級 change 的狀態：已完成，或明確決定延到重構之後。不可以和第 3 階段的 PR 同時進行
+- [x] 3.0.2 新增 demo 寫入攔截器：`/demo/**` 的非 GET 請求與帶 `isDemo` 的寫入動作，一律回登入提示片段；補 `@WebMvcTest`
+  - 做成 servlet filter（`DemoWriteFilter`），不是 `HandlerInterceptor`：攔截器只在找得到對應的 controller 方法時才執行，demo 沒有寫入的路由，請求會先變成 405
+  - 回的不是片段：htmx 請求回 200 與 `HX-Trigger: wego:demo-prompt`，頁面用自己的對話框顯示登入提示；一般請求轉向 `/login?demo`。瀏覽器裡 `lib/demo.js` 會在送出前就攔下
+  - `/demo/**` 沒有加進 CSRF 的例外清單（demo 頁面的表單本來就帶 token）
+- [x] 3.0.3 版面片段在 `isDemo` 時顯示「這是範例行程」提示與註冊按鈕
+- [x] 3.0.4 確認 Spring Boot 升級 change 的狀態：**2026-11-21 使用者決定延到介面重構結束之後**（目前 3.2.2，已過支援期；change 還沒開）。重構結束後第一件事
+- [x] 3.0.5（新增）共用做法先在待辦頁走通：抽屜有網址（`lib/sheet-route.js`、`#route-sheet`、`BaseWebController#openSheet`／`sheetDone`）、demo 共用模板（`DemoWebController`、`tripBase`）、「今天」用看的人的時區（`ViewerTime`、cookie `wego_tz`；2026-11-21 使用者決定）、`TripPhase`、帶訊息的轉向（22 處 `?error=trip_not_found` 改成 flash）。寫法在 `docs/CONTRIB.md`
+- [x] 3.0.6（新增）ADR-004 重新評估：維持 htmx 4.0.1（4.0.2 發佈未滿兩週）；使用規則補上 `hx-confirm`、三個回應標頭、驗證錯誤回 200、歷史功能關閉
 
 ### 3.1 行程總覽
 
@@ -329,13 +334,15 @@
 
 範圍：`todo/list.html`（465）、`todo.js`（739，重載 3 處）、`demo/todo/list.html`
 
-- [ ] 3.4.1 進度條與完成數
-- [ ] 3.4.2 勾選用樂觀更新；完成的項目滑到下方；焦點留在原處（1.8 已完成一部分）
-- [ ] 3.4.3 新增與編輯改成抽屜；日期用原生輸入框（移除 flatpickr 的使用）
-- [ ] 3.4.4 逾期標示、指派對象
-- [ ] 3.4.5 顯示文字「代辦」全部改成「待辦」：`grep -rn "代辦" src/main/resources` 沒有結果
-- [ ] 3.4.6 `todo.spec.ts` 更新
-- [ ] 3.4.7 刪除 `demo/todo/list.html`
+- [x] 3.4.1 進度條與完成數
+- [x] 3.4.2 勾選用樂觀更新；完成的項目滑到下方；焦點留在原處（1.8 已完成一部分）
+  - 勾選只在「還沒完成／已完成」之間切換；「進行中」在編輯的抽屜裡設定，列上顯示標記
+- [x] 3.4.3 新增與編輯改成抽屜；日期用原生輸入框（移除 flatpickr 的使用）
+- [x] 3.4.4 逾期標示、指派對象
+- [x] 3.4.5 顯示文字「代辦」全部改成「待辦」：`grep -rn "代辦" src/main/resources` 沒有結果
+- [x] 3.4.6 `todo.spec.ts` 更新（重寫成 E2E-TODO-001～011）；`todo-htmx.spec.ts` 更新；新增 `sheet-route.spec.ts`
+- [x] 3.4.7 刪除 `demo/todo/list.html`
+- [x] 3.4.8（新增）刪除 `static/js/todo.js`；刪除用頁面的對話框；四個分頁的篩選不靠內嵌事件
 
 ### 3.5 文件
 

@@ -721,7 +721,7 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 - 區域名稱：`trip`、`activity`、`expense`、`personal-expense`、`settlement`、`statistics`、`todo`、`document`、`member`、`invite`、`profile`、`chat`、`auth`、`nav`、`toast`、`error`。
 - 同一個清單的每一列用同一個標記，用 `.filter({ hasText })` 或 `.first()` 選出要的那一列。
 - 同一個畫面會同時出現的兩個元素不能用同一個標記（清單列除外）。
-- 由 JS 產生的元素也要加（`todo.js` 的待辦列、`app.js` 的通知、`chat.js` 的訊息泡泡）。
+- 由 JS 產生的元素也要加（`app.js` 的通知、`chat.js` 的訊息泡泡）。
 - 新增或改動互動元素時，同一個 PR 補上標記。
 
 **無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
@@ -739,7 +739,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts` 與 `page-transitions.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts` 與 `page-transitions.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -819,6 +819,14 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 **htmx 片段端點的測試**
 
 每個回片段的端點至少測：帶 `HX-Request` 回片段（沒有外層頁面）、不帶時轉向、沒有權限 403、找不到 404、沒有 CSRF token 403。範例是 `TodoWebControllerTest` 的 `changeStatus_*`。E2E 的範例是 `todo-htmx.spec.ts`。
+
+有抽屜的頁面（新增、編輯的網址）另外測：htmx 請求回表單片段、直接開啟回清單頁且抽屜是開的（`open="open"`、`data-close-href`）、驗證沒過回 200 與帶錯誤的表單、成功時的 `HX-Retarget`／`HX-Reswap`／`HX-Trigger`（訊息用 `sheetDoneMessage` 那樣從標頭讀回來比對）、一般送出時的轉向與 flash。範例是 `TodoWebControllerTest` 的 `newTodo_*`、`createTodo_*`、`editTodo_*`、`updateTodo_*`、`deleteTodo_*`；E2E 是 `sheet-route.spec.ts`（E2E-SHEET-001～011，五個引擎）。
+
+demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/trips/` 開頭的連結（`DemoTodoControllerTest`）；`@Import` 要帶 `DemoWriteFilter`，寫入才會被攔下。
+
+沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`sheet-route.spec.ts` 的 `transitionOver()`）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。
+
+重構過的頁面在 `a11y.spec.ts` 的「rebuilt pages」那一組加上它的每一種狀態（有資料、空、抽屜開著、欄位有錯誤、demo），那一組有違規就失敗。
 
 **寫 spec 時的慣例**
 
@@ -967,11 +975,11 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 | `chat.js` | `/api/trips/{tripId}/chat` | POST | Yes | AI 聊天 |
 | `app.js` (WeatherUI) | `/api/weather/forecast?lat=&lng=` | GET | No | 天氣預報 |
 | `expense.js` | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
-| `todo.js` | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |
-| `todo.js` | `/api/trips/{tripId}/todos` | POST | Yes | 建立 Todo |
-| `todo.js` | `/api/trips/{tripId}/todos/{todoId}` | GET | No | 取得單一 Todo |
-| `todo.js` | `/api/trips/{tripId}/todos/{todoId}` | PUT | Yes | 更新 Todo |
-| `todo.js` | `/api/trips/{tripId}/todos/{todoId}` | DELETE | Yes | 刪除 Todo |
+| （頁面不再呼叫；待辦頁改用 `/trips/{tripId}/todos/**` 的表單與片段） | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |
+| 同上 | `/api/trips/{tripId}/todos` | POST | Yes | 建立 Todo |
+| 同上 | `/api/trips/{tripId}/todos/{todoId}` | GET | No | 取得單一 Todo |
+| 同上 | `/api/trips/{tripId}/todos/{todoId}` | PUT | Yes | 更新 Todo |
+| 同上 | `/api/trips/{tripId}/todos/{todoId}` | DELETE | Yes | 刪除 Todo |
 | `drag-reorder.js` | `/api/trips/{tripId}/activities/reorder` | PUT | Yes | 景點排序 |
 | `route-optimizer.js` | `/api/trips/{tripId}/activities/optimize?day=` | GET | No | 路線優化建議 |
 | `route-optimizer.js` | `/api/trips/{tripId}/activities/apply-optimization` | POST | Yes | 套用路線優化 |

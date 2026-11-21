@@ -7,6 +7,7 @@
  *   .ui-summary             the figure a page is about, with what it is made of
  *   .ui-meter               how much of something is used (a budget, tasks done)
  *   .ui-todo                a task with its tick
+ *   .ui-todo-board          todos shown by progress (data-filter)
  *   .ui-settle              who pays whom; stamped 結清 once paid
  */
 
@@ -514,6 +515,76 @@ wego-sortable[data-sorting] .ui-stop__leg {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* The tick as a form: the button stays the grid item */
+.ui-todo__form {
+  display: contents;
+}
+
+/* Only shows the state (a Viewer): nothing to press */
+.ui-todo__check--static {
+  cursor: default;
+}
+
+/* The title as the way into editing: the whole line is the target, 44px tall */
+a.ui-todo__title {
+  padding-block: 10px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* A second line under the title */
+.ui-todo__note {
+  display: -webkit-box;
+  grid-column: 2 / -1;
+  margin-top: -6px;
+  padding-bottom: 6px;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/*
+ * A board shows its todos by progress: data-filter on the board (all, pending, in-progress,
+ * completed), data-status on each todo. The list itself stays whole, so the server can
+ * replace it without knowing which tab is open.
+ */
+.ui-todo-board[data-filter='pending'] .ui-todo:not([data-status='PENDING']),
+.ui-todo-board[data-filter='in-progress'] .ui-todo:not([data-status='IN_PROGRESS']),
+.ui-todo-board[data-filter='completed'] .ui-todo:not([data-status='COMPLETED']) {
+  display: none;
+}
+
+/* How many are done: the count over its bar */
+.ui-todo-progress {
+  display: grid;
+  gap: 8px;
+}
+
+/* No todos at all: the empty state stands alone, without a count or tabs above it */
+:has(> .ui-todo-board [data-total='0']) > [data-needs-todos] {
+  display: none;
+}
+
+/* What the board says when the chosen tab has nothing */
+.ui-todo-board__none {
+  display: none;
+  margin: 0;
+  padding: 28px 16px;
+  color: var(--ink-2);
+  text-align: center;
+}
+
+.ui-todo-board[data-filter='pending']:not(:has(.ui-todo[data-status='PENDING'])) .ui-todo-board__none,
+.ui-todo-board[data-filter='in-progress']:not(:has(.ui-todo[data-status='IN_PROGRESS'])) .ui-todo-board__none,
+.ui-todo-board[data-filter='completed']:not(:has(.ui-todo[data-status='COMPLETED'])) .ui-todo-board__none {
+  display: block;
 }
 
 /* ---------- Settlement ---------- */

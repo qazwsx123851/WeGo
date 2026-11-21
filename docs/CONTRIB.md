@@ -245,6 +245,65 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 頁面的排版用 Tailwind 的 token utility（`bg-surface`、`text-ink-2`、`rounded-card`、`border-line`…）；元件內部的樣式寫在元件的 CSS 檔。
 - 新增元件時，在 `/dev/ui` 加一節。`a11y.spec.ts` 掃這一頁，有違規就失敗。
 
+### 重構過的頁面怎麼寫（第 3 階段起）
+
+範例是待辦頁：`TodoWebController`、`templates/todo/list.html`、`templates/todo/fragments.html`、`js/pages/todos.js`。
+
+- 版面傳 `ui='v3'`。這種頁面不載入 anime.js 與 flatpickr，`scripts` 區塊也不放舊的 `app.js` 與頁面腳本。
+- 頁面自己的行為寫成模組 `src/main/frontend/src/js/pages/*.js`，匯出一個 `setupXxxPage()`，在 `app.entry.js` 呼叫；版面傳 `pageId='todos'`（`<html data-page="todos">`），模組開頭檢查它，不是這一頁就什麼都不做。模板裡不寫 `onclick=` 與內嵌 `<script>`。
+- 頁面要的資料整理成 view record，由 ViewHelper 從 DTO 組出來（`TodoViewHelper#board`），有單元測試。正式與 demo 的 controller 呼叫同一個 helper。
+- 連結與表單的位址從 model 的 `tripBase` 組（正式是 `/trips/{id}`，demo 是 `/demo/trip`），模板不直接寫 `/trips/`。
+- 寫入後回 `xxx/fragments :: …-update` 這種片段：主要的區塊加上用 `hx-swap-oob` 更新的計數與摘要。整份清單一起換，順序由伺服器決定。
+- 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
+
+### 抽屜有網址
+
+新增與編輯在抽屜裡完成，網址照舊（`…/todos/new`、`…/todos/{id}/edit`）。每個重構過的頁面都有一個共用的抽屜 `#route-sheet`（版面放的，頁面不用寫），由 `js/lib/sheet-route.js` 管。
+
+模板：
+
+```html
+<!-- 入口是真的連結，加上 data-sheet-link -->
+<a th:href="|${tripBase}/todos/new|" data-sheet-link data-testid="todo-add">新增</a>
+
+<!-- 表單片段：根元素用 data-sheet-title 說自己叫什麼；表單送進抽屜 -->
+<div th:fragment="form" th:attr="data-sheet-title=${sheetTitle}">
+  <form method="post" th:action="${formAction}"
+        th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML" novalidate>
+    …欄位（第一個欄位加 data-sheet-focus）…
+    <a class="ui-btn" th:href="${sheetCloseHref}" data-sheet-close>取消</a>
+    <button type="submit" class="ui-btn ui-btn--accent">儲存</button>
+  </form>
+</div>
+```
+
+Controller（`BaseWebController` 的方法）：
+
+| 情況 | 回什麼 |
+|------|--------|
+| `GET …/new`，htmx 請求（`isHtmx(request)`） | 表單片段 |
+| `GET …/new`，直接開啟或重新整理 | 清單頁，先呼叫 `openSheet(model, 片段, 標題, 關閉後的網址)`：抽屜已經開著 |
+| `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出） |
+| `POST`，成功，htmx | 更新用的片段，加上 `HX-Retarget`／`HX-Reswap` 指向清單、`sheetDone(response, "已新增待辦")` 關閉抽屜並顯示訊息 |
+| `POST`，成功，一般送出 | `redirectWithSuccess(清單網址, 訊息)` |
+
+行為：點連結會把網址推進歷史並打開抽屜；✕、Esc、下拉、取消會回上一筆歷史（清單沒有重新載入，捲動位置不變）；返回鍵等於關閉，往前等於再打開。直接開啟網址時，關閉是把網址換成清單的網址。沒有 JavaScript 時，同一個回應就是「表單疊在清單上」，取消與 ✕ 是連結。
+
+刪除放在編輯的抽屜裡，用 `hx-confirm`（見 ADR-004）。每個回片段的端點都要有 `@WebMvcTest`：htmx 與一般請求各一、403、404。E2E 是 `sheet-route.spec.ts`。
+
+### demo 行程
+
+demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controller 繼承 `DemoWebController`，呼叫 `addDemoTrip(model, trip)`（設 `isDemo=true`、`tripBase='/demo/trip'`、`canEdit=true`、`isOwner=false`），回傳正式頁面的 view 名稱；版面傳 `demo=${isDemo}`。
+
+- 畫面與正式版一樣，看得到新增、編輯、勾選的入口。寫入一律被攔下、顯示登入提示：瀏覽器裡由 `js/lib/demo.js` 在送出前攔（`/demo/` 底下不是 GET 的表單，以及通往 `new`／`create`／`edit`／`duplicate`／`upload` 的連結），伺服器由 `DemoWriteFilter` 再擋一次（htmx 請求回 200 與 `HX-Trigger: wego:demo-prompt`，一般請求轉向 `/login?demo`）。模板不用為 demo 加任何標記。
+- demo 沒有表單的網址（`/demo/trip/todos/new` 是 404），所以 demo controller 只需要清單與細節的 `GET`。
+- 版面在 demo 頁面的最上面放「這是範例行程」的說明與註冊按鈕；不屬於範例行程但也傳 `demo=true` 的頁面傳 `demoNote=false`。
+- 不在 `templates/demo/` 新增模板。還沒重構的頁面沿用那裡的複本，輪到它時刪除。
+
+### 「今天」是看的人的今天
+
+打包檔在每一頁把瀏覽器的時區寫進 cookie `wego_tz`（`js/lib/timezone.js`）。controller 需要「今天」或「現在」時注入 `ViewerTime`，用 `viewerTime.today(request)`／`now(request)`，再傳給 ViewHelper；不要在 service 或 helper 裡用 `LocalDate.now()`。沒有 cookie（第一次造訪的第一個請求）或值不是有效的時區時用台北時間。行程在出發前、旅途中還是回程後用 `TripViewHelper#phaseOf(trip, today)`：出發日與回程日當天都算旅途中。
+
 ### 頁面版面
 
 每個頁面都透過 `fragments/layout :: page` 輸出，`<head>`、跳至內容連結、通知區、導覽列、AI 助手都只在版面裡定義一次。頁面自己提供三個區塊：

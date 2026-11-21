@@ -195,7 +195,7 @@ test.describe('E2E-TRIP-005: Dashboard Shows Created Trip', () => {
     await fillDate(page, '#startDate', trip.startDate);
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
     // Go to the trip list
     await page.goto('/trips');
@@ -224,7 +224,7 @@ test.describe('E2E-TRIP-006: Trip Detail Page', () => {
     await fillDate(page, '#startDate', trip.startDate);
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
     // Should show trip title
     await expect(page.locator(`text=${trip.title}`)).toBeVisible();
@@ -256,10 +256,10 @@ test.describe('E2E-TRIP-007: Edit Trip', () => {
     await fillDate(page, '#startDate', trip.startDate);
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
     const url = page.url();
-    const tripId = url.match(/trips\/([a-f0-9-]+)/)?.[1];
+    const tripId = url.match(/trips\/([a-f0-9-]{36})/)?.[1];
 
     // Go to edit page
     await page.goto(`/trips/${tripId}/edit`);
@@ -274,7 +274,7 @@ test.describe('E2E-TRIP-007: Edit Trip', () => {
     await page.click('button[type="submit"], button:has-text("儲存"), button:has-text("更新")');
 
     // Should redirect and show new title
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
     await expect(page.locator(`text=${newTitle}`)).toBeVisible();
   });
 });
@@ -297,9 +297,9 @@ test.describe('E2E-TRIP-008: Edit Trip Date Validation', () => {
     await fillDate(page, '#startDate', trip.startDate);
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
-    const tripId = page.url().match(/trips\/([a-f0-9-]+)/)?.[1];
+    const tripId = page.url().match(/trips\/([a-f0-9-]{36})/)?.[1];
 
     // Go to edit page
     await page.goto(`/trips/${tripId}/edit`);
@@ -337,9 +337,9 @@ test.describe('E2E-TRIP-009: Members Page', () => {
     await fillDate(page, '#startDate', trip.startDate);
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
-    const tripId = page.url().match(/trips\/([a-f0-9-]+)/)?.[1];
+    const tripId = page.url().match(/trips\/([a-f0-9-]{36})/)?.[1];
 
     // Navigate to members page
     await page.goto(`/trips/${tripId}/members`);

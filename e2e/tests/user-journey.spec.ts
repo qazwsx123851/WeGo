@@ -42,9 +42,9 @@ test.describe('User Journey: Complete Happy Path', () => {
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect to trip detail
-    await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 15000 });
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 15000 });
     const tripUrl = page.url();
-    const tripId = tripUrl.match(/trips\/([a-f0-9-]+)/)?.[1];
+    const tripId = tripUrl.match(/trips\/([a-f0-9-]{36})/)?.[1];
     expect(tripId).toBeTruthy();
 
     // === Step 5: Verify Trip on Dashboard ===

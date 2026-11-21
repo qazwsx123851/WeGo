@@ -247,3 +247,26 @@ body:is([data-nav='global'], [data-nav='trip']):has(.ui-page-bar) {
     padding-bottom: 5rem;
   }
 }
+
+/* ---------- The demo trip's note ---------- */
+
+/* First thing on every page of the demo trip: what this is, and the way to sign up */
+.ui-demo-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.ui-demo-note > p {
+  margin: 0;
+  font-weight: 600;
+}
+

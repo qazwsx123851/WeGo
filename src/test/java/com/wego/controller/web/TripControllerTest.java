@@ -51,6 +51,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
@@ -243,7 +244,8 @@ class TripControllerTest {
 
             mockMvc.perform(get("/trips/{id}", tripId).with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips"))
+                    .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
         }
 
         @Test
@@ -386,7 +388,8 @@ class TripControllerTest {
 
             mockMvc.perform(get("/trips/{id}/edit", tripId).with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips"))
+                    .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
         }
     }
 

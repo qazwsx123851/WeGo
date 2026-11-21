@@ -17,7 +17,10 @@
  *     </div>
  *   </wego-sheet>
  *
- * Opening:  a button with `data-sheet-open="add-stop"`, or `element.show()`.
+ * Opening:  a button with `data-sheet-open="add-stop"`, or `element.show()`. With the `open`
+ *           attribute in the markup it is open from the start (the server rendered a form's
+ *           address directly; lib/sheet-route.js) — also without this script, where a
+ *           `data-sheet-close` that is a link leads back to the page.
  * Closing:  `data-sheet-close` (the scrim, the ✕, a 取消 button), Esc, dragging the head
  *           down, or `element.close()`.
  * Events:   `wego-sheet:open` and `wego-sheet:close` (both bubble). `wego-sheet:close` is
@@ -52,10 +55,16 @@ export class WegoSheet extends HTMLElement {
     this.#panel = this.querySelector('.ui-sheet__panel');
     if (!this.#panel) return;
     this.setAttribute('data-ready', '');
-    this.hidden = true;
+    // `open`: the server rendered it open (see below)
+    const renderedOpen = this.hasAttribute('open');
+    if (!renderedOpen) this.hidden = true;
 
     this.addEventListener('click', (event) => {
-      if (event.target.closest('[data-sheet-close]')) this.close();
+      const closer = event.target.closest('[data-sheet-close]');
+      if (!closer) return;
+      // A link, so the page works without this script: with it, close instead of leaving
+      if (closer.tagName === 'A') event.preventDefault();
+      this.close();
     });
 
     const grab = this.querySelector('[data-sheet-grab]');
@@ -64,6 +73,13 @@ export class WegoSheet extends HTMLElement {
       grab.addEventListener('pointermove', this.#onDrag);
       grab.addEventListener('pointerup', this.#onRelease);
       grab.addEventListener('pointercancel', this.#onRelease);
+    }
+
+    if (renderedOpen) {
+      // Already in place (components/sheet.css): take over where it stands, without a move
+      this.#place(0);
+      this.removeAttribute('open');
+      this.show({ from: null });
     }
   }
 

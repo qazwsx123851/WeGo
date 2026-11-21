@@ -47,8 +47,14 @@
     todo — a task.
       id, title, done (true/false), due 「04/08」 (optional), overdue (true: the date is
       shown in red), assignee (a name, optional), assigneeTone, testid
-      The tick is a button with role="checkbox"; the page gives it its action (htmx on the
-      row, as templates/todo/fragments.html does).
+      Optional: note (a second line), state (a tag before the date: 「進行中」), status (written
+      as data-status, for filtering), href (the title becomes a link that opens the editing
+      sheet; test id todo-edit).
+      The tick: with `toggle` (the address to post to), `toggleTo` (the status to send) and
+      `toggleTarget` (where the answer goes, a selector) it is a form with a submit button
+      (test id todo-toggle, id todo-toggle-{id}), as templates/todo/fragments.html uses it.
+      Without `toggle` it is a plain button the page wires up itself, or — with
+      readonly=true — only shows the state (a Viewer).
 
     settle — who pays whom.
       from, to (names), fromTone, toTone, amount 「¥12,400」, paid (true/false),
@@ -122,15 +128,36 @@
     <p th:if="${message != null}" class="ui-meter__msg" th:attr="data-level=${level}" th:text="${message}">還剩 ¥12,600</p>
 </div>
 
-<li th:fragment="todo" class="ui-todo" data-ui="v3" th:attr="data-done=${done == true} ? 'true', data-id=${id}, data-testid=${testid}">
-    <button type="button" class="ui-todo__check" role="checkbox" th:attr="aria-checked=${done == true}, aria-label=${title}">
+<li th:fragment="todo" class="ui-todo" data-ui="v3"
+    th:attr="data-done=${done == true} ? 'true', data-id=${id}, data-status=${status}, data-testid=${testid}">
+    <!--/* The tick. With `toggle` it is a real form (works without JavaScript); the page
+           decides where the answer goes (toggleTarget). */-->
+    <form th:if="${toggle != null}" class="ui-todo__form" method="post" th:action="${toggle}"
+          th:attr="hx-post=${toggle}, hx-target=${toggleTarget}, hx-swap=${toggleTarget != null} ? 'outerHTML'">
+        <input type="hidden" name="status" th:value="${toggleTo}">
+        <button type="submit" class="ui-todo__check" role="checkbox" data-testid="todo-toggle"
+                th:id="|todo-toggle-${id}|" th:attr="aria-checked=${done == true}, aria-label=${title}">
+            <i><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>
+        </button>
+    </form>
+    <button th:if="${toggle == null and readonly != true}" type="button" class="ui-todo__check" role="checkbox"
+            th:attr="aria-checked=${done == true}, aria-label=${title}">
         <i><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>
     </button>
-    <span class="ui-todo__title" th:text="${title}">預訂晴空塔門票</span>
-    <span class="ui-todo__meta">
-        <span th:if="${due != null}" class="ui-tag" th:classappend="${overdue == true} ? 'ui-tag--neg'" th:text="${overdue == true ? '過期 ' + due : due}">04/08</span>
-        <th:block th:if="${assignee != null}"><span th:replace="~{fragments/ui/card :: avatar(${assignee}, ${assigneeTone}, 24)}"></span></th:block>
+    <span th:if="${toggle == null and readonly == true}" class="ui-todo__check ui-todo__check--static" role="img"
+          th:attr="aria-label=${done == true} ? '已完成' : '還沒完成'">
+        <i><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>
     </span>
+    <a th:if="${href != null}" class="ui-todo__title" th:href="${href}" data-sheet-link data-testid="todo-edit"
+       th:text="${title}">預訂晴空塔門票</a>
+    <span th:if="${href == null}" class="ui-todo__title" th:text="${title}">預訂晴空塔門票</span>
+    <span class="ui-todo__meta">
+        <span th:if="${state != null}" class="ui-tag ui-tag--accent" th:text="${state}">進行中</span>
+        <span th:if="${due != null}" class="ui-tag" th:classappend="${overdue == true} ? 'ui-tag--neg'" th:text="${overdue == true ? '過期 ' + due : due}">04/08</span>
+        <!--/* Who does it: the initial for the eye, the whole name for a screen reader */-->
+        <th:block th:if="${assignee != null}"><span class="sr-only" th:text="|負責：${assignee}|">負責：小美</span><span aria-hidden="true" class="inline-flex"><span th:replace="~{fragments/ui/card :: avatar(${assignee}, ${assigneeTone}, 24)}"></span></span></th:block>
+    </span>
+    <span th:if="${note != null}" class="ui-todo__note" th:text="${note}">線上買比現場便宜</span>
 </li>
 
 <li th:fragment="settle" class="ui-settle" data-ui="v3" th:attr="data-paid=${paid == true} ? 'true', data-testid=${testid}">

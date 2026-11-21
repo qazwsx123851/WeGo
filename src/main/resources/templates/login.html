@@ -28,6 +28,12 @@
             </div>
         </div>
 
+        <!--/* Sent here from the demo trip after trying to change something (DemoWriteFilter) */-->
+        <div th:if="${param.demo}" role="status" data-testid="login-demo-note"
+             class="mb-4 p-3 bg-info-light text-info-dark rounded-xl text-body-sm">
+            範例行程只能看，內容不會被更改。登入之後就能建立自己的行程。
+        </div>
+
         <!-- Google Login Button (Brand Guidelines Compliant) -->
         <a data-testid="auth-google-login" th:href="@{/oauth2/authorization/google}"
            class="btn-google"

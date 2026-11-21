@@ -12,7 +12,7 @@
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen', ui='v3',
-                   nav=${devNav}, navItem=${devNav == 'global'} ? 'trips' : 'overview', demo=true,
+                   nav=${devNav}, navItem=${devNav == 'global'} ? 'trips' : 'overview', demo=true, demoNote=false,
                    content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">

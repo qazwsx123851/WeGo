@@ -302,7 +302,7 @@
             { iconFn: PILL_ICONS.mapPin, label: '景點' },
             { iconFn: PILL_ICONS.dollar, label: '分帳' },
             { iconFn: PILL_ICONS.file,   label: '檔案' },
-            { iconFn: PILL_ICONS.check,  label: '代辦' }
+            { iconFn: PILL_ICONS.check,  label: '待辦' }
         ];
         var bar = el('div', {
             className: 'scene-pill-bar',

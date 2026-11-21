@@ -141,6 +141,13 @@ wego-segmented:not([data-ready]) .ui-seg > button[aria-checked='true'] {
   color: var(--ink);
 }
 
+/* How many are in the view the tab leads to */
+.ui-tabs__count {
+  margin-left: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
 /* The focus outline would be cut off by the scrolling row: draw it inside */
 .ui-tabs > button:focus-visible {
   outline-offset: -2px;

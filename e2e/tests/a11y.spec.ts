@@ -2,7 +2,7 @@ import { test, expect } from '../fixtures/test';
 import type { Page, TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
-import { createTestTrip, createTestActivity } from '../fixtures/test-setup';
+import { apiPost, createTestTrip, createTestActivity } from '../fixtures/test-setup';
 
 /**
  * Accessibility (a11y) checks — WCAG 2.2 AA
@@ -18,6 +18,8 @@ import { createTestTrip, createTestActivity } from '../fixtures/test-setup';
  * - E2E-A11Y-008: /dev/ui with a menu, a sheet, and a dialog open in turn (dark theme) — always strict
  * - E2E-A11Y-009: /dev/ui with the controls in their other states (light theme) — always strict
  * - E2E-A11Y-010: /dev/ui with the controls in their other states (dark theme) — always strict
+ * - E2E-A11Y-011: The pages that have been rebuilt, in every state (light theme) — always strict
+ * - E2E-A11Y-012: The pages that have been rebuilt, in every state (dark theme) — always strict
  *
  * Mode:
  * - Default is report-only: violations are printed and attached to the report,
@@ -277,6 +279,80 @@ test.describe('Accessibility: component page', () => {
       found.push(...results.violations.map((v) => `other states: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`));
 
       expect(found, 'WCAG 2.2 AA violations on /dev/ui with the controls in their other states').toEqual([]);
+    });
+  }
+});
+
+/**
+ * A page that has been rebuilt (phase 3) is held to the final standard from then on: any
+ * violation fails, whatever A11Y_STRICT says. Each page is scanned in the states a person
+ * meets: with content, empty, with its sheet open, with an error at a field, and its copy
+ * in the demo trip. When a page is rebuilt, add it here.
+ */
+test.describe('Accessibility: rebuilt pages', () => {
+  test.setTimeout(120000);
+
+  for (const [id, theme] of [['011', 'light'], ['012', 'dark']] as const) {
+    test(`E2E-A11Y-${id}: rebuilt pages in every state, ${theme} theme`, async ({ page }) => {
+      await setTheme(page, theme);
+      const found: string[] = [];
+      const check = async (state: string) => {
+        await page.waitForTimeout(700); // transitions: colours are scanned at rest
+        const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+        found.push(...results.violations.map((v) => `${state}: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`));
+      };
+      const ready = () => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+
+      await authenticateTestUser(page);
+      const tripId = await createTestTrip(page);
+      const todos = `/trips/${tripId}/todos`;
+
+      // --- 待辦 ---
+      await page.goto(todos);
+      await ready();
+      await check('todos, empty');
+
+      const late = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+      await apiPost(page, `/api/trips/${tripId}/todos`, { title: '換日圓', dueDate: late });
+      await apiPost(page, `/api/trips/${tripId}/todos`, { title: '預訂晴空塔門票', description: '線上買比現場便宜' });
+      const third = await apiPost<{ data: { id: string } }>(page, `/api/trips/${tripId}/todos`, { title: '買旅遊平安險' });
+      await page.goto(todos);
+      await ready();
+      await page.getByTestId('todo-toggle').nth(1).click();
+      await expect(page.getByTestId('todo-progress-count')).toHaveText('1/3');
+      await check('todos, with content');
+
+      await page.getByTestId('todo-filter-in-progress').click();
+      await expect(page.getByTestId('todo-none')).toBeVisible();
+      await check('todos, a tab with nothing in it');
+      await page.getByTestId('todo-filter-all').click();
+
+      await page.getByTestId('todo-add').click();
+      await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
+      await check('todos, the sheet for a new one');
+      await page.getByTestId('todo-save').click();
+      await expect(page.getByTestId('todo-title')).toHaveAttribute('aria-invalid', 'true');
+      await check('todos, the sheet with an error');
+      await page.keyboard.press('Escape');
+
+      // Opened directly: the sheet for editing, then the question before deleting
+      await page.goto(`${todos}/${third.data.data.id}/edit`);
+      await ready();
+      await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
+      await check('todos, the sheet for editing');
+      await page.getByTestId('todo-delete').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('todos, the question before deleting');
+
+      // The same page in the demo trip, and its prompt
+      await page.goto('/demo/trip/todos');
+      await ready();
+      await check('demo todos');
+      await page.getByTestId('todo-add').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo todos, the sign-in prompt');
+
+      expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });
   }
 });

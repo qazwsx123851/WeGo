@@ -23,6 +23,15 @@ wego-sheet[hidden] {
   display: none;
 }
 
+/*
+ * Rendered open by the server (the address of a form opened directly): in place at once,
+ * before the script runs and without it. The script takes over and removes the attribute.
+ */
+wego-sheet[open] {
+  --sheet-offset: 0px;
+  --sheet-shown: 1;
+}
+
 .ui-sheet__scrim {
   position: absolute;
   inset: 0;

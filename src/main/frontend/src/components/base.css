@@ -36,6 +36,21 @@ html[data-ui='v3'] :is(h1, h2) {
   outline-offset: 2px;
 }
 
+/* The column a rebuilt page is laid out in: its header, then its content */
+.ui-page {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.ui-page__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  padding: 8px 16px 32px;
+}
+
 /* Codes, amounts, times: condensed face with digits of equal width, so columns line up */
 .ui-num {
   font-family: var(--f-cond);

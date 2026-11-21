@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.domain.trip.TripPhase;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.PlaceResponse;
 import com.wego.dto.response.TodoResponse;
@@ -375,5 +376,35 @@ class TripViewHelperTest {
 
             assertThat(result.averageExpense()).isEqualByComparingTo("5000");
         }
+    }
+
+    @Nested
+    @DisplayName("phaseOf")
+    class PhaseOf {
+
+        private final TripResponse trip = TripResponse.builder()
+                .startDate(LocalDate.of(2026, 4, 10))
+                .endDate(LocalDate.of(2026, 4, 13))
+                .build();
+
+        @Test
+        @DisplayName("before the first day: not started")
+        void beforeTheFirstDay() {
+            assertThat(tripViewHelper.phaseOf(trip, LocalDate.of(2026, 4, 9))).isEqualTo(TripPhase.BEFORE);
+        }
+
+        @Test
+        @DisplayName("the first day and the last day are both part of the trip")
+        void firstAndLastDay() {
+            assertThat(tripViewHelper.phaseOf(trip, LocalDate.of(2026, 4, 10))).isEqualTo(TripPhase.DURING);
+            assertThat(tripViewHelper.phaseOf(trip, LocalDate.of(2026, 4, 13))).isEqualTo(TripPhase.DURING);
+        }
+
+        @Test
+        @DisplayName("after the last day: over")
+        void afterTheLastDay() {
+            assertThat(tripViewHelper.phaseOf(trip, LocalDate.of(2026, 4, 14))).isEqualTo(TripPhase.AFTER);
+        }
+
     }
 }

@@ -55,7 +55,7 @@ public class DocumentWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         // Get documents for the trip (with signed URLs for direct CDN thumbnail loading)
@@ -91,7 +91,7 @@ public class DocumentWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/trips?error=trip_not_found";
+            return tripNotFound();
         }
 
         var activities = activityService.getActivitiesByTrip(tripId, user.getId());

@@ -31,9 +31,9 @@ test.describe('Document Management', () => {
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }
@@ -143,9 +143,9 @@ test.describe('Document List Interactions', () => {
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }
@@ -195,9 +195,9 @@ test.describe('E2E-DOC-004: Upload Document', () => {
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }
@@ -256,9 +256,9 @@ test.describe('E2E-DOC-005: Delete Document', () => {
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }
@@ -307,9 +307,9 @@ test.describe('E2E-DOC-006: Storage Usage After Upload', () => {
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }

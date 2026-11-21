@@ -1,347 +1,48 @@
 <!DOCTYPE html>
+<!--/*
+    The todo page of a trip (and of the demo trip: DemoTodoController returns this template).
+
+    What changes on the page is in todo/fragments.html; the behaviour that is the page's own
+    (the filter, ticking before the server has answered) is js/pages/todos.js.
+
+    Expects: trip, board (TodoViewHelper.TodoBoard), canEdit, tripBase, isDemo (demo only).
+    With the form's address opened directly the controller also sets sheetView, and the
+    layout renders the sheet open.
+*/-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='待辦事項', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='todos', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
-<!--
-    Todo List Page
-    Displays all todos for a trip with filtering, CRUD operations, and status management.
--->
+      th:replace="~{fragments/layout :: page(title='待辦', bodyClass='min-h-screen', ui='v3', pageId='todos',
+                   nav='trip', navItem='todos', tripId=${trip.id}, demo=${isDemo},
+                   content=~{::content})}">
 <body>
 <th:block th:fragment="content">
+<div class="ui-page">
+    <header th:replace="~{fragments/ui/page-header :: page-header('待辦', ${trip.title}, ${tripBase}, '返回行程總覽', ${canEdit} ? ~{::todo-actions} : null)}"></header>
 
-    <!-- Header -->
-    <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
-                   border-b border-gray-100 dark:border-gray-800">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <!-- Back Button and Title -->
-                <div class="flex items-center gap-3">
-                    <a data-testid="nav-back" th:href="@{/trips/{id}(id=${trip.id})}"
-                       class="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full
-                              hover:bg-gray-100 dark:hover:bg-gray-800
-                              text-gray-600 dark:text-gray-300
-                              transition-colors duration-200 cursor-pointer"
-                       aria-label="返回行程">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                        </svg>
-                    </a>
-                    <div>
-                        <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">待辦事項</h1>
-                        <p class="text-xs text-gray-500 dark:text-gray-400" th:text="${trip.title}">行程名稱</p>
-                    </div>
-                </div>
+    <main id="main-content" class="ui-page__main" data-testid="todo-page">
+        <div th:replace="~{todo/fragments :: progress(oob=false)}"></div>
 
-                <!-- Stats Badge + Add Button -->
-                <div class="flex items-center gap-3">
-                    <!-- Stats Badge -->
-                    <span th:replace="~{todo/fragments :: progress(oob=false)}"></span>
-
-                    <!-- Add Button (Editor/Owner only) -->
-                    <button data-testid="todo-add" th:if="${canEdit}"
-                            type="button"
-                            onclick="TodoUI.showCreateModal()"
-                            class="flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full
-                                   bg-adventure-500 hover:bg-adventure-600
-                                   text-white shadow-md
-                                   transition-all duration-200 cursor-pointer"
-                            aria-label="新增待辦">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Content -->
-    <main data-testid="todo-page" id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <!-- Filter Tabs -->
-        <div data-testid="todo-filters" class="flex gap-2 mb-6 overflow-x-auto pb-2 -mx-4 px-4" id="filter-tabs">
-            <button data-testid="todo-filter-all" type="button"
-                    data-filter="all"
-                    class="filter-tab active px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap
-                           min-h-[44px] cursor-pointer transition-all duration-200"
-                    onclick="TodoUI.filterTodos('all')">
-                全部
-                <span th:replace="~{todo/fragments :: count(key='all', value=${totalTodos}, oob=false)}"></span>
-            </button>
-            <button data-testid="todo-filter-pending" type="button"
-                    data-filter="PENDING"
-                    class="filter-tab px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap
-                           min-h-[44px] cursor-pointer transition-all duration-200"
-                    onclick="TodoUI.filterTodos('PENDING')">
-                待處理
-                <span th:replace="~{todo/fragments :: count(key='pending', value=${pendingTodos}, oob=false)}"></span>
-            </button>
-            <button data-testid="todo-filter-in-progress" type="button"
-                    data-filter="IN_PROGRESS"
-                    class="filter-tab px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap
-                           min-h-[44px] cursor-pointer transition-all duration-200"
-                    onclick="TodoUI.filterTodos('IN_PROGRESS')">
-                進行中
-                <span th:replace="~{todo/fragments :: count(key='in-progress', value=${inProgressTodos}, oob=false)}"></span>
-            </button>
-            <button data-testid="todo-filter-completed" type="button"
-                    data-filter="COMPLETED"
-                    class="filter-tab px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap
-                           min-h-[44px] cursor-pointer transition-all duration-200"
-                    onclick="TodoUI.filterTodos('COMPLETED')">
-                已完成
-                <span th:replace="~{todo/fragments :: count(key='completed', value=${completedTodos}, oob=false)}"></span>
-            </button>
+        <div data-needs-todos>
+            <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('todo-filter', '依進度篩選待辦', ~{::todo-tabs})}"></wego-segmented>
         </div>
 
-        <!-- Todo List -->
-        <div data-testid="todo-list" id="todo-list" class="space-y-3">
-            <th:block th:each="todo : ${todos}">
-                <div th:replace="~{todo/fragments :: row(todo=${todo}, canEdit=${canEdit})}"></div>
-            </th:block>
-        </div>
-
-        <!-- Empty State -->
-        <div data-testid="todo-empty" th:if="${#lists.isEmpty(todos)}"
-             id="empty-state"
-             class="glass-card p-8 text-center animate-fade-in">
-            <div class="w-24 h-24 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
-                <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                          d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                </svg>
-            </div>
-            <h3 class="text-h4 text-gray-700 dark:text-gray-200 mb-2 font-heading">
-                還沒有待辦事項
-            </h3>
-            <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-6">
-                建立待辦事項來追蹤行程準備工作
-            </p>
-            <button data-testid="todo-empty-add" th:if="${canEdit}"
-                    type="button"
-                    onclick="TodoUI.showCreateModal()"
-                    class="btn-primary inline-flex items-center gap-2">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                新增待辦事項
-            </button>
-        </div>
-
-        <!-- No Results State (for filtering) -->
-        <div data-testid="todo-no-results" id="no-results-state" class="hidden text-center py-12">
-            <div class="w-20 h-20 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-gray-800
-                        flex items-center justify-center">
-                <svg class="w-10 h-10 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                          d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-base font-semibold text-gray-700 dark:text-gray-200 mb-2">
-                沒有符合的待辦事項
-            </h3>
-            <p class="text-sm text-gray-500 dark:text-gray-400">
-                試著切換其他篩選條件
-            </p>
-        </div>
+        <section id="todo-board" class="ui-todo-board" data-filter="all" aria-label="待辦清單">
+            <div th:replace="~{todo/fragments :: list}"></div>
+        </section>
     </main>
-
-    <!-- Create/Edit Modal -->
-    <div data-testid="todo-dialog" id="todo-modal"
-         data-modal
-         class="hidden fixed inset-0 z-50 items-center justify-center p-4"
-         role="dialog"
-         aria-modal="true"
-         aria-labelledby="modal-title">
-        <!-- Backdrop -->
-        <div data-modal-backdrop
-             class="absolute inset-0 bg-black/50 backdrop-blur-xs"></div>
-
-        <!-- Modal Content -->
-        <div class="relative bg-white dark:bg-gray-800 rounded-2xl shadow-2xl
-                    w-full max-w-md overflow-hidden
-                    max-h-[85dvh] flex flex-col">
-            <!-- Header -->
-            <div class="px-6 pt-6 pb-4 border-b border-gray-100 dark:border-gray-700 flex-shrink-0">
-                <h2 id="modal-title" class="text-lg font-semibold text-gray-800 dark:text-gray-100">
-                    新增待辦事項
-                </h2>
-            </div>
-
-            <!-- Form -->
-            <form data-testid="todo-form" id="todo-form" onsubmit="TodoUI.handleSubmit(event)"
-                  data-validate-form
-                  novalidate
-                  class="px-6 py-4 space-y-4 flex-1 overflow-y-auto overscroll-y-contain"
-                  style="-webkit-overflow-scrolling: touch;">
-                <input type="hidden" id="todo-id" name="id" value="">
-
-                <!-- Title -->
-                <div class="space-y-1.5">
-                    <label for="todo-title" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        標題 <span class="text-error">*</span>
-                    </label>
-                    <input data-testid="todo-title-input" id="todo-title"
-                           name="title"
-                           type="text"
-                           required
-                           maxlength="200"
-                           data-validate="required"
-                           data-validate-message="請輸入待辦事項標題"
-                           class="w-full px-4 py-3
-                                  bg-white dark:bg-gray-800
-                                  border border-gray-200 dark:border-gray-700
-                                  rounded-xl
-                                  text-gray-800 dark:text-gray-100
-                                  placeholder:text-gray-400 dark:placeholder:text-gray-500
-                                  focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
-                                  transition-all duration-200"
-                           placeholder="輸入待辦事項標題"/>
-                </div>
-
-                <!-- Description -->
-                <div class="space-y-1.5">
-                    <label for="todo-description" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        描述
-                    </label>
-                    <textarea data-testid="todo-description-input" id="todo-description"
-                              name="description"
-                              rows="3"
-                              maxlength="1000"
-                              class="w-full px-4 py-3
-                                     bg-white dark:bg-gray-800
-                                     border border-gray-200 dark:border-gray-700
-                                     rounded-xl
-                                     text-gray-800 dark:text-gray-100
-                                     placeholder:text-gray-400 dark:placeholder:text-gray-500
-                                     focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
-                                     transition-all duration-200 resize-none"
-                              placeholder="輸入詳細描述（選填）"></textarea>
-                </div>
-
-                <!-- Assignee -->
-                <div class="space-y-1.5">
-                    <label for="todo-assignee" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        指派給
-                    </label>
-                    <select data-testid="todo-assignee-select" id="todo-assignee"
-                            name="assigneeId"
-                            class="w-full px-4 py-3
-                                   bg-white dark:bg-gray-800
-                                   border border-gray-200 dark:border-gray-700
-                                   rounded-xl
-                                   text-gray-800 dark:text-gray-100
-                                   focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
-                                   cursor-pointer">
-                        <option value="">不指派</option>
-                        <th:block th:each="member : ${members}">
-                            <option th:value="${member.userId}" th:text="${member.nickname}">成員名稱</option>
-                        </th:block>
-                    </select>
-                </div>
-
-                <!-- Due Date -->
-                <div class="space-y-1.5">
-                    <label for="todo-due-date" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        截止日期
-                    </label>
-                    <input data-testid="todo-due-date-input" id="todo-due-date"
-                           name="dueDate"
-                           type="text"
-                           data-datepicker
-                           placeholder="選擇截止日期"
-                           class="w-full px-4 py-3
-                                  bg-white dark:bg-gray-800
-                                  border border-gray-200 dark:border-gray-700
-                                  rounded-xl
-                                  text-gray-800 dark:text-gray-100
-                                  focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
-                                  cursor-pointer"/>
-                </div>
-
-                <!-- Status (only for edit) -->
-                <div id="status-field" class="space-y-1.5 hidden">
-                    <label for="todo-status" class="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                        狀態
-                    </label>
-                    <select data-testid="todo-status-select" id="todo-status"
-                            name="status"
-                            class="w-full px-4 py-3
-                                   bg-white dark:bg-gray-800
-                                   border border-gray-200 dark:border-gray-700
-                                   rounded-xl
-                                   text-gray-800 dark:text-gray-100
-                                   focus:outline-hidden focus:ring-2 focus:ring-primary-500/50 focus:border-primary-500
-                                   cursor-pointer">
-                        <option value="PENDING">待處理</option>
-                        <option value="IN_PROGRESS">進行中</option>
-                        <option value="COMPLETED">已完成</option>
-                    </select>
-                </div>
-            </form>
-
-            <!-- Footer -->
-            <div class="px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] border-t border-gray-100 dark:border-gray-700 flex gap-3 flex-shrink-0">
-                <!-- Delete Button (only for edit) -->
-                <button data-testid="todo-delete" id="delete-btn"
-                        type="button"
-                        onclick="TodoUI.deleteTodo()"
-                        class="hidden min-h-[44px] cursor-pointer rounded-xl
-                               bg-error hover:bg-red-600 active:bg-red-700
-                               px-4 py-2.5 font-medium text-white
-                               transition-all duration-200 active:scale-[0.98]">
-                    刪除
-                </button>
-
-                <div class="flex-1"></div>
-
-                <button data-testid="todo-form-cancel" type="button"
-                        data-modal-close
-                        onclick="Modal.close('todo-modal')"
-                        class="min-h-[44px] cursor-pointer rounded-xl border border-gray-200 dark:border-gray-600
-                               bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700
-                               px-4 py-2.5 font-medium text-gray-700 dark:text-gray-200
-                               transition-all duration-200 active:scale-[0.98]">
-                    取消
-                </button>
-                <button data-testid="todo-form-submit" type="submit"
-                        form="todo-form"
-                        id="submit-btn"
-                        class="btn-primary min-h-[44px]">
-                    儲存
-                </button>
-            </div>
-        </div>
-    </div>
+</div>
 </th:block>
 
-<th:block th:fragment="scripts">
-    <!-- Pass trip ID to JavaScript -->
-    <script th:inline="javascript">
-        window.TRIP_ID = /*[[${trip.id}]]*/ '';
-        window.CAN_EDIT = /*[[${canEdit}]]*/ false;
-    </script>
+<th:block th:fragment="todo-actions">
+    <a class="ui-btn ui-btn--signal ui-btn--sm" th:href="|${tripBase}/todos/new|" data-sheet-link data-testid="todo-add">
+        <th:block th:replace="~{fragments/ui/button :: content('新增', 'plus')}"></th:block>
+    </a>
+</th:block>
 
-    <!-- Scripts -->
-    <script th:src="@{/js/app.js}" defer></script>
-    <script th:src="@{/js/todo.js}" defer></script>
-
-    <!-- Filter Tab Styles -->
-    <style>
-        .filter-tab {
-            @apply bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400;
-        }
-        .filter-tab:hover {
-            @apply bg-gray-200 dark:bg-gray-700;
-        }
-        .filter-tab.active {
-            @apply bg-primary-500 text-white;
-        }
-        .line-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-    </style>
+<th:block th:fragment="todo-tabs">
+    <button type="button" role="tab" data-value="all" aria-selected="true" data-testid="todo-filter-all">全部<span th:replace="~{todo/fragments :: count(key='all', value=${board.total}, oob=false)}"></span></button>
+    <button type="button" role="tab" data-value="pending" data-testid="todo-filter-pending">還沒開始<span th:replace="~{todo/fragments :: count(key='pending', value=${board.pending}, oob=false)}"></span></button>
+    <button type="button" role="tab" data-value="in-progress" data-testid="todo-filter-in-progress">進行中<span th:replace="~{todo/fragments :: count(key='in-progress', value=${board.inProgress}, oob=false)}"></span></button>
+    <button type="button" role="tab" data-value="completed" data-testid="todo-filter-completed">已完成<span th:replace="~{todo/fragments :: count(key='completed', value=${board.completed}, oob=false)}"></span></button>
 </th:block>
 </body>
 </html>

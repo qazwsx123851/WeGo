@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.domain.trip.TripPhase;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.TodoResponse;
 import com.wego.dto.response.TripResponse;
@@ -55,6 +56,25 @@ public class TripViewHelper {
             return "午安";
         }
         return "晚安";
+    }
+
+    /**
+     * Where the trip is in time for the person looking at it.
+     *
+     * The day comes from the web layer (ViewerTime: the reader's time zone), so the same
+     * trip can be under way for one member and not started for another.
+     *
+     * @contract
+     *   - pre: trip != null, today != null
+     *   - post: DURING on the first day and on the last day; BEFORE without a first day
+     *   - calls: TripPhase#of
+     *
+     * @param trip the trip
+     * @param today the day it is for the reader
+     * @return the phase
+     */
+    public TripPhase phaseOf(TripResponse trip, LocalDate today) {
+        return TripPhase.of(trip.getStartDate(), trip.getEndDate(), today);
     }
 
     /**

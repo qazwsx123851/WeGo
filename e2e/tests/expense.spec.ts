@@ -36,9 +36,9 @@ test.describe('Expense Management', () => {
     await page.click('button[type="submit"], button:has-text("建立")');
 
     // Wait for redirect and get trip ID from URL
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }
@@ -304,9 +304,9 @@ test.describe('Expense Statistics', () => {
     await fillDate(page, '#endDate', trip.endDate);
     await page.click('button[type="submit"], button:has-text("建立")');
 
-    await page.waitForURL(/trips\/[a-f0-9-]+/);
+    await page.waitForURL(/trips\/[a-f0-9-]{36}/);
     const url = page.url();
-    const match = url.match(/trips\/([a-f0-9-]+)/);
+    const match = url.match(/trips\/([a-f0-9-]{36})/);
     if (match) {
       tripId = match[1];
     }

@@ -123,7 +123,8 @@ class DocumentWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/documents", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips"))
+                .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
     }
 
     @Test
@@ -173,7 +174,8 @@ class DocumentWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/documents/new", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips"))
+                .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
     }
 
     @Test
