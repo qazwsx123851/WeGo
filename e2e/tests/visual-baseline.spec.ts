@@ -131,6 +131,7 @@ test.describe('Visual baseline', () => {
                 page.getByTestId('member-invite-link'),
                 page.getByTestId('trip-list-greeting'),
                 page.getByTestId('trip-card-countdown'),
+                page.getByTestId('trip-stat-lead'),
                 page.getByTestId('trip-weather'),
                 page.getByTestId('activity-meta'),
                 page.locator('#dark-mode-toggle'),

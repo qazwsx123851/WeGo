@@ -1,0 +1,455 @@
+/*
+ * The trip overview (templates/trip/view.html; docs/ui-design-guide.md, section 5).
+ *
+ *   .ui-tripboard    the trip's board: cover, title, the figures of the phase (on .ui-board)
+ *   .ui-tripmembers  the members' avatars in the page header, as one link
+ *   .ui-ov           a part of the overview: a heading row, then its content
+ *   .ui-days         every day of the trip with its number of stops
+ *   .ui-nn           the stop one is at and the next one
+ *   .ui-kpis         two figures side by side
+ *   .ui-stackbar     the total as one bar, a piece per category; .ui-shares is its legend
+ */
+
+/* ---------- Board ---------- */
+.ui-tripboard {
+  gap: 14px;
+  overflow: hidden;
+}
+
+/* Figures of different sizes stand on one line */
+.ui-tripboard .ui-board__stats {
+  align-items: flex-end;
+  column-gap: 20px;
+}
+
+.ui-tripboard__cover {
+  max-height: 200px;
+  margin: -22px -22px 2px;
+  overflow: hidden;
+  aspect-ratio: 21 / 9;
+  background: var(--board-cell);
+}
+
+.ui-tripboard__cover > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ui-tripboard__title {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--board-ink);
+  font-size: clamp(var(--text-2xl), 7vw, var(--text-4xl));
+  line-height: 1.25;
+}
+
+.ui-tripboard__about {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--board-dim);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.ui-tripmembers {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 6px;
+  border-radius: 22px;
+  text-decoration: none;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-tripmembers:hover {
+  background: var(--sunken);
+}
+
+/* The stack's rings take the page's colour here, not a card's */
+.ui-tripmembers .ui-avatar,
+.ui-tripmembers .ui-avatars__more {
+  --ring: var(--paper);
+}
+
+/* ---------- A part of the overview ---------- */
+.ui-ov {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.ui-ov__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.ui-ov__h {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+/* 「全部 ›」: small to look at, 44px to press */
+.ui-ov__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: -8px -8px -8px auto;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.ui-ov__more:hover {
+  background: var(--accent-soft);
+}
+
+.ui-ov__hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.ui-ov__lines,
+.ui-ov__people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-ov__lines > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* One line of a list inside a card: the whole line is the link */
+.ui-ov__line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-ov__line:hover {
+  background: var(--raised);
+}
+
+.ui-ov__line:active {
+  background: var(--sunken);
+}
+
+.ui-ov__line-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-ov__line-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
+.ui-ov__line-end[data-overdue] {
+  color: var(--neg);
+}
+
+.ui-ov__line-end--figure {
+  color: var(--ink);
+  font-size: var(--text-xl);
+}
+
+.ui-ov__flag {
+  font: 700 var(--text-xs) / 1 var(--f-ui);
+}
+
+.ui-ov__pair {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-3);
+}
+
+.ui-ov__people {
+  gap: 10px;
+}
+
+.ui-ov__people > li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ui-ov__people b {
+  font-size: var(--text-base);
+  line-height: 1.4;
+}
+
+.ui-ov__people small {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* ---------- Days ---------- */
+.ui-days {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-day {
+  display: grid;
+  gap: 2px;
+  min-height: 88px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--e1);
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-day:hover {
+  background: var(--raised);
+}
+
+.ui-day:active {
+  background: var(--sunken);
+}
+
+/* A day with nothing planned: an outline waiting to be filled */
+.ui-day[data-empty] {
+  border: 1.5px dashed var(--line-ctl);
+  background: none;
+  box-shadow: none;
+}
+
+.ui-day__n {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+.ui-day__date {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-day__count {
+  align-self: end;
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
+.ui-day__count > b {
+  font-size: var(--text-2xl);
+  line-height: 1;
+}
+
+.ui-day[data-empty] .ui-day__count {
+  color: var(--warn);
+}
+
+/* ---------- Now and next ---------- */
+.ui-nn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.ui-nn__row {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  margin-inline: -8px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-nn__row:hover {
+  background: var(--raised);
+}
+
+.ui-nn__row:active {
+  background: var(--sunken);
+}
+
+.ui-nn__t,
+.ui-nn__w {
+  display: grid;
+  min-width: 0;
+}
+
+.ui-nn__t > small,
+.ui-nn__w > small {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* The time: large, digits of equal width, read at a glance with the phone in one hand */
+.ui-nn__t > .ui-num {
+  font-size: var(--text-2xl);
+  line-height: 1.15;
+}
+
+.ui-nn__w > b {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The way between the two stops: a dotted line down from the time column */
+.ui-nn__leg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  margin: 0 0 0 24px;
+  padding-left: 16px;
+  border-left: 2px dotted var(--line-ctl);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-nn__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ---------- Two figures ---------- */
+.ui-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ui-kpi {
+  display: grid;
+  gap: 4px;
+  color: var(--ink);
+  text-decoration: none;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-kpi:hover {
+  background: var(--raised);
+}
+
+.ui-kpi__label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-kpi__figure {
+  overflow-wrap: anywhere;
+  font-size: var(--text-2xl);
+  line-height: 1.2;
+}
+
+/* ---------- Where the money went ---------- */
+.ui-stackbar {
+  display: block;
+  width: 100%;
+  height: 12px;
+  border-radius: 6px;
+  background: var(--sunken);
+}
+
+.ui-stackbar > rect {
+  fill: var(--c, var(--l-other));
+  stroke: var(--surface);
+  stroke-width: 0.4;
+}
+
+.ui-shares {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-shares > li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto 44px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+
+.ui-shares__key {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c, var(--l-other)) 14%, var(--surface));
+  color: var(--c, var(--l-other));
+  place-items: center;
+}
+
+.ui-shares__label {
+  font-weight: 700;
+}
+
+.ui-shares__amount {
+  font-size: var(--text-lg);
+}
+
+.ui-shares__pct {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-align: right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-tripmembers,
+  .ui-ov__line,
+  .ui-day,
+  .ui-nn__row,
+  .ui-kpi {
+    transition: none;
+  }
+}

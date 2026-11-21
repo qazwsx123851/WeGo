@@ -2,7 +2,9 @@ import { test, expect } from '../fixtures/test';
 import type { Page, TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
-import { apiPost, createTestTrip, createTestActivity } from '../fixtures/test-setup';
+import {
+  addStopThroughForm, apiPost, createTestActivity, createTestTrip, createTripThroughApi, localDay,
+} from '../fixtures/test-setup';
 
 /**
  * Accessibility (a11y) checks — WCAG 2.2 AA
@@ -290,7 +292,7 @@ test.describe('Accessibility: component page', () => {
  * in the demo trip. When a page is rebuilt, add it here.
  */
 test.describe('Accessibility: rebuilt pages', () => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
 
   for (const [id, theme] of [['011', 'light'], ['012', 'dark']] as const) {
     test(`E2E-A11Y-${id}: rebuilt pages in every state, ${theme} theme`, async ({ page }) => {
@@ -303,7 +305,7 @@ test.describe('Accessibility: rebuilt pages', () => {
       };
       const ready = () => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
-      await authenticateTestUser(page);
+      const me = await authenticateTestUser(page);
       const tripId = await createTestTrip(page);
       const todos = `/trips/${tripId}/todos`;
 
@@ -351,6 +353,63 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('todo-add').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('demo todos, the sign-in prompt');
+
+      // --- 總覽：出發前（空的、有內容）、旅途中、回程後、demo ---
+      await page.goto(`/trips/${tripId}`);
+      await ready();
+      await check('overview, before the trip');
+
+      const ahead = await createTripThroughApi(page, { title: '東京四天三夜', startOffset: 12, endOffset: 15, baseCurrency: 'JPY' });
+      await page.goto(`/trips/${ahead}`);
+      await ready();
+      await check('overview, before the trip, nothing yet');
+      await apiPost(page, `/api/trips/${ahead}/todos`, { title: '換日圓', dueDate: localDay(-2).iso });
+      await addStopThroughForm(page, ahead, { name: '淺草寺', date: localDay(12).iso, startTime: '11:30', durationMinutes: 90 });
+      await apiPost(page, `/api/trips/${ahead}/ghost-members`, { displayName: '阿哲' });
+      await page.goto(`/trips/${ahead}`);
+      await ready();
+      await expect(page.getByTestId('overview-waiting')).toBeVisible();
+      await check('overview, before the trip, with content');
+
+      const underWay = await createTripThroughApi(page, { title: '台南三日', startOffset: -1, endOffset: 1 });
+      await page.goto(`/trips/${underWay}`);
+      await ready();
+      await check('overview, during the trip, nothing planned');
+      await addStopThroughForm(page, underWay, { name: '赤崁樓', date: localDay(0).iso, startTime: '00:00' });
+      await addStopThroughForm(page, underWay, { name: '度小月', date: localDay(0).iso, startTime: '23:59', type: 'RESTAURANT' });
+      await apiPost(page, `/api/trips/${underWay}/expenses`, {
+        description: '牛肉湯', amount: 360, currency: 'TWD', paidBy: me.userId, splitType: 'EQUAL', category: 'FOOD',
+        expenseDate: localDay(0).iso,
+      });
+      await page.goto(`/trips/${underWay}`);
+      await ready();
+      await expect(page.getByTestId('overview-stop-now')).toBeVisible();
+      await check('overview, during the trip');
+
+      const over = await createTripThroughApi(page, { title: '京都賞楓', startOffset: -20, endOffset: -16, baseCurrency: 'JPY' });
+      await page.goto(`/trips/${over}`);
+      await ready();
+      await check('overview, after the trip, nothing recorded');
+      await apiPost(page, `/api/trips/${over}/ghost-members`, { displayName: '美香' });
+      for (const [description, amount, category] of [
+        ['旅館三晚', 90000, 'ACCOMMODATION'], ['懷石料理', 24000, 'FOOD'], ['嵐山小火車', 3600, 'TRANSPORT'],
+        ['伴手禮', 8400, 'SHOPPING'], ['門票', 2000, 'ENTERTAINMENT'], ['藥妝', 300, 'HEALTH'], ['寄物', 500, 'OTHER'],
+      ] as const) {
+        await apiPost(page, `/api/trips/${over}/expenses`, {
+          description, amount, currency: 'JPY', paidBy: me.userId, splitType: 'EQUAL', category, expenseDate: localDay(-18).iso,
+        });
+      }
+      await page.goto(`/trips/${over}`);
+      await ready();
+      await expect(page.getByTestId('overview-share')).toHaveCount(7);
+      await check('overview, after the trip');
+
+      await page.goto('/demo/trip');
+      await ready();
+      await check('demo overview');
+      await page.getByTestId('overview-add-expense').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo overview, the sign-in prompt');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });

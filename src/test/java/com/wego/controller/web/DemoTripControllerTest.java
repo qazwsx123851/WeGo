@@ -2,7 +2,10 @@ package com.wego.controller.web;
 
 import com.wego.config.SecurityConfig;
 import com.wego.security.CustomOAuth2UserService;
+import com.wego.domain.trip.TripPhase;
 import com.wego.service.DemoDataProvider;
+import com.wego.service.TripOverviewViewHelper;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,10 +14,15 @@ import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -27,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * external dependencies) so we don't mock it.
  */
 @WebMvcTest(DemoTripController.class)
-@Import({DemoDataProvider.class, SecurityConfig.class})
+@Import({DemoDataProvider.class, SecurityConfig.class, TripOverviewViewHelper.class, ViewerTime.class})
 @ActiveProfiles("test")
 @DisplayName("DemoTripController")
 class DemoTripControllerTest {
@@ -38,31 +46,62 @@ class DemoTripControllerTest {
     @MockBean
     private CustomOAuth2UserService customOAuth2UserService;
 
-    @Test
-    @DisplayName("GET /demo/trip returns 200 with view demo/trip/view and expected attributes")
-    void showDemoTrip_returnsViewWithExpectedAttributes() throws Exception {
-        mockMvc.perform(get("/demo/trip"))
-                .andExpect(status().isOk())
-                .andExpect(view().name("demo/trip/view"))
-                .andExpect(usesPageLayout(NAV_TRIP, "overview"))
-                .andExpect(model().attributeExists("trip"))
-                .andExpect(model().attributeExists("members"))
-                .andExpect(model().attributeExists("memberCount"))
-                .andExpect(model().attributeExists("upcomingActivities"))
-                .andExpect(model().attributeExists("upcomingTodos"))
-                .andExpect(model().attributeExists("totalExpense"))
-                .andExpect(model().attributeExists("averageExpense"))
-                .andExpect(model().attribute("isDemo", true))
-                .andExpect(model().attribute("canEdit", true))
-                .andExpect(model().attribute("isOwner", true))
-                .andExpect(model().attribute("tripDays", 4))
-                .andExpect(model().attribute("tripNights", 3));
+    private static TripOverviewViewHelper.Overview overviewOf(MvcResult result) {
+        return (TripOverviewViewHelper.Overview) result.getModelAndView().getModel().get("overview");
     }
 
     @Test
-    @DisplayName("GET /demo/trip is publicly accessible (no auth)")
-    void showDemoTrip_unauthenticatedRequest_returns200() throws Exception {
+    @DisplayName("GET /demo/trip shows the product's overview, without signing in")
+    void showDemoTrip_returnsTheProductsTemplate() throws Exception {
         mockMvc.perform(get("/demo/trip"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(view().name("trip/view"))
+                .andExpect(usesPageLayout(NAV_TRIP, "overview"))
+                .andExpect(model().attributeExists("trip", "members", "overview"))
+                .andExpect(model().attribute("isDemo", true))
+                .andExpect(model().attribute("tripBase", "/demo/trip"))
+                .andExpect(model().attribute("canEdit", true))
+                .andExpect(model().attribute("isOwner", false))
+                .andExpect(content().string(containsString("data-testid=\"demo-note\"")))
+                .andExpect(content().string(containsString("data-testid=\"trip-overview-page\"")));
+    }
+
+    @Test
+    @DisplayName("the demo trip is always on its second day, so the overview shows a trip under way")
+    void showDemoTrip_isUnderWay() throws Exception {
+        MvcResult result = mockMvc.perform(get("/demo/trip"))
+                .andExpect(content().string(containsString("data-phase=\"during\"")))
+                .andExpect(content().string(containsString("data-testid=\"overview-spent\"")))
+                .andReturn();
+
+        TripOverviewViewHelper.Overview overview = overviewOf(result);
+        assertThat(overview.phase()).isEqualTo(TripPhase.DURING);
+        assertThat(overview.during().day()).isEqualTo(2);
+        assertThat(overview.during().stops()).isEqualTo(7);
+        assertThat(overview.during().spentCount()).isEqualTo(3);
+        assertThat(overview.during().spent()).isEqualTo("¥25,200");
+    }
+
+    @Test
+    @DisplayName("…also for a reader on the other side of the date line")
+    void showDemoTrip_followsTheReadersDay() throws Exception {
+        for (String zone : new String[] {"Pacific/Kiritimati", "Etc/GMT+12"}) {
+            MvcResult result = mockMvc.perform(get("/demo/trip").cookie(new Cookie(ViewerTime.COOKIE, zone)))
+                    .andExpect(status().isOk())
+                    .andReturn();
+
+            assertThat(overviewOf(result).during()).as(zone).isNotNull();
+            assertThat(overviewOf(result).during().day()).as(zone).isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("every link of the page stays inside the demo")
+    void showDemoTrip_linksStayInTheDemo() throws Exception {
+        mockMvc.perform(get("/demo/trip"))
+                .andExpect(content().string(not(containsString("href=\"/trips"))))
+                .andExpect(content().string(containsString("href=\"/demo/trip/expenses\"")))
+                .andExpect(content().string(containsString("href=\"/demo/trip/activities?day=2\"")))
+                .andExpect(content().string(containsString("href=\"/demo/trip/members\"")));
     }
 }

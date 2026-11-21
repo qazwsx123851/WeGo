@@ -10,6 +10,8 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+import java.time.LocalDate;
+
 /**
  * The todo page of the demo trip (no sign-in needed).
  *
@@ -37,11 +39,12 @@ public class DemoTodoController extends DemoWebController {
      */
     @GetMapping
     public String listDemoTodos(HttpServletRequest request, Model model) {
-        TripResponse trip = demoDataProvider.getDemoTrip();
+        LocalDate today = viewerTime.today(request);
+        DemoDataProvider demo = demoDataProvider.on(today);
+        TripResponse trip = demo.getDemoTrip();
 
         addDemoTrip(model, trip);
-        model.addAttribute("board", todoViewHelper.board(
-                demoDataProvider.getDemoTodos(), trip.getMembers(), viewerTime.today(request)));
+        model.addAttribute("board", todoViewHelper.board(demo.getDemoTodos(), trip.getMembers(), today));
 
         return TodoWebController.LIST_VIEW;
     }

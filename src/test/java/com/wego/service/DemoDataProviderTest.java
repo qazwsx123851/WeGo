@@ -8,6 +8,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
+import com.wego.entity.TodoStatus;
+
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -126,6 +130,75 @@ class DemoDataProviderTest {
             Optional<TripResponse.MemberSummary> result = demoDataProvider.getMember(null);
 
             assertThat(result).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("on(today): the trip always began the day before")
+    class OnTests {
+
+        private final LocalDate today = LocalDate.of(2027, 1, 1);
+
+        @Test
+        @DisplayName("the trip runs from yesterday to two days from now: today is its second day")
+        void tripDates() {
+            TripResponse trip = demoDataProvider.on(today).getDemoTrip();
+
+            assertThat(trip.getStartDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+            assertThat(trip.getEndDate()).isEqualTo(LocalDate.of(2027, 1, 3));
+            assertThat(demoDataProvider.on(today).getDemoDates())
+                    .containsExactly(LocalDate.of(2026, 12, 31), today, LocalDate.of(2027, 1, 2), LocalDate.of(2027, 1, 3));
+        }
+
+        @Test
+        @DisplayName("expenses and stops are dated inside the trip")
+        void datesInsideTheTrip() {
+            DemoDataProvider demo = demoDataProvider.on(today);
+            TripResponse trip = demo.getDemoTrip();
+
+            assertThat(demo.getDemoExpenses()).allSatisfy(expense ->
+                    assertThat(expense.getExpenseDate()).isBetween(trip.getStartDate(), trip.getEndDate()));
+            assertThat(demo.getDemoExpensesByDate().keySet()).allSatisfy(date ->
+                    assertThat(date).isBetween(trip.getStartDate(), trip.getEndDate()));
+            assertThat(demo.getDemoActivitiesByDate().keySet()).containsExactlyElementsOf(demo.getDemoDates());
+            assertThat(demo.getDemoPersonalExpenses()).isNotEmpty();
+        }
+
+        @Test
+        @DisplayName("of the open todos one is overdue, one is due today, one later")
+        void todosAroundToday() {
+            var open = demoDataProvider.on(today).getDemoTodos().stream()
+                    .filter(todo -> todo.getDueDate() != null)
+                    .toList();
+
+            assertThat(open).extracting(todo -> todo.getDueDate().compareTo(today))
+                    .anyMatch(sign -> sign < 0)
+                    .anyMatch(sign -> sign == 0)
+                    .anyMatch(sign -> sign > 0);
+            assertThat(open).allSatisfy(todo -> assertThat(todo.getStatus()).isNotEqualTo(TodoStatus.COMPLETED));
+        }
+
+        @Test
+        @DisplayName("the assistant is told the same dates the pages show")
+        void chatContext() {
+            String context = demoDataProvider.on(today).getDemoTripContextForChat();
+
+            assertThat(context).contains("2026-12-31 至 2027-01-03");
+            assertThat(context).contains("Day 2 (1/1)");
+            assertThat(context).doesNotContain("{").doesNotContain("4/10");
+        }
+
+        @Test
+        @DisplayName("without a day the product's home time zone decides; the ids do not depend on the day")
+        void withoutADay() {
+            LocalDate home = LocalDate.now(ZoneId.of("Asia/Taipei"));
+            LocalDate start = demoDataProvider.getDemoTrip().getStartDate();
+
+            // Around midnight the day can change between the two readings
+            assertThat(start).isBetween(home.minusDays(2), home);
+            assertThat(demoDataProvider.on(today).getDemoTrip().getId()).isEqualTo(demoDataProvider.getDemoTrip().getId());
+            assertThat(demoDataProvider.on(today).getAllDemoActivities().get(0).getId())
+                    .isEqualTo(demoDataProvider.getAllDemoActivities().get(0).getId());
         }
     }
 }

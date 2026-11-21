@@ -337,3 +337,65 @@ export async function setupAuthenticatedTrip(
   const tripId = await createTestTrip(page, trip);
   return { user: authUser, tripId };
 }
+
+/**
+ * A day `offset` days from today in the browser's (and this machine's) own time zone, as
+ * the API takes it (`iso`) and as the pages show it (`shown`, MM/dd).
+ *
+ * Not `toISOString()`: that is the UTC day, which is yesterday for the first hours of a
+ * day east of Greenwich.
+ */
+export function localDay(offset: number): { iso: string; shown: string } {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return { iso: `${date.getFullYear()}-${month}-${day}`, shown: `${month}/${day}` };
+}
+
+/**
+ * Creates a trip through the API. Unlike the form, the API takes dates in the past, so a
+ * trip can be under way or over: `startOffset` and `endOffset` are days from today.
+ *
+ * The page must be on a page of the product (the CSRF token is read from it).
+ */
+export async function createTripThroughApi(
+  page: Page,
+  trip: { title: string; description?: string; startOffset: number; endOffset: number; baseCurrency?: string }
+): Promise<string> {
+  const result = await apiPost<ApiResponse<{ id: string }>>(page, '/api/trips', {
+    title: trip.title,
+    description: trip.description,
+    startDate: localDay(trip.startOffset).iso,
+    endDate: localDay(trip.endOffset).iso,
+    baseCurrency: trip.baseCurrency ?? 'TWD',
+  });
+  if (result.status !== 201 || !result.data.data) {
+    throw new Error(`Failed to create trip: status=${result.status}, body=${JSON.stringify(result.data)}`);
+  }
+  return result.data.data.id;
+}
+
+/**
+ * Adds a stop to a day of a trip by posting the product's own form (which also creates
+ * the place), without opening the form page.
+ */
+export async function addStopThroughForm(
+  page: Page,
+  tripId: string,
+  stop: { name: string; date: string; startTime?: string; durationMinutes?: number; type?: string }
+): Promise<void> {
+  const form: Record<string, string> = {
+    placeName: stop.name,
+    activityDate: stop.date,
+    type: stop.type ?? 'ATTRACTION',
+    transportMode: 'WALKING',
+    _csrf: await getCSRFToken(page),
+  };
+  if (stop.startTime) form.startTime = stop.startTime;
+  if (stop.durationMinutes) form.durationMinutes = String(stop.durationMinutes);
+  const response = await page.request.post(`${BASE_URL}/trips/${tripId}/activities`, { form, maxRedirects: 0 });
+  if (response.status() >= 400) {
+    throw new Error(`Failed to add stop: status=${response.status()}`);
+  }
+}

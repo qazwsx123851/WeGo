@@ -176,11 +176,8 @@ test.describe('Activity Management', () => {
       await page.goto(`/trips/${tripId}`);
       await page.waitForLoadState('networkidle');
 
-      // Should show some indicator of activities
-      const hasActivityRef = await page.getByTestId('trip-activity-row').count() > 0;
-      const hasPageContent = await page.locator('main, [role="main"]').count() > 0;
-
-      expect(hasActivityRef || hasPageContent).toBe(true);
+      // The overview counts the stop on its day
+      await expect(page.getByTestId('overview-day').filter({ hasText: '1 站' })).toHaveCount(1);
     });
   });
 

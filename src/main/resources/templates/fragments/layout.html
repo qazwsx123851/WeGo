@@ -93,6 +93,9 @@
     <th:block th:if="${hasAssistant and isDemo}">
     <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
     </th:block>
+    <!--/* A rebuilt page has no script list of its own, so the demo assistant's script comes
+         with its widget. Pages that are not rebuilt yet still load it themselves. */-->
+    <script th:if="${hasAssistant and isDemo and ui == 'v3'}" th:src="@{/js/demo-chat.js}" defer></script>
 
     <th:block th:replace="${overlays} ?: ~{}"></th:block>
 

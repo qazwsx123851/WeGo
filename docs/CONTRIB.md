@@ -254,6 +254,9 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 頁面要的資料整理成 view record，由 ViewHelper 從 DTO 組出來（`TodoViewHelper#board`），有單元測試。正式與 demo 的 controller 呼叫同一個 helper。
 - 連結與表單的位址從 model 的 `tripBase` 組（正式是 `/trips/{id}`，demo 是 `/demo/trip`），模板不直接寫 `/trips/`。
 - 寫入後回 `xxx/fragments :: …-update` 這種片段：主要的區塊加上用 `hx-swap-oob` 更新的計數與摘要。整份清單一起換，順序由伺服器決定。
+- 金額用 `MoneyFormat.format(amount, currency)`（「¥4,500」「NT$1,200」「$12.50」，小數位依幣別，規則與瀏覽器端的 `lib/amount.js` 相同），在 ViewHelper 裡格式化好再給模板。類別的圖示、路線色、名稱用 `CategoryLook.ofPlace`／`ofExpense`／`ofTransport`，不在模板裡寫對照表。
+- 沒有自己的行為的頁面不用寫模組（行程總覽 `trip/view.html` 就沒有），`pageId` 照樣傳。
+- 一頁要顯示好幾種資料時，只載入這個狀態會用到的；其中一種載入失敗時留空、記 log，頁面照常顯示（`TripController#showTripDetail` 的 `load`）。
 - 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
 
 ### 抽屜有網址
@@ -298,6 +301,8 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 - 畫面與正式版一樣，看得到新增、編輯、勾選的入口。寫入一律被攔下、顯示登入提示：瀏覽器裡由 `js/lib/demo.js` 在送出前攔（`/demo/` 底下不是 GET 的表單，以及通往 `new`／`create`／`edit`／`duplicate`／`upload` 的連結），伺服器由 `DemoWriteFilter` 再擋一次（htmx 請求回 200 與 `HX-Trigger: wego:demo-prompt`，一般請求轉向 `/login?demo`）。模板不用為 demo 加任何標記。
 - demo 沒有表單的網址（`/demo/trip/todos/new` 是 404），所以 demo controller 只需要清單與細節的 `GET`。
 - 版面在 demo 頁面的最上面放「這是範例行程」的說明與註冊按鈕；不屬於範例行程但也傳 `demo=true` 的頁面傳 `demoNote=false`。
+- demo 行程的日期相對於今天：`demoDataProvider.on(viewerTime.today(request))` 回傳一份「今天是第 2 天」的資料（行程昨天出發、後天回程），所以 demo 的總覽固定是「旅途中」。不帶日期直接呼叫時用台北的今天。
+- 在版面掛了助手的 demo 頁面（`assistant=true`）由版面載入 `demo-chat.js`，頁面不用自己載。
 - 不在 `templates/demo/` 新增模板。還沒重構的頁面沿用那裡的複本，輪到它時刪除。
 
 ### 「今天」是看的人的今天

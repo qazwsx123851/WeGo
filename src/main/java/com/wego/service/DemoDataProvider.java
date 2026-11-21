@@ -22,10 +22,13 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -33,6 +36,9 @@ import java.util.UUID;
  * Provides all hardcoded demo data for a Tokyo 4-day trip preview.
  * Used by the landing page / demo mode to show realistic trip data
  * without requiring a database or authenticated user.
+ *
+ * The places, amounts and people are fixed; the dates are not: the trip always began
+ * yesterday (see {@link #on(LocalDate)}).
  */
 @Component
 public class DemoDataProvider {
@@ -44,12 +50,11 @@ public class DemoDataProvider {
     private static final UUID MEMBER_DAHUI = UUID.fromString("00000000-0000-0000-0000-000000000103");
 
     // --- Trip dates ---
-    private static final LocalDate START_DATE = LocalDate.of(2026, 4, 10);
-    private static final LocalDate END_DATE = LocalDate.of(2026, 4, 13);
-    private static final LocalDate DAY1 = START_DATE;
-    private static final LocalDate DAY2 = LocalDate.of(2026, 4, 11);
-    private static final LocalDate DAY3 = LocalDate.of(2026, 4, 12);
-    private static final LocalDate DAY4 = END_DATE;
+    /** Today is the trip's second day, so the overview shows a trip that is under way. */
+    private static final int TODAY_IS_DAY = 2;
+    private static final int TRIP_DAYS = 4;
+    private static final ZoneId HOME_ZONE = ZoneId.of("Asia/Taipei");
+    private static final DateTimeFormatter CHAT_DAY = DateTimeFormatter.ofPattern("M/d");
 
     // --- Timestamps ---
     private static final Instant CREATED_AT = Instant.parse("2026-03-20T08:00:00Z");
@@ -60,6 +65,43 @@ public class DemoDataProvider {
     private static final String NAME_MEIKA = "\u7f8e\u9999";
     private static final String NAME_DAHUI = "\u5927\u8f1d";
 
+    /** The day the data is for. Null: today in the product's home time zone, read at each call. */
+    private final LocalDate today;
+
+    public DemoDataProvider() {
+        this(null);
+    }
+
+    private DemoDataProvider(LocalDate today) {
+        this.today = today;
+    }
+
+    /**
+     * The demo trip as it is on a given day.
+     *
+     * The trip has no fixed dates: it always began the day before, so whoever opens the
+     * demo finds a trip that is under way, on its second day. A controller passes the day
+     * it is for the reader (ViewerTime); without this the product's home time zone decides.
+     *
+     * @contract
+     *   - pre: today != null
+     *   - post: every date in the returned provider's data is relative to today: the trip
+     *           runs from the day before today to two days after it
+     *   - calledBy: the demo controllers that know the reader's day
+     *
+     * @param today the day it is for the reader
+     * @return a provider whose data is dated around that day
+     */
+    public DemoDataProvider on(LocalDate today) {
+        return new DemoDataProvider(Objects.requireNonNull(today, "today"));
+    }
+
+    /** The date of the trip's n-th day, from 1. */
+    private LocalDate day(int number) {
+        LocalDate base = today != null ? today : LocalDate.now(HOME_ZONE);
+        return base.plusDays(number - TODAY_IS_DAY);
+    }
+
     // ========== Public API ==========
 
     public TripResponse getDemoTrip() {
@@ -67,8 +109,8 @@ public class DemoDataProvider {
                 .id(TRIP_ID)
                 .title("\u6771\u4eac\u56db\u5929\u4e09\u591c\u81ea\u7531\u884c")
                 .description("\u63a2\u7d22\u6771\u4eac\u7d93\u5178\u666f\u9ede\uff0c\u54c1\u5690\u7f8e\u98df\uff0c\u9ad4\u9a57\u65e5\u672c\u6587\u5316")
-                .startDate(START_DATE)
-                .endDate(END_DATE)
+                .startDate(day(1))
+                .endDate(day(TRIP_DAYS))
                 .durationDays(4)
                 .baseCurrency("JPY")
                 .coverImageUrl("https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&w=1920&q=80")
@@ -82,15 +124,15 @@ public class DemoDataProvider {
     }
 
     public List<LocalDate> getDemoDates() {
-        return List.of(DAY1, DAY2, DAY3, DAY4);
+        return List.of(day(1), day(2), day(3), day(4));
     }
 
     public Map<LocalDate, List<ActivityResponse>> getDemoActivitiesByDate() {
         Map<LocalDate, List<ActivityResponse>> map = new LinkedHashMap<>();
-        map.put(DAY1, buildDay1Activities());
-        map.put(DAY2, buildDay2Activities());
-        map.put(DAY3, buildDay3Activities());
-        map.put(DAY4, buildDay4Activities());
+        map.put(day(1), buildDay1Activities());
+        map.put(day(2), buildDay2Activities());
+        map.put(day(3), buildDay3Activities());
+        map.put(day(4), buildDay4Activities());
         return map;
     }
 
@@ -350,29 +392,29 @@ public class DemoDataProvider {
     private List<ExpenseResponse> buildExpenses() {
         return List.of(
                 expense(1, "\u6210\u7530Express\u8eca\u7968", bd("9600"), MEMBER_XIAOMING, NAME_XIAOMING,
-                        SplitType.EQUAL, "TRANSPORT", DAY1, equalSplits(bd("3200"))),
+                        SplitType.EQUAL, "TRANSPORT", day(1), equalSplits(bd("3200"))),
                 expense(2, "\u6dfa\u8349\u5bfa\u5468\u908a\u5348\u9910", bd("4500"), MEMBER_MEIKA, NAME_MEIKA,
-                        SplitType.EQUAL, "FOOD", DAY1, equalSplits(bd("1500"))),
+                        SplitType.EQUAL, "FOOD", day(1), equalSplits(bd("1500"))),
                 expense(3, "\u4e0a\u91ce\u96f6\u98df", bd("2800"), MEMBER_DAHUI, NAME_DAHUI,
-                        SplitType.EQUAL, "FOOD", DAY1, equalSplits(bd("933"))),
+                        SplitType.EQUAL, "FOOD", day(1), equalSplits(bd("933"))),
                 expense(4, "\u6e0b\u8c37Sky\u9580\u7968", bd("6000"), MEMBER_XIAOMING, NAME_XIAOMING,
-                        SplitType.EQUAL, "ENTERTAINMENT", DAY2, equalSplits(bd("2000"))),
+                        SplitType.EQUAL, "ENTERTAINMENT", day(2), equalSplits(bd("2000"))),
                 expense(5, "Bills\u9b06\u9905\u65e9\u5348\u9910", bd("7200"), MEMBER_MEIKA, NAME_MEIKA,
-                        SplitType.EQUAL, "FOOD", DAY2, equalSplits(bd("2400"))),
+                        SplitType.EQUAL, "FOOD", day(2), equalSplits(bd("2400"))),
                 expense(6, "\u65b0\u5bbf\u5c45\u9152\u5c4b", bd("12000"), MEMBER_DAHUI, NAME_DAHUI,
-                        SplitType.CUSTOM, "FOOD", DAY2, customSplits(bd("5000"), bd("4000"), bd("3000"))),
+                        SplitType.CUSTOM, "FOOD", day(2), customSplits(bd("5000"), bd("4000"), bd("3000"))),
                 expense(7, "teamLab\u9580\u7968", bd("9900"), MEMBER_XIAOMING, NAME_XIAOMING,
-                        SplitType.EQUAL, "ENTERTAINMENT", DAY3, equalSplits(bd("3300"))),
+                        SplitType.EQUAL, "ENTERTAINMENT", day(3), equalSplits(bd("3300"))),
                 expense(8, "\u53f0\u5834\u5348\u9910", bd("4200"), MEMBER_MEIKA, NAME_MEIKA,
-                        SplitType.EQUAL, "FOOD", DAY3, equalSplits(bd("1400"))),
+                        SplitType.EQUAL, "FOOD", day(3), equalSplits(bd("1400"))),
                 expense(9, "\u6771\u4eac\u9435\u5854\u9580\u7968", bd("3600"), MEMBER_DAHUI, NAME_DAHUI,
-                        SplitType.EQUAL, "ENTERTAINMENT", DAY3, equalSplits(bd("1200"))),
+                        SplitType.EQUAL, "ENTERTAINMENT", day(3), equalSplits(bd("1200"))),
                 expense(10, "\u98ef\u5e97\u4f4f\u5bbf3\u665a", bd("90000"), MEMBER_XIAOMING, NAME_XIAOMING,
-                        SplitType.EQUAL, "ACCOMMODATION", DAY1, equalSplits(bd("30000"))),
+                        SplitType.EQUAL, "ACCOMMODATION", day(1), equalSplits(bd("30000"))),
                 expense(11, "\u79cb\u8449\u539f\u8cfc\u7269", bd("15000"), MEMBER_MEIKA, NAME_MEIKA,
-                        SplitType.CUSTOM, "SHOPPING", DAY4, customSplits(bd("8000"), bd("5000"), bd("2000"))),
+                        SplitType.CUSTOM, "SHOPPING", day(4), customSplits(bd("8000"), bd("5000"), bd("2000"))),
                 expense(12, "\u6771\u4eac\u8eca\u7ad9\u4f34\u624b\u79ae", bd("8400"), MEMBER_DAHUI, NAME_DAHUI,
-                        SplitType.EQUAL, "FOOD", DAY4, equalSplits(bd("2800")))
+                        SplitType.EQUAL, "FOOD", day(4), equalSplits(bd("2800")))
         );
     }
 
@@ -497,18 +539,18 @@ public class DemoDataProvider {
         // AUTO entries: user's share from team expenses (xiaoming's portion)
         List<PersonalExpenseItemResponse> items = new ArrayList<>();
 
-        items.add(autoExpense("\u6210\u7530Express\u8eca\u7968", bd("3200"), "TRANSPORT", DAY1, NAME_XIAOMING, 1));
-        items.add(autoExpense("\u6dfa\u8349\u5bfa\u5468\u908a\u5348\u9910", bd("1500"), "FOOD", DAY1, NAME_MEIKA, 2));
-        items.add(autoExpense("\u98ef\u5e97\u4f4f\u5bbf3\u665a", bd("30000"), "ACCOMMODATION", DAY1, NAME_XIAOMING, 10));
-        items.add(autoExpense("\u6e0b\u8c37Sky\u9580\u7968", bd("2000"), "ENTERTAINMENT", DAY2, NAME_XIAOMING, 4));
-        items.add(autoExpense("Bills\u9b06\u9905\u65e9\u5348\u9910", bd("2400"), "FOOD", DAY2, NAME_MEIKA, 5));
-        items.add(autoExpense("\u65b0\u5bbf\u5c45\u9152\u5c4b", bd("5000"), "FOOD", DAY2, NAME_DAHUI, 6));
-        items.add(autoExpense("teamLab\u9580\u7968", bd("3300"), "ENTERTAINMENT", DAY3, NAME_XIAOMING, 7));
+        items.add(autoExpense("\u6210\u7530Express\u8eca\u7968", bd("3200"), "TRANSPORT", day(1), NAME_XIAOMING, 1));
+        items.add(autoExpense("\u6dfa\u8349\u5bfa\u5468\u908a\u5348\u9910", bd("1500"), "FOOD", day(1), NAME_MEIKA, 2));
+        items.add(autoExpense("\u98ef\u5e97\u4f4f\u5bbf3\u665a", bd("30000"), "ACCOMMODATION", day(1), NAME_XIAOMING, 10));
+        items.add(autoExpense("\u6e0b\u8c37Sky\u9580\u7968", bd("2000"), "ENTERTAINMENT", day(2), NAME_XIAOMING, 4));
+        items.add(autoExpense("Bills\u9b06\u9905\u65e9\u5348\u9910", bd("2400"), "FOOD", day(2), NAME_MEIKA, 5));
+        items.add(autoExpense("\u65b0\u5bbf\u5c45\u9152\u5c4b", bd("5000"), "FOOD", day(2), NAME_DAHUI, 6));
+        items.add(autoExpense("teamLab\u9580\u7968", bd("3300"), "ENTERTAINMENT", day(3), NAME_XIAOMING, 7));
 
         // MANUAL entries: personal purchases
-        items.add(manualExpense("\u661f\u5df4\u514b\u62ff\u9435", bd("500"), "FOOD", DAY1, 1));
-        items.add(manualExpense("\u85e5\u5986\u5e97\u8cfc\u7269", bd("6800"), "SHOPPING", DAY2, 2));
-        items.add(manualExpense("\u4fbf\u5229\u5546\u5e97\u98f2\u6599", bd("350"), "FOOD", DAY3, 3));
+        items.add(manualExpense("\u661f\u5df4\u514b\u62ff\u9435", bd("500"), "FOOD", day(1), 1));
+        items.add(manualExpense("\u85e5\u5986\u5e97\u8cfc\u7269", bd("6800"), "SHOPPING", day(2), 2));
+        items.add(manualExpense("\u4fbf\u5229\u5546\u5e97\u98f2\u6599", bd("350"), "FOOD", day(3), 3));
 
         return items;
     }
@@ -562,10 +604,10 @@ public class DemoDataProvider {
         categoryBreakdown.put("SHOPPING", bd("6800"));
 
         Map<LocalDate, BigDecimal> dailyAmounts = new LinkedHashMap<>();
-        dailyAmounts.put(DAY1, bd("35200"));  // 3200+1500+30000+500
-        dailyAmounts.put(DAY2, bd("16200"));  // 2000+2400+5000+6800
-        dailyAmounts.put(DAY3, bd("3650"));   // 3300+350
-        dailyAmounts.put(DAY4, BigDecimal.ZERO);
+        dailyAmounts.put(day(1), bd("35200"));  // 3200+1500+30000+500
+        dailyAmounts.put(day(2), bd("16200"));  // 2000+2400+5000+6800
+        dailyAmounts.put(day(3), bd("3650"));   // 3300+350
+        dailyAmounts.put(day(4), BigDecimal.ZERO);
 
         return PersonalExpenseSummaryResponse.builder()
                 .totalAmount(total)
@@ -622,10 +664,10 @@ public class DemoDataProvider {
                 TodoResponse.builder()
                         .id(UUID.fromString("00000000-0000-0000-0000-000000b00004"))
                         .tripId(TRIP_ID)
-                        .title("\u8cfc\u8cb7\u65c5\u904a\u4fdd\u96aa")
-                        .description("\u6bd4\u8f03\u5404\u5bb6\u65c5\u904a\u5e73\u5b89\u4fdd\u96aa\u65b9\u6848")
+                        .title("預約 teamLab 入場時段")
+                        .description("明天 10:30 入場，三個人一起訂")
                         .assigneeId(MEMBER_XIAOMING).assigneeName(NAME_XIAOMING).assigneeAvatarUrl(null)
-                        .dueDate(LocalDate.of(2026, 4, 8))
+                        .dueDate(day(2))
                         .status(TodoStatus.PENDING)
                         .createdBy(MEMBER_XIAOMING).createdByName(NAME_XIAOMING)
                         .createdAt(CREATED_AT).updatedAt(UPDATED_AT).completedAt(null)
@@ -634,10 +676,10 @@ public class DemoDataProvider {
                 TodoResponse.builder()
                         .id(UUID.fromString("00000000-0000-0000-0000-000000b00005"))
                         .tripId(TRIP_ID)
-                        .title("\u6574\u7406\u884c\u674e\u6e05\u55ae")
-                        .description("\u5217\u51fa\u5fc5\u5e36\u7269\u54c1\u6e05\u55ae\u4e26\u5206\u4eab\u7d66\u5927\u5bb6")
+                        .title("買伴手禮")
+                        .description("最後一天在東京車站一番街買，幫同事各帶一份")
                         .assigneeId(MEMBER_MEIKA).assigneeName(NAME_MEIKA).assigneeAvatarUrl(null)
-                        .dueDate(LocalDate.of(2026, 4, 9))
+                        .dueDate(day(4))
                         .status(TodoStatus.PENDING)
                         .createdBy(MEMBER_MEIKA).createdByName(NAME_MEIKA)
                         .createdAt(CREATED_AT).updatedAt(UPDATED_AT).completedAt(null)
@@ -649,7 +691,7 @@ public class DemoDataProvider {
                         .title("\u4e0b\u8f09\u96e2\u7dda\u5730\u5716")
                         .description("\u4e0b\u8f09 Google Maps \u6771\u4eac\u5340\u57df\u96e2\u7dda\u5730\u5716")
                         .assigneeId(null).assigneeName(null).assigneeAvatarUrl(null)
-                        .dueDate(LocalDate.of(2026, 4, 9))
+                        .dueDate(day(1))
                         .status(TodoStatus.PENDING)
                         .createdBy(MEMBER_DAHUI).createdByName(NAME_DAHUI)
                         .createdAt(CREATED_AT).updatedAt(UPDATED_AT).completedAt(null)
@@ -663,11 +705,11 @@ public class DemoDataProvider {
     private String buildChatContext() {
         return """
                 行程名稱: 東京四天三夜自由行
-                日期: 2026-04-10 至 2026-04-13 (4天)
+                日期: {start} 至 {end} (4天)，今天是第 2 天 ({d2})
                 成員: 小明(Owner), 美香(Editor), 大輝(Editor)
                 幣別: JPY
 
-                === Day 1 (4/10) - 淺草・上野 ===
+                === Day 1 ({d1}) - 淺草・上野 ===
                 09:00 成田機場抵達 (90分鐘)
                 11:30 淺草寺・雷門 (90分鐘)
                 13:00 大黒家天婦羅 (60分鐘)
@@ -675,7 +717,7 @@ public class DemoDataProvider {
                 18:00 阿美橫丁 (60分鐘)
                 19:30 一蘭拉麵上野店 (60分鐘)
 
-                === Day 2 (4/11) - 澀谷・原宿・新宿 ===
+                === Day 2 ({d2}) - 澀谷・原宿・新宿 ===
                 09:30 明治神宮 (90分鐘)
                 11:00 竹下通 (90分鐘)
                 12:30 Bills 表參道 (60分鐘)
@@ -684,7 +726,7 @@ public class DemoDataProvider {
                 18:30 新宿歌舞伎町 (60分鐘)
                 20:00 思出橫丁 (60分鐘)
 
-                === Day 3 (4/12) - 築地・台場・東京鐵塔 ===
+                === Day 3 ({d3}) - 築地・台場・東京鐵塔 ===
                 08:00 築地場外市場 (120分鐘)
                 10:30 teamLab Borderless (150分鐘)
                 13:00 台場 Diver City (60分鐘)
@@ -692,7 +734,7 @@ public class DemoDataProvider {
                 17:00 東京鐵塔 (90分鐘)
                 19:00 六本木晚餐 (90分鐘)
 
-                === Day 4 (4/13) - 秋葉原・東京車站 ===
+                === Day 4 ({d4}) - 秋葉原・東京車站 ===
                 09:00 秋葉原電器街 (120分鐘)
                 11:30 神田神社 (60分鐘)
                 12:30 秋葉原午餐 (60分鐘)
@@ -708,10 +750,16 @@ public class DemoDataProvider {
                 [已完成] 護照有效期確認 (小明)
                 [已完成] 預訂餐廳 (美香)
                 [進行中] 兌換日幣 (大輝)
-                [待辦] 購買旅遊保險 (小明, 截止 4/8)
-                [待辦] 整理行李清單 (美香, 截止 4/9)
-                [待辦] 下載離線地圖 (未指派, 截止 4/9)
-                """;
+                [待辦] 預約 teamLab 入場時段 (小明, 截止 {d2})
+                [待辦] 買伴手禮 (美香, 截止 {d4})
+                [待辦] 下載離線地圖 (未指派, 截止 {d1}，已過期)
+                """
+                .replace("{start}", day(1).toString())
+                .replace("{end}", day(TRIP_DAYS).toString())
+                .replace("{d1}", CHAT_DAY.format(day(1)))
+                .replace("{d2}", CHAT_DAY.format(day(2)))
+                .replace("{d3}", CHAT_DAY.format(day(3)))
+                .replace("{d4}", CHAT_DAY.format(day(4)));
     }
 
     // ========== Utility ==========

@@ -226,15 +226,13 @@ test.describe('E2E-TRIP-006: Trip Detail Page', () => {
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
 
-    // Should show trip title
-    await expect(page.locator(`text=${trip.title}`)).toBeVisible();
-
-    // Should have navigation/action links
-    const hasEditLink = await page.locator('a[href*="edit"], button:has-text("編輯")').count() > 0;
-    const hasActivitiesLink = await page.locator('a[href*="activities"]').count() > 0;
-    const hasPageContent = await page.locator('main, [role="main"]').count() > 0;
-
-    expect(hasEditLink || hasActivitiesLink || hasPageContent).toBe(true);
+    // A trip made with the form starts in the future: the overview of a trip not yet begun.
+    // The page in each phase is in trip-overview.spec.ts.
+    await expect(page.getByTestId('trip-title')).toHaveText(trip.title);
+    await expect(page.getByTestId('trip-overview-page')).toHaveAttribute('data-phase', 'before');
+    await expect(page.getByTestId('trip-stat-lead')).toContainText('還有');
+    await expect(page.getByTestId('trip-edit')).toBeVisible();
+    await expect(page.getByTestId('overview-day').first()).toHaveAttribute('href', /\/activities\?day=1$/);
   });
 });
 

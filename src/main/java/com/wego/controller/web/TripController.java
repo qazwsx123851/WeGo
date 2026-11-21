@@ -2,8 +2,16 @@ package com.wego.controller.web;
 
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.User;
+import com.wego.domain.trip.TripPhase;
 import com.wego.service.ActivityService;
+import com.wego.service.DocumentService;
+import com.wego.service.ExpenseService;
+import com.wego.service.SettlementService;
+import com.wego.service.StatisticsService;
+import com.wego.service.TodoService;
+import com.wego.service.TripOverviewViewHelper;
 import com.wego.service.TripViewHelper;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -14,7 +22,6 @@ import com.wego.security.UserPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
@@ -22,10 +29,11 @@ import com.wego.exception.ValidationException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 /**
  * Controller for Trip-related web pages.
@@ -43,7 +51,14 @@ import java.util.stream.Collectors;
 public class TripController extends BaseWebController {
 
     private final ActivityService activityService;
+    private final TodoService todoService;
+    private final ExpenseService expenseService;
+    private final DocumentService documentService;
+    private final SettlementService settlementService;
+    private final StatisticsService statisticsService;
     private final TripViewHelper tripViewHelper;
+    private final TripOverviewViewHelper tripOverviewViewHelper;
+    private final ViewerTime viewerTime;
 
     /**
      * The signed-in user's home: a greeting and all their trips.
@@ -197,17 +212,22 @@ public class TripController extends BaseWebController {
     }
 
     /**
-     * Show trip detail page.
+     * The trip's overview: one page whose content follows where the trip is in time for
+     * the person looking at it (before it starts, while it is under way, after it is over).
      *
      * @contract
-     *   - pre: id != null, principal != null
-     *   - post: Returns trip detail view with weather coordinates if activities have places
-     *   - calls: TripService#getTrip, ActivityService#getActivitiesByTrip
+     *   - pre: id != null, the user is a member of the trip
+     *   - post: model has trip, members, tripBase, canEdit, isOwner and overview
+     *   - post: only what the phase shows is loaded: stops and todos before the trip; stops,
+     *           expenses and documents during it; the settlement and the totals after it
+     *   - post: a part that cannot be loaded is left out and the page is still shown
+     *   - calls: TripService#getTrip, ViewerTime#now, TripOverviewViewHelper#build
      *   - calledBy: Web browser requests
      */
     @GetMapping("/{id}")
     public String showTripDetail(@PathVariable UUID id,
                                   @CurrentUser UserPrincipal principal,
+                                  HttpServletRequest request,
                                   Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
@@ -219,59 +239,45 @@ public class TripController extends BaseWebController {
             return tripNotFound();
         }
 
-        // Permissions
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
+        UUID userId = user.getId();
+        String tripBase = "/trips/" + id;
+        TripResponse.MemberSummary currentMember = findCurrentMember(trip, userId);
         model.addAttribute("trip", trip);
-        model.addAttribute("currentMember", currentMember);
+        model.addAttribute("members", trip.getMembers());
+        model.addAttribute("tripBase", tripBase);
         model.addAttribute("canEdit", canEdit(currentMember));
         model.addAttribute("isOwner", isOwner(currentMember));
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
 
-        // Trip duration
-        TripViewHelper.TripDuration duration = tripViewHelper.calculateTripDuration(trip);
-        model.addAttribute("tripDays", duration.days());
-        model.addAttribute("tripNights", duration.nights());
-        if (duration.daysUntil() != null) {
-            model.addAttribute("daysUntil", duration.daysUntil());
-        }
+        LocalDateTime now = viewerTime.now(request);
+        TripPhase phase = tripViewHelper.phaseOf(trip, now.toLocalDate());
+        boolean before = phase == TripPhase.BEFORE;
+        boolean during = phase == TripPhase.DURING;
+        boolean after = phase == TripPhase.AFTER;
 
-        // Members
-        List<TripResponse.MemberSummary> members = trip.getMembers();
-        model.addAttribute("members", members);
-        model.addAttribute("memberCount", members != null ? members.size() : 0);
-
-        // Activities
-        List<com.wego.dto.response.ActivityResponse> activities = List.of();
-        try {
-            activities = activityService.getActivitiesByTrip(id, user.getId());
-        } catch (Exception e) {
-            log.warn("Failed to load activities for trip {}: {}", id, e.getMessage());
-        }
-        model.addAttribute("activityCount", activities.size());
-        model.addAttribute("upcomingActivities", activities.stream().limit(3).collect(Collectors.toList()));
-
-        // Expense & document summary
-        String baseCurrency = trip.getBaseCurrency() != null ? trip.getBaseCurrency() : "TWD";
-        int memberCount = members != null ? members.size() : 0;
-        TripViewHelper.ExpenseSummary expense = tripViewHelper.getExpenseSummary(id, user.getId(), baseCurrency, memberCount);
-        model.addAttribute("expenseCount", expense.expenseCount());
-        model.addAttribute("documentCount", expense.documentCount());
-        model.addAttribute("totalExpense", expense.totalExpense());
-        model.addAttribute("averageExpense", expense.averageExpense());
-
-        // Weather fallback coordinates
-        TripViewHelper.WeatherCoordinates weather = tripViewHelper.getWeatherFallbackCoordinates(activities, trip);
-        model.addAttribute("weatherFallbackLat", weather.latitude());
-        model.addAttribute("weatherFallbackLng", weather.longitude());
-
-        // Todo preview
-        TripViewHelper.TodoPreview todo = tripViewHelper.getTodoPreview(id, user.getId());
-        model.addAttribute("todoCount", todo.totalCount());
-        model.addAttribute("todoCompletedCount", todo.completedCount());
-        model.addAttribute("upcomingTodos", todo.upcomingTodos());
+        model.addAttribute("overview", tripOverviewViewHelper.build(new TripOverviewViewHelper.Input(
+                trip, tripBase, now.toLocalDate(), now.toLocalTime(),
+                after ? null : load("stops", id, () -> activityService.getActivitiesByTrip(id, userId)),
+                before ? load("todos", id, () -> todoService.getTodosByTrip(id, userId)) : null,
+                during ? load("expenses", id, () -> expenseService.getExpensesByTrip(id, userId)) : null,
+                during ? load("documents", id, () -> documentService.getDocumentsByTrip(id, userId, false)) : null,
+                after ? load("settlement", id, () -> settlementService.calculateSettlement(id, userId)) : null,
+                after ? load("categories", id, () -> statisticsService.getCategoryBreakdown(id, userId)) : null)));
 
         return "trip/view";
+    }
+
+    /**
+     * Loads one part of the overview. The overview is a summary of other pages: when one
+     * of them cannot be read the rest is still worth showing, and the page it belongs to
+     * will say what is wrong.
+     */
+    private <T> T load(String what, UUID tripId, Supplier<T> source) {
+        try {
+            return source.get();
+        } catch (RuntimeException e) {
+            log.warn("Overview of trip {}: could not load {}: {}", tripId, what, e.getMessage());
+            return null;
+        }
     }
 
     /**

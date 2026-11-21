@@ -112,8 +112,16 @@ public class TodoViewHelper {
     /**
      * The avatar colour of a member: their place in the member list, so a person has the
      * same colour wherever the trip shows them.
+     *
+     * @contract
+     *   - post: 0 … 4; 0 for someone who is not in the list
+     *   - calledBy: TodoViewHelper#board, TripOverviewViewHelper
+     *
+     * @param userId the member, may be null
+     * @param members the trip's members, may be null
+     * @return the tone
      */
-    private int toneOf(UUID userId, List<TripResponse.MemberSummary> members) {
+    static int toneOf(UUID userId, List<TripResponse.MemberSummary> members) {
         if (userId == null || members == null) {
             return 0;
         }
