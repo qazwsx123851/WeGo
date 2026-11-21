@@ -138,8 +138,9 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | 模組 | 用途 |
 |------|------|
 | `htmx-setup.js` | htmx 與所有 htmx 請求共用的行為：CSRF 標頭、錯誤通知、登入過期的導向（規則見 ADR-004） |
-| `server-messages.js` | 伺服器訊息（`success`、`error`）的關閉與自動消失 |
-| `notify.js` | 從打包的程式顯示通知 |
+| `elements/wego-toast-region.js` | 通知區 `<wego-toast-region>`：伺服器訊息、打包檔裡的 `toast({…})`、舊腳本的 `Toast.*` 都顯示在這裡 |
+| `legacy-toast.js` | 全域的 `Toast`（`Toast.success('…')` 等），每一頁都有；轉呼叫通知區 |
+| `lib/message.js` | 把一句訊息拆成標題與說明（第一句是標題） |
 | `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
 | `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP，取代 anime.js |
 | `lib/focus.js` | 浮動層的焦點：背景設為 `inert`、Tab 在層內循環、Esc、關閉後焦點返回 |
@@ -147,7 +148,19 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `lib/reduced-motion.js` | 「減少動態效果」的統一判斷 |
 | `lib/icon.js` | 在腳本裡產生圖示（與模板的 `fragments/ui/icon` 用同一份 sprite） |
 
-舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`。
+舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`。
+
+`src/js/dev-ui.entry.js` 另外打包成 `static/js/dist/dev-ui.js`，只有 `/dev/ui` 載入，放那一頁的示範按鈕；它不匯入其他模組，一律透過 `WeGo.ui`。
+
+**通知怎麼發**（三種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
+
+| 在哪裡 | 寫法 |
+|--------|------|
+| controller | 設 `success` 或 `error`（轉向用 flash），版面會顯示 |
+| 打包檔裡的模組 | `import { toast } from './elements/wego-toast-region.js'`，`toast({ type: 'success', title: '已新增「淺草寺」', message: '排在第 2 天的第 3 站。' })` |
+| `static/js` 的腳本、模板裡的 `<script>` | `Toast.success('…')`、`Toast.error('…')`、`Toast.warning('…')`、`Toast.info('…')` |
+
+成功、提示、警告 4.5 秒後自己關閉；錯誤留到使用者關掉，不要為了讓它消失而改用別的類型。頁面不要自己畫通知。
 
 ### 新介面的元件（重構第 2 階段起）
 

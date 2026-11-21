@@ -12,6 +12,10 @@ import { apiDelete, createTestActivity, createTestTrip, getCSRFToken } from '../
  * - E2E-MSG-001: a success message shows after a redirect and can be closed
  * - E2E-MSG-002: an error message shows after a redirect and stays until closed
  * - E2E-MSG-003: an error message shows on a page of another controller (dashboard)
+ * - E2E-MSG-004: saving the profile shows its success message (it was written by a script on
+ *                the wrong page and never appeared)
+ * - E2E-MSG-005: a page's own script reports through the same region — the upload page, which
+ *                used to draw notifications of its own
  */
 test.describe('Server messages', () => {
   /** Opens the edit form of the trip's only activity and returns the activity id. */
@@ -93,5 +97,36 @@ test.describe('Server messages', () => {
     const message = page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
     await expect(message).toBeVisible();
     await expect(message).toContainText('邀請連結無效');
+  });
+
+  test('E2E-MSG-004: success message after saving the profile', async ({ page }) => {
+    await authenticateTestUser(page, { email: `msg-4-${Date.now()}@wego.test`, name: 'Msg Four' });
+    await page.goto('/profile/edit');
+
+    await page.locator('[data-testid="profile-form"] input[name="nickname"]').fill('新的暱稱');
+    await page.locator('[data-testid="profile-form-submit"]').click();
+    await page.waitForURL(/\/profile$/);
+
+    const message = page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
+    await expect(message).toBeVisible();
+    await expect(message).toContainText('個人檔案已更新');
+  });
+
+  test('E2E-MSG-005: the upload page reports a wrong file type as a notification', async ({ page }) => {
+    await authenticateTestUser(page, { email: `msg-5-${Date.now()}@wego.test`, name: 'Msg Five' });
+    const tripId = await createTestTrip(page);
+    await page.goto(`/trips/${tripId}/documents/new`);
+    await expect(page.locator('[data-testid="document-upload-page"]')).toBeVisible();
+
+    await page.locator('[data-testid="document-file-input"]').setInputFiles({
+      name: 'notes.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('not a document type the app accepts'),
+    });
+
+    const message = page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
+    await expect(message).toBeVisible();
+    await expect(message).toHaveAttribute('role', 'alert');
+    await expect(message).toContainText('不支援此檔案類型');
   });
 });

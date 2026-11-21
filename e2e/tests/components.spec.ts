@@ -14,10 +14,25 @@ import { test, expect } from '../fixtures/test';
  * - E2E-UI-011: layers stack; Esc reaches the top one only
  * - E2E-UI-012: closing a layer whose opener is gone puts focus on the page content
  * - E2E-UI-013: announcements reach the live region, also the same sentence twice
+ * - E2E-UI-020: a success notification closes by itself; the pointer on it pauses the countdown
+ * - E2E-UI-021: an error stays, is an alert, and closes with its button
+ * - E2E-UI-022: notifications stack, spread out on focus, and at most four are kept (errors last)
+ * - E2E-UI-023: a notification is swiped away sideways; a short drag springs back
+ * - E2E-UI-024: notifications sit top centre on a phone and top right on a desktop
+ * - E2E-UI-025: the older `Toast` global shows the same notification and splits its text
+ * - E2E-UI-026: with reduced motion a notification is removed at once
+ * - E2E-UI-027: notifications stay usable while a layer is open; the demo buttons work
  */
 
+type ToastOptions = {
+  type?: 'success' | 'error' | 'warning' | 'info';
+  title: string;
+  message?: string;
+  duration?: number;
+};
 type Ui = {
   announce: (text: string) => void;
+  toast: (options: ToastOptions) => HTMLElement;
   openLayer: (
     element: HTMLElement,
     options?: { onEscape?: () => void; returnTo?: Element | null }
@@ -26,6 +41,11 @@ type Ui = {
 declare global {
   interface Window {
     WeGo: { ui: Ui };
+    Toast: {
+      success: (message: string, duration?: number) => HTMLElement;
+      error: (message: string, duration?: number) => HTMLElement;
+      dismiss: (element: HTMLElement) => void;
+    };
     __layers: Record<string, { close: (options?: { restoreFocus?: boolean }) => void }>;
     __escapes: string[];
   }
@@ -243,5 +263,220 @@ test.describe('Layers (lib/focus.js)', () => {
         })
     );
     expect(texts).toEqual(['', '淺草寺移到第 2 站，共 5 站']);
+  });
+});
+
+const showToast = (page: Page, options: ToastOptions) =>
+  page.evaluate((o) => {
+    window.WeGo.ui.toast(o);
+  }, options);
+
+test.describe('Notifications', () => {
+  test('E2E-UI-020: a success closes by itself; the pointer on it pauses the countdown', async ({ page }) => {
+    await openComponentPage(page);
+    const region = page.getByTestId('toast-region');
+    await expect(region).toHaveAttribute('role', 'status');
+
+    // Left alone, it goes
+    await showToast(page, { type: 'success', title: '已儲存花費', duration: 800 });
+    const toast = region.getByTestId('toast-success');
+    await expect(toast).toBeVisible();
+    await expect(toast.getByTestId('toast-title')).toHaveText('已儲存花費');
+    await expect(toast).toHaveCount(0, { timeout: 4000 });
+
+    // With the pointer on it, it stays past its time; it goes after the pointer leaves
+    await showToast(page, { type: 'success', title: '已新增景點', duration: 2500 });
+    await toast.hover();
+    await page.waitForTimeout(3500);
+    await expect(toast).toBeVisible();
+    await page.mouse.move(5, 700);
+    await expect(toast).toHaveCount(0, { timeout: 6000 });
+  });
+
+  test('E2E-UI-021: an error stays, is an alert, and closes with its button', async ({ page }) => {
+    await openComponentPage(page);
+    const region = page.getByTestId('toast-region');
+
+    // A duration is ignored for an error
+    await showToast(page, { type: 'error', title: '無法更新待辦', message: '連線中斷，請再試一次。', duration: 300 });
+    const toast = region.getByTestId('toast-error');
+    await expect(toast).toHaveAttribute('role', 'alert');
+    await expect(toast.getByTestId('toast-title')).toHaveText('無法更新待辦');
+    await expect(toast.getByTestId('toast-message')).toHaveText('連線中斷，請再試一次。');
+
+    await page.waitForTimeout(1500);
+    await expect(toast).toBeVisible();
+
+    const close = toast.getByRole('button', { name: '關閉通知' });
+    // Large enough to hit: the button plus its invisible margin is at least 44px
+    const box = await close.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(36);
+    await close.click();
+    await expect(toast).toHaveCount(0);
+    // The region takes no room when empty, so it cannot cover the page
+    expect(await region.evaluate((element) => element.getBoundingClientRect().height)).toBe(0);
+  });
+
+  test('E2E-UI-022: notifications stack, spread out on focus, at most four are kept', async ({ page }) => {
+    await openComponentPage(page);
+    const region = page.getByTestId('toast-region');
+
+    await showToast(page, { type: 'error', title: '收據上傳失敗' });
+    for (const title of ['第一則', '第二則', '第三則']) await showToast(page, { type: 'info', title, duration: 0 });
+    await expect(region.getByTestId('toast-info')).toHaveCount(3);
+
+    const tops = () =>
+      region.evaluate((element) =>
+        [...element.children].map((child) => {
+          const rect = child.getBoundingClientRect();
+          return { title: child.querySelector('[data-testid="toast-title"]')!.textContent, top: rect.top, bottom: rect.bottom };
+        })
+      );
+    const settled = async () => {
+      // Positions are animated: wait until two readings agree
+      let previous = '';
+      await expect(async () => {
+        const now = JSON.stringify(await tops());
+        const same = now === previous;
+        previous = now;
+        expect(same).toBe(true);
+      }).toPass({ timeout: 5000, intervals: [150] });
+      return (await tops()).sort((a, b) => a.top - b.top);
+    };
+
+    // Folded: one stack, the newest in front and on top, the others tucked behind it
+    const folded = await settled();
+    expect(folded[0].title).toBe('第三則');
+    expect(folded[1].top).toBeLessThan(folded[0].bottom);
+
+    // Keyboard focus spreads the stack out: nothing overlaps, the newest first
+    await region.getByTestId('toast-info').last().getByRole('button', { name: '關閉通知' }).focus();
+    const open = await settled();
+    expect(open.map((item) => item.title)).toEqual(['第三則', '第二則', '第一則', '收據上傳失敗']);
+    for (let i = 1; i < open.length; i++) expect(open[i].top).toBeGreaterThanOrEqual(open[i - 1].bottom);
+
+    // Closing the one that has focus moves focus to the next notification, not to <body>
+    await page.keyboard.press('Enter');
+    await expect(region.getByTestId('toast-info')).toHaveCount(2);
+    expect(await page.evaluate(() => document.activeElement?.closest('[data-testid="toast-info"]') !== null)).toBe(true);
+
+    // A fifth one pushes out the oldest that is not an error
+    for (const title of ['第四則', '第五則', '第六則']) await showToast(page, { type: 'info', title, duration: 0 });
+    await expect(region.getByTestId('toast-info')).toHaveCount(3);
+    await expect(region.getByTestId('toast-error')).toHaveCount(1);
+    await expect(region.getByTestId('toast-title')).toHaveText(['收據上傳失敗', '第四則', '第五則', '第六則']);
+  });
+
+  test('E2E-UI-023: swiped away sideways; a short drag springs back', async ({ page }) => {
+    await openComponentPage(page);
+    const region = page.getByTestId('toast-region');
+    await showToast(page, { type: 'info', title: '小美加入了行程', duration: 0 });
+    const toast = region.getByTestId('toast-info');
+    await expect(toast).toBeVisible();
+
+    const drag = async (distance: number) => {
+      const box = (await toast.boundingBox())!;
+      const x = box.x + 60;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + distance, y, { steps: 12 });
+      // Hold for a moment, so it is the distance that decides and not the speed
+      await page.waitForTimeout(400);
+      await page.mouse.up();
+    };
+
+    await drag(40);
+    await page.waitForTimeout(600);
+    await expect(toast).toBeVisible();
+
+    await drag(160);
+    await expect(toast).toHaveCount(0);
+  });
+
+  test('E2E-UI-024: top centre on a phone, top right on a desktop', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await openComponentPage(page);
+    const toast = page.getByTestId('toast-region').getByTestId('toast-info');
+    const place = () =>
+      toast.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        return { left: rect.left, right: rect.right, top: rect.top, page: document.documentElement.clientWidth };
+      });
+
+    await showToast(page, { type: 'info', title: '小美加入了行程', duration: 0 });
+    await expect(toast).toBeVisible();
+    await page.waitForTimeout(600);
+    const phone = await place();
+    expect(Math.abs((phone.left + phone.right) / 2 - phone.page / 2)).toBeLessThanOrEqual(1);
+    expect(phone.left).toBeGreaterThanOrEqual(16);
+    expect(phone.top).toBeLessThan(40);
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(600);
+    const desktop = await place();
+    expect(Math.abs(desktop.page - desktop.right - 16)).toBeLessThanOrEqual(1);
+    expect(desktop.right - desktop.left).toBeLessThanOrEqual(360);
+    expect(desktop.top).toBeLessThan(40);
+  });
+
+  test('E2E-UI-025: the older Toast global shows the same notification', async ({ page }) => {
+    await openComponentPage(page);
+    const region = page.getByTestId('toast-region');
+
+    // One string in; the first sentence is the title (without its full stop)
+    await page.evaluate(() => {
+      window.Toast.error('收據上傳失敗。檔案超過 10MB，請壓縮後再試一次。');
+    });
+    const error = region.getByTestId('toast-error');
+    await expect(error).toHaveAttribute('role', 'alert');
+    await expect(error.getByTestId('toast-title')).toHaveText('收據上傳失敗');
+    await expect(error.getByTestId('toast-message')).toHaveText('檔案超過 10MB，請壓縮後再試一次。');
+
+    // Text is text: markup in a message is shown, not run
+    await page.evaluate(() => {
+      window.Toast.success('<img src=x onerror="window.__xss = true">已儲存', 0);
+    });
+    const success = region.getByTestId('toast-success');
+    await expect(success.getByTestId('toast-title')).toHaveText('<img src=x onerror="window.__xss = true">已儲存');
+    expect(await success.locator('img').count()).toBe(0);
+
+    // Toast.dismiss closes the notification it returned
+    await page.evaluate(() => {
+      const element = window.Toast.success('暫時的訊息', 0);
+      window.Toast.dismiss(element);
+    });
+    await expect(region.getByTestId('toast-success')).toHaveCount(1);
+  });
+
+  test('E2E-UI-026: with reduced motion a notification is removed at once', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openComponentPage(page);
+
+    const left = await page.evaluate(() => {
+      const element = window.WeGo.ui.toast({ type: 'info', title: '小美加入了行程', duration: 0 });
+      (element.querySelector('[data-testid="toast-close"]') as HTMLElement).click();
+      // No exit animation to wait for
+      return document.querySelectorAll('[data-testid="toast-info"]').length;
+    });
+    expect(left).toBe(0);
+  });
+
+  test('E2E-UI-027: usable while a layer is open; the demo buttons work', async ({ page }) => {
+    await openComponentPage(page);
+    const region = page.getByTestId('toast-region');
+
+    // The buttons on the page (what a person looking at /dev/ui uses)
+    await page.getByTestId('dev-toast-many').click();
+    await expect(region.getByTestId('toast-success')).toHaveCount(1);
+    await expect(region.getByTestId('toast-info')).toHaveCount(1);
+    await expect(region.getByTestId('toast-error')).toHaveCount(1);
+
+    // A layer makes the page inert, not the notifications
+    await addLayer(page, 'layer1');
+    await openLayer(page, 'layer1');
+    expect(await isInert(page, '#main-content')).toBe(true);
+    await region.getByTestId('toast-error').getByRole('button', { name: '關閉通知' }).click();
+    await expect(region.getByTestId('toast-error')).toHaveCount(0);
   });
 });

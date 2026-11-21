@@ -12,7 +12,7 @@
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen', ui='v3',
-                   content=~{::content})}">
+                   content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
 <main id="main-content" data-testid="dev-ui" class="mx-auto max-w-5xl px-4 pt-8 pb-24 sm:px-6">
@@ -26,7 +26,7 @@
         </p>
         <nav aria-label="本頁內容" class="mt-5">
             <ul class="flex flex-wrap gap-2">
-                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'} } }">
+                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'} } }">
                     <a th:href="|#${item[0]}|" th:text="${item[1]}" th:attr="data-testid=|dev-link-${item[0]}|"
                        class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">色彩</a>
                 </li>
@@ -97,7 +97,46 @@
         </p>
     </section>
 
+    <!--/* ============ 通知 ============ */-->
+    <section id="toasts" data-testid="dev-toasts" class="mb-12 scroll-mt-6" aria-labelledby="toasts-h">
+        <h2 id="toasts-h" class="text-2xl">通知</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-toast-region&gt;</code>，版面已經放好，每頁一個。手機在上方置中，640px 以上在右上。
+            成功、提示、警告 4.5 秒後自己關閉，滑鼠移上去或聚焦時暫停；錯誤留到使用者關掉。
+            多則會疊起來：滑鼠移上去、點一下或聚焦就展開，往旁邊滑可以關掉一則。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" data-testid="dev-toast-success"
+                    data-dev-toast='{"type":"success","title":"已新增「淺草寺」","message":"排在第 2 天的第 3 站。"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">成功</button>
+            <button type="button" data-testid="dev-toast-info"
+                    data-dev-toast='{"type":"info","title":"小美加入了行程"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">提示</button>
+            <button type="button" data-testid="dev-toast-warning"
+                    data-dev-toast='{"type":"warning","title":"匯率是昨天的","message":"換算金額可能有出入，連線恢復後會更新。"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">警告</button>
+            <button type="button" data-testid="dev-toast-error"
+                    data-dev-toast='{"type":"error","title":"無法更新待辦","message":"連線中斷，「預訂餐廳」已還原，請再試一次。"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">錯誤（不會自己關）</button>
+            <button type="button" data-testid="dev-toast-many"
+                    data-dev-toast='[{"type":"success","title":"已儲存花費"},{"type":"info","title":"阿哲更新了路線"},{"type":"error","title":"收據上傳失敗","message":"檔案超過 10MB，請壓縮後再試一次。"}]'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">一次三則</button>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd>controller 設 <code class="ui-num">success</code> 或 <code class="ui-num">error</code>（轉向用 flash），版面會顯示。</dd>
+            <dt class="font-bold text-ink">打包檔裡</dt>
+            <dd><code class="ui-num">toast({ type, title, message })</code>，從 <code class="ui-num">elements/wego-toast-region.js</code> 匯入。</dd>
+            <dt class="font-bold text-ink">舊腳本</dt>
+            <dd><code class="ui-num">Toast.success('…')</code>、<code class="ui-num">Toast.error('…')</code>：一個字串，第一句會成為標題。</dd>
+        </dl>
+    </section>
+
 </main>
+</th:block>
+
+<th:block th:fragment="scripts">
+    <script type="module" th:src="@{/js/dist/dev-ui.js}"></script>
 </th:block>
 </body>
 </html>

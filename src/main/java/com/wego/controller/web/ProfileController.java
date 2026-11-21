@@ -90,7 +90,8 @@ public class ProfileController extends BaseWebController {
      * @contract
      *   - pre: user is authenticated
      *   - pre: nickname is not blank and <= 50 chars
-     *   - post: User profile is updated
+     *   - post: User profile is updated; redirects to /profile with the flash message
+     *           `success`, which the layout shows as a notification
      *   - calls: UserService#updateNickname
      *   - calledBy: Profile edit form submission
      *
@@ -131,7 +132,8 @@ public class ProfileController extends BaseWebController {
         userService.updateNickname(user.getId(), trimmedNickname);
         log.info("User {} updated nickname to: {}", user.getId(), trimmedNickname);
 
-        return "redirect:/profile?success=profile_updated";
+        redirectAttributes.addFlashAttribute("success", "個人檔案已更新");
+        return "redirect:/profile";
     }
 
 }

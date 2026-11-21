@@ -111,28 +111,6 @@
 </th:block>
 
 <th:block th:fragment="scripts">
-    <!-- Scripts -->
-    <script>
-    document.addEventListener('DOMContentLoaded', function() {
-        // Success toast
-        const params = new URLSearchParams(window.location.search);
-        if (params.get('success') === 'profile_updated') {
-            const toast = document.createElement('div');
-            toast.className = 'fixed top-4 right-4 z-50 pointer-events-auto animate-fade-in bg-green-500 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2';
-            toast.innerHTML = '<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>個人檔案已更新</span>';
-            document.body.appendChild(toast);
-            setTimeout(function() {
-                toast.style.opacity = '0';
-                toast.style.transition = 'opacity 0.3s';
-                setTimeout(function() { toast.remove(); }, 300);
-            }, 3000);
-            // Clean URL
-            window.history.replaceState({}, '', window.location.pathname);
-        }
-
-        // Nickname validation now handled by FormValidation.autoInit() via data-validate attributes
-    });
-    </script>
     <script th:src="@{/js/app.js}" defer></script>
 </th:block>
 </body>

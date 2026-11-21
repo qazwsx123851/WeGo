@@ -1,0 +1,170 @@
+/*
+ * Notifications: <wego-toast-region> and the .ui-toast items inside it
+ * (src/main/frontend/src/js/elements/wego-toast-region.js; docs/ui-design-guide.md, 6.5).
+ *
+ * One of the two places that keep the glass surface (the other is the navigation bar).
+ * Phones: top, centred. From 640px: top right.
+ */
+wego-toast-region {
+  position: fixed;
+  z-index: var(--z-toast);
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 0;
+  right: 0;
+  display: block;
+  width: min(360px, calc(100vw - 32px));
+  /* The script sets the height to what the stack needs, so the page under the empty part
+     of the region stays clickable */
+  height: 0;
+  margin-inline: auto;
+  pointer-events: none;
+  font-size: var(--text-md);
+  line-height: 1.4;
+}
+
+@media (min-width: 640px) {
+  wego-toast-region {
+    top: calc(16px + env(safe-area-inset-top, 0px));
+    left: auto;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    margin-inline: 0;
+  }
+}
+
+.ui-toast {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 6px 12px 12px;
+  overflow: hidden;
+  border: 1px solid var(--glass-line);
+  border-radius: 16px;
+  background: var(--glass);
+  box-shadow: var(--e2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  color: var(--ink);
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: pan-y; /* sideways drags are the swipe; vertical ones still scroll the page */
+  transform-origin: 50% 0;
+  transition:
+    transform var(--spring-soft-t) var(--spring-soft),
+    opacity var(--t3) var(--ease);
+}
+
+/*
+ * Before the script runs (or without it) the server's messages are a plain column, so two
+ * of them never cover each other.
+ */
+wego-toast-region:not([data-ready]) {
+  display: grid;
+  gap: 8px;
+  height: auto;
+}
+
+wego-toast-region:not([data-ready]) .ui-toast {
+  position: static;
+}
+
+.ui-toast__icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.ui-toast__icon .ui-icon {
+  stroke-width: 2.4;
+}
+
+.ui-toast[data-type='pos'] .ui-toast__icon {
+  background: var(--pos-soft);
+  color: var(--pos);
+}
+
+.ui-toast[data-type='neg'] .ui-toast__icon {
+  background: var(--neg-soft);
+  color: var(--neg);
+}
+
+.ui-toast[data-type='warn'] .ui-toast__icon {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* An error is the one notification with a coloured edge: it stays until it is closed */
+.ui-toast[data-type='neg'] {
+  border-color: var(--neg);
+}
+
+.ui-toast__text {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ui-toast__title {
+  font-weight: 700;
+}
+
+.ui-toast__msg {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-toast__close {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+/* 36px to look at, 44px to hit */
+.ui-toast__close::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+
+.ui-toast__close:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+/* The countdown. Its animation is also the timer (see the script). */
+.ui-toast__bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--ink-3);
+  opacity: 0.5;
+  transform-origin: 0 50%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-toast {
+    transition: none;
+  }
+
+  /* Still counts down, without the moving line */
+  .ui-toast__bar {
+    opacity: 0;
+  }
+}

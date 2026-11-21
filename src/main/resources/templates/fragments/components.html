@@ -273,125 +273,49 @@
      FEEDBACK COMPONENTS
      ===================================================== -->
 
-<!-- Toast Container (includes skip-to-content for accessibility) -->
+<!--/*
+    Skip link and the notification region. The layout includes this once per page.
+
+    <wego-toast-region> (src/main/frontend/src/js/elements/wego-toast-region.js) is the one
+    place notifications appear. What a controller sets as `success` / `error` before a
+    redirect (flash) or before rendering is written here by the server; the element takes
+    those over when the page loads, and scripts add theirs with Toast.success('…') or
+    WeGo.ui.toast({…}). A page that shows the message in its own place passes
+    serverMessages=false to the layout.
+
+    The element carries data-ui="v3": it looks the same on pages that have not been rebuilt.
+    data-layer-keep: stays usable while a sheet or dialog makes the rest of the page inert.
+*/-->
 <th:block th:fragment="toast-container">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-9999
           focus:px-4 focus:py-2 focus:bg-primary-600 focus:text-white focus:rounded-lg
           focus:shadow-lg focus:outline-hidden">
         跳至主要內容
     </a>
-    <div data-testid="toast-region" id="toast-container" role="status" aria-live="polite" data-layer-keep class="fixed top-4 right-4 z-50 space-y-3">
-        <!--/*
-            Messages from the server: the `success` and `error` attributes a controller sets
-            before a redirect (flash) or before rendering. Same markup as the toasts app.js
-            creates; server-messages.js (in the bundle) handles closing. A page that shows the
-            message in its own place passes serverMessages=false to the layout.
-        */-->
+    <wego-toast-region data-testid="toast-region" id="toast-container" role="status" aria-live="polite"
+                       data-ui="v3" data-layer-keep>
         <th:block th:if="${serverMessages ?: true}">
-        <div th:if="${success != null}" data-testid="toast-success" data-server-message="success"
-             class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg animate-slide-in max-w-sm bg-success-light text-success-dark border border-success/20">
-            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-            </svg>
-            <span class="text-body-sm font-medium flex-1" th:text="${success}">成功訊息</span>
-            <button type="button" data-testid="toast-close" data-toast-close class="p-1 hover:bg-black/10 rounded-full transition-colors cursor-pointer" aria-label="關閉">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
+        <!--/* A success closes by itself (the bar is its countdown); an error stays */-->
+        <div th:if="${success != null}" class="ui-toast" data-type="pos"
+             data-testid="toast-success" data-server-message="success">
+            <span class="ui-toast__icon"><svg th:replace="~{fragments/ui/icon :: icon('check', 16)}"></svg></span>
+            <span class="ui-toast__text"><span class="ui-toast__title" data-testid="toast-title" th:text="${success}">成功訊息</span></span>
+            <button type="button" class="ui-toast__close" data-testid="toast-close" data-toast-close aria-label="關閉通知">
+                <svg th:replace="~{fragments/ui/icon :: icon('x', 16)}"></svg>
             </button>
+            <i class="ui-toast__bar"></i>
         </div>
-        <div th:if="${error != null}" data-testid="toast-error" data-server-message="error" role="alert"
-             class="pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg animate-slide-in max-w-sm bg-error-light text-error-dark border border-error/20">
-            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-            </svg>
-            <span class="text-body-sm font-medium flex-1" th:text="${error}">錯誤訊息</span>
-            <button type="button" data-testid="toast-close" data-toast-close class="p-1 hover:bg-black/10 rounded-full transition-colors cursor-pointer" aria-label="關閉">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
+        <div th:if="${error != null}" class="ui-toast" data-type="neg" role="alert"
+             data-testid="toast-error" data-server-message="error">
+            <span class="ui-toast__icon"><svg th:replace="~{fragments/ui/icon :: icon('alert', 16)}"></svg></span>
+            <span class="ui-toast__text"><span class="ui-toast__title" data-testid="toast-title" th:text="${error}">錯誤訊息</span></span>
+            <button type="button" class="ui-toast__close" data-testid="toast-close" data-toast-close aria-label="關閉通知">
+                <svg th:replace="~{fragments/ui/icon :: icon('x', 16)}"></svg>
             </button>
         </div>
         </th:block>
-        <!-- Toasts created in the browser are appended here -->
-    </div>
+    </wego-toast-region>
 </th:block>
-
-<!-- Success Toast -->
-<div data-testid="toast-success" th:fragment="toast-success(title, message)" class="flex items-center gap-3
-            bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
-            rounded-2xl shadow-glass-ambient
-            border border-success/30
-            px-4 py-3
-            min-w-[280px]
-            animate-bounce-spring">
-    <div class="w-8 h-8 rounded-full bg-success/20 flex items-center justify-center flex-shrink-0 animate-scale-in">
-        <svg class="w-5 h-5 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"
-                class="animate-[stroke-dasharray_0.3s_ease-out]" />
-        </svg>
-    </div>
-    <div class="flex-1">
-        <p class="font-bold text-gray-900 dark:text-gray-100" th:text="${title}">成功</p>
-        <p th:if="${message}" class="text-sm text-gray-500 dark:text-gray-400" th:text="${message}">訊息</p>
-    </div>
-    <button aria-label="關閉通知" onclick="this.parentElement.remove()"
-        class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer hover:bg-black/5 rounded-full transition-colors duration-200">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-    </button>
-</div>
-
-<!-- Error Toast -->
-<div data-testid="toast-error" th:fragment="toast-error(title, message)" class="flex items-center gap-3
-            bg-white dark:bg-gray-800
-            rounded-xl shadow-lg
-            border-l-4 border-error
-            px-4 py-3
-            min-w-[280px]
-            animate-slide-in">
-    <svg class="w-5 h-5 text-error flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-        aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-    </svg>
-    <div class="flex-1">
-        <p class="font-medium text-gray-800 dark:text-gray-100" th:text="${title}">錯誤</p>
-        <p th:if="${message}" class="text-sm text-gray-500 dark:text-gray-400" th:text="${message}">訊息</p>
-    </div>
-    <button aria-label="關閉通知" onclick="this.parentElement.remove()"
-        class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-    </button>
-</div>
-
-<!-- Warning Toast -->
-<div data-testid="toast-warning" th:fragment="toast-warning(title, message)" class="flex items-center gap-3
-            bg-white dark:bg-gray-800
-            rounded-xl shadow-lg
-            border-l-4 border-warning
-            px-4 py-3
-            min-w-[280px]
-            animate-slide-in">
-    <svg class="w-5 h-5 text-warning flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-        aria-hidden="true">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-    </svg>
-    <div class="flex-1">
-        <p class="font-medium text-gray-800 dark:text-gray-100" th:text="${title}">警告</p>
-        <p th:if="${message}" class="text-sm text-gray-500 dark:text-gray-400" th:text="${message}">訊息</p>
-    </div>
-    <button aria-label="關閉通知" onclick="this.parentElement.remove()"
-        class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 p-1 cursor-pointer">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-        </svg>
-    </button>
-</div>
 
 
 <!-- =====================================================

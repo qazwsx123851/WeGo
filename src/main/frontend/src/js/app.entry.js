@@ -11,17 +11,20 @@
  * common.js in the head, so the `WeGo` global is available to everything imported here.
  */
 import { markReady } from './boot.js';
+import { defineToastRegion, toast } from './elements/wego-toast-region.js';
 import { setupHtmx } from './htmx-setup.js';
+import { installLegacyToast } from './legacy-toast.js';
 import { announce } from './lib/announce.js';
 import { openLayer } from './lib/focus.js';
 import * as motion from './lib/motion.js';
-import { initServerMessages } from './server-messages.js';
 
 // The shared tools, for the older scripts in static/js (which are not modules and cannot
-// import) and for tests: WeGo.ui.announce(…), WeGo.ui.openLayer(…), WeGo.ui.motion.run(…)
-(window.WeGo ??= {}).ui = { announce, openLayer, motion };
+// import) and for tests: WeGo.ui.announce(…), WeGo.ui.openLayer(…), WeGo.ui.motion.run(…),
+// WeGo.ui.toast({ type, title, message })
+(window.WeGo ??= {}).ui = { announce, openLayer, motion, toast };
 
 motion.installSpringTokens();
+defineToastRegion();
+installLegacyToast();
 setupHtmx();
-initServerMessages();
 markReady();

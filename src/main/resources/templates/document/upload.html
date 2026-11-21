@@ -532,37 +532,9 @@
             progressPercent.textContent = '0%';
         }
 
-        // Toast Notification
+        // Notifications go through the shared region (Toast is set by the bundle)
         function showToast(type, message) {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = `flex items-center gap-3 bg-white dark:bg-gray-800 rounded-xl shadow-lg border-l-4 px-4 py-3 min-w-[280px] animate-slide-in ${type === 'success' ? 'border-success' : 'border-error'}`;
-
-            const icon = type === 'success'
-                ? '<svg class="w-5 h-5 text-success flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>'
-                : '<svg class="w-5 h-5 text-error flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>';
-
-            const iconWrapper = document.createElement('span');
-            iconWrapper.innerHTML = icon;
-            toast.appendChild(iconWrapper.firstChild);
-
-            const msgEl = document.createElement('p');
-            msgEl.className = 'flex-1 text-gray-800 dark:text-gray-100';
-            msgEl.textContent = message;
-            toast.appendChild(msgEl);
-
-            const closeBtn = document.createElement('button');
-            closeBtn.className = 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 cursor-pointer';
-            closeBtn.innerHTML = '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>';
-            closeBtn.addEventListener('click', function() { toast.remove(); });
-            toast.appendChild(closeBtn);
-
-            container.appendChild(toast);
-
-            setTimeout(() => {
-                toast.classList.add('animate-slide-out');
-                setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            Toast[type === 'success' ? 'success' : 'error'](message);
         }
     </script>
 </th:block>

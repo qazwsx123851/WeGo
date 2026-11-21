@@ -7,7 +7,8 @@
  *
  * Output goes straight into the Spring static folder, where the app serves it:
  *   src/main/resources/static/css/styles.css
- *   src/main/resources/static/js/dist/app.js
+ *   src/main/resources/static/js/dist/app.js       the bundle every page loads
+ *   src/main/resources/static/js/dist/dev-ui.js    the demos on /dev/ui, loaded by that page only
  *
  * Both files are committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
  * works. Run `npm run build` before committing a change to templates, scripts or anything
@@ -31,8 +32,13 @@ const dev = watch || process.argv.includes('--dev');
 const TARGET = ['chrome111', 'firefox128', 'safari16.4'];
 
 const jsOptions = {
-  entryPoints: [path.join(root, 'src/js/app.entry.js')],
-  outfile: path.join(staticDir, 'js/dist/app.js'),
+  // Two separate files with no shared chunk. dev-ui must not import the app's modules (it
+  // would get its own copy of them); it reaches them through `WeGo.ui`.
+  entryPoints: {
+    app: path.join(root, 'src/js/app.entry.js'),
+    'dev-ui': path.join(root, 'src/js/dev-ui.entry.js'),
+  },
+  outdir: path.join(staticDir, 'js/dist'),
   bundle: true,
   format: 'esm',
   target: TARGET,

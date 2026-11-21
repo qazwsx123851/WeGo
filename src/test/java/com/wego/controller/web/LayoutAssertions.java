@@ -33,7 +33,7 @@ final class LayoutAssertions {
         return content().string(allOf(
                 containsString("<body data-testid=\"app-shell\""),
                 containsString("data-nav=\"" + nav + "\""),
-                containsString("id=\"toast-container\"")));
+                containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\"")));
     }
 
     /** Flash values used by tests that check a page displays the server's messages. */
@@ -48,9 +48,9 @@ final class LayoutAssertions {
     static ResultMatcher showsServerMessages() {
         return content().string(allOf(
                 containsString("data-server-message=\"success\""),
-                containsString(SAMPLE_SUCCESS),
+                containsString("data-testid=\"toast-title\">" + SAMPLE_SUCCESS + "</span>"),
                 containsString("data-server-message=\"error\""),
-                containsString(SAMPLE_ERROR)));
+                containsString("data-testid=\"toast-title\">" + SAMPLE_ERROR + "</span>")));
     }
 
     /**

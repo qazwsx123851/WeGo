@@ -2,139 +2,13 @@
  * WeGo - Main Application JavaScript
  *
  * @contract
- *   - Initializes toast notifications, dark mode toggle, and UI interactions
+ *   - Initializes dark mode toggle and UI interactions
  *   - Provides global utility functions for components
  */
 
-// Toast Notification System
-const Toast = {
-    container: null,
-
-    /**
-     * Initialize toast container
-     */
-    init() {
-        this.container = document.getElementById('toast-container');
-        if (!this.container) {
-            this.container = document.createElement('div');
-            this.container.id = 'toast-container';
-            this.container.dataset.testid = 'toast-region';
-            this.container.className = 'fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none';
-            document.body.appendChild(this.container);
-        }
-    },
-
-    /**
-     * Show a toast notification
-     * @param {string} message - The message to display
-     * @param {string} type - Toast type: 'success' | 'error' | 'warning' | 'info'
-     * @param {number} duration - Duration in milliseconds (default: 4000)
-     */
-    show(message, type = 'info', duration = 4000) {
-        if (!this.container) this.init();
-
-        const toast = document.createElement('div');
-        toast.className = this.getToastClasses(type);
-        toast.dataset.testid = 'toast-' + type;
-        toast.innerHTML = this.getToastContent(message, type);
-
-        // Add close button handler
-        const closeBtn = toast.querySelector('[data-toast-close]');
-        if (closeBtn) {
-            closeBtn.addEventListener('click', () => this.dismiss(toast));
-        }
-
-        this.container.appendChild(toast);
-
-        // Use anime.js spring entrance if available, otherwise CSS handles it
-        const canAnimate = typeof anime !== 'undefined' && !(typeof WeGo !== 'undefined' && WeGo._reducedMotion);
-        if (canAnimate) {
-            toast.classList.remove('animate-slide-in');
-            toast.style.transform = 'translateX(100%)';
-            toast.style.opacity = '0';
-            var staggerDelay = Math.min((this.container.children.length - 1) * 50, 200);
-            anime.animate(toast, {
-                translateX: ['100%', 0],
-                opacity: [0, 1],
-                delay: staggerDelay,
-                ease: anime.createSpring({ stiffness: 300, damping: 20, mass: 1 })
-            });
-        }
-
-        // Auto dismiss
-        if (duration > 0) {
-            setTimeout(() => this.dismiss(toast), duration);
-        }
-
-        return toast;
-    },
-
-    /**
-     * Get CSS classes for toast type
-     */
-    getToastClasses(type) {
-        const baseClasses = 'pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg animate-slide-in max-w-sm';
-        const typeClasses = {
-            success: 'bg-success-light text-success-dark border border-success/20',
-            error: 'bg-error-light text-error-dark border border-error/20',
-            warning: 'bg-warning-light text-warning-dark border border-warning/20',
-            info: 'bg-info-light text-info-dark border border-info/20',
-        };
-        return `${baseClasses} ${typeClasses[type] || typeClasses.info}`;
-    },
-
-    /**
-     * Get HTML content for toast
-     */
-    getToastContent(message, type) {
-        const icons = {
-            success: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>',
-            error: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>',
-            warning: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>',
-            info: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
-        };
-
-        return `
-            <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                ${icons[type] || icons.info}
-            </svg>
-            <span class="text-body-sm font-medium flex-1">${this.escapeHtml(message)}</span>
-            <button data-toast-close class="p-1 hover:bg-black/10 rounded-full transition-colors cursor-pointer" aria-label="關閉">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
-                </svg>
-            </button>
-        `;
-    },
-
-    /**
-     * Dismiss a toast with animation
-     */
-    dismiss(toast) {
-        if (!toast || !toast.parentNode) return;
-
-        toast.classList.remove('animate-slide-in');
-        toast.classList.add('animate-slide-out');
-
-        toast.addEventListener('animationend', () => {
-            toast.remove();
-        }, { once: true });
-    },
-
-    /**
-     * Helper: Escape HTML to prevent XSS
-     * Delegates to WeGo.escapeHtml shared utility.
-     */
-    escapeHtml(text) {
-        return WeGo.escapeHtml(text);
-    },
-
-    // Convenience methods
-    success(message, duration) { return this.show(message, 'success', duration); },
-    error(message, duration) { return this.show(message, 'error', duration); },
-    warning(message, duration) { return this.show(message, 'warning', duration); },
-    info(message, duration) { return this.show(message, 'info', duration); },
-};
+// Notifications: `Toast` is a global set by the bundle (src/main/frontend/src/js/
+// legacy-toast.js), available on every page. Toast.success('…'), Toast.error('…'),
+// Toast.warning('…'), Toast.info('…').
 
 // Dark Mode Toggle
 const DarkMode = {
@@ -1479,7 +1353,6 @@ const DatePicker = {
 
 // Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
-    Toast.init();
     DarkMode.init();
     Modal.init();
     Dropdown.init();
@@ -1506,7 +1379,6 @@ document.addEventListener('DOMContentLoaded', () => {
     FormValidation.autoInit();
 
     // Expose to global scope for inline handlers
-    window.Toast = Toast;
     window.DarkMode = DarkMode;
     window.Loading = Loading;
     window.FormValidation = FormValidation;

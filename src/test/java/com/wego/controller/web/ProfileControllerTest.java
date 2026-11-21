@@ -145,7 +145,8 @@ class ProfileControllerTest {
                         .with(oidcLogin())
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/profile?success=profile_updated"));
+                .andExpect(redirectedUrl("/profile"))
+                .andExpect(flash().attribute("success", "個人檔案已更新"));
 
         verify(userService).updateNickname(eq(userId), eq("New Name"));
     }

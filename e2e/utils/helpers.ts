@@ -100,8 +100,9 @@ export async function waitForApiCall(page: Page, urlPattern: string | RegExp): P
  * Wait for toast notification to appear
  */
 export async function waitForToast(page: Page, text?: string): Promise<void> {
-  // Toasts are tagged toast-success / toast-error / toast-warning / toast-info
-  const toastSelector = '[data-testid^="toast-"]:not([data-testid="toast-region"])';
+  // Notifications are tagged toast-success / toast-error / toast-warning / toast-info
+  // (their parts — toast-title, toast-message, toast-close — are not notifications)
+  const toastSelector = ['success', 'error', 'warning', 'info'].map((type) => `[data-testid="toast-${type}"]`).join(', ');
   await page.waitForSelector(toastSelector, { state: 'visible' });
 
   if (text) {

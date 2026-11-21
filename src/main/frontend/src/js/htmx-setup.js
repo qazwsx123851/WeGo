@@ -11,7 +11,7 @@
  * - Put hx-* attributes on the element itself. htmx 4 does not inherit them from a parent.
  */
 import htmx from 'htmx.org';
-import { notifyError } from './notify.js';
+import { notifyError } from './elements/wego-toast-region.js';
 
 /* global WeGo */
 

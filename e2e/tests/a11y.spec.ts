@@ -12,6 +12,8 @@ import { createTestTrip, createTestActivity } from '../fixtures/test-setup';
  * - E2E-A11Y-002: Main pages have no WCAG 2.2 AA violations (dark theme)
  * - E2E-A11Y-003: The component page /dev/ui has no violations (light theme) — always strict
  * - E2E-A11Y-004: The component page /dev/ui has no violations (dark theme) — always strict
+ * - E2E-A11Y-005: /dev/ui with notifications open, spread out (light theme) — always strict
+ * - E2E-A11Y-006: /dev/ui with notifications open, spread out (dark theme) — always strict
  *
  * Mode:
  * - Default is report-only: violations are printed and attached to the report,
@@ -170,6 +172,27 @@ test.describe('Accessibility: component page', () => {
       });
       const detail = result.violations.map((v) => `${v.id}(${v.impact ?? 'n/a'})x${v.nodes}: ${v.help}`);
       expect(detail, 'WCAG 2.2 AA violations on /dev/ui').toEqual([]);
+    });
+  }
+
+  // Components that only exist after an action are scanned in that state
+  for (const [id, theme] of [['005', 'light'], ['006', 'dark']] as const) {
+    test(`E2E-A11Y-${id}: /dev/ui with notifications open, ${theme} theme`, async ({ page }) => {
+      await setTheme(page, theme);
+      await page.goto('/dev/ui');
+      await page.waitForLoadState('networkidle');
+
+      // One of each kind; keyboard focus spreads the stack out so every one is readable
+      await page.getByTestId('dev-toast-warning').click();
+      await page.getByTestId('dev-toast-many').click();
+      const region = page.getByTestId('toast-region');
+      await expect(region.getByTestId('toast-title')).toHaveCount(4);
+      await region.getByRole('button', { name: '關閉通知' }).first().focus();
+      await page.waitForTimeout(800);
+
+      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      const detail = results.violations.map((v) => `${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`);
+      expect(detail, 'WCAG 2.2 AA violations on /dev/ui with notifications').toEqual([]);
     });
   }
 });

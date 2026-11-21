@@ -714,7 +714,7 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 | 欄位 | `{區域}-{欄位}-input`（下拉為 `-select`） | `expense-amount-input`、`expense-payer-select` |
 | 對話框 | `{區域}-{用途}-dialog`、`-cancel`、`-confirm` | `activity-delete-dialog`、`activity-delete-confirm` |
 | 導覽 | `nav-global-*`、`nav-trip-*`、`nav-back` | `nav-trip-expenses` |
-| 通知 | `toast-region`、`toast-{success\|error\|warning\|info}` | `toast-error` |
+| 通知 | `toast-region`、`toast-{success\|error\|warning\|info}`；裡面的 `toast-title`、`toast-message`、`toast-close` | `toast-error` |
 | 欄位錯誤 | `field-error` | — |
 
 - 區域名稱：`trip`、`activity`、`expense`、`personal-expense`、`settlement`、`statistics`、`todo`、`document`、`member`、`invite`、`profile`、`chat`、`auth`、`nav`、`toast`、`error`。
