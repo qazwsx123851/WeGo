@@ -9,6 +9,8 @@
  *   src/main/resources/static/css/styles.css
  *   src/main/resources/static/js/dist/app.js       the bundle every page loads
  *   src/main/resources/static/js/dist/dev-ui.js    the demos on /dev/ui, loaded by that page only
+ *   src/main/resources/static/js/dist/page-transition.js   a classic script that runs before
+ *                                                  the first frame (see its entry file)
  *
  * Both files are committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
  * works. Run `npm run build` before committing a change to templates, scripts or anything
@@ -49,6 +51,14 @@ const jsOptions = {
   logLevel: 'info',
 };
 
+// The one script that must run before a page is first drawn: a classic script (no `defer`,
+// no module), so it cannot share the module build above
+const headOptions = {
+  ...jsOptions,
+  entryPoints: { 'page-transition': path.join(root, 'src/js/page-transition.entry.js') },
+  format: 'iife',
+};
+
 function tailwind() {
   const bin = path.join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs');
   const args = [bin, '-i', path.join(root, 'src/input.css'), '-o', path.join(staticDir, 'css/styles.css')];
@@ -64,11 +74,13 @@ function tailwind() {
 
 async function javascript() {
   if (!watch) {
-    await esbuild.build(jsOptions);
+    await Promise.all([esbuild.build(jsOptions), esbuild.build(headOptions)]);
     return;
   }
-  const ctx = await esbuild.context(jsOptions);
-  await ctx.watch();
+  for (const options of [jsOptions, headOptions]) {
+    const ctx = await esbuild.context(options);
+    await ctx.watch();
+  }
 }
 
 try {

@@ -9,9 +9,9 @@
 <th:block th:fragment="content">
 
     <!-- Hero Header with Cover Image -->
-    <header class="relative">
+    <header class="relative" th:attr="data-vt-detail=@{/trips}">
         <!-- Cover Image -->
-        <div class="aspect-video sm:aspect-21/9 w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
+        <div data-vt-part="cover" class="aspect-video sm:aspect-21/9 w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
             style="transform-style: preserve-3d;">
             <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}" th:alt="${trip.title} + ' 封面'"
                 id="hero-cover-img"
@@ -60,7 +60,7 @@
         <div class="glass-card p-6 mb-6">
             <!-- Title and Description -->
             <div class="mb-4">
-                <h1 data-testid="trip-title" class="text-h2 text-gray-800 dark:text-gray-100 font-heading mb-2" th:text="${trip.title}">東京五日遊
+                <h1 data-testid="trip-title" data-vt-part="title" class="w-fit text-h2 text-gray-800 dark:text-gray-100 font-heading mb-2" th:text="${trip.title}">東京五日遊
                 </h1>
                 <p th:if="${trip.description}" class="text-body text-gray-600 dark:text-gray-400"
                     th:text="${trip.description}">

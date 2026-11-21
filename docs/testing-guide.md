@@ -739,7 +739,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`components.spec.ts` 與 `navigation.spec.ts`（模組載入、htmx、通知、元件、導覽這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts` 與 `page-transitions.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -812,6 +812,8 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
   - Safari 用滑鼠按按鈕不會讓按鈕取得焦點；要驗證焦點的測試用鍵盤操作（`focus()` 後按 Enter）。
   - 月曆（Cally）在每次按方向鍵之後過一下才移動焦點；連按之前先等上一次的焦點到位。
   - 值會變化的樣式（顏色、底線）有轉場，用 `expect.poll` 等它到位，不要讀一次就比。
+- **測試要自己的帳號時用 `uniqueEmail('前綴')`**（`e2e/fixtures/auth-helper.ts`），不要用 `Date.now()` 自己組。worker 是平行的，常常在同一毫秒開始；兩個測試組出同一個電子郵件就會共用一個帳號，各自看到對方建立的行程，失敗的樣子是「點了第一張行程卡，卻等不到自己那個行程的網址」。
+- 換頁轉場（`page-transitions.spec.ts`）：瀏覽器有沒有跨文件轉場，由測試在執行時問瀏覽器（`'CSSViewTransitionRule' in window`），兩種情況都算對。`pagereveal` 跟著第一幀來，機器忙的時候可能比 `load` 還晚，要讀轉場的資訊先等它。
 - 舊的 `static/js` 腳本與測試可以從 `WeGo.ui` 取用共用工具（`announce`、`openLayer`、`motion`）。
 
 **htmx 片段端點的測試**

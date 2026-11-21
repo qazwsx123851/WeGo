@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures/test';
 import { sampleTrips, generateRandomTrip, formatDateForInput, getDaysFromNow } from '../fixtures/test-data';
-import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
+import { authenticateTestUser, isTestAuthAvailable, uniqueEmail } from '../fixtures/auth-helper';
 import { fillDate } from '../fixtures/test-setup';
 
 /**
@@ -183,7 +183,7 @@ test.describe('E2E-TRIP-005: Dashboard Shows Created Trip', () => {
     // The trip list shows the 50 most recent trips. The shared test user can own more,
     // so this test uses its own user to be sure the new trip is among them.
     await authenticateTestUser(page, {
-      email: `trip-list-${Date.now()}@wego.test`,
+      email: uniqueEmail('trip-list'),
       name: 'Trip List User',
     });
 

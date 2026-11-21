@@ -62,6 +62,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - 登入後的首頁是 `/trips`（`/dashboard` 只剩轉向）
 - 不新增手寫的對話框與 `window.confirm()`：確認用 `WeGo.ui.confirm({…})` 或 `fragments/ui/dialog`，新增與編輯用 `fragments/ui/sheet`，「更多」用 `fragments/ui/menu`（範例在 `/dev/ui`，寫法見 `docs/CONTRIB.md`）
 - 重構的頁面用 `fragments/ui/` 的片段，不自己拼按鈕、欄位、清單列的 class：按鈕 `button :: btn`、欄位 `form :: text` 等、金額 `amount`、起訖日 `date-range`、幾選一 `segmented`、排序 `<wego-sortable>`、空／載入／錯誤 `state`。片段不能取跟 HTML 標籤一樣的名字，`th:if`／`th:each` 不能跟 `th:replace` 寫在同一個元素上（規則與寫法見 `docs/CONTRIB.md`「按鈕、表單、清單的片段怎麼用」）
+- 換頁轉場由瀏覽器做，頁面不用寫：`layout :: page` 的 `nav`、`navItem` 給對就有方向；卡片與目的頁要共用元素時用 `data-vt-card`／`data-vt-part`／`data-vt-detail`，不在樣式裡寫 `view-transition-name`（見 `docs/CONTRIB.md`「換頁轉場」）
 - 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
 - 腳本裡要通知使用者用 `Toast.success('…')`／`Toast.error('…')`（每頁都有，由打包檔提供），頁面不自己畫通知；錯誤通知不會自己消失
 - 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController#changeStatus`）

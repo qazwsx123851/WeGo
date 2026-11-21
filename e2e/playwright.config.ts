@@ -11,7 +11,8 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   '**/todo-htmx.spec.ts',
   '**/components.spec.ts',
   '**/components-controls.spec.ts',
-  '**/navigation.spec.ts'];
+  '**/navigation.spec.ts',
+  '**/page-transitions.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

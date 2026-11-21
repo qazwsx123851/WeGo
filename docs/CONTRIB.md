@@ -126,6 +126,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 |------|------|
 | `src/main/resources/static/css/styles.css` | `src/main/frontend/src/input.css` |
 | `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包） |
+| `src/main/resources/static/js/dist/page-transition.js` | `src/main/frontend/src/js/page-transition.entry.js`（一般的 script，不是 module；見下面「換頁轉場」） |
 
 這兩個輸出有進版控，所以沒有 Node 的環境可以用 `./mvnw compile -Dskip.frontend=true`。**改了模板、JS 或 `src/main/frontend/src/` 之後要執行 `npm run build`，並把輸出一起提交**；CI 會檢查提交的輸出是不是最新的。
 
@@ -214,6 +215,21 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - **沒有寫參數列的片段**（`btn`、`text`、`stop`…）用名字給參數，沒給的就是 `null`。沒給的名字會往外層找同名的變數，所以 model 的屬性不要取 `label`、`icon`、`size`、`value` 這種名字。
 - SpEL 裡 `map[currency]` 取的是字串 `"currency"` 這個鍵；要用變數的值當鍵寫成 `map[currency + '']`。
 - 有條件的屬性寫 `th:attr="data-done=${done} ? 'true'"`；寫成 `? ''` 屬性不會出現。
+
+### 換頁轉場
+
+換頁是整頁載入，轉場交給瀏覽器（跨文件的 View Transitions；Chrome 126、Safari 18.2 起。其他瀏覽器、開啟減少動態效果時直接換頁）。規則在 `docs/ui-design-guide.md` 第 8 節「換頁」。
+
+| 東西 | 位置 |
+|------|------|
+| 開啟轉場、各種轉場的動畫 | `src/main/frontend/src/page-transition.css`（`@view-transition` 要在樣式表的最外層，所以不放在 `components/` 的 layer 裡） |
+| 方向與共享元素的判斷 | `src/js/lib/page-transition.js`（純函式，`npm test` 測）與 `src/js/page-transition.entry.js` |
+| 這一頁在導覽上的位置 | 版面寫在 `<html data-nav-kind="trip" data-nav-item="expenses">`，來源是 `layout :: page` 的 `nav` 與 `navItem` |
+
+- `page-transition.js` 是 `<head>` 裡唯一沒有 `defer` 的腳本：`pagereveal` 在頁面第一次畫出來時觸發，比 module 與 `defer` 的腳本早。它只做轉場的判斷，不要往裡面加別的東西。
+- 新頁面只要 `nav`、`navItem` 給對，方向就是對的，不用另外寫。導覽項目的順序在 `lib/page-transition.js` 的 `NAV_ORDER` 有一份，改 `fragments/nav.html` 的順序時要一起改（單元測試會比對兩邊）。
+- 清單上的卡片與它通往的頁面要共用元素時：卡片的連結加 `data-vt-card`，裡面要共用的部分加 `data-vt-part="cover"` 或 `"title"`；目的頁在頁首加 `th:attr="data-vt-detail=@{/trips}"`（值是清單的網址），對應的部分加同樣的 `data-vt-part`。腳本只替被點的那張卡片命名，離開後把名字拿掉。要多一種共用的部分，在 `page-transition.css` 加 `::view-transition-group(shared-名字)` 的規則。
+- 不要在樣式裡直接寫 `view-transition-name`（導覽列除外）：同一頁有兩個元素同名，整個轉場會被瀏覽器取消。
 
 ### 新介面的元件（重構第 2 階段起）
 

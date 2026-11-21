@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Authentication Helper for WeGo E2E Tests
  *
@@ -205,4 +206,17 @@ export async function createTestUsers(
   }
 
   return users;
+}
+
+/**
+ * An email address no other test has: for a test that needs an account of its own.
+ *
+ * The clock alone is not enough. Workers run in parallel and often start a test in the same
+ * millisecond; two tests with the same address share one account, and each then sees the
+ * other's trips.
+ *
+ * @param prefix names the spec, to tell the accounts apart in the server log: 'nav', 'vt'
+ */
+export function uniqueEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${randomUUID().slice(0, 8)}@wego.test`;
 }

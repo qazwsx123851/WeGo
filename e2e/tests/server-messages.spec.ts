@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures/test';
-import { authenticateTestUser } from '../fixtures/auth-helper';
+import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiDelete, createTestActivity, createTestTrip, getCSRFToken } from '../fixtures/test-setup';
 
 /**
@@ -29,7 +29,7 @@ test.describe('Server messages', () => {
   }
 
   test('E2E-MSG-001: success message after saving an activity', async ({ page }) => {
-    await authenticateTestUser(page, { email: `msg-1-${Date.now()}@wego.test`, name: 'Msg One' });
+    await authenticateTestUser(page, { email: uniqueEmail('msg-1'), name: 'Msg One' });
     const tripId = await createTestTrip(page);
     await createTestActivity(page, tripId, { placeName: '淺草寺' });
     await openEditForm(page, tripId);
@@ -49,7 +49,7 @@ test.describe('Server messages', () => {
   });
 
   test('E2E-MSG-002: error message when the activity was deleted meanwhile', async ({ page }) => {
-    await authenticateTestUser(page, { email: `msg-2-${Date.now()}@wego.test`, name: 'Msg Two' });
+    await authenticateTestUser(page, { email: uniqueEmail('msg-2'), name: 'Msg Two' });
     const tripId = await createTestTrip(page);
     await createTestActivity(page, tripId, { placeName: '東京鐵塔' });
     const activityId = await openEditForm(page, tripId);
@@ -76,7 +76,7 @@ test.describe('Server messages', () => {
   });
 
   test('E2E-MSG-003: error message on the trip list for a malformed invite link', async ({ page }) => {
-    await authenticateTestUser(page, { email: `msg-3-${Date.now()}@wego.test`, name: 'Msg Three' });
+    await authenticateTestUser(page, { email: uniqueEmail('msg-3'), name: 'Msg Three' });
     const csrf = await getCSRFToken(page);
 
     // Accepting an invite is a form post; post a token the server rejects by its format
@@ -100,7 +100,7 @@ test.describe('Server messages', () => {
   });
 
   test('E2E-MSG-004: success message after saving the profile', async ({ page }) => {
-    await authenticateTestUser(page, { email: `msg-4-${Date.now()}@wego.test`, name: 'Msg Four' });
+    await authenticateTestUser(page, { email: uniqueEmail('msg-4'), name: 'Msg Four' });
     await page.goto('/profile/edit');
 
     await page.locator('[data-testid="profile-form"] input[name="nickname"]').fill('新的暱稱');
@@ -113,7 +113,7 @@ test.describe('Server messages', () => {
   });
 
   test('E2E-MSG-005: the upload page reports a wrong file type as a notification', async ({ page }) => {
-    await authenticateTestUser(page, { email: `msg-5-${Date.now()}@wego.test`, name: 'Msg Five' });
+    await authenticateTestUser(page, { email: uniqueEmail('msg-5'), name: 'Msg Five' });
     const tripId = await createTestTrip(page);
     await page.goto(`/trips/${tripId}/documents/new`);
     await expect(page.locator('[data-testid="document-upload-page"]')).toBeVisible();

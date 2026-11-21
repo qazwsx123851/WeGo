@@ -12,7 +12,7 @@
 
 **這份文件怎麼用**
 
-- **要看實際長相與動效**：打開 `docs/design-system/wego-ui-kit.html`。它是可操作的提案頁，也是 token 數值的來源。這份文件寫的是規則，不重複貼數值以外的細節。
+- **要看實際長相與動效**：專案裡已經做好的元件看元件頁 `/dev/ui`（實作以它為準，見第 6 節）。`docs/design-system/wego-ui-kit.html` 是可操作的設計提案，也是 token 數值的來源；還沒做成頁面的畫面（各頁的版面）看它。這份文件寫的是規則，不重複貼數值以外的細節。
 - **要做新的 UI**：照這份文件做。
 - **要修還沒重構的舊頁面**：看第 11 節「過渡期」。
 
@@ -236,7 +236,20 @@
 
 ## 6. 元件
 
-每種元件只有一個實作。實際長相、狀態與動效看 `docs/design-system/wego-ui-kit.html`；專案內的實作看 `/dev/ui`（第 2 階段完成後）。
+每種元件只有一個實作，都在元件頁 `/dev/ui` 上（只在 `dev`、`e2e` profile；啟動方式見 `docs/CONTRIB.md`）。**實作以 `/dev/ui` 為準**：它用真的片段、樣式與自訂元素渲染每個元件的每種狀態，E2E 與無障礙檢查也是對著它跑。`docs/design-system/wego-ui-kit.html` 是當初的設計提案，保留作為設計方向與 token 數值的來源；兩邊不一致時，先看是實作刻意的調整（記在 `openspec/changes/ui-refactor/baseline.md` 各批的「做法上的決定」），不是的話以這份文件的規則為準去修實作。
+
+片段與元素的對照：
+
+| 這一節 | 片段（`templates/fragments/ui/`） | 自訂元素 |
+|--------|----------------------------------|----------|
+| 5 導覽 | `fragments/nav`（由版面掛上） | `wego-nav` |
+| 6.1 按鈕 | `button`（`btn`、`link-btn`、`icon-btn`） | — |
+| 6.2 表單 | `form`、`segmented`、`amount`、`date-range` | `wego-segmented`、`wego-amount`、`wego-date-range` |
+| 6.3 卡片與清單 | `card`、`list`、`page-header`、`flap` | `wego-sortable`、`wego-flap` |
+| 6.4 抽屜、對話框、選單 | `sheet`、`dialog`、`menu` | `wego-sheet`、`wego-dialog`、`wego-menu` |
+| 6.5 通知 | 版面裡的通知區 | `wego-toast-region` |
+| 6.6 狀態 | `state`（`empty`、`skeleton`、`error`） | — |
+| 6.7 圖示 | `icon` | — |
 
 ### 6.1 按鈕
 
@@ -349,6 +362,20 @@
 - 離開比進入快。
 - 系統開啟「減少動態效果」時改為直接切換，功能不受影響。
 - 不使用 Lottie 與 anime.js。
+
+### 換頁
+
+換頁是整頁載入，由瀏覽器在兩頁之間做轉場（跨文件的 View Transitions：Chrome 126、Safari 18.2 起；其他瀏覽器與減少動態效果時直接換頁）。
+
+| 從哪裡到哪裡 | 轉場 |
+|--------------|------|
+| 同一條導覽的兩個項目 | 內容往導覽排列的方向移動：往後面的項目，新頁面從後面進來。手機左右移，桌機上下移。子頁面算它所屬的項目 |
+| 行程列表 ↔ 行程頁 | 被點的那張卡片的封面與標題移到頁首；返回時移回卡片 |
+| 其他 | 淡入淡出 |
+
+- 導覽列是獨立的一層，換頁時留在原地，只有內容在動。
+- 頁面不能依賴轉場：沒有轉場時所有東西都要在對的位置。
+- 做法與標記（`data-vt-card`、`data-vt-part`、`data-vt-detail`）見 `docs/CONTRIB.md`「換頁轉場」。
 
 ---
 

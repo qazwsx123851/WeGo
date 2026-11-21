@@ -26,6 +26,8 @@
 - 介面重構第 2 階段：新增 JS 單元測試（`cd src/main/frontend && npm test`，Node 內建的測試執行器，CI 會跑）與 `e2e/tests/components.spec.ts`（在元件頁 `/dev/ui` 上測元件的焦點與鍵盤行為，五個引擎）；`a11y.spec.ts` 掃 `/dev/ui`，有違規就失敗
 - 新增 `e2e/tests/navigation.spec.ts`（E2E-NAV-001～011，五個引擎）；`LayoutAssertions.usesPageLayout(nav, item)` 讓每個頁面的 controller 測試都檢查導覽種類與目前項目
 - `components.spec.ts` 新增選單、抽屜、對話框的 14 個測試（鍵盤、焦點、拖曳、疊層、減少動態效果）；`a11y.spec.ts` 在選單、抽屜、抽屜上的對話框開著時各掃一次 `/dev/ui`
+- 新增 `e2e/tests/page-transitions.spec.ts`（E2E-VT-001～006，五個引擎）與換頁方向的單元測試（JS 單元測試 28 → 33）；`LayoutAssertions` 另外檢查每一頁標出自己在導覽上的位置
+- 測試帳號的電子郵件改用 `uniqueEmail()` 產生：原本用時間組，平行的 worker 偶爾會組出同一個帳號而互相干擾
 - 新增 `e2e/tests/components-controls.spec.ts`（E2E-UI-060～086，26 個，五個引擎）：按鈕、表單欄位、分段選擇與分頁、金額、日期範圍、排序、翻牌、卡片與清單、空狀態／骨架／錯誤區塊，含沒有 JavaScript 時的樣子。`a11y.spec.ts` 新增 E2E-A11Y-009／010（控制項的其他狀態）。JS 單元測試 13 → 28 個（金額與日期範圍的規則）
 
 ### Changed - 變更
@@ -43,6 +45,7 @@
 - `/dashboard` 併入 `/trips`：登入後直接到行程列表，問候語、建立行程按鈕與第一次使用的導覽說明搬到這一頁；`/dashboard` 會轉向 `/trips`，舊連結仍然能用。儀表板的「即將出發」區塊沒有保留
 - 用詞：導覽、頁面標題與返回鍵改用「路線、花費、待辦、文件」（原本是景點列表、分帳、代辦、檔案管理）；網址不變
 - 新增三個浮動層元件（介面重構 2.2.2～2.2.4），目前只在元件頁 `/dev/ui`，既有頁面還沒使用：抽屜 `<wego-sheet>`（手機從底部升起、可往下拖，1024px 以上是右側面板）、確認對話框 `<wego-dialog>` 與給腳本用的 `WeGo.ui.confirm()`、選單 `<wego-menu>`。三者可以疊，Esc 一次關一層，開著時背景不能操作也不會捲動
+- 換頁有轉場了（介面重構 2.5；Chrome 126、Safari 18.2 起，其他瀏覽器照舊直接換頁）：同一條導覽的項目之間，內容往導覽排列的方向移動；從行程列表點進行程，卡片的封面與標題移到頁首，返回時移回去；其他換頁淡入淡出。導覽列留在原地。系統開啟「減少動態效果」時不做轉場。原本 `<head>` 裡的 `<meta name="view-transition">` 是早期草案的寫法，沒有瀏覽器認得，已移除
 - 新增輸入與清單的元件（介面重構 2.2.5、2.2.7～2.2.10、2.3.1～2.3.9），目前只在元件頁 `/dev/ui`，既有頁面還沒使用：分段選擇與分頁 `<wego-segmented>`、金額 `<wego-amount>`、日期範圍 `<wego-date-range>`（Cally）、排序 `<wego-sortable>`（SortableJS，改由 npm 安裝）、翻牌 `<wego-flap>`；片段有按鈕、表單欄位、頁首、行程卡、頭像與標記、路線的一站、花費列、摘要卡、預算條、待辦列、結算卡、文件列、空狀態、骨架、錯誤區塊（`templates/fragments/ui/`）。`fragments/components.html` 裡沒有頁面使用的舊片段已刪除
 - 介面重構第 2 階段的地基：共用工具 `lib/motion.js`（彈簧、FLIP）、`lib/focus.js`（浮動層的焦點）、`lib/announce.js`（給螢幕閱讀器的播報）；圖示集中成一份 sprite（`static/images/icons.svg`）；新增元件頁 `/dev/ui`（只在 `dev`、`e2e` profile 存在）。既有頁面外觀不變
 

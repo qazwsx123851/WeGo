@@ -43,6 +43,8 @@ final class LayoutAssertions {
         return content().string(allOf(
                 containsString("<body data-testid=\"app-shell\""),
                 containsString("data-nav=\"" + nav + "\""),
+                containsString("data-nav-kind=\"" + nav + "\""),
+                containsString("<script src=\"/js/dist/page-transition"),
                 containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\""),
                 not(containsString("<wego-nav"))));
     }
@@ -55,13 +57,19 @@ final class LayoutAssertions {
      *          (global: trips, expenses, documents, profile;
      *           trip: overview, activities, expenses, documents, todos)
      *   - post: matcher passes when the page is rendered by the shared layout, shows that
-     *           navigation bar, and `item` is the one and only current item
+     *           navigation bar, `item` is the one and only current item, and <html> says
+     *           which bar and item the page belongs to (read by the page transition script)
      */
     static ResultMatcher usesPageLayout(String nav, String item) {
         return result -> {
             content().string(allOf(
                     containsString("<body data-testid=\"app-shell\""),
                     containsString("data-nav=\"" + nav + "\""),
+                    // Where the page is on its bar, for the direction of page transitions
+                    // (js/page-transition.entry.js reads these before the first frame)
+                    containsString("data-nav-kind=\"" + nav + "\""),
+                    containsString("data-nav-item=\"" + item + "\""),
+                    containsString("<script src=\"/js/dist/page-transition"),
                     containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\"")))
                     .match(result);
             showsNav(nav, item).match(result);

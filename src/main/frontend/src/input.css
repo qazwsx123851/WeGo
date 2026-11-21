@@ -8,6 +8,7 @@
 @import './legacy-palette.css';
 /* Components of the rebuilt UI. In the `components` layer, so utilities can override them. */
 @import './components/index.css' layer(components);
+@import './page-transition.css';
 
 @source '../../resources/templates/**/*.html';
 @source '../../resources/static/js/**/*.js';
@@ -1125,33 +1126,6 @@ html.dark .flatpickr-day.today:not(.selected) {
     opacity: 1 !important;
     transform: none !important;
     animation: none !important;
-  }
-}
-
-/* View Transitions API (Chrome 111+, no effect on unsupported browsers) */
-@supports (view-transition-name: none) {
-  ::view-transition-old(root),
-  ::view-transition-new(root) {
-    animation-duration: 0.25s;
-    animation-timing-function: ease-in-out;
-  }
-
-  ::view-transition-old(root) {
-    animation-name: fade-out;
-  }
-
-  ::view-transition-new(root) {
-    animation-name: fade-in;
-  }
-
-  @keyframes fade-out {
-    from { opacity: 1; }
-    to { opacity: 0; }
-  }
-
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
   }
 }
 

@@ -15,8 +15,10 @@
     <meta name="description" content="WeGo - 協作旅遊規劃平台">
     <meta name="theme-color" content="#0EA5E9">
 
-    <!-- View Transitions API for smooth page navigation (Chrome 111+, graceful fallback) -->
-    <meta name="view-transition" content="same-origin">
+    <!--/* Page transitions: this script must run before the page is first drawn, so it is the
+         one script here without `defer` (js/page-transition.entry.js; styles in
+         page-transition.css). Browsers without cross-document view transitions ignore it. */-->
+    <script th:src="@{/js/dist/page-transition.js}"></script>
 
     <!-- Dark Mode FOUC Prevention (must be inline and before styles) -->
     <script>

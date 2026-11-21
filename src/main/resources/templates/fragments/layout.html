@@ -50,7 +50,8 @@
     Order inside <body>: skip link and notifications, live region, navigation, content,
     assistant, overlays, scripts. The skip link jumps over the navigation.
 */-->
-<html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org" th:attr="data-ui=${ui}">
+<html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:attr="data-ui=${ui}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
 <body data-testid="app-shell" th:class="${bodyClass}" th:attr="data-nav=${nav ?: 'none'}"
       th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}">

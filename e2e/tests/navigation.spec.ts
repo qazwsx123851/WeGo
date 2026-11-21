@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
-import { authenticateTestUser } from '../fixtures/auth-helper';
+import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
 
 /**
@@ -33,10 +33,8 @@ type TripItem = (typeof TRIP_ITEMS)[number];
 
 const tripPath = (tripId: string, item: TripItem) => (item === 'overview' ? `/trips/${tripId}` : `/trips/${tripId}/${item}`);
 
-let userSeq = 0;
-
 async function signIn(page: Page): Promise<void> {
-  await authenticateTestUser(page, { email: `nav-${Date.now()}-${userSeq++}@wego.test`, name: 'Nav Tester' });
+  await authenticateTestUser(page, { email: uniqueEmail('nav'), name: 'Nav Tester' });
 }
 
 async function signInWithTrip(page: Page): Promise<string> {

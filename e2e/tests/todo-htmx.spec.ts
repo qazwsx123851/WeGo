@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
-import { authenticateTestUser } from '../fixtures/auth-helper';
+import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiDelete, createTestTodo, createTestTrip } from '../fixtures/test-setup';
 
 /**
@@ -21,10 +21,8 @@ import { apiDelete, createTestTodo, createTestTrip } from '../fixtures/test-setu
  * - E2E-HTMX-009: the toggle works without JavaScript
  */
 
-let userSeq = 0;
-
 async function openTodos(page: Page, titles: string[]): Promise<{ tripId: string; ids: string[] }> {
-  await authenticateTestUser(page, { email: `htmx-${Date.now()}-${userSeq++}@wego.test`, name: 'Htmx Tester' });
+  await authenticateTestUser(page, { email: uniqueEmail('htmx'), name: 'Htmx Tester' });
   const tripId = await createTestTrip(page);
   const ids: string[] = [];
   for (const title of titles) {
