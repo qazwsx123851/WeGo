@@ -14,6 +14,8 @@ import { createTestTrip, createTestActivity } from '../fixtures/test-setup';
  * - E2E-A11Y-004: The component page /dev/ui has no violations (dark theme) — always strict
  * - E2E-A11Y-005: /dev/ui with notifications open, spread out (light theme) — always strict
  * - E2E-A11Y-006: /dev/ui with notifications open, spread out (dark theme) — always strict
+ * - E2E-A11Y-007: /dev/ui with a menu, a sheet, and a dialog open in turn (light theme) — always strict
+ * - E2E-A11Y-008: /dev/ui with a menu, a sheet, and a dialog open in turn (dark theme) — always strict
  *
  * Mode:
  * - Default is report-only: violations are printed and attached to the report,
@@ -192,6 +194,37 @@ test.describe('Accessibility: component page', () => {
       const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
       const detail = results.violations.map((v) => `${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`);
       expect(detail, 'WCAG 2.2 AA violations on /dev/ui with notifications').toEqual([]);
+    });
+  }
+
+  for (const [id, theme] of [['007', 'light'], ['008', 'dark']] as const) {
+    test(`E2E-A11Y-${id}: /dev/ui with a menu, a sheet and a dialog open, ${theme} theme`, async ({ page }) => {
+      await setTheme(page, theme);
+      await page.goto('/dev/ui');
+      await page.waitForLoadState('networkidle');
+      const violations = async (state: string) => {
+        await page.waitForTimeout(700); // arrival transitions: colours are scanned at rest
+        const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+        return results.violations.map((v) => `${state}: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`);
+      };
+      const found: string[] = [];
+
+      await page.getByTestId('dev-menu-button').click();
+      await expect(page.getByTestId('dev-menu-list')).toBeVisible();
+      found.push(...(await violations('menu open')));
+      await page.keyboard.press('Escape');
+
+      await page.getByTestId('dev-sheet-open').click();
+      await expect(page.getByTestId('dev-sheet')).toBeVisible();
+      found.push(...(await violations('sheet open')));
+
+      // The dialog over the sheet, as when deleting from an edit form
+      await page.getByTestId('dev-sheet-menu-button').click();
+      await page.getByTestId('dev-sheet-menu-list').locator('[data-value="delete"]').click();
+      await expect(page.getByTestId('dev-dialog')).toHaveAttribute('data-state', 'open');
+      found.push(...(await violations('dialog over sheet')));
+
+      expect(found, 'WCAG 2.2 AA violations on /dev/ui with layers open').toEqual([]);
     });
   }
 });

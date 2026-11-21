@@ -714,6 +714,7 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 | 欄位 | `{區域}-{欄位}-input`（下拉為 `-select`） | `expense-amount-input`、`expense-payer-select` |
 | 對話框 | `{區域}-{用途}-dialog`、`-cancel`、`-confirm` | `activity-delete-dialog`、`activity-delete-confirm` |
 | 導覽 | `nav-global`、`nav-trip`（`<nav>`）；`nav-global-{trips｜expenses｜documents｜profile}`、`nav-trip-{overview｜activities｜expenses｜documents｜todos}`（項目）；`nav-back`（頁首的返回鍵） | `nav-trip-expenses` |
+| 抽屜、對話框、選單 | id 就是 testid：`{id}`、`{id}-close`（抽屜的 ✕）；`{id}-cancel`、`{id}-confirm`（對話框）；`{id}-button`、`{id}-list`（選單）。`WeGo.ui.confirm` 產生的是 `confirm-dialog`、`confirm-dialog-cancel`、`confirm-dialog-confirm` | `delete-expense-confirm` |
 | 通知 | `toast-region`、`toast-{success\|error\|warning\|info}`；裡面的 `toast-title`、`toast-message`、`toast-close` | `toast-error` |
 | 欄位錯誤 | `field-error` | — |
 

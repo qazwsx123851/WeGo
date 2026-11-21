@@ -13,7 +13,7 @@
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen', ui='v3',
                    nav=${devNav}, navItem=${devNav == 'global'} ? 'trips' : 'overview', demo=true,
-                   content=~{::content}, scripts=~{::scripts})}">
+                   content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
 <main id="main-content" data-testid="dev-ui" class="mx-auto max-w-5xl px-4 pt-8 pb-8 sm:px-6">
@@ -27,7 +27,7 @@
         </p>
         <nav aria-label="本頁內容" class="mt-5">
             <ul class="flex flex-wrap gap-2">
-                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'}, {'nav','導覽'} } }">
+                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'}, {'nav','導覽'}, {'menus','選單'}, {'sheets','抽屜'}, {'dialogs','對話框'} } }">
                     <a th:href="|#${item[0]}|" th:text="${item[1]}" th:attr="data-testid=|dev-link-${item[0]}|"
                        class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">色彩</a>
                 </li>
@@ -156,11 +156,137 @@
         </dl>
     </section>
 
+    <!--/* ============ 選單 ============ */-->
+    <section id="menus" data-testid="dev-menus" class="mb-12 scroll-mt-6" aria-labelledby="menus-h">
+        <h2 id="menus-h" class="text-2xl">選單</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-menu&gt;</code>：一顆按鈕，打開幾個動作。Enter、空白鍵或 ↓ 打開，↑ ↓ 移動，
+            Home、End 跳到頭尾，打一個字跳到那個字開頭的項目，Esc 關閉並回到按鈕。下方放不下時往上開。
+        </p>
+        <div class="mt-4 flex items-center justify-between gap-4 rounded-card border border-line bg-surface p-4">
+            <div class="flex items-center gap-2">
+                <wego-menu th:replace="~{fragments/ui/menu :: menu('dev-menu', '這筆花費的更多動作', 'start', ~{::dev-menu-items})}"></wego-menu>
+                <span class="text-ink-2">靠左對齊</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-ink-2">靠右對齊</span>
+                <wego-menu th:replace="~{fragments/ui/menu :: menu('dev-menu-end', '這一站的更多動作', 'end', ~{::dev-menu-items})}"></wego-menu>
+            </div>
+        </div>
+        <p class="mt-3 text-md text-ink-2">選了：<output data-testid="dev-menu-output" class="font-bold text-ink">還沒選</output></p>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/menu :: menu(id, label, align, items)}</code>；項目是帶 <code class="ui-num">role="menuitem"</code> 的按鈕或連結。</dd>
+            <dt class="font-bold text-ink">結果</dt>
+            <dd>元素上的事件 <code class="ui-num">wego-menu:select</code>，<code class="ui-num">detail.value</code> 是項目的 <code class="ui-num">data-value</code>。</dd>
+            <dt class="font-bold text-ink">刪除</dt>
+            <dd>放最後、用 <code class="ui-num">ui-menu__danger</code>，選了之後一定先問（見對話框）。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 抽屜 ============ */-->
+    <section id="sheets" data-testid="dev-sheets" class="mb-12 scroll-mt-6" aria-labelledby="sheets-h">
+        <h2 id="sheets-h" class="text-2xl">抽屜</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-sheet&gt;</code>：新增與編輯都在這裡做，不換頁。1024px 以下從底部升起，抓著頂端可以往下拖，
+            放手時接著手指的速度走；1024px 以上是右側的面板。背景不能操作也不會捲動，Esc 關閉，焦點回到打開它的按鈕。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="ui-btn ui-btn--accent" data-sheet-open="dev-sheet" data-testid="dev-sheet-open">新增一站</button>
+            <button type="button" class="ui-btn" data-sheet-open="dev-sheet-long" data-testid="dev-sheet-long-open">內容很長的抽屜</button>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/sheet :: sheet(id, title, body)}</code>，放在頁面的 <code class="ui-num">overlays</code> 區塊；內容寫成頁面裡的一個片段。</dd>
+            <dt class="font-bold text-ink">打開</dt>
+            <dd>按鈕加 <code class="ui-num">data-sheet-open="id"</code>。打開後焦點到 <code class="ui-num">data-sheet-focus</code> 的欄位，沒有的話到抽屜本身。</dd>
+            <dt class="font-bold text-ink">關閉</dt>
+            <dd><code class="ui-num">data-sheet-close</code>（取消鍵、✕、背景）、Esc、往下拖。事件 <code class="ui-num">wego-sheet:close</code>。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 對話框 ============ */-->
+    <section id="dialogs" data-testid="dev-dialogs" class="mb-12 scroll-mt-6" aria-labelledby="dialogs-h">
+        <h2 id="dialogs-h" class="text-2xl">對話框</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-dialog&gt;</code>：只用在「做了就回不去」的事。標題寫出要做什麼、對象是誰，按鈕寫動詞。
+            打開時焦點在「取消」；Esc 與點背景都算取消。它會疊在抽屜上面。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="ui-btn" data-dialog-open="dev-dialog" data-testid="dev-dialog-open">刪除這筆花費</button>
+            <button type="button" class="ui-btn" data-testid="dev-confirm-open"
+                    data-dev-confirm='{"title":"離開這一頁？","message":"還沒儲存的修改會消失。","confirmLabel":"離開"}'>從腳本問（WeGo.ui.confirm）</button>
+        </div>
+        <p class="mt-3 text-md text-ink-2">回答：<output data-testid="dev-dialog-output" class="font-bold text-ink">還沒問</output></p>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/dialog :: confirm(id, title, text, confirmLabel, danger)}</code>，按鈕加 <code class="ui-num">data-dialog-open="id"</code>；回答是事件 <code class="ui-num">wego-dialog:close</code> 的 <code class="ui-num">detail.confirmed</code>。</dd>
+            <dt class="font-bold text-ink">腳本</dt>
+            <dd><code class="ui-num">WeGo.ui.confirm({ title, message, confirmLabel, danger })</code> 回傳 Promise&lt;boolean&gt;，用來取代 <code class="ui-num">window.confirm()</code>。</dd>
+        </dl>
+    </section>
+
 </main>
+</th:block>
+
+<th:block th:fragment="overlays">
+    <wego-sheet th:replace="~{fragments/ui/sheet :: sheet('dev-sheet', '新增一站', ~{::dev-sheet-form})}"></wego-sheet>
+    <wego-sheet th:replace="~{fragments/ui/sheet :: sheet('dev-sheet-long', '淺草一日', ~{::dev-sheet-long-body})}"></wego-sheet>
+    <wego-dialog th:replace="~{fragments/ui/dialog :: confirm('dev-dialog', '刪除這筆花費？', '淺草寺周邊午餐 ¥4,500。刪除後無法復原，結算會重新計算。', '刪除', true)}"></wego-dialog>
 </th:block>
 
 <th:block th:fragment="scripts">
     <script type="module" th:src="@{/js/dist/dev-ui.js}"></script>
 </th:block>
+
+<!--/*
+    The contents of the menus and sheets above. They are outside the three blocks the layout
+    takes from this page, so each is rendered only where a fragment names it.
+*/-->
+<th:block th:fragment="dev-menu-items">
+    <button type="button" role="menuitem" data-value="edit"><svg th:replace="~{fragments/ui/icon :: icon('pencil', 20)}"></svg>編輯</button>
+    <button type="button" role="menuitem" data-value="copy"><svg th:replace="~{fragments/ui/icon :: icon('copy', 20)}"></svg>複製</button>
+    <button type="button" role="menuitem" data-value="move" aria-disabled="true"><svg th:replace="~{fragments/ui/icon :: icon('right', 20)}"></svg>移到別天（只有一天）</button>
+    <div class="ui-menu__sep" role="separator"></div>
+    <button type="button" role="menuitem" class="ui-menu__danger" data-value="delete"><svg th:replace="~{fragments/ui/icon :: icon('trash', 20)}"></svg>刪除</button>
+</th:block>
+
+<form th:fragment="dev-sheet-form" data-testid="dev-sheet-form" data-dev-sheet-form class="grid gap-4" novalidate>
+    <div>
+        <label for="dev-stop-name" class="mb-1.5 block text-sm font-bold text-ink-3">地點</label>
+        <input id="dev-stop-name" name="name" type="text" autocomplete="off" data-sheet-focus data-testid="dev-sheet-name"
+               class="h-12 w-full rounded-ctl border border-line-ctl bg-surface px-3 text-ink">
+    </div>
+    <div>
+        <label for="dev-stop-note" class="mb-1.5 block text-sm font-bold text-ink-3">備註</label>
+        <textarea id="dev-stop-note" name="note" rows="3" data-testid="dev-sheet-note"
+                  class="w-full rounded-ctl border border-line-ctl bg-surface px-3 py-2.5 text-ink"></textarea>
+    </div>
+    <div class="flex items-center justify-between gap-3 border-t border-line pt-3">
+        <span class="text-md text-ink-2">抽屜裡也可以有選單與確認</span>
+        <wego-menu th:replace="~{fragments/ui/menu :: menu('dev-sheet-menu', '這一站的更多動作', 'end', ~{::dev-sheet-menu-items})}"></wego-menu>
+    </div>
+    <div class="ui-sheet__actions">
+        <button type="button" class="ui-btn" data-sheet-close data-testid="dev-sheet-cancel">取消</button>
+        <button type="submit" class="ui-btn ui-btn--accent" data-testid="dev-sheet-submit">加入路線</button>
+    </div>
+</form>
+
+<th:block th:fragment="dev-sheet-menu-items">
+    <button type="button" role="menuitem" data-value="copy"><svg th:replace="~{fragments/ui/icon :: icon('copy', 20)}"></svg>複製到別天</button>
+    <button type="button" role="menuitem" class="ui-menu__danger" data-value="delete" data-dialog-open="dev-dialog"><svg th:replace="~{fragments/ui/icon :: icon('trash', 20)}"></svg>刪除這一站</button>
+</th:block>
+
+<div th:fragment="dev-sheet-long-body" data-testid="dev-sheet-long-body" class="grid gap-3">
+    <p class="text-ink-2">內容比螢幕高時，抽屜最高到螢幕的 92%，裡面自己捲動，背景不動。</p>
+    <ol class="grid gap-2">
+        <li th:each="stop, at : ${ {'淺草寺', '仲見世通', '隅田公園', '東京晴空塔', '錦糸町', '兩國國技館', '江戶東京博物館', '秋葉原', '神田明神', '御茶之水', '東京巨蛋', '小石川後樂園', '神樂坂', '飯田橋', '九段下', '皇居東御苑', '東京車站', '丸之內', '日比谷公園', '銀座'} }"
+            class="flex min-h-12 items-center gap-3 rounded-ctl border border-line bg-raised px-3">
+            <span class="ui-num w-6 text-ink-3" th:text="${at.count}">1</span>
+            <span th:text="${stop}">淺草寺</span>
+        </li>
+    </ol>
+    <button type="button" class="ui-btn" data-sheet-close data-testid="dev-sheet-long-done">看完了</button>
+</div>
 </body>
 </html>

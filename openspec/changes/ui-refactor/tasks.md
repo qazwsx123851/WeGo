@@ -190,9 +190,9 @@
 每個元素都要：Thymeleaf 片段、`data-testid`、鍵盤操作、亮暗主題、減少動態效果、a11y 檢查通過、活的元件頁上有範例。
 
 - [x] 2.2.1 `wego-toast-region`：成功與提示自動消失、錯誤不消失並用 `role="alert"`、堆疊、可滑掉；接上 1.7 的 flash 出口與 htmx 回應 — 版面的通知區換成這個元素（`id`、testid 不變）。原本的三套通知（`app.js` 的 `Toast`、上傳頁、個人檔案頁各寫一套）都移除：全域 `Toast` 改由打包檔提供，約 70 處呼叫不用改，沒載入 `app.js` 的頁面也能用。個人檔案儲存成功的訊息原本寫在編輯頁的腳本裡、轉向後到不了，改走 flash。行為上的改變：錯誤通知不再 4 秒後消失
-- [ ] 2.2.2 `wego-sheet`：底部抽屜（手機）／側邊面板（≥ 1024px）、拖曳關閉接續速度、鎖焦點、Esc、焦點返回、內容可捲動
-- [ ] 2.2.3 `wego-dialog`：確認對話框，危險動作的按鈕用危險樣式；取代模板裡約 12 個各自實作的對話框
-- [ ] 2.2.4 `wego-menu`：下拉與更多選單，方向鍵移動、Esc 關閉、焦點看得到
+- [x] 2.2.2 `wego-sheet`：底部抽屜（手機）／側邊面板（≥ 1024px）、拖曳關閉接續速度、鎖焦點、Esc、焦點返回、內容可捲動 — `fragments/ui/sheet.html`、`elements/wego-sheet.js`、`components/sheet.css`；在 `/dev/ui`，還沒有頁面使用（第 3 階段）
+- [x] 2.2.3 `wego-dialog`：確認對話框，危險動作的按鈕用危險樣式；取代模板裡約 12 個各自實作的對話框 — `fragments/ui/dialog.html`、`elements/wego-dialog.js`（含給腳本用的 `WeGo.ui.confirm`）、`components/dialog.css`；在 `/dev/ui`。元件完成；模板裡各自實作的對話框依設計指南 §11「不把一頁改一半」，隨第 3 階段各頁一起換（3.1～3.6 各頁的項目）
+- [x] 2.2.4 `wego-menu`：下拉與更多選單，方向鍵移動、Esc 關閉、焦點看得到 — `fragments/ui/menu.html`、`elements/wego-menu.js`、`components/menu.css`；在 `/dev/ui`。這一版是動作選單（`role="menu"`）；選值用的下拉（付款人）屬於表單欄位，在 2.3.2 做
 - [ ] 2.2.5 `wego-segmented`：分段選擇與分頁，指示片滑動，方向鍵切換
 - [x] 2.2.6 `wego-nav`：見 2.4 — `js/elements/wego-nav.js`、`components/nav.css`；滑動指示片抽成 `lib/slide.js`（之後 `wego-segmented` 共用）
 - [ ] 2.2.7 `wego-sortable`：包住 SortableJS（改由 npm 安裝）；點把手出現上移下移；方向鍵；播報「移到第 N 站，共 M 站」

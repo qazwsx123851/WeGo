@@ -14,6 +14,8 @@
  * Layers stack. A dialog opened from a sheet makes the sheet inert too; closing the dialog
  * gives the sheet back.
  *
+ * The page behind does not scroll while a layer is open.
+ *
  * A component that keeps itself `inert` while closed must clear that before calling
  * `openLayer`.
  */
@@ -38,8 +40,9 @@ let inerted = [];
  * buttons counts as one stop (the checked one, or the first), as it does natively.
  */
 export function focusableIn(container) {
+  // tabIndex < 0: reachable by script or arrow keys only (menu items, a roving tabindex)
   const visible = [...container.querySelectorAll(FOCUSABLE)].filter(
-    (element) => !element.closest('[inert]') && element.getClientRects().length > 0
+    (element) => element.tabIndex >= 0 && !element.closest('[inert]') && element.getClientRects().length > 0
   );
   const radioStops = new Map();
   for (const element of visible) {
@@ -65,6 +68,23 @@ function applyIsolation() {
   for (const element of inerted) element.inert = false;
   const top = stack[stack.length - 1];
   inerted = top ? isolate(top.element) : [];
+  lockScroll(stack.length > 0);
+}
+
+/**
+ * The page behind a layer does not scroll (components/base.css reads the attribute). Where
+ * the scrollbar takes room, that room is kept, so the page does not jump sideways.
+ */
+function lockScroll(locked) {
+  const root = document.documentElement;
+  if (locked === root.hasAttribute('data-layer-open')) return;
+  if (locked) {
+    root.style.setProperty('--scrollbar-gap', `${Math.max(0, window.innerWidth - root.clientWidth)}px`);
+    root.setAttribute('data-layer-open', '');
+  } else {
+    root.removeAttribute('data-layer-open');
+    root.style.removeProperty('--scrollbar-gap');
+  }
 }
 
 /**
@@ -168,10 +188,29 @@ export function openLayer(element, { returnTo = document.activeElement, initialF
 }
 
 function fallbackFocus() {
+  // Another layer is still open underneath: stay in it (the page content is inert)
+  const below = stack[stack.length - 1];
+  if (below) {
+    (focusableIn(below.element)[0] ?? below.element).focus({ preventScroll: true });
+    return;
+  }
   const main = document.getElementById('main-content') ?? document.querySelector('main');
   if (!main) return;
   if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
   main.focus({ preventScroll: true });
+}
+
+/**
+ * Where focus should return when `trigger` opened a layer. Usually the trigger itself. An
+ * item of a menu is gone by then (the menu closes when an item is chosen), so for an item
+ * it is the button of its menu.
+ *
+ * @param {Element} trigger
+ * @returns {Element}
+ */
+export function returnTargetFor(trigger) {
+  if (!trigger.closest('[role="menu"]')) return trigger;
+  return trigger.closest('wego-menu')?.querySelector('[data-menu-button]') ?? trigger;
 }
 
 /** True while at least one layer is open. */

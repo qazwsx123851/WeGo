@@ -25,6 +25,7 @@
 - Java 測試 1206 → 1252 個；E2E 319 → 394 個通過（5 個 project，0 失敗）
 - 介面重構第 2 階段：新增 JS 單元測試（`cd src/main/frontend && npm test`，Node 內建的測試執行器，CI 會跑）與 `e2e/tests/components.spec.ts`（在元件頁 `/dev/ui` 上測元件的焦點與鍵盤行為，五個引擎）；`a11y.spec.ts` 掃 `/dev/ui`，有違規就失敗
 - 新增 `e2e/tests/navigation.spec.ts`（E2E-NAV-001～011，五個引擎）；`LayoutAssertions.usesPageLayout(nav, item)` 讓每個頁面的 controller 測試都檢查導覽種類與目前項目
+- `components.spec.ts` 新增選單、抽屜、對話框的 14 個測試（鍵盤、焦點、拖曳、疊層、減少動態效果）；`a11y.spec.ts` 在選單、抽屜、抽屜上的對話框開著時各掃一次 `/dev/ui`
 
 ### Changed - 變更
 - Tailwind CSS 3.4 → 4.3（介面重構 1.4）：設定從 `tailwind.config.js` 搬進 `src/main/frontend/src/input.css`；建置直接輸出 `static/css/styles.css`，刪除重複的 `output.css` 與 `pom.xml`、CI 的複製步驟；40 個模板與 JS 的 class 依新版改名。既有頁面外觀不變（固定 Tailwind 3 色票，48 張截圖比對通過）
@@ -40,6 +41,7 @@
 - 導覽換成新的兩條（介面重構 2.4）：全站「行程、花費、文件、我的」與行程內「總覽、路線、花費、文件、待辦」。**行程內的每一頁都掛行程導覽**（原本花費、待辦、文件、成員等 7 頁掛的是全站導覽，9 個表單頁沒有導覽），目前所在的項目有標示。手機是底部的浮動列，往下捲時收成圖示；1024px 以上是左側直欄。開啟對話框時導覽不再蓋在對話框上面
 - `/dashboard` 併入 `/trips`：登入後直接到行程列表，問候語、建立行程按鈕與第一次使用的導覽說明搬到這一頁；`/dashboard` 會轉向 `/trips`，舊連結仍然能用。儀表板的「即將出發」區塊沒有保留
 - 用詞：導覽、頁面標題與返回鍵改用「路線、花費、待辦、文件」（原本是景點列表、分帳、代辦、檔案管理）；網址不變
+- 新增三個浮動層元件（介面重構 2.2.2～2.2.4），目前只在元件頁 `/dev/ui`，既有頁面還沒使用：抽屜 `<wego-sheet>`（手機從底部升起、可往下拖，1024px 以上是右側面板）、確認對話框 `<wego-dialog>` 與給腳本用的 `WeGo.ui.confirm()`、選單 `<wego-menu>`。三者可以疊，Esc 一次關一層，開著時背景不能操作也不會捲動
 - 介面重構第 2 階段的地基：共用工具 `lib/motion.js`（彈簧、FLIP）、`lib/focus.js`（浮動層的焦點）、`lib/announce.js`（給螢幕閱讀器的播報）；圖示集中成一份 sprite（`static/images/icons.svg`）；新增元件頁 `/dev/ui`（只在 `dev`、`e2e` profile 存在）。既有頁面外觀不變
 
 ### Fixed - 修正

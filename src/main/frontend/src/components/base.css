@@ -43,3 +43,16 @@ html[data-ui='v3'] :is(h1, h2) {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
+
+/*
+ * A layer is open (lib/focus.js): the page behind it does not scroll. The room of the
+ * scrollbar is kept so nothing shifts sideways. Not scoped to the rebuilt UI: layers also
+ * open on pages that have not been rebuilt.
+ */
+html[data-layer-open] {
+  overflow: hidden;
+}
+
+html[data-layer-open] body {
+  padding-right: var(--scrollbar-gap, 0px);
+}

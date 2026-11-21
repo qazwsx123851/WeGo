@@ -139,16 +139,21 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 |------|------|
 | `htmx-setup.js` | htmx 與所有 htmx 請求共用的行為：CSRF 標頭、錯誤通知、登入過期的導向（規則見 ADR-004） |
 | `elements/wego-toast-region.js` | 通知區 `<wego-toast-region>`：伺服器訊息、打包檔裡的 `toast({…})`、舊腳本的 `Toast.*` 都顯示在這裡 |
+| `elements/wego-nav.js` | 導覽 `<wego-nav>`：指示片滑到被點的項目、手機上往下捲時收成圖示 |
+| `elements/wego-sheet.js` | 抽屜 `<wego-sheet>`：手機從底部升起（可往下拖）、1024px 以上是右側面板；新增與編輯用 |
+| `elements/wego-dialog.js` | 確認對話框 `<wego-dialog>`，以及給腳本用的 `confirm({…})`（取代 `window.confirm()`） |
+| `elements/wego-menu.js` | 選單 `<wego-menu>`：一顆按鈕打開幾個動作，方向鍵、Home／End、Esc |
 | `legacy-toast.js` | 全域的 `Toast`（`Toast.success('…')` 等），每一頁都有；轉呼叫通知區 |
 | `lib/message.js` | 把一句訊息拆成標題與說明（第一句是標題） |
 | `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
 | `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP，取代 anime.js |
-| `lib/focus.js` | 浮動層的焦點：背景設為 `inert`、Tab 在層內循環、Esc、關閉後焦點返回 |
+| `lib/focus.js` | 浮動層的焦點：背景設為 `inert` 且不捲動、Tab 在層內循環、Esc、關閉後焦點返回；層可以疊（抽屜上面開對話框） |
+| `lib/slide.js` | 滑動的指示片（導覽用，之後分段選擇共用） |
 | `lib/announce.js` | 給螢幕閱讀器的播報（版面裡的 `#live-region`） |
 | `lib/reduced-motion.js` | 「減少動態效果」的統一判斷 |
 | `lib/icon.js` | 在腳本裡產生圖示（與模板的 `fragments/ui/icon` 用同一份 sprite） |
 
-舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`。
+舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`、`WeGo.ui.confirm({…})`。
 
 `src/js/dev-ui.entry.js` 另外打包成 `static/js/dist/dev-ui.js`，只有 `/dev/ui` 載入，放那一頁的示範按鈕；它不匯入其他模組，一律透過 `WeGo.ui`。
 
@@ -161,6 +166,20 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `static/js` 的腳本、模板裡的 `<script>` | `Toast.success('…')`、`Toast.error('…')`、`Toast.warning('…')`、`Toast.info('…')` |
 
 成功、提示、警告 4.5 秒後自己關閉；錯誤留到使用者關掉，不要為了讓它消失而改用別的類型。頁面不要自己畫通知。
+
+**抽屜、對話框、選單怎麼用**（每一個在 `/dev/ui` 都有可以操作的範例；規則見 `docs/ui-design-guide.md` 6.4）：
+
+| 要做什麼 | 寫法 |
+|----------|------|
+| 新增或編輯，不換頁 | `overlays` 區塊放 `~{fragments/ui/sheet :: sheet('add-stop', '新增一站', ~{::add-stop-form})}`；按鈕加 `data-sheet-open="add-stop"`；第一個欄位加 `data-sheet-focus`，取消鍵加 `data-sheet-close` |
+| 做了就回不去的動作先問一次 | `overlays` 區塊放 `~{fragments/ui/dialog :: confirm('delete-expense', '刪除這筆花費？', '…刪除後無法復原。', '刪除', true)}`；按鈕加 `data-dialog-open="delete-expense"`；回答是元素上的事件 `wego-dialog:close`（`detail.confirmed`） |
+| 腳本裡要問（原本的 `confirm()`） | `const ok = await WeGo.ui.confirm({ title: '移除小美？', message: '…', confirmLabel: '移除', danger: true })` |
+| 一列的「更多」動作 | `~{fragments/ui/menu :: menu('expense-menu', '更多動作', 'end', ~{::expense-menu-items})}`，項目是 `role="menuitem"` 的按鈕或連結；選了之後是事件 `wego-menu:select`（`detail.value`） |
+
+- 抽屜與選單的內容寫成頁面裡的 `th:fragment`，放在 `content`／`overlays`／`scripts` 三個區塊**之外**（照 `templates/dev/ui.html` 的寫法），否則會被輸出兩次。
+- 三種都可以疊：抽屜裡開選單、選單裡的「刪除」再開對話框。Esc 一次只關最上面那一層，焦點回到打開它的地方。開著的時候背景不能操作、也不會捲動，通知照常可以用。
+- 對話框的標題寫出要做什麼和對象（「刪除這筆花費？」），確認鍵寫動詞（「刪除」），不寫「確定」。打開時焦點在「取消」。
+- 舊頁面上各自實作的對話框在第 3 階段隨各頁換掉；在那之前不要再新增手寫的對話框或 `window.confirm()`。
 
 ### 新介面的元件（重構第 2 階段起）
 

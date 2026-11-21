@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Confirmation dialog: <wego-dialog> (js/elements/wego-dialog.js, components/dialog.css;
+    docs/ui-design-guide.md, 6.4). Put it in the page's `overlays` block.
+
+    Usage:
+        <wego-dialog th:replace="~{fragments/ui/dialog :: confirm('delete-expense',
+            '刪除這筆花費？', '淺草寺周邊午餐 ¥4,500。刪除後無法復原。', '刪除', true)}"></wego-dialog>
+
+        <button type="button" data-dialog-open="delete-expense">刪除</button>
+
+    Parameters:
+      id            also the test id; the buttons are {id}-cancel and {id}-confirm
+      title         the question, naming the thing: 「刪除這筆花費？」, not 「確定嗎？」
+      text          what will happen and whether it can be undone; null for none
+      confirmLabel  the verb of the action: 「刪除」「移除」「離開」, not 「確定」
+      danger        true when the action deletes or removes something
+
+    The answer arrives as the event `wego-dialog:close` on the element, with
+    `detail.confirmed`. Scripts without markup call `WeGo.ui.confirm({…})` instead.
+*/-->
+<wego-dialog th:fragment="confirm(id, title, text, confirmLabel, danger)" th:id="${id}" hidden data-ui="v3"
+             th:attr="data-testid=${id}">
+    <div class="ui-dialog__scrim" data-dialog-close></div>
+    <div class="ui-dialog__card" role="alertdialog" aria-modal="true" tabindex="-1"
+         th:attr="aria-labelledby=|${id}-title|, aria-describedby=${text != null} ? |${id}-text|">
+        <h2 class="ui-dialog__title" th:id="|${id}-title|" th:text="${title}">刪除這筆花費？</h2>
+        <p th:if="${text != null}" class="ui-dialog__text" th:id="|${id}-text|" th:text="${text}">刪除後無法復原。</p>
+        <div class="ui-dialog__actions">
+            <button type="button" class="ui-btn" data-dialog-close th:attr="data-testid=|${id}-cancel|">取消</button>
+            <button type="button" th:class="${danger} ? 'ui-btn ui-btn--danger' : 'ui-btn ui-btn--accent'" data-dialog-confirm
+                    th:attr="data-testid=|${id}-confirm|" th:text="${confirmLabel}">刪除</button>
+        </div>
+    </div>
+</wego-dialog>
+</html>

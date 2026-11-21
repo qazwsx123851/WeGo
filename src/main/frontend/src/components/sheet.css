@@ -1,0 +1,149 @@
+/*
+ * Sheet: <wego-sheet> (templates/fragments/ui/sheet.html, js/elements/wego-sheet.js;
+ * docs/ui-design-guide.md, section 6.4).
+ *
+ * Below 1024px: rises from the bottom edge, as tall as its content, at most 92% of the
+ *               screen; its head can be dragged down.
+ * From 1024px:  a panel down the right edge.
+ *
+ * The script moves the panel through two custom properties on the element:
+ *   --sheet-offset   px from the open position, along the axis it closes on
+ *   --sheet-shown    0 (closed) … 1 (open); the scrim fades with it
+ * Without them (before the first frame) the panel is off screen.
+ */
+wego-sheet {
+  position: fixed;
+  z-index: var(--z-sheet);
+  inset: 0;
+  display: block;
+  overflow: hidden;
+}
+
+wego-sheet[hidden] {
+  display: none;
+}
+
+.ui-sheet__scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  opacity: var(--sheet-shown, 0);
+}
+
+.ui-sheet__panel {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  max-height: 92%;
+  /* Room below the visible edge: when the spring overshoots upwards, no gap shows */
+  margin-bottom: -40px;
+  padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px));
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  background: var(--surface);
+  box-shadow: var(--e3);
+  color: var(--ink);
+  transform: translate3d(0, var(--sheet-offset, 110%), 0);
+  will-change: transform;
+}
+
+/* Focus lands on the panel so that its title is read; the panel is not a control */
+.ui-sheet__panel:focus-visible {
+  outline: none;
+}
+
+.ui-sheet__head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px 12px 6px 20px;
+  cursor: grab;
+  /* The head is dragged; the browser must not scroll or pull-to-refresh instead */
+  touch-action: none;
+  user-select: none;
+}
+
+.ui-sheet__head:active {
+  cursor: grabbing;
+}
+
+/* The handle */
+.ui-sheet__head::before {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-ctl);
+  content: '';
+  translate: -50% 0;
+}
+
+.ui-sheet__title {
+  min-width: 0;
+  font: 900 var(--text-lg) / 1.3 var(--f-ui);
+  text-wrap: balance;
+}
+
+.ui-sheet__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  min-height: 0;
+  padding: 8px 20px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-sheet__body > * {
+  min-width: 0;
+}
+
+/* The actions of a form in a sheet: side by side, the main one on the right */
+.ui-sheet__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+@media (min-width: 1024px) {
+  .ui-sheet__panel {
+    top: 0;
+    left: auto;
+    width: min(440px, 100%);
+    max-height: none;
+    /* The overshoot room moves to the right edge */
+    margin: 0 -40px 0 0;
+    padding: 0 40px 0 0;
+    border-radius: var(--r-sheet) 0 0 var(--r-sheet);
+    transform: translate3d(var(--sheet-offset, 110%), 0, 0);
+  }
+
+  .ui-sheet__head {
+    padding-top: 16px;
+    cursor: default;
+    touch-action: auto;
+  }
+
+  .ui-sheet__head:active {
+    cursor: default;
+  }
+
+  .ui-sheet__head::before {
+    content: none;
+  }
+
+  /* The panel is as tall as the screen: the body takes what the head leaves */
+  .ui-sheet__body {
+    flex: 1;
+    padding-bottom: 32px;
+  }
+}
