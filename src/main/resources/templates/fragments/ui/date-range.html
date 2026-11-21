@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The first and last day of a trip: <wego-date-range> (js/elements/wego-date-range.js,
+    components/date-range.css; docs/ui-design-guide.md, 6.2). One calendar, two taps. A
+    single date stays a plain <input type="date">.
+
+    Usage:
+        <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${trip?.startDate}, ${trip?.endDate}, ${today}, true)}"></wego-date-range>
+
+    Parameters:
+      id         also the test id; the inputs are {id}-start and {id}-end, the calendar
+                 {id}-calendar
+      label      「日期」
+      startName  the form field of the first day
+      endName    the form field of the last day
+      start      the first day now (LocalDate or ISO text), or null
+      end        the last day now, or null
+      today      today for the server (LocalDate or ISO text), or null to use the device's
+      required   true: the form cannot be sent without a range
+
+    Without JavaScript the two native date inputs are the control.
+    The element fires `wego-date-range:change` with `detail.start`, `detail.end`, `detail.nights`.
+*/-->
+<wego-date-range th:fragment="date-range(id, label, startName, endName, start, end, today, required)" th:id="${id}" data-ui="v3"
+                 th:attr="today=${today}, data-testid=${id}">
+    <fieldset class="ui-dates">
+        <legend class="ui-dates__label" th:text="${label}">日期</legend>
+        <div class="ui-dates__fields" data-date-fields>
+            <div class="ui-field ui-field--top">
+                <label class="ui-field__label" th:for="|${id}-start|">出發日</label>
+                <input class="ui-field__input" type="date" data-date-start th:id="|${id}-start|" th:name="${startName}"
+                       th:value="${start}" th:required="${required == true}" th:attr="data-testid=|${id}-start|">
+            </div>
+            <div class="ui-field ui-field--top">
+                <label class="ui-field__label" th:for="|${id}-end|">回程日</label>
+                <input class="ui-field__input" type="date" data-date-end th:id="|${id}-end|" th:name="${endName}"
+                       th:value="${end}" th:required="${required == true}" th:attr="data-testid=|${id}-end|">
+            </div>
+        </div>
+        <p class="ui-field__msg" role="alert" data-date-error th:attr="data-testid=|${id}-error|"></p>
+    </fieldset>
+</wego-date-range>
+</html>

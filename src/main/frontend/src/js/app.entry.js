@@ -11,21 +11,29 @@
  * common.js in the head, so the `WeGo` global is available to everything imported here.
  */
 import { markReady } from './boot.js';
+import { defineAmount } from './elements/wego-amount.js';
+import { defineDateRange } from './elements/wego-date-range.js';
 import { confirm, defineDialog } from './elements/wego-dialog.js';
+import { defineFlap } from './elements/wego-flap.js';
 import { defineMenu } from './elements/wego-menu.js';
 import { defineNav } from './elements/wego-nav.js';
+import { defineSegmented } from './elements/wego-segmented.js';
 import { defineSheet } from './elements/wego-sheet.js';
+import { defineSortable } from './elements/wego-sortable.js';
 import { defineToastRegion, toast } from './elements/wego-toast-region.js';
 import { setupHtmx } from './htmx-setup.js';
 import { installLegacyToast } from './legacy-toast.js';
 import { announce } from './lib/announce.js';
+import { busy, setupButtons } from './lib/button-state.js';
+import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
 import * as motion from './lib/motion.js';
 
 // The shared tools, for the older scripts in static/js (which are not modules and cannot
 // import) and for tests: WeGo.ui.announce(…), WeGo.ui.openLayer(…), WeGo.ui.motion.run(…),
-// WeGo.ui.toast({ type, title, message }), WeGo.ui.confirm({ title, message }) → Promise
-(window.WeGo ??= {}).ui = { announce, confirm, openLayer, motion, toast };
+// WeGo.ui.toast({ type, title, message }), WeGo.ui.confirm({ title, message }) → Promise,
+// WeGo.ui.busy(button, promise)
+(window.WeGo ??= {}).ui = { announce, busy, confirm, openLayer, motion, toast };
 
 motion.installSpringTokens();
 defineToastRegion();
@@ -33,6 +41,13 @@ defineNav();
 defineMenu();
 defineSheet();
 defineDialog();
+defineSegmented();
+defineAmount();
+defineDateRange();
+defineSortable();
+defineFlap();
+setupButtons();
+setupFields();
 installLegacyToast();
 setupHtmx();
 markReady();

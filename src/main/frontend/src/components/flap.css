@@ -1,0 +1,198 @@
+/*
+ * Split-flap cells and the board they sit on (docs/ui-design-guide.md, sections 1 and 8;
+ * elements/wego-flap.js).
+ *
+ *   <wego-flap>      a row of cells; `font-size` sets its size, `--flap-ink` its ink
+ *   .ui-board        the dark board: the header of a trip. Dark in both themes.
+ *
+ * Before the element has run, the value is plain text in the same face and size, so the
+ * row takes about the same room.
+ */
+/* Also with the attribute: the scope rule `[data-ui='v3']` sets the page's ink and face */
+wego-flap,
+wego-flap[data-ui] {
+  display: inline-block;
+  color: var(--flap-ink, var(--board-ink));
+  font: 700 1.75rem / 1.24 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+}
+
+wego-flap:not([data-ready]) {
+  padding: 0 0.2em;
+  border-radius: 0.12em;
+  background: var(--board-cell);
+  letter-spacing: 0.12em;
+}
+
+.ui-flaps {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.ui-flap {
+  position: relative;
+  display: inline-block;
+  width: 0.74em;
+  height: 1.24em;
+  perspective: 320px;
+}
+
+.ui-flap[data-narrow] {
+  width: 0.42em;
+}
+
+/* A Chinese or Japanese character */
+.ui-flap[data-wide] {
+  width: 1.34em;
+  font-family: var(--f-ui);
+  font-weight: 900;
+}
+
+.ui-flap > span {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 50%;
+  overflow: hidden;
+  background: var(--board-cell);
+  backface-visibility: hidden;
+}
+
+.ui-flap > span > i {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 200%;
+  font-style: normal;
+  text-align: center;
+}
+
+.ui-flap__top,
+.ui-flap__fold-top {
+  top: 0;
+  border-radius: 0.12em 0.12em 0 0;
+}
+
+.ui-flap__top > i,
+.ui-flap__fold-top > i {
+  top: 0;
+}
+
+.ui-flap__bottom,
+.ui-flap__fold-bottom {
+  bottom: 0;
+  border-radius: 0 0 0.12em 0.12em;
+}
+
+.ui-flap__bottom > i,
+.ui-flap__fold-bottom > i {
+  bottom: 0;
+}
+
+.ui-flap__fold-top,
+.ui-flap__fold-bottom {
+  z-index: 2;
+  visibility: hidden;
+}
+
+.ui-flap__fold-top {
+  transform-origin: 50% 100%;
+}
+
+.ui-flap__fold-bottom {
+  transform-origin: 50% 0;
+}
+
+/* The seam between the two halves */
+.ui-flap::after {
+  position: absolute;
+  z-index: 3;
+  top: calc(50% - 0.5px);
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--board-seam);
+  content: '';
+}
+
+/* A quiet button on the board takes the board's signal colour: the accent is too dark here */
+.ui-board .ui-btn--ghost {
+  --btn-fg: var(--board-signal);
+  --btn-bg-hover: var(--board-cell);
+}
+
+/* The board */
+.ui-board {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding: 22px;
+  border-radius: 24px;
+  background: var(--board);
+  box-shadow: var(--e3);
+  color: var(--board-ink);
+}
+
+[data-ui='v3'] .ui-board :focus-visible,
+.ui-board[data-ui='v3'] :focus-visible {
+  outline-color: var(--board-signal);
+}
+
+.ui-board__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ui-board__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--board-signal);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.ui-board__route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ui-board__arrow {
+  width: 24px;
+  height: 24px;
+  color: var(--board-dim);
+}
+
+.ui-board__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+  margin: 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--board-line);
+}
+
+.ui-board__stats dt {
+  margin-bottom: 6px;
+  color: var(--board-dim);
+  font-size: var(--text-xs);
+}
+
+.ui-board__stats dd {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0;
+}
+
+.ui-board__unit {
+  padding-bottom: 3px;
+  color: var(--board-dim);
+  font-size: var(--text-sm);
+}

@@ -1,0 +1,646 @@
+/*
+ * Rows of the lists (docs/ui-design-guide.md, section 6.3; templates/fragments/ui/list.html):
+ *
+ *   .ui-route, .ui-stop     a day's route: stops are stations, the way between them a line
+ *   .ui-sort__*             the handle and the 上移／下移 buttons of <wego-sortable>
+ *   .ui-rows, .ui-row       a list of things to open: expenses, documents
+ *   .ui-summary             the figure a page is about, with what it is made of
+ *   .ui-meter               how much of something is used (a budget, tasks done)
+ *   .ui-todo                a task with its tick
+ *   .ui-settle              who pays whom; stamped 結清 once paid
+ */
+
+/* ---------- Route ---------- */
+.ui-route {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-stop {
+  --day: var(--accent);
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 10px;
+}
+
+.ui-stop__rail {
+  width: 4px;
+  background: var(--day);
+  justify-self: center;
+}
+
+.ui-stop__rail--node {
+  position: relative;
+}
+
+/* The line starts at the first station and ends at the last */
+.ui-stop:first-child .ui-stop__rail--node {
+  background: linear-gradient(transparent 50%, var(--day) 50%);
+}
+
+.ui-stop:last-child .ui-stop__rail--node {
+  background: linear-gradient(var(--day) 50%, transparent 50%);
+}
+
+.ui-stop:only-child .ui-stop__rail--node {
+  background: none;
+}
+
+/* On foot: a dashed line */
+.ui-stop__rail[data-mode='walk'] {
+  background: repeating-linear-gradient(var(--day) 0 4px, transparent 4px 9px);
+}
+
+.ui-stop:last-child .ui-stop__rail--leg,
+.ui-stop:last-child .ui-stop__leg {
+  display: none;
+}
+
+.ui-stop__node {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  border: 4px solid var(--day);
+  border-radius: 50%;
+  background: var(--behind, var(--paper));
+  translate: -50% -50%;
+  transition: scale var(--spring-t) var(--spring);
+}
+
+.ui-stop__card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 4px 10px 12px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--e1);
+  transition:
+    transform var(--spring-t) var(--spring),
+    box-shadow var(--t3) var(--ease);
+}
+
+/* No handle: the card closes with its own padding */
+.ui-stop__card:not(:has(.ui-sort__grip)) {
+  padding-right: 12px;
+}
+
+.ui-stop__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+button.ui-stop__text,
+a.ui-stop__text {
+  cursor: pointer;
+}
+
+.ui-stop__name {
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-stop__when {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+.ui-stop__leg {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding-left: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  transition: opacity var(--t2) var(--ease);
+}
+
+/* While a stop is dragged the legs say nothing true: they are worked out after the drop */
+wego-sortable[data-sorting] .ui-stop__leg {
+  opacity: 0;
+}
+
+/* ---------- Reordering ---------- */
+.ui-sort__grip {
+  display: grid;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink-2);
+  cursor: grab;
+  place-items: center;
+  touch-action: none;
+  transition:
+    color var(--t2) var(--ease),
+    background-color var(--t2) var(--ease);
+}
+
+.ui-sort__grip:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+.ui-sort__grip:active {
+  cursor: grabbing;
+}
+
+.ui-sort__grip > .ui-icon {
+  stroke-width: 3;
+}
+
+.ui-sort__move {
+  display: none;
+  flex: none;
+}
+
+.ui-sort__move > button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  place-items: center;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-sort__move > button:hover {
+  background: var(--sunken);
+}
+
+.ui-sort__move > button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.ui-sort__move > [data-sortable-up] > .ui-icon {
+  rotate: 180deg;
+}
+
+/* The handle was tapped: this item shows its move buttons */
+[data-moving] > .ui-stop__card,
+.ui-row[data-moving] {
+  box-shadow:
+    0 0 0 2px var(--accent-ink),
+    var(--e2);
+}
+
+[data-moving] .ui-sort__move {
+  display: flex;
+}
+
+/* …in the place of the category tile, so the name keeps its room */
+[data-moving] .ui-stop__card > .ui-tile {
+  display: none;
+}
+
+[data-moving] .ui-sort__grip {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* Dragging (SortableJS): the gap where the item will land, and the copy under the finger */
+.ui-sort__gap {
+  opacity: 0.35;
+}
+
+.ui-sort__lifted {
+  z-index: var(--z-overlay);
+  list-style: none;
+  cursor: grabbing;
+}
+
+.ui-sort__lifted .ui-stop__card {
+  box-shadow: var(--e3);
+  transform: scale(1.03);
+}
+
+.ui-sort__lifted .ui-stop__node {
+  scale: 1.25;
+}
+
+.ui-sort__lifted .ui-stop__leg,
+.ui-sort__lifted .ui-stop__rail--leg {
+  visibility: hidden;
+}
+
+/* ---------- Rows ---------- */
+.ui-rows {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--e1);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--t2) var(--ease);
+}
+
+.ui-row:hover {
+  background: var(--raised);
+}
+
+.ui-row:active {
+  background: var(--sunken);
+}
+
+.ui-row__text {
+  display: grid;
+  min-width: 0;
+}
+
+.ui-row__title {
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-row__sub {
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-row__end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+}
+
+/* An amount: digits of equal width, at the right edge, in the colour of the text */
+.ui-row__amount {
+  color: var(--ink);
+  font: 700 var(--text-xl) / 1.2 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Summary ---------- */
+.ui-summary {
+  display: grid;
+  gap: 12px;
+}
+
+.ui-summary__top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ui-summary__label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.ui-summary__figure {
+  font: 700 var(--text-4xl) / 1.2 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-summary__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.ui-summary__parts > div {
+  display: grid;
+  gap: 2px;
+}
+
+.ui-summary__parts dt {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.ui-summary__parts dd {
+  margin: 0;
+  font: 700 var(--text-lg) / 1.2 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Meter ---------- */
+.ui-meter {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  background: var(--sunken);
+}
+
+/* --p: the share used, 0 … 1 */
+.ui-meter > i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--pos);
+  transform: translateX(calc((min(var(--p, 0), 1) - 1) * 100%));
+  transition:
+    transform var(--t5) var(--ease-out),
+    background-color var(--t3) var(--ease);
+}
+
+.ui-meter[data-level='warn'] > i {
+  background: var(--warn);
+}
+
+.ui-meter[data-level='over'] > i {
+  background: var(--neg);
+}
+
+.ui-meter__msg {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.ui-meter__msg[data-level='warn'] {
+  color: var(--warn);
+}
+
+.ui-meter__msg[data-level='over'] {
+  color: var(--neg);
+}
+
+/* ---------- Todo ---------- */
+.ui-todos {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-todo {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 56px;
+  padding: 6px 12px 6px 4px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+
+.ui-todo__check {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  place-items: center;
+}
+
+.ui-todo__check > i {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--line-ctl);
+  border-radius: 50%;
+  place-items: center;
+  transition:
+    background-color var(--t2) var(--ease),
+    border-color var(--t2) var(--ease),
+    transform var(--spring-t) var(--spring);
+}
+
+.ui-todo__check svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--on-pos);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset var(--t3) var(--ease-out);
+}
+
+.ui-todo__check:active > i {
+  transform: scale(0.8);
+  transition-duration: var(--t1);
+}
+
+.ui-todo[data-done] .ui-todo__check > i {
+  border-color: var(--pos);
+  background: var(--pos);
+}
+
+.ui-todo[data-done] .ui-todo__check svg {
+  stroke-dashoffset: 0;
+  transition-delay: 60ms;
+}
+
+/* Done: a line is drawn through the title, left to right */
+.ui-todo__title {
+  max-width: 100%;
+  background: linear-gradient(currentColor, currentColor) 0 55% / 0 1.5px no-repeat;
+  font-weight: 600;
+  justify-self: start;
+  transition:
+    background-size var(--t4) var(--ease),
+    color var(--t3) var(--ease);
+}
+
+.ui-todo[data-done] .ui-todo__title {
+  background-size: 100% 1.5px;
+  color: var(--ink-2);
+}
+
+.ui-todo__meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Settlement ---------- */
+.ui-settles {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-settle {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+
+.ui-settle__who {
+  display: grid;
+  gap: 4px;
+  min-width: 44px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  justify-items: center;
+}
+
+.ui-settle__flow {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+}
+
+.ui-settle__amount {
+  font: 700 var(--text-xl) / 1.2 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  transition: color var(--t3) var(--ease);
+}
+
+/* A dashed arrow from the one who pays to the one who is paid */
+.ui-settle__line {
+  position: relative;
+  width: 100%;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--ink-3) 0 6px, transparent 6px 12px) 0 0 / 12px 2px;
+}
+
+.ui-settle__line::after {
+  position: absolute;
+  top: 50%;
+  right: -1px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--ink-3);
+  border-width: 2px 2px 0 0;
+  content: '';
+  rotate: 45deg;
+  translate: 0 -50%;
+}
+
+.ui-settle__act {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-settle[data-paid] .ui-settle__line {
+  background: var(--pos);
+}
+
+.ui-settle[data-paid] .ui-settle__line::after {
+  border-color: var(--pos);
+}
+
+.ui-settle[data-paid] .ui-settle__amount {
+  color: var(--ink-2);
+  text-decoration: line-through;
+}
+
+.ui-settle__stamp {
+  position: absolute;
+  bottom: 13px;
+  left: 50%;
+  padding: 2px 10px;
+  border: 3px solid var(--pos);
+  border-radius: 8px;
+  color: var(--pos);
+  font: 900 var(--text-lg) / 1.5 var(--f-ui);
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  opacity: 0;
+  rotate: -8deg;
+  transform: scale(2.4);
+  translate: -50% 0;
+  pointer-events: none;
+}
+
+.ui-settle[data-paid] .ui-settle__stamp {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform var(--spring-t) var(--spring),
+    opacity var(--t1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-stop__node,
+  .ui-stop__card,
+  .ui-meter > i,
+  .ui-todo__check > i,
+  .ui-todo__check svg,
+  .ui-todo__title,
+  .ui-settle[data-paid] .ui-settle__stamp {
+    transition: none;
+  }
+
+  .ui-sort__lifted .ui-stop__card {
+    transform: none;
+  }
+}

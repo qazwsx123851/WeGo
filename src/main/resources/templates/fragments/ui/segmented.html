@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Segmented control and tabs: <wego-segmented> (js/elements/wego-segmented.js,
+    components/segmented.css; docs/ui-design-guide.md, 6.2).
+
+    A choice among two to four values, sent with a form:
+        <wego-segmented th:replace="~{fragments/ui/segmented :: choice('split-mode', '怎麼分', 'splitType', ${expense?.splitType ?: 'EQUAL'}, ~{::split-modes})}"></wego-segmented>
+
+        <th:block th:fragment="split-modes">
+            <button type="button" role="radio" data-value="EQUAL">均分</button>
+            <button type="button" role="radio" data-value="PERCENT">依比例</button>
+            <button type="button" role="radio" data-value="EXACT">各自金額</button>
+        </th:block>
+
+    Views of one list:
+        <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('todo-tabs', '待辦的狀態', ~{::todo-tabs})}"></wego-segmented>
+
+        <th:block th:fragment="todo-tabs">
+            <button type="button" role="tab" id="todo-tab-all" aria-controls="todo-panel-all" aria-selected="true">全部</button>
+            <button type="button" role="tab" id="todo-tab-open" aria-controls="todo-panel-open">未開始</button>
+        </th:block>
+        <div role="tabpanel" id="todo-panel-all" aria-labelledby="todo-tab-all">…</div>
+        <div role="tabpanel" id="todo-panel-open" aria-labelledby="todo-tab-open" hidden>…</div>
+
+    Write the items' fragment outside the page's content / overlays / scripts blocks.
+
+    Parameters:
+      id     also the test id
+      label  what is being chosen, for assistive technology: 「幣別」「怎麼分」
+      name   (choice) the form field; its value is the selected item's data-value
+      value  (choice) the value selected now
+      items  the items, a fragment of the page
+
+    For a small choice inside another field (the currency of an amount) use `choice-sm`.
+
+    The element fires `wego-segmented:change` with `detail.value` and `detail.index`; the
+    hidden field of a choice fires `change`.
+*/-->
+<wego-segmented th:fragment="choice(id, label, name, value, items)" th:id="${id}" data-ui="v3" th:attr="data-testid=${id}">
+    <div class="ui-seg" role="radiogroup" th:attr="aria-label=${label}">
+        <span class="ui-seg__thumb" aria-hidden="true"></span>
+        <th:block th:insert="${items}"></th:block>
+    </div>
+    <input type="hidden" th:name="${name}" th:value="${value}">
+</wego-segmented>
+
+<wego-segmented th:fragment="choice-sm(id, label, name, value, items)" th:id="${id}" data-ui="v3" th:attr="data-testid=${id}">
+    <div class="ui-seg ui-seg--sm" role="radiogroup" th:attr="aria-label=${label}">
+        <span class="ui-seg__thumb" aria-hidden="true"></span>
+        <th:block th:insert="${items}"></th:block>
+    </div>
+    <input type="hidden" th:name="${name}" th:value="${value}">
+</wego-segmented>
+
+<wego-segmented th:fragment="tabs(id, label, items)" th:id="${id}" data-ui="v3" th:attr="data-testid=${id}">
+    <div class="ui-tabs" role="tablist" th:attr="aria-label=${label}">
+        <span class="ui-tabs__thumb" aria-hidden="true"></span>
+        <th:block th:insert="${items}"></th:block>
+    </div>
+</wego-segmented>
+</html>

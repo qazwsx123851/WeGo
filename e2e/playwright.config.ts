@@ -10,6 +10,7 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   '**/server-messages.spec.ts',
   '**/todo-htmx.spec.ts',
   '**/components.spec.ts',
+  '**/components-controls.spec.ts',
   '**/navigation.spec.ts'];
 
 export default defineConfig({

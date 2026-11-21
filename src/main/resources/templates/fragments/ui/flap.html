@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Split-flap cells: <wego-flap> (js/elements/wego-flap.js, components/flap.css;
+    docs/ui-design-guide.md, 1 and 8). For the few values a trip is known by: the airport
+    codes, the days to go.
+
+    Usage:
+        <wego-flap th:replace="~{fragments/ui/flap :: flap('NRT', false)}"></wego-flap>
+        <wego-flap th:replace="~{fragments/ui/flap :: flap(${daysToGo}, true)}"></wego-flap>
+
+    Parameters:
+      value     what the cells show; capitals, digits and a few signs read best
+      autoplay  true: the cells run to their characters when the row first comes on screen.
+                One per page at most (the design allows a single self-starting animation).
+
+    The value is in the page as text; the cells are decoration on top of it. Size with
+    `font-size` on the element (a text-* utility), colour with `--flap-ink`.
+*/-->
+<wego-flap th:fragment="flap(value, autoplay)" th:attr="value=${value}, autoplay=${autoplay == true} ? 'true'" th:text="${value}">NRT</wego-flap>
+</html>

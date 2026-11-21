@@ -143,17 +143,26 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `elements/wego-sheet.js` | 抽屜 `<wego-sheet>`：手機從底部升起（可往下拖）、1024px 以上是右側面板；新增與編輯用 |
 | `elements/wego-dialog.js` | 確認對話框 `<wego-dialog>`，以及給腳本用的 `confirm({…})`（取代 `window.confirm()`） |
 | `elements/wego-menu.js` | 選單 `<wego-menu>`：一顆按鈕打開幾個動作，方向鍵、Home／End、Esc |
+| `elements/wego-segmented.js` | 分段選擇與分頁 `<wego-segmented>`：一個 Tab 停駐點、方向鍵切換、指示片滑動 |
+| `elements/wego-amount.js` | 金額 `<wego-amount>`：輸入時加千分位，小數位數、符號、`inputmode` 依幣別 |
+| `elements/wego-date-range.js` | 日期範圍 `<wego-date-range>`：把兩個原生日期欄位換成一張月曆（Cally） |
+| `elements/wego-sortable.js` | 排序 `<wego-sortable>`：拖曳（SortableJS）、上移／下移、方向鍵，每次移動都播報 |
+| `elements/wego-flap.js` | 翻牌 `<wego-flap>`：值是文字，格子是裝飾 |
 | `legacy-toast.js` | 全域的 `Toast`（`Toast.success('…')` 等），每一頁都有；轉呼叫通知區 |
 | `lib/message.js` | 把一句訊息拆成標題與說明（第一句是標題） |
 | `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
 | `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP，取代 anime.js |
 | `lib/focus.js` | 浮動層的焦點：背景設為 `inert` 且不捲動、Tab 在層內循環、Esc、關閉後焦點返回；層可以疊（抽屜上面開對話框） |
-| `lib/slide.js` | 滑動的指示片（導覽用，之後分段選擇共用） |
+| `lib/slide.js` | 滑動的指示片（導覽與分段選擇共用） |
+| `lib/button-state.js` | 按鈕的送出中與完成：表單送出時自動，腳本用 `busy(button, promise)` |
+| `lib/field.js` | 文字欄位的字數計數 |
+| `lib/amount.js` | 金額的格式規則（純函式，`npm test` 測） |
+| `lib/date-range.js` | 日期範圍的解析與「4 天 3 夜」的寫法（純函式，`npm test` 測） |
 | `lib/announce.js` | 給螢幕閱讀器的播報（版面裡的 `#live-region`） |
 | `lib/reduced-motion.js` | 「減少動態效果」的統一判斷 |
 | `lib/icon.js` | 在腳本裡產生圖示（與模板的 `fragments/ui/icon` 用同一份 sprite） |
 
-舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`、`WeGo.ui.confirm({…})`。
+舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`、`WeGo.ui.confirm({…})`、`WeGo.ui.busy(button, promise)`。
 
 `src/js/dev-ui.entry.js` 另外打包成 `static/js/dist/dev-ui.js`，只有 `/dev/ui` 載入，放那一頁的示範按鈕；它不匯入其他模組，一律透過 `WeGo.ui`。
 
@@ -180,6 +189,31 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 三種都可以疊：抽屜裡開選單、選單裡的「刪除」再開對話框。Esc 一次只關最上面那一層，焦點回到打開它的地方。開著的時候背景不能操作、也不會捲動，通知照常可以用。
 - 對話框的標題寫出要做什麼和對象（「刪除這筆花費？」），確認鍵寫動詞（「刪除」），不寫「確定」。打開時焦點在「取消」。
 - 舊頁面上各自實作的對話框在第 3 階段隨各頁換掉；在那之前不要再新增手寫的對話框或 `window.confirm()`。
+
+**按鈕、表單、清單的片段怎麼用**（`templates/fragments/ui/`；每一個在 `/dev/ui` 都有範例，參數的完整說明在各片段檔案開頭的註解）：
+
+| 要做什麼 | 寫法 |
+|----------|------|
+| 按鈕 | `~{fragments/ui/button :: btn(label='儲存行程', variant='accent', type='submit', testid='trip-save')}`。`variant`：`signal`（整個畫面的那一個動作）、`accent`（這個區塊的主要動作）、不給（一般）、`ghost`、`danger`；`size`：`sm`、不給、`lg`。連結用 `link-btn`（多一個 `href`），只有圖示用 `icon-btn`（`label` 是給螢幕閱讀器的名稱） |
+| 送出中與完成 | 表單送出時，送出鍵自己變成送出中，不用寫。腳本裡的請求用 `WeGo.ui.busy(button, fetch(…), { doneText: '已儲存' })`：成功打勾、失敗回到原本的字，寬度不變 |
+| 文字欄位 | `~{fragments/ui/form :: text(id='trip-title', name='title', label='行程名稱', value=${trip.title}, maxlength=50, invalid=${titleError}, testid='trip-title')}`；多行用 `multiline`，選單用 `dropdown`，另有 `switch`、`checkbox`、`radio`、`chips`＋`chip`（類別）、`file` |
+| 幾選一（分攤方式、幣別） | `~{fragments/ui/segmented :: choice('split', '怎麼分', 'splitType', ${form.splitType}, ~{::split-modes})}`，項目是 `<button role="radio" data-value="EQUAL">`；改變時是事件 `wego-segmented:change`（`detail.value`）。分頁用 `tabs`，項目是 `role="tab"` 加 `aria-controls` |
+| 金額 | `~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${form.amount}, ${form.currency}, ~{::currencies})}`；送出的是不含千分位的值。事件 `wego-amount:change` |
+| 行程的起訖日 | `~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${start}, ${end}, ${today}, true)}`；送出的欄位名稱與原生欄位相同。單一日期用 `text(type='date')` |
+| 可以排序的清單 | `<wego-sortable data-unit="站"><ol class="ui-route" data-sortable-list aria-label="第 1 天的路線">` 裡面放 `~{fragments/ui/list :: stop(id=…, name=…, sortable=true, …)}`；順序改變時是事件 `wego-sortable:change`（`detail.order`、`detail.id`、`detail.to`），存檔失敗就呼叫 `detail.revert()` 並發錯誤通知 |
+| 清單的一列 | `list :: expense`、`doc`、`todo`、`settle`；摘要卡 `total`、預算條 `budget` |
+| 行程卡、頭像、標記 | `card :: pass`、`avatar`、`avatars`、`tag` |
+| 頁首 | `~{fragments/ui/page-header :: page-header('花費', ${trip.title}, @{/trips/{id}(id=${trip.id})}, '返回行程總覽', ~{::header-actions})}`；最上層的頁面 `backHref` 給 `null` |
+| 沒有資料、載入中、載入失敗 | `state :: empty(title, text, action)`、`skeleton(count, shape)`、`error(id, title, text, retryHref)`。骨架外面的區塊要有 `aria-busy="true"` 與名稱 |
+
+寫片段與呼叫片段時要知道的 Thymeleaf 規則（這一批每一條都踩過）：
+
+- **片段不能取跟 HTML 標籤一樣的名字**（`button`、`link`、`textarea`、`select`、`summary`、`meter`…）。片段選擇器也會比對標籤名稱，`:: button(…)` 會把檔案裡每一個 `<button>` 都帶出來。所以按鈕叫 `btn`、多行欄位叫 `multiline`。
+- **`th:replace`／`th:insert` 比同一個元素上的 `th:if`、`th:each` 先執行**。條件與迴圈寫在外面包一層 `<th:block th:if=…>`、`<th:block th:each=…>`。
+- **可以不給的片段參數**（`aside`、`action` 這類片段型的參數）在片段裡要先判斷：`<th:block th:if="${action != null}"><div th:insert="${action}"></div></th:block>`。
+- **沒有寫參數列的片段**（`btn`、`text`、`stop`…）用名字給參數，沒給的就是 `null`。沒給的名字會往外層找同名的變數，所以 model 的屬性不要取 `label`、`icon`、`size`、`value` 這種名字。
+- SpEL 裡 `map[currency]` 取的是字串 `"currency"` 這個鍵；要用變數的值當鍵寫成 `map[currency + '']`。
+- 有條件的屬性寫 `th:attr="data-done=${done} ? 'true'"`；寫成 `? ''` 屬性不會出現。
 
 ### 新介面的元件（重構第 2 階段起）
 

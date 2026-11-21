@@ -193,24 +193,24 @@
 - [x] 2.2.2 `wego-sheet`：底部抽屜（手機）／側邊面板（≥ 1024px）、拖曳關閉接續速度、鎖焦點、Esc、焦點返回、內容可捲動 — `fragments/ui/sheet.html`、`elements/wego-sheet.js`、`components/sheet.css`；在 `/dev/ui`，還沒有頁面使用（第 3 階段）
 - [x] 2.2.3 `wego-dialog`：確認對話框，危險動作的按鈕用危險樣式；取代模板裡約 12 個各自實作的對話框 — `fragments/ui/dialog.html`、`elements/wego-dialog.js`（含給腳本用的 `WeGo.ui.confirm`）、`components/dialog.css`；在 `/dev/ui`。元件完成；模板裡各自實作的對話框依設計指南 §11「不把一頁改一半」，隨第 3 階段各頁一起換（3.1～3.6 各頁的項目）
 - [x] 2.2.4 `wego-menu`：下拉與更多選單，方向鍵移動、Esc 關閉、焦點看得到 — `fragments/ui/menu.html`、`elements/wego-menu.js`、`components/menu.css`；在 `/dev/ui`。這一版是動作選單（`role="menu"`）；選值用的下拉（付款人）屬於表單欄位，在 2.3.2 做
-- [ ] 2.2.5 `wego-segmented`：分段選擇與分頁，指示片滑動，方向鍵切換
+- [x] 2.2.5 `wego-segmented`：分段選擇與分頁，指示片滑動，方向鍵切換 — `fragments/ui/segmented.html`（`choice`、`choice-sm`、`tabs`）、`elements/wego-segmented.js`、`components/segmented.css`；指示片與導覽共用 `lib/slide.js`。整組只有一個 Tab 停駐點，←→↑↓ 首尾相接、Home／End；選擇放在隱藏欄位裡隨表單送出。在 `/dev/ui`
 - [x] 2.2.6 `wego-nav`：見 2.4 — `js/elements/wego-nav.js`、`components/nav.css`；滑動指示片抽成 `lib/slide.js`（之後 `wego-segmented` 共用）
-- [ ] 2.2.7 `wego-sortable`：包住 SortableJS（改由 npm 安裝）；點把手出現上移下移；方向鍵；播報「移到第 N 站，共 M 站」
-- [ ] 2.2.8 `wego-amount`：金額優先的大輸入框、千分位、小數位數依幣別、`inputmode`
-- [ ] 2.2.9 `wego-date-range`：包住 Cally（先用 Context7 查文件）；單一日期維持原生輸入框
-- [ ] 2.2.10 `wego-flap`：翻牌數字；每頁最多一個自動播放
+- [x] 2.2.7 `wego-sortable`：包住 SortableJS（改由 npm 安裝）；點把手出現上移下移；方向鍵；播報「移到第 N 站，共 M 站」 — `elements/wego-sortable.js`（npm 的 `sortablejs`）；拖曳、點把手後的上移／下移（44px）、把手上的 ↑↓ 三種做法送出同一個事件 `wego-sortable:change`，`detail.revert()` 用來在存檔失敗時放回原位。在 `/dev/ui`；舊頁面上 CDN 載入的 SortableJS 在第 3 階段隨路線頁換掉
+- [x] 2.2.8 `wego-amount`：金額優先的大輸入框、千分位、小數位數依幣別、`inputmode` — `fragments/ui/amount.html`、`elements/wego-amount.js`、`components/amount.css`；格式規則是純函式 `lib/amount.js`（`npm test` 測）。看得到的欄位只管顯示，送出的是隱藏欄位裡不含千分位的值。在 `/dev/ui`
+- [x] 2.2.9 `wego-date-range`：包住 Cally（先用 Context7 查文件）；單一日期維持原生輸入框 — `fragments/ui/date-range.html`、`elements/wego-date-range.js`（npm 的 `cally` 0.9.2）、`components/date-range.css`、`lib/date-range.js`。沒有 JavaScript 時就是兩個原生日期欄位；有的時候換成一張月曆，兩個欄位改成隱藏欄位留在表單裡。在 `/dev/ui`；舊頁面的 flatpickr 在第 3 階段隨各頁換掉
+- [x] 2.2.10 `wego-flap`：翻牌數字；每頁最多一個自動播放 — `fragments/ui/flap.html`、`elements/wego-flap.js`、`components/flap.css`。值是元素裡的文字（沒有 JavaScript、螢幕閱讀器都讀得到），翻牌的格子是裝飾；一頁只有第一個帶 `autoplay` 的會在進入畫面時翻。在 `/dev/ui`
 
 ### 2.3 Thymeleaf 片段
 
-- [ ] 2.3.1 按鈕：5 種變體（行動、主要、一般、文字、危險）× 3 種尺寸；送出中與完成狀態不推動旁邊元素
-- [ ] 2.3.2 文字輸入、選單、開關、勾選、類別選擇、檔案上傳
-- [ ] 2.3.3 頁首（返回鍵、標題、右側動作、成員頭像）
-- [ ] 2.3.4 行程卡（登機證）、頭像與頭像堆疊、標記
-- [ ] 2.3.5 路線的一站（含到下一站的交通）
-- [ ] 2.3.6 花費列、花費摘要卡、預算條
-- [ ] 2.3.7 待辦列、結算卡（含結清章）
-- [ ] 2.3.8 文件列
-- [ ] 2.3.9 空狀態、骨架、錯誤區塊（含「再試一次」）
+- [x] 2.3.1 按鈕：5 種變體（行動、主要、一般、文字、危險）× 3 種尺寸；送出中與完成狀態不推動旁邊元素 — `fragments/ui/button.html`（`btn`、`link-btn`、`icon-btn`）；送出中與完成由 `lib/button-state.js` 處理（表單送出時自動、腳本用 `WeGo.ui.busy(button, promise)`）
+- [x] 2.3.2 文字輸入、選單、開關、勾選、類別選擇、檔案上傳 — `fragments/ui/form.html`（`text`、`multiline`、`dropdown`、`switch`、`checkbox`、`radio`、`chips`／`chip`、`file`）、`components/form.css`；字數計數由 `lib/field.js` 更新。全部是原生控制項
+- [x] 2.3.3 頁首（返回鍵、標題、右側動作、成員頭像） — `fragments/ui/page-header.html`
+- [x] 2.3.4 行程卡（登機證）、頭像與頭像堆疊、標記 — `fragments/ui/card.html`（`pass`、`avatar`、`avatars`、`tag`）、`components/card.css`
+- [x] 2.3.5 路線的一站（含到下一站的交通） — `fragments/ui/list.html :: stop`，放在 `<wego-sortable>` 裡就能排序
+- [x] 2.3.6 花費列、花費摘要卡、預算條 — `fragments/ui/list.html :: expense`、`total`、`budget`（預算條是 `role="progressbar"`，狀態用文字說，不只靠顏色）
+- [x] 2.3.7 待辦列、結算卡（含結清章） — `fragments/ui/list.html :: todo`、`settle`
+- [x] 2.3.8 文件列 — `fragments/ui/list.html :: doc`
+- [x] 2.3.9 空狀態、骨架、錯誤區塊（含「再試一次」） — `fragments/ui/state.html`（`empty`、`skeleton`、`error`）。`fragments/components.html` 裡沒有人用的舊片段一併刪除，只留舊頁面還在用的三個
 - [x] 2.3.10 SVG 圖示集中成一份 sprite，尺寸只用 16／20／24 — `static/images/icons.svg`（34 個，取自提案頁）、片段 `fragments/ui/icon :: icon(name, size)`、腳本用 `lib/icon.js`。舊頁面裡的 453 個內嵌 SVG 在第 3 階段隨各頁改用 sprite
 
 ### 2.4 兩條導覽
@@ -236,8 +236,8 @@
 
 ### 2.6 活的元件頁
 
-- [ ] 2.6.1 新增 `/dev/ui`（只在 `dev` 與 `e2e` profile 啟用），用真的片段與自訂元素渲染每個元件的每種狀態 — 頁面與 `DevUiController` 已建立（色彩、字級、圖示）；其他 profile 回 404 有測試。元件隨各批加入，全部到齊再打勾
-- [x] 2.6.2 a11y spec 把這一頁納入 — `E2E-A11Y-003/004`（亮、暗），這一頁一律嚴格：有違規就失敗。操作後才出現的元件另外在那個狀態下掃（通知：`E2E-A11Y-005/006`）
+- [x] 2.6.1 新增 `/dev/ui`（只在 `dev` 與 `e2e` profile 啟用），用真的片段與自訂元素渲染每個元件的每種狀態 — 頁面與 `DevUiController` 已建立（色彩、字級、圖示）；其他 profile 回 404 有測試。元件隨各批加入；2026-11-21 批 5 完成後 10 個自訂元素與 2.3 的片段都在這一頁
+- [x] 2.6.2 a11y spec 把這一頁納入 — `E2E-A11Y-003/004`（亮、暗），這一頁一律嚴格：有違規就失敗。操作後才出現的元件另外在那個狀態下掃（通知：`E2E-A11Y-005/006`；選單、抽屜、對話框：`007/008`；控制項的其他狀態：`009/010`）
 - [ ] 2.6.3 `docs/design-system/wego-ui-kit.html` 保留為設計提案；`docs/ui-design-guide.md` 註明實作以 `/dev/ui` 為準
 
 ### 2.7 出口條件

@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Trip card, avatars, tags (components/card.css; docs/ui-design-guide.md, 6.3).
+
+    Usage:
+        <a th:replace="~{fragments/ui/card :: pass(href=@{/trips/{id}(id=${trip.id})}, title=${trip.title},
+               fromCode='TPE', fromCity='台北', toCode='NRT', toCity='東京',
+               dates='04/10 – 04/13', length='4 天 3 夜', state='upcoming',
+               tag='還有 12 天', tagTone='accent', members=${memberNames}, testid='trip-card')}"></a>
+        <span th:replace="~{fragments/ui/card :: avatar('小明', 0, 32)}"></span>
+        <span th:replace="~{fragments/ui/card :: avatars(${memberNames}, 3, 32)}"></span>
+        <span th:replace="~{fragments/ui/card :: tag('估算', 'dash')}"></span>
+
+    pass — a trip as a boarding pass. Parameters by name:
+      href      where the card leads
+      title     the trip's name
+      fromCode, fromCity, toCode, toCity   where from and where to: a three-letter code and
+                the place's name
+      dates     「04/10 – 04/13」
+      length    「4 天 3 夜」
+      state     'upcoming' (the plane is at the start), 'ongoing' (on the way) or 'ended'
+                (arrived, in grey)
+      tag       the short label on the stub: 「還有 12 天」「旅途中」「已結束」; tagTone its
+                tone (see tag)
+      members   a list of names, shown as up to three avatars and 「+N」
+      testid    data-testid
+    The whole card is one link, named by what it shows, title first: the title, the dates,
+    the length, 「台北到東京」 (the codes and the plane are decoration), the members, the tag.
+    No aria-label: a name that leaves out text people can see cannot be spoken to by voice.
+
+    avatar(name, tone, size) — a person as the first character of their name.
+      tone  0 … 4: a tint to tell people apart; use the person's position in the member list
+      size  24, 32, 40 or 56
+
+    avatars(names, max, size) — a stack of avatars; names beyond `max` become 「+N」.
+
+    tag(text, tone) — tone: null (neutral), 'accent', 'pos', 'neg', 'warn', 'ink', or 'dash'
+      for something not known for sure (「估算」).
+*/-->
+
+<a th:fragment="pass" class="ui-pass" data-ui="v3" th:href="${href}"
+   th:attr="data-state=${state} ?: 'upcoming', data-testid=${testid}">
+    <div class="ui-pass__main">
+        <div class="ui-pass__route" aria-hidden="true">
+            <div>
+                <div class="ui-pass__code" th:text="${fromCode}">TPE</div>
+                <div class="ui-pass__city" th:text="${fromCity}">台北</div>
+            </div>
+            <div class="ui-pass__track"><span class="ui-pass__plane"><svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg></span></div>
+            <div class="ui-pass__to">
+                <div class="ui-pass__code" th:text="${toCode}">NRT</div>
+                <div class="ui-pass__city" th:text="${toCity}">東京</div>
+            </div>
+        </div>
+        <p class="ui-pass__title" th:text="${title}">東京四天三夜自由行</p>
+        <p class="ui-pass__meta"><span class="ui-num" th:text="${dates}">04/10 – 04/13</span>　<th:block th:text="${length}">4 天 3 夜</th:block><span class="sr-only" th:text="|，${fromCity}到${toCity}|">，台北到東京</span></p>
+    </div>
+    <div class="ui-pass__stub">
+        <span th:replace="~{fragments/ui/card :: avatars(${members}, 3, 32)}"></span>
+        <th:block th:if="${tag != null}"><span th:replace="~{fragments/ui/card :: tag(${tag}, ${tagTone})}"></span></th:block>
+    </div>
+</a>
+
+<span th:fragment="avatar(name, tone, size)" class="ui-avatar" th:classappend="|ui-avatar--${size ?: 32}|"
+      th:attr="data-tone=${tone ?: 0}, title=${name}"
+      th:text="${name != null and #strings.length(name) > 0 ? #strings.substring(name, 0, 1) : '?'}">小</span>
+
+<span th:fragment="avatars(names, max, size)" class="ui-avatars" role="img"
+      th:with="shown=${names != null ? (#lists.size(names) > max ? names.subList(0, max) : names) : {}}"
+      th:attr="aria-label=${names != null and #lists.size(names) > 0 ? '成員：' + #strings.listJoin(names, '、') : '還沒有成員'}">
+    <span th:each="name, at : ${shown}" class="ui-avatar" aria-hidden="true" th:classappend="|ui-avatar--${size ?: 32}|"
+          th:attr="data-tone=${at.index % 5}"
+          th:text="${name != null and #strings.length(name) > 0 ? #strings.substring(name, 0, 1) : '?'}">小</span>
+    <span th:if="${names != null and #lists.size(names) > max}" class="ui-avatars__more" aria-hidden="true"
+          th:text="|+${#lists.size(names) - max}|">+2</span>
+</span>
+
+<span th:fragment="tag(text, tone)" class="ui-tag" th:classappend="${tone != null} ? |ui-tag--${tone}|" th:text="${text}">還有 12 天</span>
+</html>

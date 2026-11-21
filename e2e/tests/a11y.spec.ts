@@ -16,6 +16,8 @@ import { createTestTrip, createTestActivity } from '../fixtures/test-setup';
  * - E2E-A11Y-006: /dev/ui with notifications open, spread out (dark theme) — always strict
  * - E2E-A11Y-007: /dev/ui with a menu, a sheet, and a dialog open in turn (light theme) — always strict
  * - E2E-A11Y-008: /dev/ui with a menu, a sheet, and a dialog open in turn (dark theme) — always strict
+ * - E2E-A11Y-009: /dev/ui with the controls in their other states (light theme) — always strict
+ * - E2E-A11Y-010: /dev/ui with the controls in their other states (dark theme) — always strict
  *
  * Mode:
  * - Default is report-only: violations are printed and attached to the report,
@@ -225,6 +227,56 @@ test.describe('Accessibility: component page', () => {
       found.push(...(await violations('dialog over sheet')));
 
       expect(found, 'WCAG 2.2 AA violations on /dev/ui with layers open').toEqual([]);
+    });
+  }
+
+  // The controls in the states they are not in when the page arrives
+  for (const [id, theme] of [['009', 'light'], ['010', 'dark']] as const) {
+    test(`E2E-A11Y-${id}: /dev/ui with the controls in their other states, ${theme} theme`, async ({ page }) => {
+      await setTheme(page, theme);
+      await page.goto('/dev/ui');
+      await page.waitForLoadState('networkidle');
+      await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+      const centre = (testId: string) =>
+        page.getByTestId(testId).evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
+
+      // A busy button (it stays busy for 1.2 s: scanned on its own, straight away)
+      await centre('dev-btn-busy');
+      await page.getByTestId('dev-btn-busy').click();
+      await expect(page.getByTestId('dev-btn-busy')).toHaveAttribute('data-state', 'loading');
+      const busy = await new AxeBuilder({ page }).include('[data-testid="dev-buttons"]').withTags(WCAG_TAGS).analyze();
+      const found = busy.violations.map((v) => `busy button: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`);
+
+      // Another segment and tab, another chip, a currency with decimals
+      await centre('dev-tabs');
+      await page.getByTestId('dev-seg').getByRole('radio').nth(2).click();
+      await page.getByTestId('dev-tabs').getByRole('tab').nth(3).click();
+      await page.getByTestId('dev-chips').locator('label', { hasText: '住宿' }).click();
+      await page.getByTestId('dev-amount-currency').getByRole('radio').filter({ hasText: 'USD' }).click();
+
+      // A date range that is missing, with its message
+      await page.getByTestId('dev-dates-range').evaluate((element) => {
+        (element as HTMLElement & { value: unknown }).value = null;
+      });
+      await centre('dev-dates-submit');
+      await page.getByTestId('dev-dates-submit').click();
+      await expect(page.getByTestId('dev-dates-range-error')).not.toHaveText('');
+
+      // A stop with its move buttons, a ticked todo, a settled payment, a budget that is over
+      await centre('dev-stop-daikokuya');
+      await page.getByTestId('dev-stop-sensoji').locator('[data-sortable-handle]').click();
+      await centre('dev-todo-1');
+      await page.getByTestId('dev-todo-1').getByRole('checkbox').click();
+      await page.getByTestId('dev-settle-1').getByRole('button', { name: '標記已付' }).click();
+      await centre('dev-meter');
+      await page.getByTestId('dev-meter-level').getByRole('radio', { name: '超支' }).click();
+      await expect(page.getByTestId('dev-meter').getByRole('progressbar')).toHaveAttribute('data-level', 'over');
+
+      await page.waitForTimeout(900); // transitions: colours are scanned at rest
+      const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      found.push(...results.violations.map((v) => `other states: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`));
+
+      expect(found, 'WCAG 2.2 AA violations on /dev/ui with the controls in their other states').toEqual([]);
     });
   }
 });

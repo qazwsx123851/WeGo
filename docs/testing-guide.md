@@ -800,12 +800,18 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 | 測什麼 | 寫在哪裡 | 怎麼跑 |
 |--------|----------|--------|
 | 不需要瀏覽器的邏輯：彈簧的數值、金額格式化、資料轉換 | `src/main/frontend/test/*.test.js`，用 Node 內建的 `node:test` 與 `node:assert` | `cd src/main/frontend && npm test` |
-| 元件在頁面上的行為：焦點、鍵盤、版面、動畫、無障礙 | `e2e/tests/components.spec.ts`，在元件頁 `/dev/ui` 上操作 | `cd e2e && npx playwright test components.spec.ts` |
+| 元件在頁面上的行為：焦點、鍵盤、版面、動畫、無障礙 | `e2e/tests/components.spec.ts`（通知、圖示、選單、抽屜、對話框）與 `components-controls.spec.ts`（按鈕、表單、分段選擇、金額、日期、排序、翻牌、清單、狀態），在元件頁 `/dev/ui` 上操作 | `cd e2e && npx playwright test components` |
 
 - 不用 jsdom。它沒有 `inert`、版面與 Web Animations，測得過不代表瀏覽器裡是對的；元件的行為直接在五個引擎上測。
 - 要讓邏輯能在 Node 測，就不要在模組載入時碰 `document`、`window`；時間來源用參數傳入（範例：`lib/motion.js` 的 `run({ clock })` 與 `test/motion.test.js`）。
-- `/dev/ui` 只在 `dev` 與 `e2e` profile 存在（`DevUiController`），用真的片段與打包檔渲染每個元件。新增元件時在這一頁加一節，並在 `components.spec.ts` 補鍵盤與焦點的測試。
-- `a11y.spec.ts` 的 E2E-A11Y-003／004 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_STRICT` 影響。
+- `/dev/ui` 只在 `dev` 與 `e2e` profile 存在（`DevUiController`），用真的片段與打包檔渲染每個元件。新增元件時在這一頁加一節，並在這兩支 spec 之一補鍵盤與焦點的測試。
+- `a11y.spec.ts` 的 E2E-A11Y-003～010 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_STRICT` 影響。003／004 是剛載入的樣子；操作後才有的狀態另外掃：通知（005／006）、選單與抽屜與對話框（007／008）、控制項的其他狀態（009／010：送出中的按鈕、缺日期的錯誤、移動中的一站、勾掉的待辦、已付的結算、超支的預算條）。元件多了一種看得到的狀態，就加進 009／010。
+- 在元件頁上寫測試時要知道的事：
+  - 開頭關掉平滑捲動（兩支 spec 的 `openComponentPage` 都有），否則 WebKit 滿載時會在捲動動畫還沒結束時點擊。
+  - `getByLabel('金額')` 也會比對到 `aria-label`、`aria-labelledby` 含這兩個字的區塊與按鈕；用 `{ exact: true }` 或 `getByRole('textbox', { name: … })`。
+  - Safari 用滑鼠按按鈕不會讓按鈕取得焦點；要驗證焦點的測試用鍵盤操作（`focus()` 後按 Enter）。
+  - 月曆（Cally）在每次按方向鍵之後過一下才移動焦點；連按之前先等上一次的焦點到位。
+  - 值會變化的樣式（顏色、底線）有轉場，用 `expect.poll` 等它到位，不要讀一次就比。
 - 舊的 `static/js` 腳本與測試可以從 `WeGo.ui` 取用共用工具（`announce`、`openLayer`、`motion`）。
 
 **htmx 片段端點的測試**
