@@ -183,8 +183,8 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 ```html
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20',
-                   nav='trip', tripId=${trip.id}, assistant=true,
+      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900',
+                   nav='trip', navItem='expenses', tripId=${trip.id}, assistant=true,
                    content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">  <!-- 頁首與 <main id="main-content"> --> </th:block>
@@ -194,10 +194,26 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 </html>
 ```
 
-- `nav`：`'global'`（全站導覽）、`'trip'`（行程導覽，要給 `tripId`）或不給（沒有導覽）
-- 對話框放 `overlays`：它排在導覽列之後，z-index 相同時會蓋住導覽列
+- `nav`：`'global'`（全站導覽）、`'trip'`（行程導覽，要給 `tripId`）或不給（沒有導覽）；`navItem`：這一頁屬於導覽的哪一項（見下方「導覽」）
+- 對話框放 `overlays`：它的 z-index（50 以上）高於導覽列（30），開啟時會蓋住導覽列，不需要另外把導覽藏起來
 - 伺服器訊息：controller 設 `success` 或 `error`（轉向時用 `RedirectAttributes#addFlashAttribute`），版面會顯示在通知區。頁面要自己顯示時（例如錯誤顯示在欄位旁）傳 `serverMessages=false`
 - 完整參數說明在 `templates/fragments/layout.html` 開頭
+
+### 導覽
+
+產品只有兩條導覽，都由版面輸出（`templates/fragments/nav.html`、`<wego-nav>`、`components/nav.css`）。頁面不自己放導覽，也不自己留底部的空間。
+
+| `nav` | 項目（`navItem` 的值） | 用在 |
+|-------|------------------------|------|
+| `'global'` | 行程 `trips`、花費 `expenses`、文件 `documents`、我的 `profile` | 不屬於某個行程的頁面 |
+| `'trip'` | 總覽 `overview`、路線 `activities`、花費 `expenses`、文件 `documents`、待辦 `todos` | 行程內的每一頁，包含表單 |
+| 不給 | — | 首頁、登入、邀請、錯誤頁 |
+
+- `navItem` 對應的項目會帶 `aria-current="page"`。子頁面填它所屬的項目：結算、統計、個人花費是 `expenses`；成員、編輯行程是 `overview`；新增或編輯的表單填它新增到的那個清單。
+- 1024px 以下是底部的浮動列（往下捲時收成圖示），1024px 以上是左側直欄。內容區的留白由版面依 `<body data-nav>` 處理：手機在底部留出浮動列的高度（含安全區域），桌機在左邊留出直欄的寬度。
+- 頁面底部有自己的固定列時（表單的送出列），在那一列加上 `ui-page-bar`：它會避開直欄，並在手機上把按鈕留在導覽上方。
+- 登入後的首頁是 `/trips`。`/dashboard` 只剩轉向，不要再連過去。
+- 新頁面要在 controller 測試加上 `usesPageLayout(NAV_TRIP, "expenses")`（見 `docs/testing-guide.md`），導覽種類或目前項目填錯會讓測試失敗。
 
 Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
 
@@ -311,7 +327,7 @@ src/
                               UserPrincipal 放入 SecurityContext
                                       │
                                       ▼
-                              重導向至 /dashboard
+                              重導向至 /trips
 ```
 
 ### API 端點

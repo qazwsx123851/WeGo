@@ -99,7 +99,7 @@ class ProfileControllerTest {
         mockMvc.perform(get("/profile").with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/index"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_GLOBAL, "profile"))
                 .andExpect(model().attributeExists("profile", "name", "picture"))
                 .andExpect(model().attribute("name", "Test User"));
     }
@@ -114,7 +114,7 @@ class ProfileControllerTest {
                             .flashAttr("error", SAMPLE_ERROR))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/index"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_GLOBAL, "profile"))
                 .andExpect(showsServerMessages())
                 .andExpect(model().attributeExists("profile", "name", "picture"))
                 .andExpect(model().attribute("name", "Test User"));
@@ -133,7 +133,7 @@ class ProfileControllerTest {
         mockMvc.perform(get("/profile/edit").with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("profile/edit"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_GLOBAL, "profile"))
                 .andExpect(model().attributeExists("user", "name", "picture"));
     }
 

@@ -99,7 +99,7 @@ class GlobalDocumentControllerTest {
         mockMvc.perform(get("/documents").with(oauth2Login()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("document/global-overview"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_GLOBAL, "documents"))
                 .andExpect(model().attributeExists("overview", "userTrips", "filter",
                         "currentPage", "name", "picture"));
     }

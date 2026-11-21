@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='個人記帳 - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='個人記帳 - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='expenses', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Personal Expense Page (standalone, not fragment)
 
@@ -27,7 +27,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>
                 </a>
-                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">分帳</h1>
+                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">花費</h1>
             </div>
             <button type="button" data-demo-cta="add-personal-expense"
                     class="btn-cta flex items-center gap-2"

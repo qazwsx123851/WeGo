@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 結算明細', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 結算明細', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='expenses', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
 
@@ -10,7 +10,7 @@
             <div class="flex items-center gap-3">
                 <a data-testid="nav-back" th:href="@{/trips/{tripId}/expenses(tripId=${trip.id})}"
                    class="p-2 -ml-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 cursor-pointer flex items-center justify-center"
-                   aria-label="返回分帳列表">
+                   aria-label="返回花費">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>

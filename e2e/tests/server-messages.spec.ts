@@ -11,7 +11,7 @@ import { apiDelete, createTestActivity, createTestTrip, getCSRFToken } from '../
  * Test ID mapping:
  * - E2E-MSG-001: a success message shows after a redirect and can be closed
  * - E2E-MSG-002: an error message shows after a redirect and stays until closed
- * - E2E-MSG-003: an error message shows on a page of another controller (dashboard)
+ * - E2E-MSG-003: an error message shows on a page of another controller (the trip list)
  * - E2E-MSG-004: saving the profile shows its success message (it was written by a script on
  *                the wrong page and never appeared)
  * - E2E-MSG-005: a page's own script reports through the same region — the upload page, which
@@ -75,7 +75,7 @@ test.describe('Server messages', () => {
     await expect(message).toHaveCount(0);
   });
 
-  test('E2E-MSG-003: error message on the dashboard for a malformed invite link', async ({ page }) => {
+  test('E2E-MSG-003: error message on the trip list for a malformed invite link', async ({ page }) => {
     await authenticateTestUser(page, { email: `msg-3-${Date.now()}@wego.test`, name: 'Msg Three' });
     const csrf = await getCSRFToken(page);
 
@@ -92,7 +92,7 @@ test.describe('Server messages', () => {
       document.body.appendChild(form);
       form.submit();
     }, csrf);
-    await page.waitForURL(/\/dashboard$/);
+    await page.waitForURL(/\/trips$/);
 
     const message = page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
     await expect(message).toBeVisible();

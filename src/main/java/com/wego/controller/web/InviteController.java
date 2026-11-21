@@ -98,7 +98,7 @@ public class InviteController extends BaseWebController {
                                 RedirectAttributes redirectAttributes) {
         if (!isValidTokenFormat(token)) {
             redirectAttributes.addFlashAttribute("error", "邀請連結無效，請向行程擁有者索取新的連結。");
-            return "redirect:/dashboard";
+            return "redirect:/trips";
         }
 
         User user = getCurrentUser(principal);

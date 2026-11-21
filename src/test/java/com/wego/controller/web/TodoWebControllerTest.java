@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -118,7 +118,7 @@ class TodoWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/todos", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("todo/list"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_TRIP, "todos"))
                 .andExpect(model().attributeExists("trip", "todos", "members",
                         "totalTodos", "completedTodos", "pendingTodos",
                         "inProgressTodos", "canEdit", "name", "picture"))
@@ -134,7 +134,7 @@ class TodoWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/todos", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
     }
 
     @Test

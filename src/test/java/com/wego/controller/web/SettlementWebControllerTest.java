@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -120,7 +120,7 @@ class SettlementWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/settlement", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("expense/settlement"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                 .andExpect(model().attributeExists("trip", "settlement",
                         "perPersonAverage", "canEdit", "name", "picture"))
                 .andExpect(model().attribute("canEdit", true));
@@ -145,7 +145,7 @@ class SettlementWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/settlement", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
     }
 
     @Test

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title=${expense?.id != null ? '編輯支出' : '新增支出'}, bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title=${expense?.id != null ? '編輯支出' : '新增支出'}, bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='expenses', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
     <!-- Header -->
@@ -10,7 +10,7 @@
             <div class="flex items-center gap-3">
                 <a data-testid="nav-back" th:href="@{/trips/{tripId}/expenses(tripId=${trip.id})}"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-                   aria-label="返回分帳列表">
+                   aria-label="返回花費">
                     <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
                     </svg>
@@ -419,7 +419,7 @@
             </section>
 
             <!-- Submit Button -->
-            <div class="fixed bottom-0 left-0 right-0 p-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800">
+            <div class="ui-page-bar fixed bottom-0 px-4 pt-4 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl border-t border-gray-100 dark:border-gray-800">
                 <div class="max-w-4xl mx-auto flex gap-3">
                     <a data-testid="expense-form-cancel" th:href="@{/trips/{tripId}/expenses(tripId=${trip.id})}"
                        class="flex-1 btn-text text-center py-3 rounded-xl border border-gray-200 dark:border-gray-700">

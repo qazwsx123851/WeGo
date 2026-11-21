@@ -1,0 +1,249 @@
+/*
+ * Navigation: <wego-nav> (templates/fragments/nav.html, js/elements/wego-nav.js;
+ * docs/ui-design-guide.md, section 5).
+ *
+ * Below 1024px: a bar floating at the bottom, icon over label, on the glass surface.
+ * From 1024px:  a rail down the left edge, icon beside label.
+ *
+ * The layout sets `data-nav` on <body>; the rules at the end of this file keep page
+ * content clear of the bar or the rail. A page does not reserve that room itself.
+ */
+body {
+  --nav-rail: 11rem; /* width of the rail */
+  --nav-bar: 5rem; /* room the floating bar needs at the bottom, without the safe area */
+}
+
+wego-nav {
+  position: fixed;
+  z-index: var(--z-nav);
+  right: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding-inline: 12px;
+  /* Only the bar itself takes clicks; the page beside it stays usable */
+  pointer-events: none;
+}
+
+.ui-nav__brand {
+  display: none;
+}
+
+.ui-nav__bar {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  max-width: 100%;
+  padding: 6px;
+  border: 1px solid var(--glass-line);
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  box-shadow: var(--e2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  pointer-events: auto;
+}
+
+/* The indicator behind the current item. The script sizes and moves it. */
+.ui-nav__thumb {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  border-radius: 24px;
+  background: var(--accent);
+  transition:
+    transform var(--spring-t) var(--spring),
+    width var(--spring-t) var(--spring),
+    height var(--spring-t) var(--spring);
+}
+
+.ui-nav__item {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  /* A width, not a flex-basis: the bar is sized by its content, and only a width counts
+     towards that. The items still shrink on a very narrow screen. */
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 4rem;
+  min-width: 0;
+  height: 48px;
+  border-radius: 24px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    color var(--t2) var(--ease),
+    height var(--t4) var(--ease);
+}
+
+.ui-nav__item:hover {
+  color: var(--ink);
+}
+
+.ui-nav__label {
+  display: block;
+  max-height: 16px;
+  overflow: hidden;
+  line-height: 16px;
+  white-space: nowrap;
+  transition:
+    max-height var(--t4) var(--ease),
+    opacity var(--t3) var(--ease);
+}
+
+/*
+ * The current item. Before the script runs (or without it) the item carries the colour
+ * itself; afterwards the indicator does, and the script marks the item it is on.
+ */
+wego-nav:not([data-ready]) .ui-nav__thumb {
+  display: none;
+}
+
+wego-nav:not([data-ready]) .ui-nav__item[aria-current='page'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+wego-nav[data-ready] .ui-nav__item[data-on] {
+  color: var(--on-accent);
+}
+
+/* Folded while scrolling down: icons only. The labels stay in the accessibility tree. */
+wego-nav[data-compact] .ui-nav__item {
+  height: 44px;
+}
+
+wego-nav[data-compact] .ui-nav__label {
+  max-height: 0;
+  opacity: 0;
+}
+
+@media (min-width: 1024px) {
+  wego-nav {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    display: block;
+    width: var(--nav-rail);
+    padding: 16px 10px;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+    background: var(--surface);
+    pointer-events: auto;
+  }
+
+  .ui-nav__brand {
+    display: block;
+    padding: 4px 12px 16px;
+    color: var(--ink);
+    font-size: var(--text-xl);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .ui-nav__brand b {
+    color: var(--accent-ink);
+    font-weight: 800;
+  }
+
+  .ui-nav__bar {
+    display: grid;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .ui-nav__thumb,
+  .ui-nav__item {
+    border-radius: var(--r-ctl);
+  }
+
+  .ui-nav__item,
+  wego-nav[data-compact] .ui-nav__item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    width: auto;
+    height: 44px;
+    padding: 0 12px;
+    font-size: var(--text-md);
+  }
+
+  .ui-nav__item:hover:not([data-on]) {
+    background: var(--sunken);
+  }
+
+  .ui-nav__label,
+  wego-nav[data-compact] .ui-nav__label {
+    max-height: none;
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-nav__thumb,
+  .ui-nav__item,
+  .ui-nav__label {
+    transition: none;
+  }
+}
+
+/* ---------- Room for the navigation ---------- */
+
+body:is([data-nav='global'], [data-nav='trip']) {
+  padding-bottom: calc(var(--nav-bar) + env(safe-area-inset-bottom, 0px));
+}
+
+/*
+ * The submit bar that some forms not yet rebuilt fix to the bottom edge. It keeps the edge
+ * and grows downwards, so the navigation floats inside its lower part instead of on top of
+ * the buttons.
+ */
+.ui-page-bar {
+  right: 0;
+  left: 0;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+
+body:is([data-nav='global'], [data-nav='trip']) .ui-page-bar {
+  padding-bottom: calc(var(--nav-bar) + env(safe-area-inset-bottom, 0px));
+}
+
+body:has(.ui-page-bar) {
+  padding-bottom: 5rem;
+}
+
+body:is([data-nav='global'], [data-nav='trip']):has(.ui-page-bar) {
+  padding-bottom: calc(var(--nav-bar) + 5rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 1024px) {
+  body:is([data-nav='global'], [data-nav='trip']) {
+    padding-bottom: 2rem;
+    padding-left: var(--nav-rail);
+  }
+
+  body:is([data-nav='global'], [data-nav='trip']) .ui-page-bar {
+    left: var(--nav-rail);
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+
+  body:is([data-nav='global'], [data-nav='trip']):has(.ui-page-bar) {
+    padding-bottom: 5rem;
+  }
+}

@@ -530,34 +530,6 @@
     @apply text-gray-300;
   }
 
-  /* Bottom Navigation */
-  .bottom-nav {
-    @apply fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-glass
-           border-t border-gray-200 pb-safe-bottom z-50;
-  }
-
-  .dark .bottom-nav {
-    @apply bg-gray-900/90 border-gray-700;
-  }
-
-  .bottom-nav-item {
-    @apply flex flex-col items-center justify-center py-2 min-h-[56px]
-           text-gray-500 hover:text-primary-500
-           transition-colors duration-200 cursor-pointer;
-  }
-
-  .bottom-nav-item.active {
-    @apply text-primary-500;
-  }
-
-  .dark .bottom-nav-item {
-    @apply text-gray-400 hover:text-primary-400;
-  }
-
-  .dark .bottom-nav-item.active {
-    @apply text-primary-400;
-  }
-
 /* Google Login Button (Brand Guidelines Compliant) */
   .btn-google {
     @apply w-full flex items-center justify-center gap-3

@@ -12,10 +12,11 @@
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen', ui='v3',
+                   nav=${devNav}, navItem=${devNav == 'global'} ? 'trips' : 'overview', demo=true,
                    content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
-<main id="main-content" data-testid="dev-ui" class="mx-auto max-w-5xl px-4 pt-8 pb-24 sm:px-6">
+<main id="main-content" data-testid="dev-ui" class="mx-auto max-w-5xl px-4 pt-8 pb-8 sm:px-6">
 
     <header class="mb-10">
         <p class="ui-num text-sm text-ink-3">/dev/ui</p>
@@ -26,7 +27,7 @@
         </p>
         <nav aria-label="本頁內容" class="mt-5">
             <ul class="flex flex-wrap gap-2">
-                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'} } }">
+                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'}, {'nav','導覽'} } }">
                     <a th:href="|#${item[0]}|" th:text="${item[1]}" th:attr="data-testid=|dev-link-${item[0]}|"
                        class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">色彩</a>
                 </li>
@@ -129,6 +130,29 @@
             <dd><code class="ui-num">toast({ type, title, message })</code>，從 <code class="ui-num">elements/wego-toast-region.js</code> 匯入。</dd>
             <dt class="font-bold text-ink">舊腳本</dt>
             <dd><code class="ui-num">Toast.success('…')</code>、<code class="ui-num">Toast.error('…')</code>：一個字串，第一句會成為標題。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 導覽 ============ */-->
+    <section id="nav" data-testid="dev-nav" class="mb-12 scroll-mt-6" aria-labelledby="nav-h">
+        <h2 id="nav-h" class="text-2xl">導覽</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-nav&gt;</code>，這一頁掛的就是它。1024px 以下是底部的浮動列，往下捲會收成圖示；
+            1024px 以上是左側直欄。點一個項目，指示片會先滑過去，再換頁。產品裡只有兩條：全站與行程內。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <a th:each="item : ${ { {'trip','行程內（demo 行程）'}, {'global','全站'}, {'none','不掛導覽'} } }"
+               th:href="@{/dev/ui(nav=${item[0]})} + '#nav'" th:text="${item[1]}"
+               th:attr="data-testid=|dev-nav-${item[0]}|, aria-current=${devNav == item[0]} ? 'true'"
+               class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink aria-[current]:border-accent aria-[current]:text-accent">行程內</a>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd>版面的參數 <code class="ui-num">nav='trip'</code>（或 <code class="ui-num">'global'</code>）與 <code class="ui-num">navItem</code>；頁面不自己放導覽，也不自己留底部的空間。</dd>
+            <dt class="font-bold text-ink">子頁面</dt>
+            <dd><code class="ui-num">navItem</code> 填它所屬的項目：結算與統計是花費，成員是總覽，表單是它新增到的那個清單。</dd>
+            <dt class="font-bold text-ink">底部有固定列的頁面</dt>
+            <dd>固定列加上 <code class="ui-num">ui-page-bar</code>，它會讓出導覽的位置。</dd>
         </dl>
     </section>
 

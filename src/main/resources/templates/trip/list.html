@@ -1,36 +1,63 @@
 <!DOCTYPE html>
+<!--/*
+    The signed-in user's home: a greeting and all their trips (/trips). The dashboard was
+    merged into this page (UI refactor 2.4.7); /dashboard redirects here.
+*/-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='所有行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 mesh-gradient-bg', nav='global', navItem='trips', content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
 
     <!-- Header -->
-    <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <a data-testid="nav-back" th:href="@{/dashboard}"
-                   class="p-2 -ml-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 cursor-pointer flex items-center justify-center"
-                   aria-label="返回首頁">
-                    <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                    </svg>
+    <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
+                   border-b border-gray-100 dark:border-gray-800">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <a th:href="@{/trips}" class="flex items-center gap-2">
+                    <span class="text-h4 text-primary-600 dark:text-primary-400 font-heading font-bold">WeGo</span>
                 </a>
-                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">所有行程</h1>
+                <div class="flex items-center gap-2">
+                    <div th:replace="~{fragments/components :: dark-mode-toggle}"></div>
+                    <a data-testid="header-profile" th:href="@{/profile}" aria-label="個人檔案"
+                       class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30
+                              flex items-center justify-center
+                              text-primary-600 dark:text-primary-400 font-medium
+                              hover:ring-2 hover:ring-primary-500/50
+                              transition-all duration-200 cursor-pointer overflow-hidden">
+                        <img th:if="${picture}" th:src="${picture}" alt="" class="w-full h-full object-cover">
+                        <span th:unless="${picture}" aria-hidden="true"
+                              th:text="${name?.length() > 0 ? #strings.substring(name, 0, 1) : 'U'}">U</span>
+                    </a>
+                </div>
             </div>
-            <a data-testid="trip-create" th:href="@{/trips/create}" class="btn-cta flex items-center gap-2" aria-label="建立新行程">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                新增
-            </a>
         </div>
     </header>
 
-    <main data-testid="trip-list-page" id="main-content" class="max-w-4xl mx-auto px-4 py-6">
+    <main data-testid="trip-list-page" id="main-content" class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- Greeting -->
+        <section class="mb-6 animate-fade-in">
+            <h1 data-testid="trip-list-greeting" class="text-h2 text-gray-800 dark:text-gray-100 mb-2 font-heading">
+                <span th:text="${greeting ?: '嗨'}">嗨</span>，<span th:text="${name}">User</span>
+            </h1>
+            <p class="text-body text-gray-500 dark:text-gray-400">準備開始規劃下一趟旅程了嗎？</p>
+        </section>
+
+        <section class="mb-8">
+            <a data-testid="trip-create" id="trip-create-button" th:href="@{/trips/create}" class="btn-cta inline-flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
+                </svg>
+                建立新行程
+            </a>
+        </section>
+
         <!-- Trip Grid -->
         <section th:if="${trips != null and !trips.isEmpty()}">
-            <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-4"
-               th:text="'共 ' + ${#lists.size(trips)} + ' 個行程'"></p>
+            <div class="flex items-baseline justify-between mb-4">
+                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">所有行程</h2>
+                <p data-testid="trip-list-count" class="text-body-sm text-gray-500 dark:text-gray-400"
+                   th:text="'共 ' + ${#lists.size(trips)} + ' 個行程'"></p>
+            </div>
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <a data-testid="trip-card" th:each="trip : ${trips}" th:href="@{/trips/{id}(id=${trip.id})}"
                    class="stagger-item glass-card group hover:shadow-card-hover hover:scale-[1.02] transition-all duration-200 cursor-pointer overflow-hidden">
@@ -86,8 +113,93 @@
     </main>
 </th:block>
 
+<th:block th:fragment="overlays">
+    <!-- First-visit tour (shown once; remembered in localStorage) -->
+    <div id="onboarding-overlay" class="hidden fixed inset-0 z-60 bg-black/30 backdrop-blur-xs" aria-hidden="true">
+    </div>
+    <div data-testid="onboarding-dialog" id="onboarding-tooltip" class="hidden fixed z-61 glass-card p-4 sm:p-5 max-w-[calc(100vw-2rem)] sm:max-w-xs shadow-lg animate-scale-in"
+        role="dialog" aria-label="歡迎導覽">
+        <div id="onboarding-content">
+            <h3 id="onboarding-title" class="text-body font-semibold text-gray-800 dark:text-gray-100 mb-2"></h3>
+            <p id="onboarding-desc" class="text-body-sm text-gray-500 dark:text-gray-400 mb-3 sm:mb-4"></p>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+            <span id="onboarding-step" class="text-caption text-gray-400 shrink-0"></span>
+            <div class="flex gap-2">
+                <button type="button" data-testid="onboarding-skip" id="onboarding-skip" class="btn-text text-body-sm py-1 px-2 sm:px-3">跳過</button>
+                <button type="button" data-testid="onboarding-next" id="onboarding-next" class="btn-primary text-body-sm py-1.5 px-3 sm:px-4">下一步</button>
+            </div>
+        </div>
+    </div>
+</th:block>
+
 <th:block th:fragment="scripts">
+    <script th:src="@{/js/theme-engine.js}" defer></script>
     <script th:src="@{/js/app.js}" defer></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            if (localStorage.getItem('wego_onboarded')) return;
+
+            var steps = [
+                { title: '歡迎來到 WeGo!', desc: '這裡是您的行程總覽，所有旅程一目瞭然。', target: null },
+                { title: '建立新行程', desc: '點擊這裡開始規劃您的下一趟冒險旅程。', target: '#trip-create-button' },
+                { title: '探索功能', desc: '用導覽列切換花費、文件和個人設定。', target: 'wego-nav nav' }
+            ];
+            var current = 0;
+            var overlay = document.getElementById('onboarding-overlay');
+            var tooltip = document.getElementById('onboarding-tooltip');
+            var titleEl = document.getElementById('onboarding-title');
+            var descEl = document.getElementById('onboarding-desc');
+            var stepEl = document.getElementById('onboarding-step');
+
+            function show(idx) {
+                var step = steps[idx];
+                titleEl.textContent = step.title;
+                descEl.textContent = step.desc;
+                stepEl.textContent = (idx + 1) + ' / ' + steps.length;
+                document.getElementById('onboarding-next').textContent = idx === steps.length - 1 ? '開始使用' : '下一步';
+
+                overlay.classList.remove('hidden');
+                tooltip.classList.remove('hidden');
+
+                if (step.target) {
+                    var el = document.querySelector(step.target);
+                    if (el) {
+                        var rect = el.getBoundingClientRect();
+                        var tooltipRect = tooltip.getBoundingClientRect();
+                        var top = rect.top - tooltipRect.height - 12;
+                        if (top < 8) top = rect.bottom + 12;
+                        var tooltipWidth = Math.min(320, window.innerWidth - 32);
+                        var left = Math.max(16, Math.min(rect.left, window.innerWidth - tooltipWidth - 16));
+                        tooltip.style.top = top + 'px';
+                        tooltip.style.left = left + 'px';
+                        return;
+                    }
+                }
+                tooltip.style.top = '50%';
+                tooltip.style.left = '50%';
+                tooltip.style.transform = 'translate(-50%, -50%)';
+            }
+
+            function close() {
+                localStorage.setItem('wego_onboarded', '1');
+                overlay.classList.add('hidden');
+                tooltip.classList.add('hidden');
+            }
+
+            document.getElementById('onboarding-next').addEventListener('click', function () {
+                current++;
+                if (current >= steps.length) { close(); return; }
+                tooltip.style.transform = '';
+                show(current);
+            });
+
+            document.getElementById('onboarding-skip').addEventListener('click', close);
+            overlay.addEventListener('click', close);
+
+            show(0);
+        });
+    </script>
 </th:block>
 </body>
 </html>

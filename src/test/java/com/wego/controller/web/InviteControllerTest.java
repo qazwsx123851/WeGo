@@ -211,13 +211,13 @@ class InviteControllerTest {
         }
 
         @Test
-        @DisplayName("should redirect to dashboard for invalid token format")
+        @DisplayName("should redirect to the trip list for invalid token format")
         void acceptInvite_invalidFormat_shouldRedirectDashboard() throws Exception {
             mockMvc.perform(post("/invite/{token}/accept", "bad!@#format")
                             .with(oidcLogin())
                             .with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard"))
+                    .andExpect(redirectedUrl("/trips"))
                     .andExpect(flash().attribute("error", "邀請連結無效，請向行程擁有者索取新的連結。"));
         }
     }

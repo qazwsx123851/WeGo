@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='建立行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='建立行程', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav=${isEdit} ? 'trip' : 'global', navItem=${isEdit} ? 'overview' : 'trips', tripId=${isEdit} ? ${trip.id} : null, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Create Trip Page
     Form for creating a new trip with title, description, dates, and cover image.
@@ -13,7 +13,7 @@
         <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Back Button -->
-                <a data-testid="nav-back" th:href="@{/dashboard}" class="flex items-center gap-2 text-gray-600 dark:text-gray-300
+                <a data-testid="nav-back" th:href="@{/trips}" class="flex items-center gap-2 text-gray-600 dark:text-gray-300
                           hover:text-gray-800 dark:hover:text-gray-100
                           transition-colors duration-200 cursor-pointer min-w-[44px] min-h-[44px]" aria-label="返回">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -181,7 +181,7 @@
 
                 <!-- Form Actions -->
                 <div class="flex flex-col sm:flex-row gap-3 pt-4">
-                    <a data-testid="trip-form-cancel" th:href="@{/dashboard}" class="min-h-[44px] cursor-pointer rounded-xl border border-gray-200 dark:border-gray-600
+                    <a data-testid="trip-form-cancel" th:href="@{/trips}" class="min-h-[44px] cursor-pointer rounded-xl border border-gray-200 dark:border-gray-600
                               bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700
                               px-6 py-3 font-medium text-gray-700 dark:text-gray-200
                               transition-all duration-200 active:scale-[0.98]

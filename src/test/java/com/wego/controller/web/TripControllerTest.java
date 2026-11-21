@@ -40,9 +40,9 @@ import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
 import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
 import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
-import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -50,6 +50,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
@@ -146,9 +147,11 @@ class TripControllerTest {
             mockMvc.perform(get("/trips").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/list"))
-                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(usesPageLayout(NAV_GLOBAL, "trips"))
                     .andExpect(model().attributeExists("trips", "name", "picture"))
-                    .andExpect(model().attribute("name", "Test User"));
+                    .andExpect(model().attribute("name", "Test User"))
+                    // The dashboard's greeting moved here when the two pages were merged
+                    .andExpect(content().string(containsString("data-testid=\"trip-list-greeting\"")));
         }
 
         @Test
@@ -196,7 +199,7 @@ class TripControllerTest {
             mockMvc.perform(get("/trips/{id}", tripId).with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/view"))
-                    .andExpect(usesPageLayout(NAV_TRIP))
+                    .andExpect(usesPageLayout(NAV_TRIP, "overview"))
                     .andExpect(model().attributeExists(
                             "trip", "currentMember", "canEdit", "isOwner",
                             "name", "picture", "tripDays", "tripNights",
@@ -218,7 +221,7 @@ class TripControllerTest {
                             .flashAttr("error", SAMPLE_ERROR))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/view"))
-                    .andExpect(usesPageLayout(NAV_TRIP))
+                    .andExpect(usesPageLayout(NAV_TRIP, "overview"))
                     .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "currentMember", "canEdit", "isOwner",
@@ -240,7 +243,7 @@ class TripControllerTest {
 
             mockMvc.perform(get("/trips/{id}", tripId).with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
         }
 
         @Test
@@ -288,7 +291,7 @@ class TripControllerTest {
             mockMvc.perform(get("/trips/create").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/create"))
-                    .andExpect(usesPageLayout(NAV_NONE))
+                    .andExpect(usesPageLayout(NAV_GLOBAL, "trips"))
                     .andExpect(model().attributeExists("name", "picture", "minDate", "isEdit", "trip"))
                     .andExpect(model().attribute("isEdit", false));
         }
@@ -346,6 +349,8 @@ class TripControllerTest {
             mockMvc.perform(get("/trips/{id}/edit", tripId).with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/create"))
+                    // Editing happens inside the trip: its navigation, on 總覽
+                    .andExpect(usesPageLayout(NAV_TRIP, "overview"))
                     .andExpect(model().attribute("isEdit", true))
                     .andExpect(model().attributeExists("trip"));
         }
@@ -381,7 +386,7 @@ class TripControllerTest {
 
             mockMvc.perform(get("/trips/{id}/edit", tripId).with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
         }
     }
 

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title='個人檔案', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='個人檔案', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='global', navItem='profile', content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
     <!-- Header -->
@@ -10,7 +10,7 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Logo -->
-                <a th:href="@{/dashboard}" class="flex items-center gap-2">
+                <a th:href="@{/trips}" class="flex items-center gap-2">
                     <span class="text-h4 text-primary-600 dark:text-primary-400 font-heading font-bold">WeGo</span>
                 </a>
 
@@ -108,7 +108,7 @@
         <section class="space-y-3">
             <h2 class="text-h5 text-gray-800 dark:text-gray-100 font-heading">快速操作</h2>
 
-            <a data-testid="profile-trips-link" th:href="@{/dashboard}" class="glass-card p-4 flex items-center justify-between hover:shadow-card-hover transition-all duration-200 cursor-pointer group">
+            <a data-testid="profile-trips-link" th:href="@{/trips}" class="glass-card p-4 flex items-center justify-between hover:shadow-card-hover transition-all duration-200 cursor-pointer group">
                 <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
                         <svg class="w-5 h-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

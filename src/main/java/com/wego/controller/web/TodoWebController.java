@@ -69,7 +69,7 @@ public class TodoWebController extends BaseWebController {
 
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return "redirect:/trips?error=trip_not_found";
         }
 
         // Get todos and compute stats from the list (avoids separate stats query)

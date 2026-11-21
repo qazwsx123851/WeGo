@@ -25,8 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
-import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -112,7 +111,7 @@ class DocumentWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/documents", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("document/list"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_TRIP, "documents"))
                 .andExpect(model().attributeExists("trip", "tripId", "documents", "name", "picture"))
                 .andExpect(model().attribute("tripId", tripId));
     }
@@ -124,7 +123,7 @@ class DocumentWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/documents", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
     }
 
     @Test
@@ -146,7 +145,7 @@ class DocumentWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/documents/new", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("document/upload"))
-                .andExpect(usesPageLayout(NAV_NONE))
+                .andExpect(usesPageLayout(NAV_TRIP, "documents"))
                 .andExpect(model().attributeExists("trip", "tripId", "activities", "name", "picture"))
                 .andExpect(model().attribute("activityId", (Object) null));
     }
@@ -174,7 +173,7 @@ class DocumentWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/documents/new", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
     }
 
     @Test

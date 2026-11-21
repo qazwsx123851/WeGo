@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title='上傳文件', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='上傳文件', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='documents', tripId=${tripId}, content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
     <!-- Header -->
@@ -11,7 +11,7 @@
                 <!-- Back Button -->
                 <a data-testid="nav-back" th:href="@{/trips/{tripId}/documents(tripId=${tripId})}"
                    class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-                   aria-label="返回檔案列表">
+                   aria-label="返回文件">
                     <svg class="w-6 h-6 text-gray-600 dark:text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>

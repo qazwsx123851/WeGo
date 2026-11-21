@@ -42,7 +42,7 @@ class DemoPersonalExpenseControllerTest {
         mockMvc.perform(get("/demo/trip/personal-expenses"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("demo/expense/personal-tab"))
-                .andExpect(usesPageLayout(NAV_TRIP))
+                .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                 .andExpect(model().attributeExists("trip"))
                 .andExpect(model().attributeExists("personalExpenses"))
                 .andExpect(model().attributeExists("personalSummary"))

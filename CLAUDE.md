@@ -33,7 +33,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 ## UI 重構（進行中）
 
-介面正在分六個階段重構。第 0 階段（設計定案）與第 1 階段（地基）的實作已完成，第 1 階段只剩「上線觀察一週」（`tasks.md` 1.9.6）；**下一步是第 2 階段：元件與導覽**。
+介面正在分六個階段重構。第 0 階段（設計定案）與第 1 階段（地基）的實作已完成，第 1 階段只剩「上線觀察一週」（`tasks.md` 1.9.6，與第 2 階段一起上線）；**第 2 階段（元件與導覽）進行中**：通知與兩條導覽已經換成新的，其餘元件先做在 `/dev/ui`。
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
@@ -58,6 +58,8 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **第 1 階段留下的做法**（寫新頁面或改舊頁面時照做）：
 - 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊
+- 導覽只有兩條，用版面的 `nav`（`'global'`／`'trip'`）與 `navItem`（這一頁屬於哪一項）指定；行程內的每一頁（含表單）都掛行程導覽。頁面不自己留底部的空間（不加 `pb-20`）；底部有固定列時加 `ui-page-bar`。細節見 `docs/CONTRIB.md`「導覽」
+- 登入後的首頁是 `/trips`（`/dashboard` 只剩轉向）
 - 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
 - 腳本裡要通知使用者用 `Toast.success('…')`／`Toast.error('…')`（每頁都有，由打包檔提供），頁面不自己畫通知；錯誤通知不會自己消失
 - 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController#changeStatus`）

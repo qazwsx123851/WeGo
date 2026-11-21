@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-36', nav='trip', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - Demo', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-36', nav='trip', navItem='overview', tripId=${trip.id}, demo=true, assistant=true, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Demo Trip Overview View
 
@@ -400,39 +400,14 @@
     <script th:src="@{/js/demo-chat.js}" defer></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
-            const pillTexts = document.querySelectorAll('.pill-text');
-            const pillBar = document.getElementById('dynamic-pill-bar');
-            let lastScrollY = window.scrollY;
-
+            // Parallax on the cover image while the top of the page scrolls away
+            const heroImg = document.getElementById('hero-cover-img');
+            if (!heroImg) return;
             window.addEventListener('scroll', () => {
-                const currentScrollY = window.scrollY;
-                const isMobile = window.innerWidth < 768;
-
-                const heroImg = document.getElementById('hero-cover-img');
-                if (heroImg && currentScrollY < 400) {
-                    heroImg.style.transform = `translateY(${currentScrollY * 0.3}px) scale(${1 + currentScrollY * 0.0005})`;
+                const y = window.scrollY;
+                if (y < 400) {
+                    heroImg.style.transform = `translateY(${y * 0.3}px) scale(${1 + y * 0.0005})`;
                 }
-
-                if (isMobile) {
-                    if (currentScrollY > lastScrollY && currentScrollY > 150) {
-                        pillTexts.forEach(t => {
-                            t.style.maxWidth = '0';
-                            t.style.opacity = '0';
-                            t.style.marginLeft = '0';
-                        });
-                        if (pillBar) {
-                            pillBar.style.paddingLeft = '0.5rem';
-                            pillBar.style.paddingRight = '0.5rem';
-                        }
-                    } else if (currentScrollY < lastScrollY || currentScrollY <= 150) {
-                        pillTexts.forEach(t => {
-                            t.style.maxWidth = '4rem';
-                            t.style.opacity = '1';
-                            t.style.marginLeft = '0.375rem';
-                        });
-                    }
-                }
-                lastScrollY = currentScrollY;
             }, { passive: true });
         });
     </script>

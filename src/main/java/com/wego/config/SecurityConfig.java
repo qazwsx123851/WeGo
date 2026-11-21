@@ -106,7 +106,7 @@ public class SecurityConfig {
             // OAuth2 Login
             .oauth2Login(oauth2 -> oauth2
                 .loginPage("/login")
-                .defaultSuccessUrl("/dashboard")
+                .defaultSuccessUrl("/trips")
                 .failureUrl("/login?error=true")
                 .userInfoEndpoint(userInfo -> userInfo
                     .userService(customOAuth2UserService)

@@ -10,9 +10,15 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 
+import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -45,8 +51,28 @@ class DevUiControllerTest {
         assertThat(html).contains("data-ui=\"v3\"");
         assertThat(html).contains("data-testid=\"dev-ui\"");
         assertThat(html).contains("id=\"live-region\"");
-        // No navigation bar on this page
-        assertThat(html).contains("data-nav=\"none\"");
+    }
+
+    @Test
+    @DisplayName("wears the demo trip's navigation bar by default, so the bar shows without a login")
+    void show_default_shouldShowTripNav() throws Exception {
+        mockMvc.perform(get("/dev/ui").with(oauth2Login()))
+                .andExpect(status().isOk())
+                .andExpect(model().attribute("devNav", "trip"))
+                .andExpect(usesPageLayout(NAV_TRIP, "overview"))
+                .andExpect(content().string(containsString("href=\"/demo/trip/activities\"")));
+    }
+
+    @Test
+    @DisplayName("?nav=global shows the global bar, ?nav=none no bar, anything else the trip bar")
+    void show_navParameter_shouldChooseTheBar() throws Exception {
+        mockMvc.perform(get("/dev/ui").param("nav", "global").with(oauth2Login()))
+                .andExpect(usesPageLayout(NAV_GLOBAL, "trips"));
+        mockMvc.perform(get("/dev/ui").param("nav", "none").with(oauth2Login()))
+                .andExpect(usesPageLayout(NAV_NONE));
+        mockMvc.perform(get("/dev/ui").param("nav", "\"><script>").with(oauth2Login()))
+                .andExpect(model().attribute("devNav", "trip"))
+                .andExpect(usesPageLayout(NAV_TRIP, "overview"));
     }
 
     @Test

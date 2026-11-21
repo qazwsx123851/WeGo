@@ -27,14 +27,14 @@ test.describe('Dark Mode', () => {
       expect(count).toBeGreaterThanOrEqual(0); // May not be on login page
     });
 
-    test('can toggle dark mode on dashboard', async ({ page }) => {
+    test('can toggle dark mode on the trip list', async ({ page }) => {
       const isAvailable = await isTestAuthAvailable(page);
       if (!isAvailable) {
         test.skip(true, 'Test auth endpoint not available');
       }
       await authenticateTestUser(page);
 
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await page.waitForLoadState('networkidle');
 
       // Look for dark mode toggle
@@ -69,7 +69,7 @@ test.describe('Dark Mode', () => {
       }
       await authenticateTestUser(page);
 
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await page.waitForLoadState('networkidle');
 
       const themeSwitch = page.locator('#theme-switch');
@@ -108,7 +108,7 @@ test.describe('Dark Mode', () => {
       }
       await authenticateTestUser(page);
 
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await page.waitForLoadState('networkidle');
 
       // Set dark mode via localStorage
@@ -136,7 +136,7 @@ test.describe('Dark Mode', () => {
       }
       await authenticateTestUser(page);
 
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await page.waitForLoadState('networkidle');
 
       // Set dark mode
@@ -164,7 +164,7 @@ test.describe('Dark Mode', () => {
       }
       await authenticateTestUser(page);
 
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await page.waitForLoadState('networkidle');
 
       // Set light mode

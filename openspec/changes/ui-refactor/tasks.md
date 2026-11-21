@@ -194,7 +194,7 @@
 - [ ] 2.2.3 `wego-dialog`：確認對話框，危險動作的按鈕用危險樣式；取代模板裡約 12 個各自實作的對話框
 - [ ] 2.2.4 `wego-menu`：下拉與更多選單，方向鍵移動、Esc 關閉、焦點看得到
 - [ ] 2.2.5 `wego-segmented`：分段選擇與分頁，指示片滑動，方向鍵切換
-- [ ] 2.2.6 `wego-nav`：見 2.4
+- [x] 2.2.6 `wego-nav`：見 2.4 — `js/elements/wego-nav.js`、`components/nav.css`；滑動指示片抽成 `lib/slide.js`（之後 `wego-segmented` 共用）
 - [ ] 2.2.7 `wego-sortable`：包住 SortableJS（改由 npm 安裝）；點把手出現上移下移；方向鍵；播報「移到第 N 站，共 M 站」
 - [ ] 2.2.8 `wego-amount`：金額優先的大輸入框、千分位、小數位數依幣別、`inputmode`
 - [ ] 2.2.9 `wego-date-range`：包住 Cally（先用 Context7 查文件）；單一日期維持原生輸入框
@@ -215,17 +215,17 @@
 
 ### 2.4 兩條導覽
 
-- [ ] 2.4.1 `wego-nav` 的片段接受：種類（全站／行程）、目前項目、行程 id、是否 demo
-- [ ] 2.4.2 全站四項：行程 `/trips`、花費 `/expenses`、文件 `/documents`、我的 `/profile`
-- [ ] 2.4.3 行程五項：總覽 `/trips/{id}`、路線 `…/activities`、花費 `…/expenses`、文件 `…/documents`、待辦 `…/todos`
-- [ ] 2.4.4 目前項目帶 `aria-current="page"`；子頁面（結算、統計、個人花費、成員、各種新增編輯）對應到所屬項目
-- [ ] 2.4.5 手機為底部浮動列（標籤一直顯示，往下捲時收成圖示）；≥ 1024px 為左側直欄
-- [ ] 2.4.6 版面片段依參數掛上導覽；移除 14 個模板裡的 `bottom-nav` 引用與 3 個模板裡的 `trip-pill-bar` 引用，以及 `dashboard.html`、`activity/detail.html` 內手寫的導覽
-- [ ] 2.4.7 `/dashboard` 轉向 `/trips`（`HomeController`）；問候語等內容併入 `/trips`
-- [ ] 2.4.8 導覽與頁首的顯示文字改名：路線、花費、待辦
-- [ ] 2.4.9 內容區底部留出導覽的高度，最後一列不被遮住；含安全區域
-- [ ] 2.4.10 `@WebMvcTest`：行程內每個頁面的回應都含行程導覽且 `aria-current` 正確；全站頁面含全站導覽
-- [ ] 2.4.11 E2E 新增 `navigation.spec.ts`：從每個行程頁都能到另外四個；返回鍵回到 `/trips`；390px 與 1280px 各跑一次
+- [x] 2.4.1 `wego-nav` 的片段接受：種類（全站／行程）、目前項目、行程 id、是否 demo — `fragments/nav.html :: nav(kind, current, tripId, demo)`
+- [x] 2.4.2 全站四項：行程 `/trips`、花費 `/expenses`、文件 `/documents`、我的 `/profile`
+- [x] 2.4.3 行程五項：總覽 `/trips/{id}`、路線 `…/activities`、花費 `…/expenses`、文件 `…/documents`、待辦 `…/todos`
+- [x] 2.4.4 目前項目帶 `aria-current="page"`；子頁面（結算、統計、個人花費、成員、各種新增編輯）對應到所屬項目 — 由頁面用版面參數 `navItem` 明確指定，不用網址比對
+- [x] 2.4.5 手機為底部浮動列（標籤一直顯示，往下捲時收成圖示）；≥ 1024px 為左側直欄
+- [x] 2.4.6 版面片段依參數（`nav`、`navItem`）掛上導覽；刪除 `fragments/components.html` 的 `bottom-nav` 與 `trip-pill-bar` 片段、`input.css` 的 `.bottom-nav*` 樣式、`trip/view.html` 與 `demo/trip/view.html` 裡控制舊導覽的內嵌腳本、`expense-list.js` 開對話框時藏導覽的程式 —（原本寫的「14 個模板的引用」與「`dashboard.html`、`activity/detail.html` 內手寫的導覽」在第 1 階段統一版面後已經不存在：兩條導覽只在 `fragments/layout.html` 被引用。）行程內原本掛全站導覽的 7 頁與沒有導覽的 9 個表單頁，現在都掛行程導覽
+- [x] 2.4.7 `/dashboard` 轉向 `/trips`（`HomeController`）；問候語等內容併入 `/trips` — 問候語、建立行程按鈕、第一次使用的導覽說明搬到 `trip/list.html`；登入成功、各 controller 的 `redirect:/dashboard`、模板連結都改指 `/trips`。儀表板的「即將出發」區塊沒有搬（行程列表本來就列出全部行程），第 3 階段重做行程列表時再決定要不要有
+- [x] 2.4.8 導覽與頁首的顯示文字改名：路線、花費、待辦 — 導覽項目、頁面標題、`<h1>`、返回鍵的 `aria-label`；頁面內文的用詞隨第 3 階段各頁一起改
+- [x] 2.4.9 內容區底部留出導覽的高度，最後一列不被遮住；含安全區域 — `components/nav.css` 依 `<body data-nav>` 留白，頁面的 `pb-20` 已移除；底部有固定送出列的三個表單用 `ui-page-bar`
+- [x] 2.4.10 `@WebMvcTest`：行程內每個頁面的回應都含行程導覽且 `aria-current` 正確；全站頁面含全站導覽 — `LayoutAssertions.usesPageLayout(nav, item)`，39 處
+- [x] 2.4.11 E2E 新增 `navigation.spec.ts`：從每個行程頁都能到另外四個；返回鍵回到 `/trips`；390px 與 1280px 各跑一次 — E2E-NAV-001～011，五個引擎
 
 ### 2.5 換頁轉場
 
@@ -370,7 +370,7 @@
 範圍：`trip/list.html`（94）、`dashboard.html`（243）、`expense/global-overview.html`（171）、`document/global-overview.html`（372）、`profile/index.html`（174）、`profile/edit.html`（138）
 
 - [ ] 3.7.1 行程清單：登機證卡片、進行中／即將出發／已結束分組、空狀態
-- [ ] 3.7.2 刪除 `dashboard.html`（2.4.7 已轉向）
+- [x] 3.7.2 刪除 `dashboard.html`（2.4.7 已轉向）— 提前在 2.4.7 一起刪除
 - [ ] 3.7.3 全站花費：跨行程的結餘摘要，每一列連到該行程的花費
 - [ ] 3.7.4 全站文件：依行程分組
 - [ ] 3.7.5 我的：個人資料、主題切換、登出；編輯改成抽屜

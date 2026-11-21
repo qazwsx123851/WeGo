@@ -253,7 +253,7 @@ const MemberManagement = (() => {
         .then(function(response) {
             if (response.ok) {
                 Toast.success('已離開行程');
-                setTimeout(function() { window.location.href = '/dashboard'; }, 1000);
+                setTimeout(function() { window.location.href = '/trips'; }, 1000);
             } else {
                 return response.json().then(function(error) {
                     Toast.error(error.message || '離開行程失敗');

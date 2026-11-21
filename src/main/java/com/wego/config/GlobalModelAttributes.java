@@ -25,7 +25,7 @@ public class GlobalModelAttributes {
      * This enables active navigation state detection in templates.
      *
      * @param request The HTTP request
-     * @return The current request URI (e.g., "/dashboard", "/trips/123")
+     * @return The current request URI (e.g., "/trips", "/trips/123")
      */
     @ModelAttribute("currentPath")
     public String currentPath(HttpServletRequest request) {

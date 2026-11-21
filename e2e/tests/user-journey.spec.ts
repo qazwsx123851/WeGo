@@ -28,10 +28,10 @@ test.describe('User Journey: Complete Happy Path', () => {
     expect(user.userId).toBeTruthy();
 
     // === Step 3: Dashboard is Accessible ===
-    await page.goto('/dashboard');
+    await page.goto('/trips');
     await expect(page).not.toHaveURL(/login/);
-    const dashboardContent = page.locator('main, [role="main"]').first();
-    await expect(dashboardContent).toBeVisible();
+    const homeContent = page.locator('main, [role="main"]').first();
+    await expect(homeContent).toBeVisible();
 
     // === Step 4: Create Trip ===
     const trip = generateRandomTrip();
@@ -48,7 +48,7 @@ test.describe('User Journey: Complete Happy Path', () => {
     expect(tripId).toBeTruthy();
 
     // === Step 5: Verify Trip on Dashboard ===
-    await page.goto('/dashboard');
+    await page.goto('/trips');
     await page.waitForLoadState('networkidle');
     await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
 
@@ -130,8 +130,8 @@ test.describe('User Journey: Complete Happy Path', () => {
       await page.waitForURL(/\/profile(\?.*)?$/, { timeout: 10000, waitUntil: 'domcontentloaded' });
     }
 
-    // === Final: Verify we can still access dashboard ===
-    await page.goto('/dashboard');
+    // === Final: Verify we can still open the trip list ===
+    await page.goto('/trips');
     await expect(page).not.toHaveURL(/login/);
     await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
   });

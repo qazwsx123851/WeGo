@@ -131,7 +131,7 @@ export async function getCSRFToken(page: Page): Promise<string> {
 
   if (!token) {
     // The current page has no token (about:blank, an error page): load one that does
-    await page.goto('/dashboard');
+    await page.goto('/trips');
     token = await readMeta();
   }
 

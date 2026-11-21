@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='成員管理', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='成員管理', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='overview', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Trip Members Management Page
     Displays member list with roles, invite link functionality, and member management.

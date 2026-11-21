@@ -16,8 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,69 +57,28 @@ class TripViewHelperTest {
     }
 
     @Nested
-    @DisplayName("calculateDaysUntilMap")
-    class CalculateDaysUntilMap {
+    @DisplayName("greetingAt")
+    class GreetingAt {
 
         @Test
-        @DisplayName("should return empty map for empty trip list")
-        void calculateDaysUntilMap_emptyList_shouldReturnEmpty() {
-            Map<UUID, Long> result = tripViewHelper.calculateDaysUntilMap(List.of());
-            assertThat(result).isEmpty();
+        @DisplayName("morning until noon")
+        void greetingAt_morning_shouldBeGoodMorning() {
+            assertThat(tripViewHelper.greetingAt(LocalTime.of(0, 0))).isEqualTo("早安");
+            assertThat(tripViewHelper.greetingAt(LocalTime.of(11, 59))).isEqualTo("早安");
         }
 
         @Test
-        @DisplayName("should include future trips with correct days")
-        void calculateDaysUntilMap_futureTrips_shouldCalculateDays() {
-            LocalDate futureDate = LocalDate.now().plusDays(10);
-            TripResponse trip = TripResponse.builder()
-                    .id(tripId)
-                    .startDate(futureDate)
-                    .build();
-
-            Map<UUID, Long> result = tripViewHelper.calculateDaysUntilMap(List.of(trip));
-
-            assertThat(result).containsKey(tripId);
-            assertThat(result.get(tripId)).isEqualTo(10L);
+        @DisplayName("afternoon from noon until six")
+        void greetingAt_afternoon_shouldBeGoodAfternoon() {
+            assertThat(tripViewHelper.greetingAt(LocalTime.of(12, 0))).isEqualTo("午安");
+            assertThat(tripViewHelper.greetingAt(LocalTime.of(17, 59))).isEqualTo("午安");
         }
 
         @Test
-        @DisplayName("should exclude past trips")
-        void calculateDaysUntilMap_pastTrips_shouldExclude() {
-            LocalDate pastDate = LocalDate.now().minusDays(5);
-            TripResponse trip = TripResponse.builder()
-                    .id(tripId)
-                    .startDate(pastDate)
-                    .build();
-
-            Map<UUID, Long> result = tripViewHelper.calculateDaysUntilMap(List.of(trip));
-
-            assertThat(result).isEmpty();
-        }
-
-        @Test
-        @DisplayName("should include today's trip with 0 days")
-        void calculateDaysUntilMap_todayTrip_shouldBeZero() {
-            TripResponse trip = TripResponse.builder()
-                    .id(tripId)
-                    .startDate(LocalDate.now())
-                    .build();
-
-            Map<UUID, Long> result = tripViewHelper.calculateDaysUntilMap(List.of(trip));
-
-            assertThat(result).containsEntry(tripId, 0L);
-        }
-
-        @Test
-        @DisplayName("should skip trips with null start date")
-        void calculateDaysUntilMap_nullStartDate_shouldSkip() {
-            TripResponse trip = TripResponse.builder()
-                    .id(tripId)
-                    .startDate(null)
-                    .build();
-
-            Map<UUID, Long> result = tripViewHelper.calculateDaysUntilMap(List.of(trip));
-
-            assertThat(result).isEmpty();
+        @DisplayName("evening from six")
+        void greetingAt_evening_shouldBeGoodEvening() {
+            assertThat(tripViewHelper.greetingAt(LocalTime.of(18, 0))).isEqualTo("晚安");
+            assertThat(tripViewHelper.greetingAt(LocalTime.of(23, 59))).isEqualTo("晚安");
         }
     }
 

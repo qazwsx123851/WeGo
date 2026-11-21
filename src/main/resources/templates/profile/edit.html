@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title='編輯個人資料', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', serverMessages=false, content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='編輯個人資料', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='global', navItem='profile', serverMessages=false, content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
     <!-- Header -->

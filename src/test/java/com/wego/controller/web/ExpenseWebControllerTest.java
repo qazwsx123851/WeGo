@@ -46,8 +46,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
-import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -182,7 +181,7 @@ class ExpenseWebControllerTest {
             mockMvc.perform(get("/trips/{tripId}/expenses", tripId).with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/list"))
-                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                     .andExpect(model().attributeExists(
                             "trip", "expenses", "expensesByDate",
                             "totalExpense", "perPersonAverage", "userBalance",
@@ -207,7 +206,7 @@ class ExpenseWebControllerTest {
                             .flashAttr("error", SAMPLE_ERROR))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/list"))
-                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                     .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "expenses", "expensesByDate",
@@ -216,13 +215,13 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("should redirect to dashboard when trip not found")
+        @DisplayName("should redirect to the trip list when trip not found")
         void listExpenses_tripNotFound_shouldRedirect() throws Exception {
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
 
             mockMvc.perform(get("/trips/{tripId}/expenses", tripId).with(oauth2Login()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
         }
     }
 
@@ -238,7 +237,7 @@ class ExpenseWebControllerTest {
             mockMvc.perform(get("/trips/{tripId}/expenses/create", tripId).with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/create"))
-                    .andExpect(usesPageLayout(NAV_NONE))
+                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                     .andExpect(model().attributeExists(
                             "trip", "tripId", "members", "currentUserId",
                             "name", "picture"));
@@ -254,7 +253,7 @@ class ExpenseWebControllerTest {
                             .flashAttr("error", SAMPLE_ERROR))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/create"))
-                    .andExpect(usesPageLayout(NAV_NONE))
+                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                     .andExpect(showsServerMessages())
                     .andExpect(model().attributeExists(
                             "trip", "tripId", "members", "currentUserId",
@@ -311,7 +310,7 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("should redirect to dashboard when trip not found on create")
+        @DisplayName("should redirect to the trip list when trip not found on create")
         void createExpense_tripNotFound_shouldRedirect() throws Exception {
             when(tripService.getTrip(tripId, userId))
                     .thenThrow(new ResourceNotFoundException("Trip", tripId.toString()));
@@ -323,7 +322,7 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login())
                             .with(csrf()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard"));
+                    .andExpect(redirectedUrl("/trips"));
         }
     }
 
@@ -341,7 +340,7 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/detail"))
-                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                     .andExpect(model().attributeExists(
                             "trip", "expense", "canEdit", "isOwner",
                             "name", "picture"))
@@ -479,7 +478,7 @@ class ExpenseWebControllerTest {
                             .with(oauth2Login()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/statistics"))
-                    .andExpect(usesPageLayout(NAV_GLOBAL))
+                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
                     .andExpect(model().attributeExists("trip", "tripId", "name", "picture"));
         }
 
@@ -491,7 +490,7 @@ class ExpenseWebControllerTest {
             mockMvc.perform(get("/trips/{tripId}/expenses/statistics", tripId)
                             .with(oauth2Login()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                    .andExpect(redirectedUrl("/trips?error=trip_not_found"));
         }
     }
 
@@ -587,13 +586,13 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("create: a missing trip goes to the dashboard with an error message")
+        @DisplayName("create: a missing trip goes to the trip list with an error message")
         void create_tripNotFound_shouldFlashErrorOnDashboard() throws Exception {
             when(tripService.getTrip(tripId, userId))
                     .thenThrow(new ResourceNotFoundException("Trip", tripId.toString()));
 
             mockMvc.perform(createRequest())
-                    .andExpect(redirectedUrl("/dashboard"))
+                    .andExpect(redirectedUrl("/trips"))
                     .andExpect(errorMessageWithoutInternals());
         }
 

@@ -37,7 +37,7 @@ class DemoTodoControllerTest {
         mockMvc.perform(get("/demo/trip/todos"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("demo/todo/list"))
-                .andExpect(usesPageLayout(NAV_TRIP))
+                .andExpect(usesPageLayout(NAV_TRIP, "todos"))
                 .andExpect(model().attributeExists("trip"))
                 .andExpect(model().attributeExists("todos"))
                 .andExpect(model().attributeExists("totalTodos"))

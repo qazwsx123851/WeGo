@@ -31,7 +31,7 @@ export async function loginWithMockSession(page: Page, userId: string): Promise<
 }
 
 /**
- * Check if user is logged in by looking for dashboard elements
+ * Check if user is logged in by looking for elements of a signed-in page
  */
 export async function isLoggedIn(page: Page): Promise<boolean> {
   try {
@@ -65,10 +65,10 @@ export async function goToTrip(page: Page, tripId: string): Promise<void> {
 }
 
 /**
- * Navigate to dashboard
+ * Navigate to the trip list (the signed-in home)
  */
 export async function goToDashboard(page: Page): Promise<void> {
-  await page.goto('/dashboard');
+  await page.goto('/trips');
   await page.waitForLoadState('networkidle');
 }
 

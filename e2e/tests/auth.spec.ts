@@ -23,7 +23,7 @@ test.describe('Authentication Flow', () => {
 
     test('redirects unauthenticated users to login', async ({ page }) => {
       // Try to access protected page
-      await page.goto('/dashboard');
+      await page.goto('/trips');
 
       // Should redirect to login page
       await expect(page).toHaveURL(/login/);
@@ -65,11 +65,11 @@ test.describe('Authentication Flow', () => {
       expect(user.sessionId).toBeTruthy();
 
       // Verify we can access protected page
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await expect(page).not.toHaveURL(/login/);
     });
 
-    test('authenticated user can access dashboard', async ({ page }) => {
+    test('authenticated user can access the trip list', async ({ page }) => {
       const isAvailable = await isTestAuthAvailable(page);
       if (!isAvailable) {
         test.skip(true, 'Test auth endpoint not available');
@@ -79,10 +79,10 @@ test.describe('Authentication Flow', () => {
       // Authenticate
       await authenticateTestUser(page);
 
-      // Navigate to dashboard
-      await page.goto('/dashboard');
+      // Navigate to the trip list
+      await page.goto('/trips');
 
-      // Should be on dashboard (not redirected to login)
+      // Should be on the trip list (not redirected to login)
       await expect(page).not.toHaveURL(/login/);
 
       // Should see user-related content
@@ -102,15 +102,15 @@ test.describe('Authentication Flow', () => {
       // Authenticate
       await authenticateTestUser(page);
 
-      // Navigate to dashboard
-      await page.goto('/dashboard');
+      // Navigate to the trip list
+      await page.goto('/trips');
       await expect(page).not.toHaveURL(/login/);
 
       // Navigate to home
       await page.goto('/');
 
-      // Navigate back to dashboard
-      await page.goto('/dashboard');
+      // Navigate back to the trip list
+      await page.goto('/trips');
 
       // Should still be logged in
       await expect(page).not.toHaveURL(/login/);
@@ -126,8 +126,8 @@ test.describe('Authentication Flow', () => {
       // Authenticate
       await authenticateTestUser(page);
 
-      // Navigate to dashboard
-      await page.goto('/dashboard');
+      // Navigate to the trip list
+      await page.goto('/trips');
       await expect(page).not.toHaveURL(/login/);
 
       // Refresh page
@@ -150,14 +150,14 @@ test.describe('Authentication Flow', () => {
       await authenticateTestUser(page);
 
       // Verify authenticated
-      await page.goto('/dashboard');
+      await page.goto('/trips');
       await expect(page).not.toHaveURL(/login/);
 
       // Logout via test endpoint
       await logoutTestUser(page);
 
       // Try to access protected page
-      await page.goto('/dashboard');
+      await page.goto('/trips');
 
       // Should be redirected to login
       await expect(page).toHaveURL(/login/);
@@ -244,8 +244,8 @@ test.describe('E2E-AUTH-004: Multi-User Isolation', () => {
     await pageA.click('button[type="submit"], button:has-text("建立")');
     await pageA.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
-    // Verify User A can see the trip on dashboard
-    await pageA.goto('/dashboard');
+    // Verify User A can see the trip on the trip list
+    await pageA.goto('/trips');
     await pageA.waitForLoadState('networkidle');
     await expect(pageA.locator(`text=${tripTitle}`).first()).toBeVisible();
 
@@ -260,8 +260,8 @@ test.describe('E2E-AUTH-004: Multi-User Isolation', () => {
       name: 'User B',
     });
 
-    // User B goes to dashboard
-    await pageB.goto('/dashboard');
+    // User B goes to the trip list
+    await pageB.goto('/trips');
     await pageB.waitForLoadState('networkidle');
 
     // User B should NOT see User A's trip

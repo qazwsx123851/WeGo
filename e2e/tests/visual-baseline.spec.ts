@@ -21,7 +21,7 @@ import { createTestTrip, createTestActivity, createTestTodo } from '../fixtures/
  * baseline commit recorded in openspec/changes/ui-refactor/baseline.md).
  *
  * The H2 database of the e2e profile is in-memory: restart the server before each run, otherwise
- * trips created by earlier runs show up on the dashboard and trip list.
+ * trips created by earlier runs show up on the trip list.
  *
  * What keeps two runs identical:
  * - Reduced motion is emulated. The landing page plays a looping scene and the theme switch
@@ -31,9 +31,16 @@ import { createTestTrip, createTestActivity, createTestTodo } from '../fixtures/
  *   the invite token, the theme switch and the activity's created/updated times.
  * Pages still show the trip's dates relative to today in places, so record and compare on
  * the same day.
+ *
+ * VISUAL_HIDE_NAV=1 takes the screenshots without the navigation bar. Use it for a change to
+ * the navigation itself: record with it before the change, compare with it after, and what
+ * differs is page content the change should not have touched. Then record again without it.
  */
 
 const ENABLED = process.env.VISUAL_BASELINE === '1';
+const HIDE_NAV = process.env.VISUAL_HIDE_NAV === '1';
+const HIDE_NAV_CSS =
+  'wego-nav, [data-testid="nav-global"], [data-testid="nav-trip"] { visibility: hidden !important; }';
 
 const WIDTHS = [
   { name: '390', width: 390, height: 844 },
@@ -90,7 +97,6 @@ test.describe('Visual baseline', () => {
 
     const pages: [string, string][] = [
       ['01-landing', '/'],
-      ['02-dashboard', '/dashboard'],
       ['03-trip-list', '/trips'],
       ['04-trip-overview', `/trips/${tripId}`],
       ['05-activity-list', `/trips/${tripId}/activities`],
@@ -116,13 +122,14 @@ test.describe('Visual baseline', () => {
           await test.step(`${name} ${size.name}px ${theme}`, async () => {
             await page.goto(path);
             await settle(page);
+            if (HIDE_NAV) await page.addStyleTag({ content: HIDE_NAV_CSS });
             await expect.soft(page).toHaveScreenshot(`${name}-${size.name}-${theme}.png`, {
               fullPage: true,
               animations: 'disabled',
               // Content that differs between runs (see the file comment)
               mask: [
                 page.getByTestId('member-invite-link'),
-                page.getByTestId('dashboard-greeting'),
+                page.getByTestId('trip-list-greeting'),
                 page.getByTestId('trip-card-countdown'),
                 page.getByTestId('trip-weather'),
                 page.getByTestId('activity-meta'),

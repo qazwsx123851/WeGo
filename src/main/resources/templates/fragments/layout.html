@@ -10,7 +10,7 @@
 
         <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
               th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen …',
-                           nav='trip', tripId=${trip.id}, assistant=true,
+                           nav='trip', navItem='overview', tripId=${trip.id}, assistant=true,
                            content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
         <body>
         <th:block th:fragment="content"> …header, main… </th:block>
@@ -22,13 +22,17 @@
     Parameters (all optional except title and content):
       title      page title; " - WeGo" is appended
       bodyClass  classes for <body>
-      nav        'global' (行程／花費／文件／我的), 'trip' (bar inside a trip) or omitted for none
-      tripId     required when nav='trip', and for the assistant outside the demo
+      nav        'global' (行程／花費／文件／我的), 'trip' (總覽／路線／花費／文件／待辦, inside a
+                 trip) or omitted for none. Every page inside a trip uses 'trip'.
+      navItem    the item this page belongs to; it is marked as the current one.
+                 global: trips | expenses | documents | profile
+                 trip:   overview | activities | expenses | documents | todos
+                 A sub-page names its parent: settlement → expenses, members → overview
+      tripId     required when nav='trip' outside the demo, and for the assistant
       demo       true on demo pages: the trip bar links to /demo/… and the assistant is the demo one
       assistant  true to include the AI assistant
       content    the page body
-      overlays   dialogs, menus and full-screen overlays. They come after the navigation bar
-                 in the document, so at the same z-index they cover it
+      overlays   dialogs, menus and full-screen overlays
       scripts    script tags placed last
       serverMessages  false when the page shows the server's `success` / `error` message in
                  its own place (a form error next to the field, a full-page error state)
@@ -39,8 +43,12 @@
     Server messages: a controller's `success` and `error` attributes (flash or model) are
     shown in the notification region on every page, so a redirect never loses its message.
 
-    Order inside <body>: skip link and notifications, live region, content, navigation,
-    assistant, overlays, scripts.
+    Room for the navigation (at the bottom below 1024px, on the left from 1024px) is kept
+    by the layout: components/nav.css reads data-nav on <body>. A page does not add bottom
+    padding for it.
+
+    Order inside <body>: skip link and notifications, live region, navigation, content,
+    assistant, overlays, scripts. The skip link jumps over the navigation.
 */-->
 <html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org" th:attr="data-ui=${ui}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
@@ -52,14 +60,11 @@
            readable while a sheet or dialog makes the rest of the page inert. */-->
     <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true" data-layer-keep></div>
 
-    <th:block th:replace="${content}"></th:block>
+    <th:block th:if="${nav == 'global' or nav == 'trip'}">
+    <wego-nav th:replace="~{fragments/nav :: nav(kind=${nav}, current=${navItem}, tripId=${tripId}, demo=${isDemo})}"></wego-nav>
+    </th:block>
 
-    <th:block th:if="${nav == 'global'}">
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-    </th:block>
-    <th:block th:if="${nav == 'trip'}">
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${tripId}, isDemo=${isDemo})}"></div>
-    </th:block>
+    <th:block th:replace="${content}"></th:block>
 
     <th:block th:if="${hasAssistant and !isDemo}">
     <div th:replace="~{fragments/chat-widget :: chat-widget(tripId=${tripId})}"></div>

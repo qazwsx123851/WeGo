@@ -52,7 +52,7 @@ class DemoActivityControllerTest {
             mockMvc.perform(get("/demo/trip/activities"))
                     .andExpect(status().isOk())
                     .andExpect(view().name("demo/activity/list"))
-                    .andExpect(usesPageLayout(NAV_TRIP))
+                    .andExpect(usesPageLayout(NAV_TRIP, "activities"))
                     .andExpect(model().attributeExists("trip"))
                     .andExpect(model().attributeExists("dates"))
                     .andExpect(model().attributeExists("activitiesByDate"))
@@ -75,7 +75,7 @@ class DemoActivityControllerTest {
             mockMvc.perform(get("/demo/trip/activities/{activityId}", validId))
                     .andExpect(status().isOk())
                     .andExpect(view().name("demo/activity/detail"))
-                    .andExpect(usesPageLayout(NAV_TRIP))
+                    .andExpect(usesPageLayout(NAV_TRIP, "activities"))
                     .andExpect(model().attributeExists("trip"))
                     .andExpect(model().attributeExists("activity"))
                     .andExpect(model().attribute("isDemo", true));

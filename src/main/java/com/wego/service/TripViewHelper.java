@@ -11,9 +11,9 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -24,7 +24,7 @@ import java.util.stream.Collectors;
  * @contract
  *   - pre: Services are injected
  *   - post: Provides view-preparation methods
- *   - calledBy: TripController, HomeController
+ *   - calledBy: TripController
  */
 @Service
 @RequiredArgsConstructor
@@ -37,20 +37,24 @@ public class TripViewHelper {
     private final DocumentService documentService;
 
     /**
-     * Calculates days-until-departure map for a list of trips.
-     * Shared by HomeController dashboard and TripController list.
+     * Greeting for the trip list, by the time of day.
      *
-     * @param trips List of trip responses
-     * @return Map of trip ID to days until departure (only future trips included)
+     * @contract
+     *   - pre: time != null
+     *   - post: "早安" before 12:00, "午安" before 18:00, otherwise "晚安"
+     *   - calledBy: TripController#listTrips
+     *
+     * @param time The current local time
+     * @return The greeting
      */
-    public Map<UUID, Long> calculateDaysUntilMap(List<TripResponse> trips) {
-        LocalDate today = LocalDate.now();
-        return trips.stream()
-                .filter(trip -> trip.getStartDate() != null && !trip.getStartDate().isBefore(today))
-                .collect(Collectors.toMap(
-                        TripResponse::getId,
-                        trip -> ChronoUnit.DAYS.between(today, trip.getStartDate())
-                ));
+    public String greetingAt(LocalTime time) {
+        int hour = time.getHour();
+        if (hour < 12) {
+            return "早安";
+        } else if (hour < 18) {
+            return "午安";
+        }
+        return "晚安";
     }
 
     /**

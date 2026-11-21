@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='景點列表', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='trip', tripId=${trip.id}, assistant=true, content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='路線', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='activities', tripId=${trip.id}, assistant=true, content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <!--
     Activity List - Timeline View
     Displays activities grouped by date in a timeline format.

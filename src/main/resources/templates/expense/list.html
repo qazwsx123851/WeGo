@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 分帳', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 花費', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='expenses', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content" th:with="isPersonalTab=${param.tab != null and param.tab[0] == 'personal'}">
 
@@ -19,7 +19,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>
                 </a>
-                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">分帳</h1>
+                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">花費</h1>
             </div>
             <a data-testid="expense-add" id="header-add-btn"
                th:href="@{/trips/{tripId}/expenses/create(tripId=${trip.id})}"

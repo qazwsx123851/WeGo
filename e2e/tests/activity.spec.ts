@@ -304,8 +304,8 @@ test.describe('Activity List Interactions', () => {
   });
 
   test('activity cards are interactive', async ({ page }) => {
-    // First go to dashboard
-    await page.goto('/dashboard');
+    // First go to the trip list
+    await page.goto('/trips');
     await page.waitForLoadState('networkidle');
 
     // Check if there are any trips

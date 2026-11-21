@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 檔案管理', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', nav='global', content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 文件', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='documents', tripId=${trip.id}, content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <body>
 <th:block th:fragment="content">
 
@@ -17,7 +17,7 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
                     </svg>
                 </a>
-                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">檔案管理</h1>
+                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">文件</h1>
             </div>
             <!-- Upload Button -->
             <button data-testid="document-upload-open" data-action="open-upload-modal"

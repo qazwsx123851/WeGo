@@ -85,7 +85,7 @@ test.describe('Trip Management', () => {
       await page.click('button[type="submit"], button:has-text("建立")');
 
       // Wait for navigation
-      await page.waitForURL(/trips\/|dashboard/, { timeout: 10000 });
+      await page.waitForURL(/trips\//, { timeout: 10000 });
 
       // Should navigate away from create page
       await expect(page).not.toHaveURL(/trips\/create/);
@@ -101,13 +101,13 @@ test.describe('Trip Management', () => {
       await authenticateTestUser(page);
     });
 
-    test('dashboard is accessible after login', async ({ page }) => {
-      await page.goto('/dashboard');
+    test('trip list is accessible after login', async ({ page }) => {
+      await page.goto('/trips');
 
       // Should not redirect to login
       await expect(page).not.toHaveURL(/login/);
 
-      // Should show dashboard content
+      // Should show the page content
       const pageContent = page.locator('main, [role="main"]');
       await expect(pageContent.first()).toBeVisible();
     });
@@ -155,7 +155,7 @@ test.describe('Trip List View', () => {
   });
 
   test('displays trip list or empty state', async ({ page }) => {
-    await page.goto('/dashboard');
+    await page.goto('/trips');
 
     // Wait for content to load
     await page.waitForLoadState('networkidle');
@@ -179,12 +179,12 @@ test.describe('E2E-TRIP-005: Dashboard Shows Created Trip', () => {
     await authenticateTestUser(page);
   });
 
-  test('created trip appears on dashboard', async ({ page }) => {
-    // The dashboard lists the 10 most recent trips. The shared test user owns many more,
+  test('created trip appears on the trip list', async ({ page }) => {
+    // The trip list shows the 50 most recent trips. The shared test user can own more,
     // so this test uses its own user to be sure the new trip is among them.
     await authenticateTestUser(page, {
-      email: `dashboard-${Date.now()}@wego.test`,
-      name: 'Dashboard User',
+      email: `trip-list-${Date.now()}@wego.test`,
+      name: 'Trip List User',
     });
 
     const trip = generateRandomTrip();
@@ -197,11 +197,11 @@ test.describe('E2E-TRIP-005: Dashboard Shows Created Trip', () => {
     await page.click('button[type="submit"], button:has-text("建立")');
     await page.waitForURL(/trips\/[a-f0-9-]+/, { timeout: 10000 });
 
-    // Go to dashboard
-    await page.goto('/dashboard');
+    // Go to the trip list
+    await page.goto('/trips');
     await page.waitForLoadState('networkidle');
 
-    // Trip title should be visible on dashboard (it can appear in more than one section)
+    // Trip title should be visible on the trip list
     await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
   });
 });

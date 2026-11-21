@@ -22,6 +22,7 @@ import com.wego.exception.ValidationException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -45,7 +46,12 @@ public class TripController extends BaseWebController {
     private final TripViewHelper tripViewHelper;
 
     /**
-     * List all trips for the current user.
+     * The signed-in user's home: a greeting and all their trips.
+     *
+     * @contract
+     *   - pre: user is authenticated
+     *   - post: model has trips (newest start date first), name, picture and greeting
+     *   - calls: TripService#getUserTrips, TripViewHelper#greetingAt
      */
     @GetMapping
     public String listTrips(@CurrentUser UserPrincipal principal, Model model) {
@@ -61,6 +67,7 @@ public class TripController extends BaseWebController {
         model.addAttribute("trips", trips);
         model.addAttribute("name", user.getNickname());
         model.addAttribute("picture", user.getAvatarUrl());
+        model.addAttribute("greeting", tripViewHelper.greetingAt(LocalTime.now()));
 
         return "trip/list";
     }
@@ -209,7 +216,7 @@ public class TripController extends BaseWebController {
 
         TripResponse trip = loadTrip(id, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return "redirect:/trips?error=trip_not_found";
         }
 
         // Permissions
@@ -281,7 +288,7 @@ public class TripController extends BaseWebController {
 
         TripResponse trip = loadTrip(id, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return "redirect:/trips?error=trip_not_found";
         }
 
         TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
@@ -325,7 +332,7 @@ public class TripController extends BaseWebController {
         // Get existing trip to verify permission
         TripResponse existingTrip = loadTrip(id, user.getId());
         if (existingTrip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return "redirect:/trips?error=trip_not_found";
         }
 
         // Check permission

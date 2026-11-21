@@ -6,6 +6,7 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -41,14 +42,21 @@ public class DevUiController {
     /**
      * Shows the component page.
      *
+     * The page wears the real navigation bar, so the bar can be seen and tested without a
+     * login: the trip bar of the demo trip by default, the global bar with ?nav=global, and
+     * no bar with ?nav=none.
+     *
      * @contract
+     *   - pre: nav may be anything; a value other than "global" or "none" means "trip"
      *   - post: model has "icons", the name of every icon in the sprite, in file order
+     *   - post: model has "devNav", one of "trip", "global", "none"
      *   - post: returns view "dev/ui"
      *   - calls: {@link #readIconNames()}
      */
     @GetMapping("/dev/ui")
-    public String show(Model model) {
+    public String show(@RequestParam(name = "nav", defaultValue = "trip") String nav, Model model) {
         model.addAttribute("icons", readIconNames());
+        model.addAttribute("devNav", "global".equals(nav) || "none".equals(nav) ? nav : "trip");
         return "dev/ui";
     }
 

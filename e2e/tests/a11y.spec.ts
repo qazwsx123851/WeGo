@@ -91,7 +91,6 @@ async function runSuite(page: Page, testInfo: TestInfo, theme: Theme): Promise<v
     .catch(() => null);
 
   const pages: [string, string][] = [
-    ['dashboard', '/dashboard'],
     ['trip-list', '/trips'],
     ['trip-overview', `/trips/${tripId}`],
     ['activity-list', `/trips/${tripId}/activities`],

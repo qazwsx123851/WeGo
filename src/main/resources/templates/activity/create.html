@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title=${activity?.id != null} ? '編輯景點' : '新增景點', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900 pb-20', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title=${activity?.id != null} ? '編輯景點' : '新增景點', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='activities', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
 <!--
     Activity Create/Edit Form
     Form for creating or editing an activity with place search,

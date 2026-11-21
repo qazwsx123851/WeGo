@@ -92,7 +92,7 @@ class GlobalExpenseControllerTest {
         mockMvc.perform(get("/expenses").with(oauth2Login()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("expense/global-overview"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_GLOBAL, "expenses"))
                 .andExpect(model().attributeExists("overview", "unsettledTrips", "name", "picture"))
                 .andExpect(model().attribute("name", "Test User"));
     }

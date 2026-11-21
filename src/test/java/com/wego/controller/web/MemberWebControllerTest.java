@@ -23,7 +23,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
+import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -112,7 +112,7 @@ class MemberWebControllerTest {
         mockMvc.perform(get("/trips/{tripId}/members", tripId).with(oidcLogin()))
                 .andExpect(status().isOk())
                 .andExpect(view().name("trip/members"))
-                .andExpect(usesPageLayout(NAV_GLOBAL))
+                .andExpect(usesPageLayout(NAV_TRIP, "overview"))
                 .andExpect(model().attributeExists("trip", "members", "currentMember",
                         "currentUserId", "isOwner", "canEdit", "memberCount",
                         "name", "picture", "canInvite", "inviteLink", "inviteLinkExpiry"))
@@ -160,7 +160,7 @@ class MemberWebControllerTest {
 
         mockMvc.perform(get("/trips/{tripId}/members", tripId).with(oidcLogin()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/dashboard?error=trip_not_found"));
+                .andExpect(redirectedUrl("/trips?error=trip_not_found"));
     }
 
     @Test

@@ -11,6 +11,7 @@
  * common.js in the head, so the `WeGo` global is available to everything imported here.
  */
 import { markReady } from './boot.js';
+import { defineNav } from './elements/wego-nav.js';
 import { defineToastRegion, toast } from './elements/wego-toast-region.js';
 import { setupHtmx } from './htmx-setup.js';
 import { installLegacyToast } from './legacy-toast.js';
@@ -25,6 +26,7 @@ import * as motion from './lib/motion.js';
 
 motion.installSpringTokens();
 defineToastRegion();
+defineNav();
 installLegacyToast();
 setupHtmx();
 markReady();

@@ -37,7 +37,7 @@ class DemoMemberControllerTest {
         mockMvc.perform(get("/demo/trip/members"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("demo/trip/members"))
-                .andExpect(usesPageLayout(NAV_TRIP))
+                .andExpect(usesPageLayout(NAV_TRIP, "overview"))
                 .andExpect(model().attributeExists("trip"))
                 .andExpect(model().attributeExists("members"))
                 .andExpect(model().attributeExists("memberCount"))

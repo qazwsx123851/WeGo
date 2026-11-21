@@ -713,7 +713,7 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 | 表單 | `{區域}-form`、`-form-submit`、`-form-cancel` | `trip-form-submit` |
 | 欄位 | `{區域}-{欄位}-input`（下拉為 `-select`） | `expense-amount-input`、`expense-payer-select` |
 | 對話框 | `{區域}-{用途}-dialog`、`-cancel`、`-confirm` | `activity-delete-dialog`、`activity-delete-confirm` |
-| 導覽 | `nav-global-*`、`nav-trip-*`、`nav-back` | `nav-trip-expenses` |
+| 導覽 | `nav-global`、`nav-trip`（`<nav>`）；`nav-global-{trips｜expenses｜documents｜profile}`、`nav-trip-{overview｜activities｜expenses｜documents｜todos}`（項目）；`nav-back`（頁首的返回鍵） | `nav-trip-expenses` |
 | 通知 | `toast-region`、`toast-{success\|error\|warning\|info}`；裡面的 `toast-title`、`toast-message`、`toast-close` | `toast-error` |
 | 欄位錯誤 | `field-error` | — |
 
@@ -738,7 +738,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts` 與 `todo-htmx.spec.ts`（模組載入、htmx、通知這些和瀏覽器引擎有關的行為）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`components.spec.ts` 與 `navigation.spec.ts`（模組載入、htmx、通知、元件、導覽這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -781,11 +781,12 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 
 **`@WebMvcTest` 的頁面斷言**
 
-`src/test/java/com/wego/controller/web/LayoutAssertions.java` 提供三個共用的斷言，新的頁面測試照著用：
+`src/test/java/com/wego/controller/web/LayoutAssertions.java` 提供這些共用的斷言，新的頁面測試照著用：
 
 | 斷言 | 驗證什麼 |
 |------|----------|
-| `usesPageLayout(NAV_GLOBAL｜NAV_TRIP｜NAV_NONE)` | 頁面經過 `fragments/layout :: page`、導覽種類正確、有通知區 |
+| `usesPageLayout(NAV_TRIP, "expenses")`、`usesPageLayout(NAV_GLOBAL, "trips")` | 頁面經過 `fragments/layout :: page`、有通知區；頁面上只有一條導覽、種類正確、項目齊全，而且只有指定的那一項帶 `aria-current="page"` |
+| `usesPageLayout(NAV_NONE)` | 同上，用在沒有導覽的頁面（首頁、登入、邀請）：頁面上不能出現導覽 |
 | `showsServerMessages()` | 給 `success`、`error` 屬性時，版面各顯示一次 |
 | `leavesServerMessagesToThePage()` | 傳 `serverMessages=false` 的頁面，版面不重複顯示 |
 
@@ -814,7 +815,7 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 
 | 要做的事 | 用法 | 原因 |
 |----------|------|------|
-| 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把首次造訪的導覽標成已看過。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，儀表板的點擊會被遮罩擋住 |
+| 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把首次造訪的導覽標成已看過。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，行程列表的點擊會被遮罩擋住 |
 | 自己開的 context | `await prepareContext(context)` | `browser.newContext()` 開的 context 不會自動套用上面的處理 |
 | 填行程日期 | `fillDate(page, '#startDate', '2027-03-15')` | 日期選擇器把原欄位變成隱藏欄位，`page.fill()` 填不到 |
 | 選景點日期 | `setActivityDate(locator, '2027-03-15')` | 這個欄位是下拉選單 |

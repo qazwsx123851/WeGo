@@ -8,7 +8,7 @@
  * - Third-party images are answered locally. The trip overview loads weather icons from
  *   openweathermap.org; when that host is slow or unreachable the page never becomes
  *   network-idle and every test that waits for it times out.
- * - The first-visit tour on the dashboard is marked as seen. Its overlay covers the whole
+ * - The first-visit tour on the trip list is marked as seen. Its overlay covers the whole
  *   page and swallows clicks.
  *
  * Nothing in the app is changed.

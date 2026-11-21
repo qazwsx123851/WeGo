@@ -2,6 +2,12 @@ package com.wego.controller.web;
 
 import org.springframework.test.web.servlet.ResultMatcher;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -12,7 +18,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * Every page is rendered inside that one layout. A page that stops using it loses the
  * skip link, the notification region and the navigation bar, so each web controller test
- * checks its pages with {@link #usesPageLayout(String)}.
+ * checks its pages with {@link #usesPageLayout(String, String)} — which also checks that
+ * the page shows the right navigation bar with the right item marked as current — or, for a
+ * page without navigation, {@link #usesPageLayout(String)}.
  */
 final class LayoutAssertions {
 
@@ -24,16 +32,91 @@ final class LayoutAssertions {
     }
 
     /**
+     * For a page without a navigation bar (landing, login, invitation, error pages).
+     *
      * @contract
-     *   - pre: nav is one of NAV_GLOBAL, NAV_TRIP, NAV_NONE
+     *   - pre: nav is NAV_NONE
      *   - post: matcher passes when the response body is a page rendered by the shared
-     *           layout with that navigation kind, including the notification region
+     *           layout, including the notification region, and has no navigation bar
      */
     static ResultMatcher usesPageLayout(String nav) {
         return content().string(allOf(
                 containsString("<body data-testid=\"app-shell\""),
                 containsString("data-nav=\"" + nav + "\""),
-                containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\"")));
+                containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\""),
+                not(containsString("<wego-nav"))));
+    }
+
+    /**
+     * For a page with a navigation bar.
+     *
+     * @contract
+     *   - pre: nav is NAV_GLOBAL or NAV_TRIP; item is one of that bar's items
+     *          (global: trips, expenses, documents, profile;
+     *           trip: overview, activities, expenses, documents, todos)
+     *   - post: matcher passes when the page is rendered by the shared layout, shows that
+     *           navigation bar, and `item` is the one and only current item
+     */
+    static ResultMatcher usesPageLayout(String nav, String item) {
+        return result -> {
+            content().string(allOf(
+                    containsString("<body data-testid=\"app-shell\""),
+                    containsString("data-nav=\"" + nav + "\""),
+                    containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\"")))
+                    .match(result);
+            showsNav(nav, item).match(result);
+        };
+    }
+
+    /**
+     * @contract
+     *   - pre: kind is NAV_GLOBAL or NAV_TRIP; current is one of that bar's items
+     *   - post: matcher passes when the page has exactly one navigation bar, of that kind,
+     *           with every item of that kind, and aria-current="page" on `current` only
+     */
+    static ResultMatcher showsNav(String kind, String current) {
+        return result -> {
+            String html = result.getResponse().getContentAsString();
+            List<String> expected = NAV_TRIP.equals(kind)
+                    ? List.of("overview", "activities", "expenses", "documents", "todos")
+                    : List.of("trips", "expenses", "documents", "profile");
+
+            assertThat(countOf(html, "<wego-nav")).as("navigation bars on the page").isEqualTo(1);
+            Matcher bar = NAV_BAR.matcher(html);
+            assertThat(bar.find()).as("<nav> element of the navigation").isTrue();
+            assertThat(bar.group())
+                    .contains("data-testid=\"nav-" + kind + "\"")
+                    .contains("aria-label=\"" + (NAV_TRIP.equals(kind) ? "行程內導覽" : "全站導覽") + "\"");
+
+            List<String> items = new ArrayList<>();
+            List<String> currentItems = new ArrayList<>();
+            Matcher link = NAV_LINK.matcher(html);
+            while (link.find()) {
+                Matcher id = NAV_ITEM_ID.matcher(link.group());
+                if (!id.find()) {
+                    continue;
+                }
+                assertThat(id.group(1)).as("kind of the navigation item").isEqualTo(kind);
+                items.add(id.group(2));
+                if (link.group().contains("aria-current=\"page\"")) {
+                    currentItems.add(id.group(2));
+                }
+            }
+            assertThat(items).as("items of the %s navigation", kind).containsExactlyElementsOf(expected);
+            assertThat(currentItems).as("current item of the %s navigation", kind).containsExactly(current);
+        };
+    }
+
+    private static final Pattern NAV_BAR = Pattern.compile("<nav class=\"ui-nav__bar\"[^>]*>");
+    private static final Pattern NAV_LINK = Pattern.compile("<a class=\"ui-nav__item\"[^>]*>");
+    private static final Pattern NAV_ITEM_ID = Pattern.compile("data-testid=\"nav-(global|trip)-([a-z]+)\"");
+
+    private static int countOf(String text, String part) {
+        int count = 0;
+        for (int at = text.indexOf(part); at >= 0; at = text.indexOf(part, at + part.length())) {
+            count++;
+        }
+        return count;
     }
 
     /** Flash values used by tests that check a page displays the server's messages. */

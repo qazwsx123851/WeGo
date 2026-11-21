@@ -9,7 +9,8 @@ import { defineConfig, devices } from '@playwright/test';
 const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/frontend-build.spec.ts',
   '**/server-messages.spec.ts',
   '**/todo-htmx.spec.ts',
-  '**/components.spec.ts'];
+  '**/components.spec.ts',
+  '**/navigation.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

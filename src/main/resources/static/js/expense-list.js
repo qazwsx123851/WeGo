@@ -110,10 +110,6 @@ const ExpenseList = (() => {
         modal.classList.remove('hidden');
         document.body.style.overflow = 'hidden';
 
-        // Hide pill bar to prevent overlap with modal footer
-        const pillBar = document.querySelector('#global-pill-bar, #dynamic-pill-bar');
-        if (pillBar) pillBar.classList.add('hidden');
-
         // Animate in
         requestAnimationFrame(() => {
             panel.classList.remove('translate-y-full');
@@ -314,10 +310,6 @@ const ExpenseList = (() => {
             document.body.style.overflow = '';
             currentExpenseId = null;
             currentExpenseData = null;
-
-            // Restore pill bar
-            const pillBar = document.querySelector('#global-pill-bar, #dynamic-pill-bar');
-            if (pillBar) pillBar.classList.remove('hidden');
         }, 200);
     }
 
