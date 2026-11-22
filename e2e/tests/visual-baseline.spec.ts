@@ -131,6 +131,8 @@ test.describe('Visual baseline', () => {
                 page.getByTestId('member-invite-link'),
                 page.getByTestId('trip-list-greeting'),
                 page.getByTestId('trip-card-tag'),
+                // The sample trip on the landing page moves with the day
+                page.getByTestId('home-sample-card'),
                 page.getByTestId('trip-stat-lead'),
                 page.getByTestId('trip-weather'),
                 page.getByTestId('route-weather'),

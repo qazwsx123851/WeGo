@@ -31,9 +31,12 @@
         })();
     </script>
 
-    <!-- CSRF Token for AJAX requests -->
+    <!--/* CSRF token for requests made in script. A request that failed before it reached
+         the security filters has none: the error page must still render. */-->
+    <th:block th:if="${_csrf != null}">
     <meta name="_csrf" th:content="${_csrf.token}"/>
     <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    </th:block>
 
     <title th:text="${title} + ' - WeGo'">WeGo</title>
 

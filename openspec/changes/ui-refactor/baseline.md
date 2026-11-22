@@ -1181,3 +1181,56 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 - **面板開著時不能操作頁面**（見上面的決定）。如果「一邊看路線一邊問」是常見的用法，桌機需要一個不擋頁面的側欄——那是抽屜元件的新模式，不是助手自己的事。
 - 舊的 `chat.js` 有一段處理手機鍵盤的程式（`visualViewport`，鍵盤出來時把面板往上推）。沒有搬過來：其他抽屜裡的表單也沒有，要一起在實機上看（第 5 階段）。
 - 建議問題與歡迎詞是模板裡寫死的三句話，不看行程排了什麼、現在是出發前還是旅途中。
+
+### 批 10：首頁、登入、錯誤頁（2026-11-22）
+
+第 3.9 節。做完之後**沒有任何頁面是舊樣式**（`grep -rL "ui='v3'"` 在頁面模板裡沒有結果）。
+
+| 項目 | 批 9 結束 | 現在 |
+|------|-----------|------|
+| `static/css/styles.css` | 162,576 bytes（gzip 27,996） | 153,546 bytes（gzip 26,981）：這三頁用的舊工具 class 不再產生；加了 `components/public.css`（260 行） |
+| `static/js/dist/app.js` | 170,839 bytes（gzip 57,824） | 不變：這三頁沒有自己的模組。離 60 KB 的門檻還是 2 KB，下一個頁面模組進來前要先拆 |
+| 首頁 | `index.html` 79 行 + `landing-animation.js` 1,024 行 + anime.js（CDN） | `index.html` 78 行，沒有腳本 |
+| 登入 | `login.html` 57 行 | 53 行 |
+| 錯誤頁 | 4 個模板 326 行（其中 `403.html`、`404.html`、`500.html` 沒有任何程式會回傳）；文字在 `ErrorController` 與 `WebExceptionHandler` 各寫一份 | `error/error.html` 44 行；文字在 `ErrorPage` 一處 |
+| `location.reload` | `static/js/*.js` 0；模板 2 行 | **都是 0** |
+| 內嵌事件（`onclick=`） | 錯誤頁 5 處 | 模板裡 0 |
+| 從 CDN 載入 anime.js、flatpickr 的頁面 | 首頁、登入、錯誤頁 | 沒有（`head.html` 裡那一段還在，但已經沒有頁面會走到；5.1.1 刪） |
+| JS 單元測試 | 76 | 76 |
+| `./mvnw test` | 1763 | 1786，全數通過（`ErrorPageTest` 25、`ErrorControllerTest` 14→5、`HomeControllerTest` 3→10） |
+| E2E（5 個 project） | 1156 個 | 1211 個：1208 通過、3 略過、0 失敗（`public-pages.spec.ts` 11 個 × 5） |
+| a11y（Chromium，一般清單 11 頁） | 亮 0、暗 0 | 亮 0、暗 0 |
+| a11y（重構過的頁面，每一種狀態） | 0 | 0。加了六種狀態：首頁（已登入、未登入）、錯誤頁（404、400）、登入頁、登入頁三則訊息都在 |
+| 截圖基準（44 張） | 26 張重錄 | 首頁 4 張重錄；其他 40 張沒有差異。首頁上的範例行程卡片跟著日期變，比對時遮住 |
+
+做法上的決定：
+
+- **首頁是一塊看板加兩張卡**。看板（深色，兩種主題都一樣）：翻牌的 WEGO、一句話說這是什麼、登入與範例行程。旁邊（手機在下面）：範例行程的登機證卡片、一個行程裡有的五樣東西（路線、花費、文件、待辦、助手）。
+- **原本的動畫沒有重做**。舊的是右半邊一個 500～600px 高的舞台，用 anime.js 輪播四個場景（行程、分帳、AI、待辦），每個場景是用 JS 畫出來、長得像產品畫面的假畫面，無限循環。新的首頁放的是**真的元件與真的資料**：那張登機證就是行程清單用的同一個片段，資料是範例行程今天的樣子（第 2 天），點下去就是它。`tasks.md` 寫「動畫改用 CSS 與 `motion.js`」，實際上是不需要動畫了；唯一會動的是看板上的名字，翻一次就停（設計原則 5：每頁最多一個自動播放）。
+- **已經登入的人**在首頁看到「回到我的行程」。原本不管有沒有登入都是 Google 登入按鈕。
+- **Google 的按鈕**：看板上是白底（Google 的淺色款），其他地方是一般的按鈕。Google 的標誌是 `images/google-g.svg`，用 `<img>` 放——它的四個顏色是 Google 規定的，不是我們的 token，所以不寫在模板與 CSS 裡。指標黃沒有用在登入按鈕上：Google 的品牌規範不允許改它的底色。
+- **錯誤頁的文字只看狀態碼**，集中在 `ErrorPage`。兩條路（`ErrorController`、`WebExceptionHandler`）原本各有一份 `switch`，文字幾乎一樣但不完全一樣。
+- **「再試一次」是連結**，連到原本的網址。只在 5xx、原本是 GET、路徑以單一個 `/` 開頭時出現：4xx 再試也一樣；POST 不能用 GET 重來；`//evil.example` 這種路徑會變成連到別的網站的連結，所以擋掉（`ErrorPageTest`）。查詢參數沒有帶回去——路線頁的 `?day=2` 再試一次會回到第一天。
+- **「返回上一頁」拿掉了**。它是 `onclick="history.back()"`，重構過的頁面不寫內嵌事件；瀏覽器自己有返回鍵。
+- **錯誤頁不再顯示錯誤代碼（`NOT_FOUND`）、時間、網址**，只在卡片底下留一個小的「代碼 404」，回報問題時可以講。
+- 登入頁的品牌字是回首頁的連結（原本是「返回首頁」的文字連結）；`data-testid="auth-back-home"` 沒變。
+- 這三頁都沒有 `pageId` 對應的模組（`data-page="home"`、`login`、`error` 只是標記）。
+
+過程中發現並修掉的：
+
+- **錯誤頁把例外的訊息顯示給使用者**。`ErrorController` 把 `Throwable#getMessage()` 放進 `errorDetails`，模板放在「技術詳情」的 `<details>` 裡，沒有任何條件——正式環境也是。`WebExceptionHandler` 也一樣（`ex.getMessage()`）。這違反專案自己的規則（不把 `e.getMessage()` 給使用者看），而且例外訊息裡可能有 SQL、路徑、內部 id。現在不進 model（`ErrorControllerTest`、`HomeControllerTest` 用一個假的連線字串守著）。
+- **請求在進到 security filter 之前就失敗時，錯誤頁自己會 500**。`head.html` 無條件讀 `_csrf.token`；錯誤轉送（error dispatch）不會再跑一次 `CsrfFilter`，所以原本的請求如果沒經過它（被 `StrictHttpFirewall` 擋下的網址，例如 `//trips`；排在前面的 filter 丟例外），`_csrf` 是 null，模板解析失敗。現在兩個 `<meta>` 有條件；用 `curl --path-as-is http://localhost:8080//trips` 確認過現在回 400 與錯誤頁。是寫 `HomeControllerTest` 時 MockMvc 帶錯誤屬性的請求剛好走到同一條路才發現的。
+- **`BusinessException`、`ValidationException` 漏到錯誤頁時，寫的是「您的請求格式不正確或缺少必要參數」**：那是規則擋下來，不是格式不對。分出 `ErrorPage.refused()`（「這個動作沒有完成」）。
+- 錯誤頁寫「請聯繫我們的支援團隊」，但沒有這個團隊，也沒有聯絡方式。拿掉。
+- `ErrorController` 遇到不是數字的狀態碼會丟 `NumberFormatException`（在錯誤頁裡再出錯）。現在當成 500。
+- 首頁的 `<h1>` 只有「WeGo」四個字，頁面的標題是「首頁 - WeGo」。現在 `<h1>` 是那句話，標題是「一起規劃旅行 - WeGo」。
+
+找到但沒有修的：
+
+- **沒登入的人打開不存在的網址，會被帶去登入頁**，不是 404（`SecurityConfig` 的 `anyRequest().authenticated()`）。好處是不洩漏哪些網址存在；壞處是打錯網址的訪客看到的是登入頁、登入之後才看到「找不到這一頁」。E2E-PUB-009 把現況寫成測試；要改的話是 `SecurityConfig` 的決定。
+- **403 的說法是猜的**（「可能你不是這個行程的成員，或是你的角色不能做這件事」）：錯誤頁不知道是哪一種。要說準，得讓丟例外的地方帶原因——而那些地方大多已經在原地用訊息說明了，會走到錯誤頁的是直接開網址的情況。
+- 「再試一次」不帶查詢參數（見上面）。
+- `static/js/app.js`（1,404 行）與 `theme-engine.js`（61 行）已經沒有任何頁面載入，還在專案裡；`common.js` 每一頁都還在載。5.1.4 的範圍。
+- `input.css` 還有整套舊的組件類別（`.glass-card`、`.btn-cta`、`.btn-text`…）沒有任何模板在用。5.1.5 的範圍；這一批只刪了首頁動畫與 `.btn-google` 的規則。
+- 首頁沒有 Open Graph／分享用的預覽圖與描述（`<meta name="description">` 是全站同一句）。貼到聊天軟體時只有網址。
+- 登入只有 Google 一種。登入頁寫「換一個 Google 帳號或瀏覽器」是登入失敗時唯一能給的建議；實際失敗的原因（使用者按了取消、Google 那邊出錯、cookie 被擋）`/login?error=true` 分不出來。

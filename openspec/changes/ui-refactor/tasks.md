@@ -401,10 +401,10 @@
 
 範圍：`index.html`（76）、`login.html`（51）、`error/*.html`（4 個）、`landing-animation.js`（1,024）
 
-- [ ] 3.9.1 首頁改用新設計語言；動畫改用 CSS 與 `motion.js`，移除對 anime.js 的依賴；只保留一個自動播放
-- [ ] 3.9.2 登入頁；註明瀏覽器下限
-- [ ] 3.9.3 403／404／500／通用錯誤頁：說明發生什麼事與下一步；不使用 Lottie
-- [ ] 3.9.4 `auth.spec.ts`、`health.spec.ts` 更新
+- [x] 3.9.1 首頁改用新設計語言；動畫改用 CSS 與 `motion.js`，移除對 anime.js 的依賴；只保留一個自動播放 — 看板上的名字（`<wego-flap autoplay>`）是唯一的動畫，頁面沒有自己的腳本；`landing-animation.js`（1,024 行）刪除。範例行程以登機證卡片出現在首頁
+- [x] 3.9.2 登入頁；註明瀏覽器下限 — 三種來到這一頁的原因（登入失敗、過期、範例行程）各有一則訊息
+- [x] 3.9.3 403／404／500／通用錯誤頁：說明發生什麼事與下一步；不使用 Lottie — 只剩一份模板（`error/error.html`），內容由 `ErrorPage` 依狀態碼決定；`error/403.html`、`404.html`、`500.html` 沒有任何程式會用到，刪除。「再試一次」是連結，兩處 `location.reload()` 與 `onclick` 消失；不再顯示例外訊息
+- [x] 3.9.4 `auth.spec.ts`、`health.spec.ts` 更新 — 另新增 `public-pages.spec.ts`（E2E-PUB-001～010，五個引擎）
 
 ### 3.10 demo 收尾
 

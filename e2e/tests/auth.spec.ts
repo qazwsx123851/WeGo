@@ -33,7 +33,7 @@ test.describe('Authentication Flow', () => {
       await page.goto('/login');
 
       // Should show WeGo branding
-      const branding = page.locator('text=/WeGo/i');
+      const branding = page.getByRole('heading', { name: '登入 WeGo' });
       await expect(branding).toBeVisible();
     });
   });

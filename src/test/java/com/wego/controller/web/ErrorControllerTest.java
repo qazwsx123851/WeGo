@@ -4,8 +4,6 @@ import jakarta.servlet.RequestDispatcher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
@@ -13,8 +11,8 @@ import org.springframework.ui.Model;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit tests for ErrorController.
- * Tests error page model attributes for various HTTP status codes.
+ * Unit tests for ErrorController: which page it puts in the model, and that nothing from
+ * the failure itself gets there.
  */
 class ErrorControllerTest {
 
@@ -27,106 +25,63 @@ class ErrorControllerTest {
         model = new ConcurrentModel();
     }
 
-    @ParameterizedTest
-    @CsvSource({
-            "400, BAD_REQUEST, 請求錯誤",
-            "401, UNAUTHORIZED, 需要登入",
-            "403, FORBIDDEN, 無法存取此頁面",
-            "404, NOT_FOUND, 找不到頁面",
-            "405, METHOD_NOT_ALLOWED, 不支援的操作",
-            "500, INTERNAL_ERROR, 伺服器錯誤",
-            "502, BAD_GATEWAY, 服務暫時無法使用",
-            "503, SERVICE_UNAVAILABLE, 服務暫時維護中"
-    })
-    @DisplayName("should set correct error attributes for known status codes")
-    void handleError_knownStatusCodes_shouldSetCorrectAttributes(
-            int statusCode, String expectedCode, String expectedTitle) {
-
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, statusCode);
-        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/test-path");
-
-        String viewName = errorController.handleError(request, model);
-
-        assertThat(viewName).isEqualTo("error/error");
-        assertThat(model.getAttribute("statusCode")).isEqualTo(statusCode);
-        assertThat(model.getAttribute("errorCode")).isEqualTo(expectedCode);
-        assertThat(model.getAttribute("errorTitle")).isEqualTo(expectedTitle);
-        assertThat(model.getAttribute("requestUri")).isEqualTo("/test-path");
-        assertThat(model.getAttribute("timestamp")).isNotNull();
+    private ErrorPage handle(MockHttpServletRequest request) {
+        assertThat(errorController.handleError(request, model)).isEqualTo("error/error");
+        return (ErrorPage) model.getAttribute("errorPage");
     }
 
     @Test
-    @DisplayName("should default to 500 when status code attribute is null")
-    void handleError_nullStatusCode_shouldDefaultTo500() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
+    @DisplayName("the page is the one for the request's error status")
+    void handleError_status_shouldGiveThatPage() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 404);
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/trips/nowhere");
 
-        String viewName = errorController.handleError(request, model);
-
-        assertThat(viewName).isEqualTo("error/error");
-        assertThat(model.getAttribute("statusCode")).isEqualTo(500);
-        assertThat(model.getAttribute("errorCode")).isEqualTo("INTERNAL_ERROR");
-        assertThat(model.getAttribute("errorTitle")).isEqualTo("伺服器錯誤");
+        assertThat(handle(request)).isEqualTo(ErrorPage.of(404, "GET", "/trips/nowhere"));
     }
 
     @Test
-    @DisplayName("should return generic error for unknown status code")
-    void handleError_unknownStatusCode_shouldReturnGenericError() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 418);
+    @DisplayName("without a status it is a failure on our side")
+    void handleError_noStatus_shouldDefaultTo500() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/trips");
 
-        String viewName = errorController.handleError(request, model);
+        ErrorPage page = handle(request);
 
-        assertThat(viewName).isEqualTo("error/error");
-        assertThat(model.getAttribute("errorCode")).isEqualTo("UNKNOWN_ERROR");
-        assertThat(model.getAttribute("errorTitle")).isEqualTo("發生錯誤");
+        assertThat(page.status()).isEqualTo(500);
+        assertThat(page.retryHref()).isEqualTo("/trips");
     }
 
     @Test
-    @DisplayName("should include error details from exception")
-    void handleError_withException_shouldIncludeDetails() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
+    @DisplayName("a status that is not a number is a failure on our side")
+    void handleError_statusNotANumber_shouldDefaultTo500() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, "oops");
+
+        assertThat(handle(request).status()).isEqualTo(500);
+    }
+
+    @Test
+    @DisplayName("a failed POST is not offered again")
+    void handleError_post_shouldNotOfferRetry() {
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/error");
         request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 500);
-        request.setAttribute(RequestDispatcher.ERROR_EXCEPTION,
-                new RuntimeException("Database connection failed"));
+        request.setAttribute(RequestDispatcher.ERROR_REQUEST_URI, "/trips/1/todos");
 
-        errorController.handleError(request, model);
-
-        assertThat(model.getAttribute("errorDetails")).isEqualTo("Database connection failed");
+        assertThat(handle(request).retryHref()).isNull();
     }
 
     @Test
-    @DisplayName("should include error details from message when no exception")
-    void handleError_withMessage_shouldIncludeDetails() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 404);
-        request.setAttribute(RequestDispatcher.ERROR_MESSAGE, "Resource not found");
+    @DisplayName("the exception and its message stay out of the model")
+    void handleError_exception_shouldNotReachTheModel() {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 500);
+        request.setAttribute(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("jdbc:postgresql://secret"));
+        request.setAttribute(RequestDispatcher.ERROR_MESSAGE, "jdbc:postgresql://secret");
 
-        errorController.handleError(request, model);
+        ErrorPage page = handle(request);
 
-        assertThat(model.getAttribute("errorDetails")).isEqualTo("Resource not found");
-    }
-
-    @Test
-    @DisplayName("should not set error details when both exception and message are null")
-    void handleError_noExceptionOrMessage_shouldNotSetDetails() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 404);
-
-        errorController.handleError(request, model);
-
-        assertThat(model.getAttribute("errorDetails")).isNull();
-    }
-
-    @Test
-    @DisplayName("should not set error details when message is empty string")
-    void handleError_emptyMessage_shouldNotSetDetails() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 404);
-        request.setAttribute(RequestDispatcher.ERROR_MESSAGE, "");
-
-        errorController.handleError(request, model);
-
-        assertThat(model.getAttribute("errorDetails")).isNull();
+        assertThat(model.asMap()).containsOnlyKeys("errorPage");
+        assertThat(page.title() + page.text()).doesNotContain("jdbc");
     }
 }

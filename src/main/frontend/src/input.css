@@ -531,24 +531,6 @@
     @apply text-gray-300;
   }
 
-/* Google Login Button (Brand Guidelines Compliant) */
-  .btn-google {
-    @apply w-full flex items-center justify-center gap-3
-           bg-white border border-gray-300 rounded-xl
-           px-4 py-3 min-h-[44px]
-           text-gray-700 font-medium
-           hover:bg-gray-50 hover:shadow-md hover:border-gray-400
-           focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2
-           transition-all duration-200
-           cursor-pointer
-           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white disabled:hover:shadow-none;
-  }
-
-  .dark .btn-google {
-    @apply bg-white text-gray-700 border-gray-300
-           hover:bg-gray-100 hover:border-gray-400;
-  }
-
   /* =====================================================
    * Activity Category Colors
    * Consistent color scheme for different activity types
@@ -1035,15 +1017,6 @@ html.dark .flatpickr-day.today:not(.selected) {
 .js-animated .stagger-timeline-item,
 .js-animated .stagger-item {
   animation: none;
-}
-
-/* Landing Page Scene Animation Container */
-#animation-stage {
-  transition: opacity 0.4s ease;
-}
-
-.scene-dot {
-  @apply w-2 h-2 rounded-full transition-colors duration-300;
 }
 
 /* Scroll-triggered reveal (used with WeGo.anime.onVisible) */

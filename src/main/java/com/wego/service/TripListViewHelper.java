@@ -113,6 +113,21 @@ public class TripListViewHelper {
         }
     }
 
+    /**
+     * One trip as a boarding pass that leads somewhere other than the trip's own page: the
+     * sample trip on the landing page.
+     *
+     * @contract
+     *   - pre: trip != null, today != null, href != null
+     *   - post: the same card the list would show for this trip, with href as given
+     *   - calledBy: HomeController
+     */
+    public Card card(TripResponse trip, LocalDate today, String href) {
+        Card card = card(trip, TripPhase.of(trip.getStartDate(), trip.getEndDate(), today), today);
+        return new Card(card.id(), href, card.title(), card.fromCode(), card.fromNote(), card.toCode(), card.toNote(),
+                card.year(), card.length(), card.spoken(), card.state(), card.tag(), card.tagTone(), card.members());
+    }
+
     private Card card(TripResponse trip, TripPhase phase, LocalDate today) {
         LocalDate first = trip.getStartDate();
         LocalDate last = lastDay(trip);

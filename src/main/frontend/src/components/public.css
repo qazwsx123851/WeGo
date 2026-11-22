@@ -1,0 +1,260 @@
+/*
+ * The pages outside the app: the landing page, signing in, and the error page
+ * (templates/index.html, login.html, error/error.html). None of them has navigation.
+ *
+ *   .home          the landing page: the board, then the sample trip and what a trip holds
+ *   .home-board    the board: the name on split-flap cells (the page's one animation), what
+ *                  the app is, and the way in
+ *   .home-side     the column beside the board from 1024px
+ *   .home-in       what a trip holds: one row for each part
+ *   .pub           a narrow page with one card: signing in, an error
+ *   .pub-card      the card
+ *   .pub-note      a message inside the card: [data-tone] neg, warn or none
+ *   .ui-btn--google  the button that signs in with Google: white on the board, a neutral
+ *                  button elsewhere. Google's mark keeps its own colours (images/google-g.svg)
+ */
+.home {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: 16px 16px 32px;
+}
+
+.home-board {
+  align-content: space-between;
+  gap: 28px;
+  padding: 24px 22px 26px;
+}
+
+.home-board__brand {
+  margin: 0;
+  font-size: clamp(2.75rem, 13vw, 4.5rem);
+  line-height: 1;
+}
+
+.home-board__brand > wego-flap {
+  font-size: inherit;
+}
+
+.home-board__say {
+  display: grid;
+  gap: 12px;
+}
+
+.home-board__title {
+  max-width: 14em;
+  margin: 0;
+  color: var(--board-ink);
+  font-size: clamp(var(--text-3xl), 6vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.home-board__text {
+  max-width: 30em;
+  margin: 0;
+  color: var(--board-ink);
+  font-size: var(--text-lg);
+  line-height: 1.7;
+}
+
+.home-board__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+}
+
+.home-side {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  min-width: 0;
+}
+
+.home-h {
+  margin: 0 0 10px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.home-in {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-in > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.home-in > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.home-in__name {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.home-in__text {
+  display: block;
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+.home-foot {
+  margin: 8px 0 0;
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+}
+
+@media (min-width: 640px) {
+  .home {
+    padding: 24px 24px 40px;
+  }
+
+  .home-board {
+    padding: 36px 36px 40px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 24px;
+    padding-top: clamp(24px, 8vh, 72px);
+  }
+
+  .home-board {
+    min-height: 560px;
+    padding: 48px;
+  }
+
+  .home-foot {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- A page with one card ---------- */
+.pub {
+  max-width: 440px;
+  padding-top: clamp(16px, 10vh, 96px);
+}
+
+.pub-card {
+  display: grid;
+  gap: 14px;
+  padding: 28px 22px;
+}
+
+.pub-card--centre {
+  justify-items: center;
+  text-align: center;
+}
+
+.pub-card--centre > .ui-icon {
+  color: var(--warn);
+}
+
+.pub-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -12px 0;
+  color: var(--accent-ink);
+  font: 800 var(--text-xl) / 1 var(--f-cond);
+  letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.pub-card h1 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+
+.pub-card p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  line-height: 1.7;
+}
+
+.pub-card .pub-small {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.pub-actions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.pub-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  text-align: start;
+}
+
+.pub-note > .ui-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-ink);
+}
+
+.pub-note[data-tone='neg'] {
+  background: var(--neg-soft);
+}
+
+.pub-note[data-tone='neg'] > .ui-icon {
+  color: var(--neg);
+}
+
+.pub-note[data-tone='warn'] {
+  background: var(--warn-soft);
+}
+
+.pub-note[data-tone='warn'] > .ui-icon {
+  color: var(--warn);
+}
+
+/* ---------- Sign in with Google ---------- */
+.ui-btn--google img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.ui-board .ui-btn--google {
+  --btn-bg: var(--board-ink);
+  --btn-bg-hover: color-mix(in srgb, var(--board-ink) 86%, var(--board-signal));
+  --btn-fg: var(--board);
+  --btn-line: transparent;
+}

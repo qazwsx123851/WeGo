@@ -929,6 +929,30 @@ test.describe('Accessibility: rebuilt pages', () => {
       await expect(page.getByTestId('empty-state')).toBeVisible();
       await check('documents across trips, nothing yet');
 
+      // --- 首頁、登入、錯誤頁 ---
+      await page.goto('/');
+      await ready();
+      await expect(page.getByTestId('home-trips')).toBeVisible();
+      await check('landing page, signed in');
+      await page.goto('/no-such-page-here');
+      await expect(page.getByTestId('error-title')).toBeVisible();
+      await check('error page, an address that does not exist');
+      await page.goto('/trips/not-an-id');
+      await expect(page.getByTestId('error-title')).toBeVisible();
+      await check('error page, an address in the wrong form');
+
+      await page.context().clearCookies({ name: 'JSESSIONID' });
+      await page.goto('/');
+      await ready();
+      await expect(page.getByTestId('auth-google-login')).toBeVisible();
+      await check('landing page');
+      await page.goto('/login');
+      await expect(page.getByTestId('login-browsers')).toBeVisible();
+      await check('sign-in page');
+      await page.goto('/login?error=true&expired=true&demo');
+      await expect(page.getByTestId('login-demo-note')).toBeVisible();
+      await check('sign-in page with every message');
+
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });
   }

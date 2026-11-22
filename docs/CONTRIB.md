@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-22: 介面重構第 3 階段批 10 — 首頁、登入、錯誤頁換成新介面（`components/public.css`）；錯誤頁的內容集中在 `ErrorPage`，只剩 `error/error.html` 一份模板；刪除 `landing-animation.js`、`error/403.html`、`404.html`、`500.html`。所有頁面都是 v3 了
 > - 2026-11-22: 介面重構第 3 階段批 9 — 助手換成新介面：`fragments/assistant.html`（面板與頁首的入口）、`js/pages/assistant.js`、`components/assistant.css`；刪除 `chat-widget.html`（兩份）、`chat.js`、`demo-chat.js`；`LayoutAssertions#usesPageLayout` 現在也檢查助手只出現在行程的頁面
 > - 2026-11-22: 介面重構第 3 階段批 6 — 文件頁換成新介面：`DocumentViewHelper`、`DemoDocumentController`、`js/pages/documents.js`、`lib/upload.js`、`lib/fragment.js#placeAnswer`；檔案欄位片段 `form :: file` 會顯示錯誤；刪除 `document-list.js`、`document/upload.html`、`static/animations/`，沒有頁面再載入 Lottie；`e2e` profile 的檔案存在記憶體裡
 > - 2026-11-22: 介面重構第 3 階段批 5 — 個人花費、結算、統計換成新介面：`ExpenseChartViewHelper`（SVG 圖表的座標）、`SettlementViewHelper`、`PersonalExpenseViewHelper`、`PersonalExpenseForm`、`DemoSettlementController`、`js/pages/settlement.js`；刪除 `personal-expense.js`、`settlement.js`、`expense-statistics.js`，沒有頁面再載入 Chart.js；`ui-page-bar` 移除
@@ -691,11 +692,14 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 | `GlobalExceptionHandler` | API Controllers | JSON (ApiResponse) |
 | `WebExceptionHandler` | Web Controllers | HTML (error/error.html) |
 
-錯誤頁面特色：
-- 動態圖示依錯誤類型變化 (404/403/401/500)
-- 中文友善錯誤訊息
-- 技術詳情可展開檢視
-- 支援深色模式
+錯誤頁只有一份模板（`error/error.html`），兩條路都會到這裡：web controller 丟出的例外（`WebExceptionHandler`），以及其他所有錯誤（不存在的網址、filter 設的狀態碼；`ErrorController`）。頁面上的字由 `controller/web/ErrorPage` 依狀態碼決定：
+
+- 說發生什麼事、下一步是什麼。**例外的訊息、錯誤代碼、時間都不顯示**，只寫進 log。
+- 「再試一次」是連到原本那個網址的連結，只在伺服器這邊出錯（5xx）、原本是 GET、而且路徑確定是本站的路徑時出現。頁面沒有腳本，也沒有 `location.reload()`。
+- 401 的下一步是登入，其他是「回到我的行程」。
+- 規則擋下來的動作（`BusinessException`、`ValidationException`）正常由 controller 接住、在原地說明原因；漏到這裡的用 `ErrorPage.refused()`。
+- 新增一種狀態的說法：改 `ErrorPage.of`，並在 `ErrorPageTest` 補一列。
+- 這一頁在沒有 CSRF token 的請求上也要能顯示（請求在進到 security filter 之前就失敗時沒有 token），所以 `fragments/head.html` 的兩個 `<meta>` 有條件。
 
 ### Activity 拖曳重排
 
