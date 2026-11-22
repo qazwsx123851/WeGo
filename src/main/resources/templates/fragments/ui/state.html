@@ -55,4 +55,6 @@
     <a th:if="${retryHref != null}" th:href="${retryHref}" class="ui-btn ui-btn--sm" th:attr="data-testid=|${id}-retry|">再試一次</a>
     <button th:if="${retryHref == null}" type="button" class="ui-btn ui-btn--sm" data-retry th:attr="data-testid=|${id}-retry|">再試一次</button>
 </div>
+<!--/* The body of an answer whose headers say everything (BaseWebController.NOTHING). */-->
+<th:block th:fragment="nothing"></th:block>
 </html>

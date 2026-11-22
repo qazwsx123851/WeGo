@@ -2,14 +2,6 @@ package com.wego.controller.web;
 
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.User;
-import com.wego.domain.trip.TripPhase;
-import com.wego.service.ActivityService;
-import com.wego.service.DocumentService;
-import com.wego.service.ExpenseService;
-import com.wego.service.SettlementService;
-import com.wego.service.StatisticsService;
-import com.wego.service.TodoService;
-import com.wego.service.TripOverviewViewHelper;
 import com.wego.service.TripViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -29,11 +21,9 @@ import com.wego.exception.ValidationException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * Controller for Trip-related web pages.
@@ -50,15 +40,8 @@ import java.util.function.Supplier;
 @Slf4j
 public class TripController extends BaseWebController {
 
-    private final ActivityService activityService;
-    private final TodoService todoService;
-    private final ExpenseService expenseService;
-    private final DocumentService documentService;
-    private final SettlementService settlementService;
-    private final StatisticsService statisticsService;
     private final TripViewHelper tripViewHelper;
-    private final TripOverviewViewHelper tripOverviewViewHelper;
-    private final ViewerTime viewerTime;
+    private final TripOverviewModel tripOverviewModel;
 
     /**
      * The signed-in user's home: a greeting and all their trips.
@@ -218,10 +201,7 @@ public class TripController extends BaseWebController {
      * @contract
      *   - pre: id != null, the user is a member of the trip
      *   - post: model has trip, members, tripBase, canEdit, isOwner and overview
-     *   - post: only what the phase shows is loaded: stops and todos before the trip; stops,
-     *           expenses and documents during it; the settlement and the totals after it
-     *   - post: a part that cannot be loaded is left out and the page is still shown
-     *   - calls: TripService#getTrip, ViewerTime#now, TripOverviewViewHelper#build
+     *   - calls: TripService#getTrip, TripOverviewModel#fill
      *   - calledBy: Web browser requests
      */
     @GetMapping("/{id}")
@@ -239,45 +219,9 @@ public class TripController extends BaseWebController {
             return tripNotFound();
         }
 
-        UUID userId = user.getId();
-        String tripBase = "/trips/" + id;
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, userId);
-        model.addAttribute("trip", trip);
-        model.addAttribute("members", trip.getMembers());
-        model.addAttribute("tripBase", tripBase);
-        model.addAttribute("canEdit", canEdit(currentMember));
-        model.addAttribute("isOwner", isOwner(currentMember));
-
-        LocalDateTime now = viewerTime.now(request);
-        TripPhase phase = tripViewHelper.phaseOf(trip, now.toLocalDate());
-        boolean before = phase == TripPhase.BEFORE;
-        boolean during = phase == TripPhase.DURING;
-        boolean after = phase == TripPhase.AFTER;
-
-        model.addAttribute("overview", tripOverviewViewHelper.build(new TripOverviewViewHelper.Input(
-                trip, tripBase, now.toLocalDate(), now.toLocalTime(),
-                after ? null : load("stops", id, () -> activityService.getActivitiesByTrip(id, userId)),
-                before ? load("todos", id, () -> todoService.getTodosByTrip(id, userId)) : null,
-                during ? load("expenses", id, () -> expenseService.getExpensesByTrip(id, userId)) : null,
-                during ? load("documents", id, () -> documentService.getDocumentsByTrip(id, userId, false)) : null,
-                after ? load("settlement", id, () -> settlementService.calculateSettlement(id, userId)) : null,
-                after ? load("categories", id, () -> statisticsService.getCategoryBreakdown(id, userId)) : null)));
-
+        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
+        tripOverviewModel.fill(model, trip, user.getId(), canEdit(currentMember), isOwner(currentMember), request);
         return "trip/view";
-    }
-
-    /**
-     * Loads one part of the overview. The overview is a summary of other pages: when one
-     * of them cannot be read the rest is still worth showing, and the page it belongs to
-     * will say what is wrong.
-     */
-    private <T> T load(String what, UUID tripId, Supplier<T> source) {
-        try {
-            return source.get();
-        } catch (RuntimeException e) {
-            log.warn("Overview of trip {}: could not load {}: {}", tripId, what, e.getMessage());
-            return null;
-        }
     }
 
     /**

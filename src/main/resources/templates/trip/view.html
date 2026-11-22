@@ -9,6 +9,11 @@
     Expects: trip, overview (TripOverviewViewHelper.Overview), canEdit, tripBase,
     isDemo (demo only).
 
+    The members are a sheet over this page (templates/member/fragments.html; a link marked
+    data-sheet-link opens it). When who is in the trip changes there, the answer carries
+    the two parts of this page that show them — `members-link` and `main` — marked
+    hx-swap-oob.
+
     The page has no script of its own. The board is the header of the trip: on the way
     from and to the trip list it is what the card's cover and title turn into
     (data-vt-detail, data-vt-part; docs/CONTRIB.md, 「換頁轉場」).
@@ -29,7 +34,8 @@
         <div class="ui-phead__actions">
             <!--/* The name is text in the link, not aria-label: the initials are what is seen,
                  and a label that does not contain them fails WCAG 2.5.3 */-->
-            <a class="ui-tripmembers" data-testid="trip-members-link" th:href="|${tripBase}/members|">
+            <a th:fragment="members-link(oob)" id="trip-members" class="ui-tripmembers" data-sheet-link data-testid="trip-members-link"
+               th:href="|${tripBase}/members|" th:attr="hx-swap-oob=${oob} ? 'true'">
                 <span aria-hidden="true"><span th:replace="~{fragments/ui/card :: avatars(${overview.memberNames}, 3, 32)}"></span></span>
                 <span class="sr-only" th:text="|成員：${#strings.listJoin(overview.memberNames, '、')}。查看成員與邀請|">成員</span>
             </a>
@@ -40,8 +46,8 @@
         </div>
     </header>
 
-    <main id="main-content" class="ui-page__main" data-testid="trip-overview-page"
-          th:attr="data-phase=${#strings.toLowerCase(overview.phase.name())}">
+    <main th:fragment="main(oob)" id="main-content" class="ui-page__main" data-testid="trip-overview-page"
+          th:attr="data-phase=${#strings.toLowerCase(overview.phase.name())}, hx-swap-oob=${oob} ? 'true'">
 
         <!--/* ============ The board: which trip, and where it is in time ============ */-->
         <section class="ui-board ui-tripboard" data-vt-part="cover" data-testid="trip-board" aria-labelledby="trip-title">
@@ -134,7 +140,7 @@
                 <div class="ui-ov__head">
                     <h2 id="ov-waiting-h" class="ui-ov__h">成員</h2>
                     <span class="ui-tag ui-tag--warn" th:text="|${#lists.size(before.waiting)} 位還沒加入|">1 位還沒加入</span>
-                    <a class="ui-ov__more" th:href="|${tripBase}/members|" data-testid="overview-waiting-all">
+                    <a class="ui-ov__more" th:href="|${tripBase}/members|" data-sheet-link data-testid="overview-waiting-all">
                         邀請<svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
                     </a>
                 </div>

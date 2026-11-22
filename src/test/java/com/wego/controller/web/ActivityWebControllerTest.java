@@ -1466,7 +1466,7 @@ class ActivityWebControllerTest {
                     .andExpect(redirectedUrl(base() + "/activities?day=2"));
 
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
-            mockMvc.perform(htmx(get(base() + "/activities/weather"))).andExpect(redirectedUrl("/trips"));
+            mockMvc.perform(htmx(get(base() + "/activities/weather"))).andExpect(header().string("HX-Redirect", "/trips"));
         }
     }
 }

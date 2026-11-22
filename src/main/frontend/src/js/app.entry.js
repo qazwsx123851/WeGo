@@ -24,7 +24,8 @@ import { defineToastRegion, toast } from './elements/wego-toast-region.js';
 import { setupHtmx } from './htmx-setup.js';
 import { installLegacyToast } from './legacy-toast.js';
 import { announce } from './lib/announce.js';
-import { busy, setupButtons } from './lib/button-state.js';
+import { busy, setButtonState, setupButtons } from './lib/button-state.js';
+import { setupCopy } from './lib/copy.js';
 import { setupDemo } from './lib/demo.js';
 import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
@@ -61,6 +62,7 @@ installLegacyToast();
 setupHtmx();
 // Before the sheet route: in the demo a link to a form is answered with the sign-in prompt
 setupDemo();
+setupCopy({ toast, setButtonState });
 setupSheetRoute();
 // The pages' own behaviour; each one runs on its page only (<html data-page>)
 setupTodosPage();

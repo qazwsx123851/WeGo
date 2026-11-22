@@ -301,13 +301,19 @@ Controller（`BaseWebController` 的方法）：
 | `GET …/new`，直接開啟或重新整理 | 清單頁，先呼叫 `openSheet(model, 片段, 標題, 關閉後的網址)`：抽屜已經開著 |
 | `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出） |
 | `POST`，成功，htmx | 更新用的片段，加上 `HX-Retarget`／`HX-Reswap` 指向清單、`sheetDone(response, "已新增待辦")` 關閉抽屜並顯示訊息 |
+| `POST`，成功，htmx，抽屜要留著 | 抽屜的新內容，加上 `notice(response, "邀請連結好了")`：只顯示訊息，不關抽屜（成員抽屜） |
 | `POST`，成功，一般送出 | `redirectWithSuccess(清單網址, 訊息)` |
+| 做完要離開這一頁（離開行程、行程不見了） | 一樣是 `redirectWithSuccess`／`redirectWithError`。htmx 請求時它回 200 與 `HX-Redirect`，訊息照樣帶到下一頁（回 302 的話 htmx 會在背景跟著轉向，訊息在那裡就被用掉、使用者看不到） |
 
 行為：點連結會把網址推進歷史並打開抽屜；✕、Esc、下拉、取消會回上一筆歷史（清單沒有重新載入，捲動位置不變）；返回鍵等於關閉，往前等於再打開。直接開啟網址時，關閉是把網址換成清單的網址。沒有 JavaScript 時，同一個回應就是「表單疊在清單上」，取消與 ✕ 是連結。
 
 抽屜裡的連結也可以帶 `data-sheet-link`（路線頁：站點細節裡的「編輯」「複製」）。這時抽屜的內容換成那個網址的片段、網址跟著換，但不多一筆歷史：返回一次就關閉抽屜，不會退回上一個內容。
 
 細節抽屜的標題是內容自己的名字（片段根元素的 `data-sheet-title`），controller 用同一個 `openSheet(model, 片段, 標題, 關閉後的網址)`。
+
+一個抽屜有好幾種內容、表單送出後要換成另一種時（成員抽屜：在「一個人」按儲存，回到「所有人」）：片段的根元素加 `data-sheet-address`，寫這個內容自己的網址。回應放進抽屜之後，`sheet-route.js` 把網址換成它（不多一筆歷史），重新整理才會回到看到的內容。抽屜底下的頁面要跟著變時，同一個回應帶 `hx-swap-oob` 的區塊（`member/fragments :: changed` 連同總覽的頭像與內容一起回）。
+
+複製按鈕：`<button type="button" data-copy="欄位的 id" data-copied="已複製邀請連結">`（`js/lib/copy.js`）。要複製的字放在一個唯讀的 `<input>` 裡：瀏覽器不讓頁面寫剪貼簿、或沒有 JavaScript 時，使用者還是可以自己選取。
 
 刪除放在編輯的抽屜裡，用 `hx-confirm`（見 ADR-004）。每個回片段的端點都要有 `@WebMvcTest`：htmx 與一般請求各一、403、404。E2E 是 `sheet-route.spec.ts`。
 

@@ -44,6 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -376,7 +377,7 @@ class SettlementWebControllerTest {
                     .andExpect(status().isForbidden());
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
             mockMvc.perform(htmx(post(page() + "/settle")).param("from", mika.toString()).param("to", userId.toString()))
-                    .andExpect(redirectedUrl("/trips"));
+                    .andExpect(header().string("HX-Redirect", "/trips"));
 
             verify(settlementService, never()).settleAllBetweenUsers(any(), any(), any(), any());
         }
@@ -422,7 +423,7 @@ class SettlementWebControllerTest {
 
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
             mockMvc.perform(htmx(post(page() + "/unsettle")).param("from", mika.toString()).param("to", userId.toString()))
-                    .andExpect(redirectedUrl("/trips"));
+                    .andExpect(header().string("HX-Redirect", "/trips"));
         }
     }
 }

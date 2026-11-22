@@ -5,9 +5,10 @@
  * and making API calls during E2E tests.
  */
 
-import { expect, Page } from '@playwright/test';
+import { Browser, BrowserContext, expect, Page } from '@playwright/test';
 import { generateRandomTrip, TestTrip } from './test-data';
-import { authenticateTestUser, AuthenticatedUser } from './auth-helper';
+import { authenticateTestUser, AuthenticatedUser, uniqueEmail } from './auth-helper';
+import { prepareContext } from './test';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 
@@ -458,3 +459,46 @@ export async function transitionOver(page: Page): Promise<void> {
     .toBe(0);
 }
 
+/** Someone else on a trip: their own browser context, signed in. */
+export interface Companion {
+  context: BrowserContext;
+  page: Page;
+  userId: string;
+}
+
+/**
+ * Brings a second person into a trip, the way it happens: the owner makes an invite link
+ * and the other person, signed in with an account of their own, accepts it.
+ *
+ * For what a viewer or an editor sees and may do. The person gets a browser context of
+ * their own (close it when the test is over); their page is left on the trip list.
+ *
+ * @param owner a page of the trip's owner, on a page of the product (its CSRF token is used)
+ * @param who the person's name, and what the invite lets them do (EDITOR unless said)
+ */
+export async function joinTrip(
+  browser: Browser,
+  owner: Page,
+  tripId: string,
+  who: { name: string; role?: 'EDITOR' | 'VIEWER' }
+): Promise<Companion> {
+  const invite = await apiPost<ApiResponse<{ token: string }>>(owner, `/api/trips/${tripId}/invites`, {
+    role: who.role ?? 'EDITOR',
+    expiryDays: 1,
+  });
+  const token = invite.data.data?.token;
+  if (invite.status >= 300 || !token) {
+    throw new Error(`No invite link: status=${invite.status}, body=${JSON.stringify(invite.data)}`);
+  }
+
+  const context = await browser.newContext({ baseURL: BASE_URL });
+  await prepareContext(context);
+  const page = await context.newPage();
+  const user = await authenticateTestUser(page, { email: uniqueEmail('companion'), name: who.name });
+  await page.goto('/trips');
+  const accepted = await apiPost(page, `/api/invites/${token}/accept`, {});
+  if (accepted.status >= 300) {
+    throw new Error(`${who.name} could not join: status=${accepted.status}, body=${JSON.stringify(accepted.data)}`);
+  }
+  return { context, page, userId: user.userId };
+}

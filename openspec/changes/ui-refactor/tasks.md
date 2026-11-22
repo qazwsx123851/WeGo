@@ -363,16 +363,16 @@
 
 範圍：`trip/members.html`（554）、`trip/create.html`（306）、`trip/invite.html`（156）、`member-management.js`（373，重載 2 處）、`ghost-member.js`（272，重載 3 處）、`demo/trip/members.html`
 
-- [ ] 3.6.1 成員改成抽屜，從頁首頭像開啟；`…/members` 網址保留
-- [ ] 3.6.2 成員列表：角色標記、還沒加入的受邀者、邀請連結（複製、有效期限）
-- [ ] 3.6.3 角色變更、移除成員、離開行程：確認對話框、局部更新；只有 Owner 看得到管理動作
-- [ ] 3.6.4 虛擬成員（ghost member）的新增、合併、刪除改成局部更新
+- [x] 3.6.1 成員改成抽屜，從頁首頭像開啟；`…/members` 網址保留
+- [x] 3.6.2 成員列表：角色標記、還沒加入的受邀者、邀請連結（複製、有效期限）。「還沒加入的人」是還沒有帳號的佔位成員（邀請連結不記錄邀了誰）；邀請連結固定給編輯者、7 天
+- [x] 3.6.3 角色變更、移除成員、離開行程：確認對話框、局部更新；只有 Owner 看得到管理動作
+- [x] 3.6.4 虛擬成員（ghost member）的新增、合併、刪除改成局部更新
 - [ ] 3.6.5 建立與編輯行程改成抽屜；日期區間用 `wego-date-range`
 - [ ] 3.6.6 行程設定加入「刪除行程」（既有 `DELETE /api/trips/{tripId}`）；只有 Owner 看得到；執行前要求確認，並說明無法復原
-- [ ] 3.6.7 `trip/invite.html`（邀請落地頁）維持獨立頁面，改用新樣式；`InviteController` 的 flash 訊息改走通知出口
-- [ ] 3.6.8 `@WebMvcTest`：Owner／Editor／Viewer 對每個管理動作的結果
-- [ ] 3.6.9 `trip.spec.ts` 更新；新增刪除行程的案例
-- [ ] 3.6.10 刪除 `demo/trip/members.html`
+- [x] 3.6.7 `trip/invite.html`（邀請落地頁）維持獨立頁面，改用新樣式；`InviteController` 的 flash 訊息改走通知出口
+- [ ] 3.6.8 `@WebMvcTest`：Owner／Editor／Viewer 對每個管理動作的結果（成員的部分完成：`MemberWebControllerTest`；行程的編輯與刪除在批 7b）
+- [ ] 3.6.9 `trip.spec.ts` 更新；新增刪除行程的案例（成員的部分完成：`member.spec.ts`；行程表單與刪除在批 7b）
+- [x] 3.6.10 刪除 `demo/trip/members.html`
 
 ### 3.7 全站頁
 

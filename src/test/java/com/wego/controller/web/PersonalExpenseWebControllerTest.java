@@ -349,7 +349,7 @@ class PersonalExpenseWebControllerTest {
         void new_tripNotFound() throws Exception {
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
 
-            mockMvc.perform(htmx(get(base() + "/personal-expenses/create"))).andExpect(redirectedUrl("/trips"));
+            mockMvc.perform(htmx(get(base() + "/personal-expenses/create"))).andExpect(header().string("HX-Redirect", "/trips"));
         }
     }
 
@@ -479,7 +479,7 @@ class PersonalExpenseWebControllerTest {
             mockMvc.perform(valid(post(base() + "/personal-expenses").with(oidcLogin()))).andExpect(status().isForbidden());
 
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
-            mockMvc.perform(valid(htmx(post(base() + "/personal-expenses")))).andExpect(redirectedUrl("/trips"));
+            mockMvc.perform(valid(htmx(post(base() + "/personal-expenses")))).andExpect(header().string("HX-Redirect", "/trips"));
         }
     }
 
@@ -699,8 +699,8 @@ class PersonalExpenseWebControllerTest {
             mockMvc.perform(htmx(post(base() + "/personal-expenses/budget")).param("budget", "100")).andExpect(status().isForbidden());
 
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
-            mockMvc.perform(htmx(post(base() + "/personal-expenses/budget")).param("budget", "100")).andExpect(redirectedUrl("/trips"));
-            mockMvc.perform(htmx(get(base() + "/personal-expenses/budget/edit"))).andExpect(redirectedUrl("/trips"));
+            mockMvc.perform(htmx(post(base() + "/personal-expenses/budget")).param("budget", "100")).andExpect(header().string("HX-Redirect", "/trips"));
+            mockMvc.perform(htmx(get(base() + "/personal-expenses/budget/edit"))).andExpect(header().string("HX-Redirect", "/trips"));
         }
     }
 }

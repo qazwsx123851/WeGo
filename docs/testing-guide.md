@@ -739,7 +739,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts` 與 `document.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts` 與 `member.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -826,7 +826,13 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 上傳檔案的 E2E（`document.spec.ts`）：`e2e` profile 的檔案存在記憶體裡（`MockStorageClient`），不需要 Supabase。伺服器會檢查檔案內容和它的格式是不是相符，所以測試用的檔案要是真的 PNG 或 PDF（規格開頭的 `PNG`、`PDF` 兩個常數）。要看到上傳中的畫面，用 `page.route` 把那個 POST 拖住一下；要測伺服器的 413、500，用 `route.fulfill`。和瀏覽器有關的內容（PDF 能不能在頁面裡顯示）在測試裡照 `navigator.pdfViewerEnabled` 分兩邊斷言，不要假設是哪一種。
 
-量元素的高度時先四捨五入（`Math.round(box.height)`）：Firefox 量 44px 的按鈕會得到 43.99994。
+量元素的高度時先四捨五入（`Math.round(box.height)`）：Firefox 量 44px 的按鈕會得到 43.99994。小按鈕（`.ui-btn--sm`）看起來是 36px、點擊範圍是 44px（`::before`），量外框會得到 36，不要用這個方法檢查它（`components.spec.ts` 有它自己的測試）。
+
+需要第二個人的 E2E（Viewer 或 Editor 看到什麼、被移出之後怎樣）：`fixtures/test-setup.ts` 的 `joinTrip(browser, ownerPage, tripId, { name, role })`。它照實際的流程做——建立者產生邀請連結，另一個帳號在自己的瀏覽器 context 裡接受——回傳那個人的 `context`、`page`、`userId`；測試結束時關掉 `context`（放在 `finally`）。它留下一個還有效的邀請連結，成員抽屜會顯示那個連結，不是「產生連結」的按鈕。
+
+確認對話框每次都是新的元素，關閉有動畫：回答之後先 `await expect(page.getByTestId('confirm-dialog')).toBeHidden()` 再做下一件事，不然第二次問的時候頁面上有兩個。
+
+`<details>` 開著沒有、伺服器渲染的屬性有沒有，用 `toHaveAttribute('open', /.*/)`：Thymeleaf 把布林屬性寫成 `open="open"`，而 `toHaveJSProperty` 在沒有 JavaScript 的 context 裡不能用。
 
 沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`fixtures/test-setup.ts` 的 `transitionOver(page)`；不要自己量一次 `document.getAnimations()`——新文件剛出現時轉場還沒開始，會量到 0）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。
 

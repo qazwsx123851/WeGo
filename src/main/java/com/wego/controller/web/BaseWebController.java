@@ -48,6 +48,12 @@ public abstract class BaseWebController {
     /** Event the page listens for to close the sheet after a form in it was saved. */
     public static final String SHEET_DONE_EVENT = "wego:sheet-done";
 
+    /** Event the page listens for to say what was done while the sheet stays open. */
+    public static final String NOTICE_EVENT = "wego:notice";
+
+    /** The view of an answer with nothing in it: the response's headers say what to do. */
+    protected static final String NOTHING = "fragments/ui/state :: nothing";
+
     @Autowired
     protected TripService tripService;
 
@@ -143,7 +149,8 @@ public abstract class BaseWebController {
      *   - pre: called while handling a request
      *   - pre: message is written for the person, with no technical detail
      *   - post: the flash attribute "error" is the message
-     *   - post: returns the redirect view name for target
+     *   - post: returns the redirect view name for target; for an htmx request, the view of
+     *           an empty answer whose HX-Redirect header names target
      *
      * @param target The path to redirect to, starting with "/"
      * @param message What happened and what to do next
@@ -160,7 +167,8 @@ public abstract class BaseWebController {
      * @contract
      *   - pre: called while handling a request
      *   - post: the flash attribute "success" is the message
-     *   - post: returns the redirect view name for target
+     *   - post: returns the redirect view name for target; for an htmx request, the view of
+     *           an empty answer whose HX-Redirect header names target
      *
      * @param target The path to redirect to, starting with "/"
      * @param message What was done: 「已新增待辦」
@@ -170,10 +178,24 @@ public abstract class BaseWebController {
         return redirectWithFlash(target, "success", message);
     }
 
+    /**
+     * Leaves for another page with a message for it.
+     *
+     * A page asks for the next one itself; a request sent by htmx is answered for a part
+     * of the page, and a redirect there would be followed inside that request: the message
+     * would be spent on an answer nobody sees. Such a request is told to go to the page
+     * instead (HX-Redirect), and the message waits for it.
+     */
     private String redirectWithFlash(String target, String key, String message) {
-        HttpServletRequest request =
-                ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes()).getRequest();
+        ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
+        HttpServletRequest request = attributes.getRequest();
+        HttpServletResponse response = attributes.getResponse();
         RequestContextUtils.getOutputFlashMap(request).put(key, message);
+        if (isHtmx(request) && response != null) {
+            RequestContextUtils.saveOutputFlashMap(target, request, response);
+            response.setHeader("HX-Redirect", target);
+            return NOTHING;
+        }
         return "redirect:" + target;
     }
 
@@ -226,6 +248,22 @@ public abstract class BaseWebController {
      */
     protected void sheetDone(HttpServletResponse response, String message) {
         response.setHeader("HX-Trigger", "{\"" + SHEET_DONE_EVENT + "\":{\"message\":\"" + jsonAscii(message) + "\"}}");
+    }
+
+    /**
+     * Tells the page what was done when the sheet has more to show and stays open: the
+     * message is shown as a notification. For the answer to an htmx request only.
+     *
+     * @contract
+     *   - pre: the response is not committed
+     *   - post: the response has the HX-Trigger header naming {@link #NOTICE_EVENT} with
+     *           the message; the header value is plain ASCII
+     *
+     * @param response The current response
+     * @param message What was done: 「已把美香改成檢視者」
+     */
+    protected void notice(HttpServletResponse response, String message) {
+        response.setHeader("HX-Trigger", "{\"" + NOTICE_EVENT + "\":{\"message\":\"" + jsonAscii(message) + "\"}}");
     }
 
     /**

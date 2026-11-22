@@ -32,9 +32,11 @@ wego-toast-region {
 }
 
 /* A panel open at the side (components/sheet.css, from 1024px): the notifications stand
-   beside it, clear of its title and its close button */
+   beside it, clear of its title and its close button. [open] is the panel the server
+   rendered open, which is all there is without the script: there a message cannot be
+   dismissed, so it must not lie over the way out. */
 @media (min-width: 1024px) {
-  body:has(wego-sheet[data-open]) wego-toast-region {
+  body:has(wego-sheet[data-open], wego-sheet[open]) wego-toast-region {
     right: calc(min(440px, 100vw) + 16px);
   }
 }

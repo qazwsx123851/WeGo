@@ -39,4 +39,18 @@ class BaseWebControllerTest {
         assertThat(new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asText())
                 .isEqualTo(message);
     }
+
+    @Test
+    @DisplayName("notice: the same way, under its own event, so the sheet stays open")
+    void notice_shouldWriteAnAsciiHeaderThatIsJson() throws Exception {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        String message = "已把美香改成「檢視者」";
+
+        controller.notice(response, message);
+
+        String header = response.getHeader("HX-Trigger");
+        assertThat(header).matches("[\\x20-\\x7e]+").doesNotContain(BaseWebController.SHEET_DONE_EVENT);
+        assertThat(new ObjectMapper().readTree(header).path(BaseWebController.NOTICE_EVENT).path("message").asText())
+                .isEqualTo(message);
+    }
 }

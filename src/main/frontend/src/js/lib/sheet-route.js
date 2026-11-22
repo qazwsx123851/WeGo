@@ -21,6 +21,9 @@
  *   the page and the `wego:sheet-done` event (HX-Trigger, BaseWebController#sheetDone): the
  *   sheet closes and the message is shown.
  * - What is in the sheet names it: `data-sheet-title` on the root of the fragment.
+ * - A sheet with more than one content (the members: everyone, one person) says where each
+ *   lives: `data-sheet-address` on the root of the fragment. When a form's answer puts the
+ *   other content in the sheet, the address bar follows — same history entry.
  * - A link inside the sheet that leads to another sheet (a stop's details → 編輯) takes its
  *   place: the address changes, the history gets no new entry, so closing still leads back
  *   to the page.
@@ -126,10 +129,25 @@ export function setupSheetRoute() {
     if (message) toast({ type: 'success', ...splitMessage(message) });
   });
 
+  // Done, and the sheet has more to show (BaseWebController#notice)
+  document.addEventListener('wego:notice', (event) => {
+    const message = event.detail?.message;
+    if (message) toast({ type: 'success', ...splitMessage(message) });
+  });
+
   // The form came back with something wrong: go to the first field that needs attention
   document.addEventListener('htmx:after:swap', (event) => {
     if (event.detail.ctx?.target !== body || !sheet.open) return;
     nameSheet();
-    (body.querySelector('[aria-invalid="true"]') ?? body.querySelector('[data-sheet-focus]'))?.focus();
+    const address = body.querySelector('[data-sheet-address]')?.dataset.sheetAddress;
+    if (address && new URL(address, window.location.href).href !== window.location.href) {
+      window.history.replaceState(window.history.state, '', address);
+    }
+    // What had the focus (the form's button) is gone with the old content
+    (
+      body.querySelector('[aria-invalid="true"]') ??
+      body.querySelector('[data-sheet-focus]') ??
+      sheet.querySelector('.ui-sheet__panel')
+    )?.focus();
   });
 }

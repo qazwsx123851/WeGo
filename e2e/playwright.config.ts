@@ -16,7 +16,9 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   '**/page-transitions.spec.ts',
   // The one page that sends a request of its own (an upload with its progress) and whose
   // content depends on the browser (a PDF shown in the page or not)
-  '**/document.spec.ts'];
+  '**/document.spec.ts',
+  // Two people in two browsers, a clipboard, and a sheet with two contents
+  '**/member.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

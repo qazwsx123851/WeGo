@@ -326,7 +326,7 @@ test.describe('E2E-TRIP-009: Members Page', () => {
     await authenticateTestUser(page);
   });
 
-  test('members page shows creator as Owner', async ({ page }) => {
+  test('the members sheet shows the creator as 建立者', async ({ page }) => {
     const trip = generateRandomTrip();
 
     // Create trip
@@ -339,18 +339,9 @@ test.describe('E2E-TRIP-009: Members Page', () => {
 
     const tripId = page.url().match(/trips\/([a-f0-9-]{36})/)?.[1];
 
-    // Navigate to members page
+    // The members' address: the overview with the members sheet open (member.spec.ts has the rest)
     await page.goto(`/trips/${tripId}/members`);
-    await page.waitForLoadState('networkidle');
-
-    // Should show owner role indicator
-    const ownerLabel = page.locator('text=/Owner|OWNER|擁有者|建立者/i');
-    const memberContent = page.locator('main, [role="main"]').first();
-
-    await expect(memberContent).toBeVisible();
-    const hasOwnerLabel = await ownerLabel.count() > 0;
-    const hasPageContent = await memberContent.isVisible();
-
-    expect(hasOwnerLabel || hasPageContent).toBe(true);
+    await expect(page.getByTestId('member-row')).toHaveCount(1);
+    await expect(page.getByTestId('member-row').getByTestId('member-role')).toHaveText('建立者');
   });
 });

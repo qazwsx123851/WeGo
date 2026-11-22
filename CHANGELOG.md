@@ -36,6 +36,8 @@
 - 介面重構第 3 階段批 5：`personal-expense.spec.ts` 重寫成 E2E-PE-001～010（空狀態與第一筆、驗證沒過、預算的三種程度、分攤的部分、編輯與刪除、伺服器畫的圖、抽屜的網址、沒有 JavaScript、demo、手機寬度）；新增 `settlement.spec.ts`（E2E-SETTLE-001～009，含標記失敗還原）；`expense.spec.ts` 新增 E2E-EXPENSE-016～018（統計）；`a11y.spec.ts` 的嚴格清單加入統計、結算、個人花費共二十二種狀態；新增 `ExpenseChartViewHelperTest`、`SettlementViewHelperTest`、`PersonalExpenseViewHelperTest`、`PersonalExpenseFormTest`、`DemoSettlementControllerTest`，`SettlementWebControllerTest`、`PersonalExpenseWebControllerTest` 重寫
 - 介面重構第 3 階段批 6：`document.spec.ts` 重寫成 E2E-DOC-001～010（空狀態與第一份、上傳的進度、送出前與伺服器的錯誤、依站點與日期分組、圖片與 PDF 的細節、刪除、抽屜的網址、沒有 JavaScript、總覽的今日文件、demo、手機寬度），加入跨引擎清單；`a11y.spec.ts` 的嚴格清單加入文件頁的十一種狀態；新增 `DocumentViewHelperTest`、`DemoDocumentControllerTest`，`DocumentWebControllerTest` 重寫；JS 單元測試 52 → 61（`upload.test.js`）；`e2e` profile 的檔案改存在記憶體（原本上傳一定失敗，舊的測試沒有發現）；等換頁轉場結束的寫法收成 `fixtures/test-setup.ts` 的 `transitionOver()` 一份（原本六份，有競爭，沒有 JavaScript 的測試偶爾點不到東西）
 
+- 介面重構第 3 階段批 7a：新增 `member.spec.ts`（E2E-MEM-001～013：成員抽屜的開關與網址、邀請連結的產生與複製、還沒有帳號的人、邀請頁與加入、改角色、移出、合併、成員自己離開、沒有 JavaScript、demo、手機寬度、不能用的連結），兩個人的情況用兩個瀏覽器 context 實際跑，加入跨引擎清單；新的 fixture `joinTrip()` 讓第二個帳號以 Editor 或 Viewer 加入行程；`a11y.spec.ts` 的嚴格清單加入成員抽屜與邀請頁的九種狀態；新增 `MemberViewHelperTest`，`MemberWebControllerTest`、`InviteControllerTest` 重寫（Owner／Editor／Viewer 對每個動作的結果）
+
 ### Changed - 變更
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
 - 「今天」改用看的人的時區（瀏覽器把時區存在 cookie `wego_tz`；沒有時用台北時間）。目前用在待辦的「過期」，之後的行程倒數與「旅途中」也用它
@@ -91,7 +93,15 @@
 - demo 新增文件頁（`/demo/trip/documents`）與四份範例文件；行程導覽的「文件」不再是登入提示
 - 沒有任何頁面再載入 Lottie；刪除 `document-list.js`（635 行，含 6 處整頁重載）、`document/upload.html`、`static/animations/`；CSP 的 `connect-src` 拿掉 `https://lottie.host`
 
+- 成員換成新介面（介面重構 3.6.1～3.6.4）：成員是行程總覽上的抽屜，從頁首的頭像打開（網址仍是 `…/members`，可以直接開啟）。建立者排第一，接著是已經加入的人、還沒加入的人；邀請連結在抽屜裡產生與複製，寫出到什麼時候有效；加一位還沒有帳號的人、改角色、移出、合併紀錄、離開行程都不重載，抽屜底下的總覽跟著更新
+- 建立者管理一個人在抽屜的第二層（`…/members/{id}`）：改成編輯者或檢視者、移出行程；還沒加入的人可以把紀錄併給一位成員。移出、合併、離開都先問
+- 邀請頁換成新介面（3.6.7）：寫出是哪個行程、日期、幾個人、加入後能做什麼、連結到什麼時候有效（24 小時內到期會標出來）；連結不能用時頁面本身說明，不再另外跳通知
+- demo 的成員改用正式頁面（`/demo/trip/members`）；刪除 `trip/members.html`、`demo/trip/members.html`、`member-management.js`、`ghost-member.js`（共 1,346 行，含 5 處整頁重載）。`static/js/` 裡不再有 `location.reload()`
+
 ### Fixed - 修正
+- 邀請連結的有效期限現在真的是 7 天（頁面送的欄位名稱和伺服器的不一樣，期限設定一直被忽略）
+- htmx 送出的動作需要轉向時，轉向後的訊息不再不見（例如在抽屜裡操作時行程已經被刪除：以前回到行程清單什麼都沒說）
+- 沒有 JavaScript 時，通知不再蓋住側邊抽屜的關閉鈕
 - 編輯一筆花費現在可以改分給誰（原本的編輯表單不會送出分攤，改了也沒有用）
 - 只改品項、日期或備註時，不再把這筆花費的分攤重建一次：已經標成「已付清」的人不會變回未付
 - 每天的小計不再把不同幣別的金額直接加在一起

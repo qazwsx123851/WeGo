@@ -860,7 +860,7 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - 被置換的互動元素給固定的 `id`，鍵盤使用者的焦點才不會掉
 - CSRF 標頭、錯誤通知、轉向處理由 `htmx-setup.js` 統一處理，模板與 controller 不用各自處理
 - **驗證沒過回 200**，內容是帶錯誤訊息的表單片段（輸入的內容留著）。4xx／5xx 不置換，只會顯示通用的錯誤通知，所以「使用者可以修正的錯誤」不用 4xx 回
-- controller 可以用三個回應標頭：`HX-Retarget` 與 `HX-Reswap`（表單送進抽屜，成功時改成更新頁面上的清單）、`HX-Trigger`（告訴頁面發生了什麼事；值是 JSON，非 ASCII 字元要跳脫，用 `BaseWebController#sheetDone`）。其他 `HX-*` 回應標頭要用先更新這份清單
+- controller 可以用四個回應標頭：`HX-Retarget` 與 `HX-Reswap`（表單送進抽屜，成功時改成更新頁面上的清單）、`HX-Trigger`（告訴頁面發生了什麼事；值是 JSON，非 ASCII 字元要跳脫。事件有兩個：`wego:sheet-done` 關閉抽屜並顯示訊息，用 `BaseWebController#sheetDone`；`wego:notice` 只顯示訊息、抽屜留著，用 `BaseWebController#notice`）、`HX-Redirect`（做完要到另一頁，2026-11-22 加入）。`HX-Redirect` 不直接寫：controller 照常呼叫 `redirectWithSuccess`／`redirectWithError`，htmx 請求時這兩個方法回 200、`HX-Redirect` 與存好的 flash 訊息。原因是 htmx 用 `fetch`，302 會在背景被跟著走，下一頁在那個看不到的請求裡就把 flash 訊息用掉了。其他 `HX-*` 回應標頭要用先更新這份清單
 - **htmx 的歷史功能是關掉的**（`fragments/head.html` 的 `<meta name="htmx-config">`；htmx 在載入時就讀設定，寫在腳本裡來不及）。不用 `hx-push-url`、`hx-replace-url`：按返回鍵時 htmx 會重新抓整頁。需要網址的地方只有抽屜，由 `lib/sheet-route.js` 自己管 `pushState`／`popstate`
 - 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js`、`lib/sheet-route.js` 與 `lib/fragment.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx。頁面需要「不是點連結也要載入片段」時（路線頁用方向鍵切換日期）呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`。頁面必須自己送請求時（文件的上傳要顯示進度，用 `XMLHttpRequest`）把回應交給同一個檔案的 `placeAnswer({ text, header, target })`：它用 `htmx.swap` 與 `htmx.trigger` 照 htmx 的方式處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob`、`HX-Trigger`，伺服器端因此只有一種回應
 - `hx-trigger="load"` 用在「頁面出來之後再補上」的區塊（路線頁的天氣）：元素本身帶 `hx-get` 與骨架，回應用 `outerHTML` 換掉整個元素，所以只會載入一次

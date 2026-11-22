@@ -83,7 +83,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   - Tests authentication and permission checks
  */
 @WebMvcTest(TripController.class)
-@Import({TripViewHelper.class, TripOverviewViewHelper.class, ViewerTime.class})
+@Import({TripViewHelper.class, TripOverviewViewHelper.class, TripOverviewModel.class, ViewerTime.class})
 @ActiveProfiles("test")
 class TripControllerTest {
 

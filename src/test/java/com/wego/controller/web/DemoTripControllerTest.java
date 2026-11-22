@@ -4,6 +4,7 @@ import com.wego.config.SecurityConfig;
 import com.wego.security.CustomOAuth2UserService;
 import com.wego.domain.trip.TripPhase;
 import com.wego.service.DemoDataProvider;
+import com.wego.service.MemberViewHelper;
 import com.wego.service.TripOverviewViewHelper;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
@@ -35,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * external dependencies) so we don't mock it.
  */
 @WebMvcTest(DemoTripController.class)
-@Import({DemoDataProvider.class, SecurityConfig.class, TripOverviewViewHelper.class, ViewerTime.class})
+@Import({DemoDataProvider.class, SecurityConfig.class, TripOverviewViewHelper.class, MemberViewHelper.class, ViewerTime.class})
 @ActiveProfiles("test")
 @DisplayName("DemoTripController")
 class DemoTripControllerTest {
@@ -116,5 +117,32 @@ class DemoTripControllerTest {
                 .andExpect(content().string(containsString("href=\"/demo/trip/expenses\"")))
                 .andExpect(content().string(containsString("href=\"/demo/trip/activities?day=2\"")))
                 .andExpect(content().string(containsString("href=\"/demo/trip/members\"")));
+    }
+
+    @Test
+    @DisplayName("the members' sheet over the demo's overview: everyone, an invite to ask for, nobody to manage")
+    void showDemoMembers() throws Exception {
+        String html = mockMvc.perform(get("/demo/trip/members"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("trip/view"))
+                .andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
+
+        assertThat(html).contains("data-testid=\"trip-overview-page\"").contains("data-testid=\"member-sheet\"");
+        assertThat(html).containsPattern("<wego-sheet id=\"route-sheet\"[^>]*open=\"open\"[^>]*data-close-href=\"/demo/trip\"");
+        assertThat(html).contains("<b>小明</b><span>（你）</span>").contains("建立者");
+        // The form that the sign-in prompt answers; nothing under /demo is ever written
+        assertThat(html).contains("hx-post=\"/demo/trip/members/invite\"");
+        assertThat(html).doesNotContain("/demo/trip/members/0").doesNotContain("member-leave").doesNotContain("member-waiting-form");
+    }
+
+    @Test
+    @DisplayName("asked by htmx: the sheet's content alone")
+    void showDemoMembers_fragment() throws Exception {
+        String html = mockMvc.perform(get("/demo/trip/members").header("HX-Request", "true"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("member/fragments :: list"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("data-sheet-address=\"/demo/trip/members\"").doesNotContain("<html");
     }
 }

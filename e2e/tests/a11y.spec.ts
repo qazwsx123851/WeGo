@@ -1,10 +1,10 @@
 import { test, expect } from '../fixtures/test';
 import type { Page, TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
+import { authenticateTestUser, isTestAuthAvailable, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi, addPersonWithoutAccount, addStopThroughForm, apiPost, createTestActivity, createTestTrip,
-  createTripThroughApi, localDay,
+  createTripThroughApi, joinTrip, localDay,
 } from '../fixtures/test-setup';
 
 /**
@@ -294,12 +294,12 @@ test.describe('Accessibility: rebuilt pages', () => {
   test.setTimeout(300000);
 
   for (const [id, theme] of [['011', 'light'], ['012', 'dark']] as const) {
-    test(`E2E-A11Y-${id}: rebuilt pages in every state, ${theme} theme`, async ({ page }) => {
+    test(`E2E-A11Y-${id}: rebuilt pages in every state, ${theme} theme`, async ({ page, browser }) => {
       await setTheme(page, theme);
       const found: string[] = [];
-      const check = async (state: string) => {
-        await page.waitForTimeout(700); // transitions: colours are scanned at rest
-        const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+      const check = async (state: string, target: Page = page) => {
+        await target.waitForTimeout(700); // transitions: colours are scanned at rest
+        const results = await new AxeBuilder({ page: target }).withTags(WCAG_TAGS).analyze();
         found.push(...results.violations.map((v) => `${state}: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`));
       };
       const ready = () => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
@@ -680,6 +680,63 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('document-upload-open').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('demo documents, the sign-in prompt');
+
+      // --- 成員：抽屜、連結與表單有錯、建立者看一位成員與一位還沒加入的人、移出前的確認、
+      //     不是建立者看到的、demo；邀請頁：不能用的連結、可以加入 ---
+      const members = `/trips/${money}/members`;
+      await page.goto(members);
+      await ready();
+      await expect(page.getByTestId('member-sheet')).toBeVisible();
+      await check('members, the sheet opened by its address');
+      await page.getByTestId('member-invite-create').click();
+      await expect(page.getByTestId('member-invite-link')).toBeVisible();
+      const invitation = new URL(await page.getByTestId('member-invite-link').inputValue()).pathname;
+      await page.getByTestId('member-waiting-open').click();
+      await page.getByTestId('member-waiting-add').click();
+      await expect(page.getByTestId('member-waiting-name')).toHaveAttribute('aria-invalid', 'true');
+      await check('members, a link in use, a notification, and the form with an error at the name');
+
+      const friend = await joinTrip(browser, page, money, { name: '阿哲', role: 'VIEWER' });
+      try {
+        await page.reload();
+        await ready();
+        await page.getByTestId('member-row').filter({ hasText: '阿哲' }).click();
+        await expect(page.getByTestId('member-role-form')).toBeVisible();
+        await check('members, a member the owner manages');
+        await page.getByTestId('member-remove').click();
+        await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+        await check('members, the question before taking someone out');
+        await page.getByTestId('confirm-dialog-cancel').click();
+        await expect(page.getByTestId('confirm-dialog')).toBeHidden();
+        await page.getByTestId('member-back').click();
+        await page.getByTestId('member-row').filter({ hasText: '大輝' }).click();
+        await expect(page.getByTestId('member-merge-form')).toBeVisible();
+        await check('members, someone who has not joined, with who can take their records over');
+
+        await setTheme(friend.page, theme);
+        await friend.page.goto(members);
+        await expect(friend.page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+        await expect(friend.page.getByTestId('member-leave')).toBeVisible();
+        await check('members, for someone who can only look', friend.page);
+      } finally {
+        await friend.context.close();
+      }
+
+      await page.goto('/demo/trip/members');
+      await ready();
+      await expect(page.getByTestId('member-sheet')).toBeVisible();
+      await check('demo members');
+
+      await page.goto('/invite/there-is-no-such-invite-0123456789');
+      await ready();
+      await expect(page.getByTestId('invite-problem')).toBeVisible();
+      await check('invite, a link that cannot be used');
+      // Someone else's account: the owner is sent straight to the trip
+      await authenticateTestUser(page, { email: uniqueEmail('a11y-invited'), name: '小綠' });
+      await page.goto(invitation);
+      await ready();
+      await expect(page.getByTestId('invite-accept')).toBeVisible();
+      await check('invite, a trip one can join');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });
