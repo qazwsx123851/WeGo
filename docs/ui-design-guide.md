@@ -458,7 +458,7 @@
 - 不新增 CDN 來源，不新增 Lottie、anime.js、Chart.js、flatpickr 的用法。
 - 新增的互動元素加上 `data-testid`。
 - 新的顯示文字用「路線、花費、待辦」。
-- 不在 `templates/demo/` 新增複本。
+- `templates/demo/` 已經刪除，不要再建；demo 用正式模板。
 
 第 5 階段完成後，這一節會移除。
 

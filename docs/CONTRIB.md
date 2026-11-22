@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-22: 介面重構第 3 階段批 11 — `templates/demo/` 與 `static/js/demo.js` 刪除，demo 完全使用正式模板；a11y 檢查預設有違規就失敗（`npm run test:a11y`，只報告用 `test:a11y:report`）；新增 `demo.spec.ts`。第 3 階段完成
 > - 2026-11-22: 介面重構第 3 階段批 10 — 首頁、登入、錯誤頁換成新介面（`components/public.css`）；錯誤頁的內容集中在 `ErrorPage`，只剩 `error/error.html` 一份模板；刪除 `landing-animation.js`、`error/403.html`、`404.html`、`500.html`。所有頁面都是 v3 了
 > - 2026-11-22: 介面重構第 3 階段批 9 — 助手換成新介面：`fragments/assistant.html`（面板與頁首的入口）、`js/pages/assistant.js`、`components/assistant.css`；刪除 `chat-widget.html`（兩份）、`chat.js`、`demo-chat.js`；`LayoutAssertions#usesPageLayout` 現在也檢查助手只出現在行程的頁面
 > - 2026-11-22: 介面重構第 3 階段批 6 — 文件頁換成新介面：`DocumentViewHelper`、`DemoDocumentController`、`js/pages/documents.js`、`lib/upload.js`、`lib/fragment.js#placeAnswer`；檔案欄位片段 `form :: file` 會顯示錯誤；刪除 `document-list.js`、`document/upload.html`、`static/animations/`，沒有頁面再載入 Lottie；`e2e` profile 的檔案存在記憶體裡
@@ -335,7 +336,8 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 - 版面在 demo 頁面的最上面放「這是範例行程」的說明與註冊按鈕；不屬於範例行程但也傳 `demo=true` 的頁面傳 `demoNote=false`。
 - demo 行程的日期相對於今天：`demoDataProvider.on(viewerTime.today(request))` 回傳一份「今天是第 2 天」的資料（行程昨天出發、後天回程），所以 demo 的總覽固定是「旅途中」。不帶日期直接呼叫時用台北的今天。
 - 助手：行程的頁面在版面傳 `assistant=true`，版面就會掛上面板（`fragments/assistant :: assistant`），頁首片段會在最右邊放入口（`fragments/assistant :: entry`；自己寫頁首的總覽直接引用它）。demo 與正式是同一份模板與同一個模組（`js/pages/assistant.js`），差別只在面板上的 `data-endpoint` 與 `data-limit`。頁面不用載任何腳本。
-- 不在 `templates/demo/` 新增模板。還沒重構的頁面沿用那裡的複本，輪到它時刪除。
+- `templates/demo/` 已經不存在，不要再建。demo 的頁面要多顯示什麼，改正式模板（用 `isDemo` 判斷），不要複製一份。
+- demo 沒有新增與編輯用的頁面：`/demo/trip/activities/new` 這類網址回 404（`DemoWebController#noSuchDemoPage`）。
 
 ### 「今天」是看的人的今天
 

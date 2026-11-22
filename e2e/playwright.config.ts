@@ -30,7 +30,9 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   // session storage, a sheet whose log scrolls
   '**/chat.spec.ts',
   // The landing page's one animation, and the pages that must work with nothing but HTML
-  '**/public-pages.spec.ts'];
+  '**/public-pages.spec.ts',
+  // The sample trip as a whole, with and without scripts
+  '**/demo.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

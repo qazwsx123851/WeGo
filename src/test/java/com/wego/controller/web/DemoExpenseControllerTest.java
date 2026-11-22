@@ -157,6 +157,7 @@ class DemoExpenseControllerTest {
         ExpenseResponse expense = today().getDemoExpenses().get(0);
 
         mockMvc.perform(get("/demo/trip/expenses/{id}/edit", expense.getId())).andExpect(status().isNotFound());
+        mockMvc.perform(get("/demo/trip/expenses/create")).andExpect(status().isNotFound());
         int deleted = mockMvc.perform(post("/demo/trip/expenses/{id}/delete", expense.getId()).with(csrf()))
                 .andReturn().getResponse().getStatus();
         int recorded = mockMvc.perform(post("/demo/trip/expenses").param("amount", "100").with(csrf()))

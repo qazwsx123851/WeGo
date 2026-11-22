@@ -9,9 +9,9 @@
  * What counts as a write:
  * - a form that is not a GET and goes to an address under /demo/;
  * - a link under /demo/ whose address ends in new, create, edit, duplicate, upload or
- *   optimize;
- * - an element marked `data-demo-cta` — on a page that does not carry the older prompt
- *   (templates/demo/fragments/cta-modal.html, static/js/demo.js), which handles those itself.
+ *   optimize.
+ * Nothing is marked in the templates: a new form or a new link to adding or editing is
+ * covered because of where it leads.
  */
 import { confirm } from '../elements/wego-dialog.js';
 
@@ -72,13 +72,6 @@ export function setupDemo() {
   document.addEventListener(
     'click',
     (event) => {
-      const marked = event.target.closest?.('[data-demo-cta]');
-      if (marked) {
-        if (document.getElementById('cta-modal')) return; // the older prompt is on this page
-        stop(event);
-        promptToSignIn(marked);
-        return;
-      }
       const link = event.target.closest?.('a[href]');
       if (!link) return;
       const url = inDemo(link.href);

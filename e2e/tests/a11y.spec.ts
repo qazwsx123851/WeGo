@@ -25,10 +25,10 @@ import {
  * - E2E-A11Y-012: The pages that have been rebuilt, in every state (dark theme) — always strict
  *
  * Mode:
- * - Default is report-only: violations are printed and attached to the report,
- *   the test does not fail. This records the baseline before the UI refactor.
- * - Set A11Y_STRICT=1 to fail on any violation (turned on at the end of phase 3
- *   of openspec/changes/ui-refactor/tasks.md).
+ * - Any violation fails the test (since the end of phase 3 of
+ *   openspec/changes/ui-refactor/tasks.md, when every page had been rebuilt).
+ * - Set A11Y_REPORT_ONLY=1 to print and attach the violations of E2E-A11Y-001 and 002
+ *   without failing, to see all of them in one run.
  *
  * Note: axe reports confirmed failures in `violations`. Items in `incomplete`
  * need a manual review and are counted separately; zero violations does not
@@ -36,7 +36,7 @@ import {
  */
 
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
-const STRICT = process.env.A11Y_STRICT === '1';
+const STRICT = process.env.A11Y_REPORT_ONLY !== '1';
 
 type Theme = 'light' | 'dark';
 
@@ -165,7 +165,7 @@ test.describe('Accessibility', () => {
 
 /**
  * The component page holds every component of the rebuilt UI, so it is held to the final
- * standard from the start: any violation fails, whatever A11Y_STRICT says. A component that
+ * standard from the start: any violation fails, whatever A11Y_REPORT_ONLY says. A component that
  * passes here does not add violations to the pages that use it.
  */
 test.describe('Accessibility: component page', () => {
@@ -321,7 +321,7 @@ function where(violation: { nodes: { html: string; any: { data?: unknown }[] }[]
 
 /**
  * A page that has been rebuilt (phase 3) is held to the final standard from then on: any
- * violation fails, whatever A11Y_STRICT says. Each page is scanned in the states a person
+ * violation fails, whatever A11Y_REPORT_ONLY says. Each page is scanned in the states a person
  * meets: with content, empty, with its sheet open, with an error at a field, and its copy
  * in the demo trip. When a page is rebuilt, add it here.
  */

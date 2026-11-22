@@ -727,19 +727,19 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 **無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
 
 - 掃描 12 個主要頁面，亮、暗主題各一次，規則為 WCAG 2.2 AA。
-- 預設只報告、不失敗：違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
-- `A11Y_STRICT=1` 時有違規就失敗。介面重構第 3 階段結束時改為預設。
+- **有任何違規就失敗**（介面重構第 3 階段結束後的預設）。違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
+- 想一次看完全部違規、不要在第一個失敗就停：`A11Y_REPORT_ONLY=1`（只影響 E2E-A11Y-001／002；其他案例一律會失敗）。
 - axe 的 `violations` 是確定的違規；`incomplete` 需要人工判斷。違規數為 0 不代表頁面就是無障礙的。
 
 ```bash
 cd e2e
-npm run test:a11y          # 只報告
-npm run test:a11y:strict   # 有違規就失敗
+npm run test:a11y          # 有違規就失敗
+npm run test:a11y:report   # 只報告
 ```
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts` 與 `public-pages.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts`、`public-pages.spec.ts` 與 `demo.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -805,7 +805,7 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 - 不用 jsdom。它沒有 `inert`、版面與 Web Animations，測得過不代表瀏覽器裡是對的；元件的行為直接在五個引擎上測。
 - 要讓邏輯能在 Node 測，就不要在模組載入時碰 `document`、`window`；時間來源用參數傳入（範例：`lib/motion.js` 的 `run({ clock })` 與 `test/motion.test.js`）。
 - `/dev/ui` 只在 `dev` 與 `e2e` profile 存在（`DevUiController`），用真的片段與打包檔渲染每個元件。新增元件時在這一頁加一節，並在這兩支 spec 之一補鍵盤與焦點的測試。
-- `a11y.spec.ts` 的 E2E-A11Y-003～010 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_STRICT` 影響。003／004 是剛載入的樣子；操作後才有的狀態另外掃：通知（005／006）、選單與抽屜與對話框（007／008）、控制項的其他狀態（009／010：送出中的按鈕、缺日期的錯誤、移動中的一站、勾掉的待辦、已付的結算、超支的預算條）。元件多了一種看得到的狀態，就加進 009／010。
+- `a11y.spec.ts` 的 E2E-A11Y-003～010 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_REPORT_ONLY` 影響。003／004 是剛載入的樣子；操作後才有的狀態另外掃：通知（005／006）、選單與抽屜與對話框（007／008）、控制項的其他狀態（009／010：送出中的按鈕、缺日期的錯誤、移動中的一站、勾掉的待辦、已付的結算、超支的預算條）。元件多了一種看得到的狀態，就加進 009／010。
 - 在元件頁上寫測試時要知道的事：
   - 開頭關掉平滑捲動（兩支 spec 的 `openComponentPage` 都有），否則 WebKit 滿載時會在捲動動畫還沒結束時點擊。
   - `getByLabel('金額')` 也會比對到 `aria-label`、`aria-labelledby` 含這兩個字的區塊與按鈕；用 `{ exact: true }` 或 `getByRole('textbox', { name: … })`。

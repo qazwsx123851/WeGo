@@ -1234,3 +1234,72 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 - `input.css` 還有整套舊的組件類別（`.glass-card`、`.btn-cta`、`.btn-text`…）沒有任何模板在用。5.1.5 的範圍；這一批只刪了首頁動畫與 `.btn-google` 的規則。
 - 首頁沒有 Open Graph／分享用的預覽圖與描述（`<meta name="description">` 是全站同一句）。貼到聊天軟體時只有網址。
 - 登入只有 Google 一種。登入頁寫「換一個 Google 帳號或瀏覽器」是登入失敗時唯一能給的建議；實際失敗的原因（使用者按了取消、Google 那邊出錯、cookie 被擋）`/login?error=true` 分不出來。
+
+### 批 11：demo 收尾與出口條件（2026-11-22）
+
+第 3.10、3.11 節。第 3 階段的出口條件全部達成。
+
+| 項目 | 批 10 結束 | 現在 |
+|------|------------|------|
+| `static/css/styles.css` | 153,546 bytes（gzip 26,981） | 150,799 bytes（gzip 26,636）：舊登入提示用的工具 class 不再產生 |
+| `static/js/dist/app.js` | 170,839 bytes（gzip 57,824） | 170,723 bytes（gzip 57,779）：`lib/demo.js` 少了為舊提示留的分支 |
+| `templates/demo/` | 1 個檔案（`fragments/cta-modal.html`） | **不存在** |
+| `static/js/demo.js` | 111 行，沒有頁面載入 | 刪除 |
+| JS 單元測試 | 76 | 76 |
+| `./mvnw test` | 1786 | 1786，全數通過（demo 的三支測試各多一個斷言） |
+| E2E（5 個 project） | 1211 個 | 1231 個：1228 通過、3 略過、0 失敗（`demo.spec.ts` 3 個 × 5、`user-journey.spec.ts` 多一個 × 5） |
+| a11y | 一般清單亮 0、暗 0；嚴格清單 0 | 一樣是 0，而且**有違規就失敗現在是預設**：`npm run test:a11y`（Chromium 與 mobile Chrome）24 個案例全過 |
+| 截圖基準（44 張） | 首頁 4 張重錄 | 44 張都沒有差異 |
+
+出口條件（3.11）：
+
+| 條件 | 結果 |
+|------|------|
+| `location.reload` | `static/js`、打包檔的原始碼、模板都是 0 |
+| `templates/demo` | 不存在 |
+| 「分帳」「代辦」 | 模板裡 0 |
+| 9 個新增／編輯網址直接開啟 | 都是 200、底下是清單頁、抽屜開著、裡面是表單；Esc 之後回到清單的網址。五個引擎（`user-journey.spec.ts`） |
+| a11y | 0 違規，預設會失敗 |
+| WebKit 與 mobile Safari 的完整流程 | 建立行程 → 排路線 → 記一筆 → 上傳文件 → 新增並勾掉待辦 → 標記已付到全部結清 → 改暱稱，全部在畫面上操作，通過 |
+
+做法上的決定：
+
+- **「手動走一次 demo」寫成測試**（`demo.spec.ts`）。這台機器的 Chrome 擴充功能連不到本機，而且手動走一次只證明今天沒壞。測試做的事和人一樣：從首頁的卡片進去，用行程自己的導覽走過五頁，再開三個從頁面裡面才到得了的頁（個人花費、結算、成員），每一頁檢查「連結都留在 demo、登入或首頁」「沒有任何回應是 4xx／5xx」「沒有任何請求打到 `/trips` 或 `/api/trips`」「console 沒有錯誤」，最後從「免費註冊」出去。沒有 JavaScript 再走一次。
+- **a11y 預設會失敗**，只報告變成要另外指定（`A11Y_REPORT_ONLY=1`、`npm run test:a11y:report`）。原本相反。`test:a11y:strict` 這個指令沒有了。
+- **`head.html` 裡載入 anime.js 與 flatpickr 的那一段沒有動**：條件是 `ui != 'v3'`，現在沒有任何頁面符合，所以不會執行；刪掉它是 5.1.1，和 CSP 拿掉 `cdn.jsdelivr.net` 一起做比較完整。
+
+過程中發現並修掉的：
+
+- **demo 的三個「新增」網址回 400，不是 404**。`/demo/trip/activities/new`、`…/expenses/create`、`…/documents/new` 的最後一段落在 `/{id}` 的位置，轉成 UUID 失敗，被當成「網址的格式不對」。`specs/demo-session` 寫的是 404（「Demo 頁面不提供寫入路由」）；原本的測試只測了 `/{id}/edit`。`DemoWebController` 現在把這種情況當成不存在的頁面。是寫 `demo.spec.ts` 時才看到的。
+- `user-journey.spec.ts` 名字是「完整流程」，但待辦是用 API 建的、沒有勾，結算只檢查頁面有出來，沒有上傳文件。現在每一步都在畫面上做，並檢查結果留得住（重新整理後還在）。
+
+找到但沒有修的：
+
+- **CI 沒有跑 E2E**。`.github/workflows/ci.yml` 只有 Java 測試、JS 單元測試、建置輸出是否最新、覆蓋率。所以 1,200 多個 E2E 與 a11y 檢查目前只在本機跑，「a11y 會擋 CI」嚴格說還沒有成立。加一個 E2E 的工作需要在 runner 上裝三個瀏覽器、啟動 e2e profile 的伺服器，大約 15 分鐘一輪；這是基礎設施的決定，而且在這台機器上驗證不了，所以沒有動。
+- **沒帶 CSRF token 的寫入請求打到 `/demo/**`，得到的是 403，不是登入提示**。CSRF 的檢查排在 `DemoWriteFilter` 前面。瀏覽器裡的表單都帶著 token，所以實際上看不到；會遇到的是用 curl 或腳本直接打的人。資料一樣不會被寫入。要讓它也回登入提示，得把 `/demo/**` 排除在 CSRF 檢查之外——這個改動先前被擋下，不在核准的範圍內，沒有做。
+- `static/js/` 還有三支舊腳本：`common.js`（每一頁都載，339 行；打包檔的模組還在用它的 `WeGo` 物件）、`app.js`（1,404 行）與 `theme-engine.js`（61 行，都沒有頁面載入）。5.1.4。
+- `input.css` 的舊組件類別與舊色名還在，產生的 CSS 裡有一部分是沒人用的。5.1.5。
+
+### 第 3 階段的總結（2026-11-21～22，11 批 12 個提交）
+
+| 項目 | 第 2 階段結束 | 第 3 階段結束 |
+|------|---------------|---------------|
+| 用新元件的頁面 | 0（只有 `/dev/ui`） | 全部 |
+| `location.reload()` | JS 21 處、模板 2 處 | 0 |
+| `templates/demo/` | 10 個複本、2,427 行 | 不存在 |
+| `static/js/` 裡手寫的腳本 | 20 支 | 3 支：`common.js`（每一頁都載）、`app.js` 與 `theme-engine.js`（沒有頁面載入，5.1.4 刪） |
+| 從 CDN 載入的函式庫 | anime.js、flatpickr（每一頁）、Chart.js、Lottie、SortableJS（部分頁面） | 沒有頁面載入任何一個 |
+| 模板 | 60 個檔案、13,368 行 | 43 個檔案、4,684 行 |
+| `static/css/styles.css` | 186,393 bytes（gzip 29,715） | 150,799 bytes（gzip 26,636） |
+| `static/js/dist/app.js` | 140,715 bytes（gzip 48,456） | 170,723 bytes（gzip 57,779）；門檻 60 KB |
+| JS 單元測試 | 33 | 76 |
+| `./mvnw test` | 1257 | 1786 |
+| E2E（5 個 project） | 805（798 通過、7 略過） | 1231（1228 通過、3 略過） |
+| E2E spec／其中在 WebKit、mobile Safari、Firefox 也跑的 | 21 支／9 支 | 28 支／18 支 |
+| a11y（Chromium，一般清單） | 亮 12 條規則、暗 11 條 | 亮 0、暗 0，有違規就失敗 |
+
+還沒做、需要人的：
+
+- **上線**。第 1、2、3 階段都還沒部署（`tasks.md` 1.9.6、2.7.5）；分支 `ui-refactor` 沒有 push。Dockerfile 的建置在這台機器上驗證不了。
+- **Safari／iOS 實機與 VoiceOver**（5.4）。Playwright 的 WebKit 不是真的 Safari：抽屜的拖曳手感、安全區域、輸入法（助手的 Enter）、螢幕閱讀器的播報都要在實機上看。
+- 各批「找到但沒有修的」裡需要決定的事，整理在這一階段的回報裡；最重要的兩件是**結算的標記方式**（批 5：畫面顯示的是互相抵銷之後最少次數的轉帳，「標記已付」記下的卻是兩個人之間直接的分攤，兩者不一定相等；建議新增「付款紀錄」，要加資料表）與**重新登入會把改過的暱稱蓋回 Google 的名字**（批 8）。

@@ -33,7 +33,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 ## UI 重構（進行中）
 
-介面正在分六個階段重構。第 0 階段（設計定案）、第 1 階段（地基）、第 2 階段（元件與導覽）的實作已完成，只剩「上線」（`tasks.md` 1.9.6、2.7.5，需要部署）；**第 3 階段（逐頁替換）進行中**：待辦頁、行程總覽、路線頁、花費（團隊、個人、結算、統計）、文件頁、成員（總覽上的抽屜）、邀請頁、行程清單與行程表單（新增與行程設定，都是抽屜）、全站花費、全站文件、我的、助手、首頁、登入、錯誤頁已經換成新介面（待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單——有進度的上傳——看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`）；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`）；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`）；沒有導覽、沒有腳本的頁面看首頁、登入、錯誤頁：`components/public.css`、`controller/web/ErrorPage`）。所有頁面都換完了，第 3 階段剩 demo 收尾與出口條件（`tasks.md` 3.10、3.11）。
+介面正在分六個階段重構。第 0 階段（設計定案）、第 1 階段（地基）、第 2 階段（元件與導覽）的實作已完成，只剩「上線」（`tasks.md` 1.9.6、2.7.5，需要部署）；**第 3 階段（逐頁替換）也完成了（2026-11-22，還沒上線）**：待辦頁、行程總覽、路線頁、花費（團隊、個人、結算、統計）、文件頁、成員（總覽上的抽屜）、邀請頁、行程清單與行程表單（新增與行程設定，都是抽屜）、全站花費、全站文件、我的、助手、首頁、登入、錯誤頁已經換成新介面（待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單——有進度的上傳——看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`）；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`）；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`）；沒有導覽、沒有腳本的頁面看首頁、登入、錯誤頁：`components/public.css`、`controller/web/ErrorPage`）。所有頁面都換完了，`templates/demo/` 已刪除。接下來是第 4 階段（體驗升級，各項獨立）與第 5 階段（刪除舊的樣式與腳本、收緊 CSP、實機驗證）。
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
@@ -48,7 +48,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 **重構期間的規則**（新舊頁面都適用）：
 - ❌ 不新增 `location.reload()`
 - ❌ 不新增 CDN 來源，不新增 Lottie、anime.js、Chart.js、flatpickr 的用法
-- ❌ 不在 `templates/demo/` 新增模板複本
+- ❌ 不重建 `templates/demo/`（已刪除）：demo 用正式模板，差異用 `isDemo` 判斷
 - ❌ 不在模板或元件裡直接寫色碼（新 UI 一律用 token）
 - ✅ 新增的互動元素加 `data-testid`
 - ✅ 顯示文字用「路線、花費、待辦」（不用「分帳、代辦」）；URL 與類別命名不改

@@ -160,6 +160,9 @@ class DemoActivityControllerTest {
         }
         UUID stop = today().getAllDemoActivities().get(0).getId();
         mockMvc.perform(get("/demo/trip/activities/{id}/edit", stop)).andExpect(status().isNotFound());
+        // "new" lands where a stop's id is expected: not a malformed request, just no such page
+        mockMvc.perform(get("/demo/trip/activities/new")).andExpect(status().isNotFound())
+                .andExpect(view().name("error/error"));
         mockMvc.perform(get("/demo/trip/activities/{id}/duplicate", stop)).andExpect(status().isNotFound());
 
         int refused = mockMvc.perform(post("/demo/trip/activities/reorder").param("day", "1").param("ids", stop.toString()).with(csrf()))

@@ -1,7 +1,12 @@
 package com.wego.controller.web;
 
 import com.wego.dto.response.TripResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.ModelAndView;
 
 /**
  * Base of the demo trip's controllers.
@@ -39,5 +44,23 @@ public abstract class DemoWebController {
         model.addAttribute("isDemo", true);
         model.addAttribute("canEdit", true);
         model.addAttribute("isOwner", false);
+    }
+
+    /**
+     * An address of the demo whose id is not an id: the product's addresses for adding
+     * (…/activities/new, …/expenses/create, …/documents/new) have no page here, and their
+     * last part lands where an id is expected. There is nothing at such an address, so it
+     * is answered like any other address that does not exist, not as a malformed request.
+     *
+     * @contract
+     *   - post: 404 with the error page
+     *   - calledBy: Spring, for a path variable of a Demo*Controller that cannot be converted
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ModelAndView noSuchDemoPage(HttpServletRequest request) {
+        ModelAndView page = new ModelAndView("error/error");
+        page.addObject("errorPage", ErrorPage.of(HttpStatus.NOT_FOUND.value(), request.getMethod(), request.getRequestURI()));
+        page.setStatus(HttpStatus.NOT_FOUND);
+        return page;
     }
 }

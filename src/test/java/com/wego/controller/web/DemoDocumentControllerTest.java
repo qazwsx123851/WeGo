@@ -83,7 +83,7 @@ class DemoDocumentControllerTest {
                 // every link stays inside the demo; the way to upload is shown and asks to sign in (js/lib/demo.js)
                 .contains("href=\"/demo/trip/documents/new\"", "href=\"/demo/trip/documents/" + documents().get(0).getId() + "\"")
                 .contains("data-testid=\"nav-trip-documents\"")
-                .doesNotContain("/trips/", "data-demo-cta=\"upload-document\"");
+                .doesNotContain("/trips/", "data-demo-cta");
     }
 
     @Test
@@ -129,6 +129,7 @@ class DemoDocumentControllerTest {
     @DisplayName("an id that is not a sample document: 404")
     void detail_unknown() throws Exception {
         mockMvc.perform(get("/demo/trip/documents/" + UUID.randomUUID())).andExpect(status().isNotFound());
+        mockMvc.perform(get("/demo/trip/documents/new")).andExpect(status().isNotFound());
     }
 
     @Test
