@@ -130,7 +130,7 @@ test.describe('Visual baseline', () => {
               mask: [
                 page.getByTestId('member-invite-link'),
                 page.getByTestId('trip-list-greeting'),
-                page.getByTestId('trip-card-countdown'),
+                page.getByTestId('trip-card-tag'),
                 page.getByTestId('trip-stat-lead'),
                 page.getByTestId('trip-weather'),
                 page.getByTestId('route-weather'),

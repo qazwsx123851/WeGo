@@ -6,8 +6,11 @@
     (docs/ui-design-guide.md, section 5): before it starts, while it is under way, after
     it is over. Every row leads to the page it is a glance of.
 
-    Expects: trip, overview (TripOverviewViewHelper.Overview), canEdit, tripBase,
+    Expects: trip, overview (TripOverviewViewHelper.Overview), canEdit, isOwner, tripBase,
     isDemo (demo only).
+
+    The trip's settings are a sheet over this page too (trip/fragments.html :: settings); when
+    they are saved the answer is `main` again.
 
     The members are a sheet over this page (templates/member/fragments.html; a link marked
     data-sheet-link opens it). When who is in the trip changes there, the answer carries
@@ -39,7 +42,9 @@
                 <span aria-hidden="true"><span th:replace="~{fragments/ui/card :: avatars(${overview.memberNames}, 3, 32)}"></span></span>
                 <span class="sr-only" th:text="|成員：${#strings.listJoin(overview.memberNames, '、')}。查看成員與邀請|">成員</span>
             </a>
-            <a th:if="${canEdit}" class="ui-btn ui-btn--icon ui-btn--ghost" data-testid="trip-edit"
+            <!--/* Only the owner can change the trip's settings; the demo shows the way in
+                 and asks to sign in (js/lib/demo.js) */-->
+            <a th:if="${isOwner or isDemo == true}" class="ui-btn ui-btn--icon ui-btn--ghost" data-sheet-link data-testid="trip-edit"
                th:href="|${tripBase}/edit|" aria-label="行程設定">
                 <svg th:replace="~{fragments/ui/icon :: icon('pencil', 20)}"></svg>
             </a>

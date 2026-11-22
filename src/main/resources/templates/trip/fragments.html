@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The parts of the trip pages that are sent on their own (TripController).
+
+    intro   the card on the trip list that says what the product is for. Closing it is a
+            form: the server remembers it in a cookie, so the card is not there on the next
+            visit, with or without JavaScript.
+    settings
+            a trip's name, dates, description and cover, in the page's sheet: a new trip
+            over the trip list, a trip's settings over its overview. With `editing` the
+            owner can also delete the trip here. (Not called `form`: a fragment selector
+            also matches tag names, and the intro's <form> would come along.)
+            Expects: tripForm (TripController.TripForm), formAction, editing, formToday,
+            sheetTitle, sheetCloseHref; titleError, datesError, descriptionError, coverError
+            where something has to be corrected; editing only: deleteAction, editingTitle,
+            coverUrl.
+    delete-check
+            the question before a trip is deleted, when the page's dialog could not ask it
+            (no script). Expects: deleteAction, editingTitle, settingsHref, sheetTitle.
+    saved   the answer to saved settings: the overview's content again and the page's
+            title (htmx puts a <title> in the answer into the document's).
+*/-->
+<body>
+
+<aside th:fragment="intro" id="trip-intro" class="trips-intro" aria-labelledby="trip-intro-h" data-testid="trip-intro">
+    <div>
+        <h2 id="trip-intro-h" class="trips-intro__title">WeGo 可以做什麼</h2>
+        <ul class="trips-intro__list">
+            <li><svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg><span>建立行程，把同行的人邀進來。</span></li>
+            <li><svg th:replace="~{fragments/ui/icon :: icon('pin', 20)}"></svg><span>在「路線」排每天要去的地方，站與站之間的交通時間會自動算好。</span></li>
+            <li><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg><span>誰先付了什麼記在「花費」，回程後一次算清楚誰該給誰多少。</span></li>
+        </ul>
+    </div>
+    <form method="post" th:action="@{/trips/intro}" th:attr="hx-post=@{/trips/intro}" hx-target="#trip-intro" hx-swap="outerHTML">
+        <button type="submit" class="ui-btn ui-btn--icon ui-btn--ghost ui-btn--sm" aria-label="關閉說明" data-testid="trip-intro-close">
+            <svg th:replace="~{fragments/ui/icon :: icon('x', 20)}"></svg>
+        </button>
+    </form>
+</aside>
+
+<div th:fragment="settings" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="trip-form-box">
+    <form id="trip-form" class="grid gap-3.5" method="post" enctype="multipart/form-data" novalidate data-testid="trip-form"
+          th:action="${formAction}" th:attr="hx-post=${formAction}" hx-encoding="multipart/form-data"
+          hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <div th:replace="~{fragments/ui/form :: text(id='trip-name', name='title', label='行程名稱', value=${tripForm.title},
+                maxlength=100, required=true, autocomplete='off', invalid=${titleError}, focus=true, testid='trip-name')}"></div>
+        <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate',
+                ${tripForm.startDate}, ${tripForm.endDate}, ${formToday}, true, ${datesError})}"></wego-date-range>
+        <div th:replace="~{fragments/ui/form :: multiline(id='trip-about', name='description', label='簡介（可以不寫）',
+                value=${tripForm.description}, rows=3, maxlength=500, invalid=${descriptionError}, testid='trip-about')}"></div>
+        <div class="trips-cover">
+            <img th:if="${coverUrl != null}" class="trips-cover__now" th:src="${coverUrl}" alt="現在的封面" width="320" height="137"
+                 decoding="async" data-testid="trip-cover-now">
+            <div th:replace="~{fragments/ui/form :: file(id='trip-cover', name='coverImage',
+                    title=${coverUrl != null} ? '換一張封面' : '加一張封面（可以不加）',
+                    hint='JPG、PNG 或 WebP，最大 5 MB', accept='image/jpeg,image/png,image/webp',
+                    invalid=${coverError}, testid='trip-cover')}"></div>
+        </div>
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${sheetCloseHref}" data-sheet-close data-testid="trip-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label=${editing} ? '儲存' : '建立行程', variant='accent', type='submit', testid='trip-save')}"></button>
+        </div>
+    </form>
+
+    <!--/* Deleting asks first (hx-confirm, shown as the page's dialog: js/htmx-setup.js) */-->
+    <form th:if="${editing}" method="post" data-testid="trip-delete-form"
+          th:action="${deleteAction}" th:attr="hx-post=${deleteAction}, hx-confirm=|刪除「${editingTitle}」？|" hx-swap="none"
+          data-confirm-text="路線、花費、文件、待辦和成員名單會一起刪除，所有成員都看不到這個行程了。刪除之後無法復原。"
+          data-confirm-label="刪除行程" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除行程', variant='ghost', type='submit', icon='trash', block=true, testid='trip-delete')}"></button>
+    </form>
+</div>
+
+<!--/* The question before a trip is deleted, for a browser without the script (with it the
+       page's dialog asks: hx-confirm above). Nothing is deleted until this form is sent. */-->
+<div th:fragment="delete-check" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="trip-delete-check">
+    <div class="grid gap-2">
+        <p class="font-bold" th:text="|刪除「${editingTitle}」？|">刪除「東京四天」？</p>
+        <p class="text-ink-2">路線、花費、文件、待辦和成員名單會一起刪除，所有成員都看不到這個行程了。刪除之後無法復原。</p>
+    </div>
+    <form method="post" th:action="${deleteAction}" class="ui-sheet__actions">
+        <input type="hidden" name="confirmed" value="true">
+        <a class="ui-btn" th:href="${settingsHref}" data-testid="trip-delete-back">
+            <th:block th:replace="~{fragments/ui/button :: content('不刪除', null)}"></th:block>
+        </a>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除行程', variant='danger', type='submit', testid='trip-delete-confirm')}"></button>
+    </form>
+</div>
+
+<th:block th:fragment="saved">
+    <title th:text="|${trip.title} - WeGo|">東京四天 - WeGo</title>
+    <main th:replace="~{trip/view :: main(false)}"></main>
+</th:block>
+
+</body>
+</html>

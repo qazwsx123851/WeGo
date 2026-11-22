@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi,
@@ -455,6 +455,7 @@ test.describe('Personal spending page', () => {
   test('E2E-PE-008: without JavaScript: the forms are pages, saving redirects', async ({ page, browser, baseURL }) => {
     const { tripId } = await makeTrip(page);
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    await prepareContext(plain);
     try {
       const noJs = await plain.newPage();
       await noJs.goto(personalPath(tripId));

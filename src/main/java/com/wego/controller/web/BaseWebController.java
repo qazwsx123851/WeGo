@@ -219,7 +219,7 @@ public abstract class BaseWebController {
      * JavaScript. The layout renders the sheet already open.
      *
      * @contract
-     *   - pre: view is a fragment selector written in code ("todo/fragments :: form"),
+     *   - pre: view is a fragment selector written in code ("todo/fragments :: editor"),
      *          never taken from the request: the layout resolves it as a template
      *   - post: model has sheetView, sheetTitle and sheetCloseHref
      *

@@ -318,7 +318,10 @@ test.describe('Trip overview: the page', () => {
     await openOverview(page, tripId);
     await expect(page.getByTestId('trip-edit')).toHaveAccessibleName('行程設定');
     await page.getByTestId('trip-edit').click();
+    // The settings are a sheet over the overview (trip.spec.ts has what is in it)
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/edit$`));
+    await expect(page.getByTestId('trip-form')).toBeVisible();
+    await expect(page.getByTestId('trip-overview-page')).toBeVisible();
 
     await openOverview(page, tripId);
     await page.getByTestId('nav-back').click();

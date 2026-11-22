@@ -22,7 +22,7 @@ import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
  * - E2E-NAV-008: on a phone the bar folds to icons while scrolling down and opens on the way up
  * - E2E-NAV-009: pages outside the product have no bar; the demo trip's bar stays in the demo
  * - E2E-NAV-010: without JavaScript the links and the current item still show
- * - E2E-NAV-011: the first-visit tour shows once, on the trip list, and points at the bar
+ * - E2E-NAV-011: what the product is for is said in a card on the trip list until it is closed
  */
 
 const PHONE = { width: 390, height: 844 };
@@ -330,6 +330,7 @@ test.describe('Navigation', () => {
 
   test('E2E-NAV-010: without JavaScript the links and the current item still show', async ({ browser, baseURL }) => {
     const context = await browser.newContext({ javaScriptEnabled: false, viewport: PHONE, baseURL });
+    await prepareContext(context);
     const page = await context.newPage();
     try {
       // The component page wears the demo trip's bar and needs no login
@@ -354,41 +355,37 @@ test.describe('Navigation', () => {
     }
   });
 
-  test('E2E-NAV-011: the first-visit tour shows once on the trip list and points at the bar', async ({ browser, baseURL }) => {
-    // The tour used to live on the dashboard; it moved with the merge into the trip list
+  test('E2E-NAV-011: what the product is for is said on the trip list until it is closed', async ({ browser, baseURL }) => {
+    // This used to be a three-step tour over the page; it is a card in the page now, and
+    // the server remembers that it was closed (trip.spec.ts has the same without JavaScript)
     const context = await browser.newContext({ viewport: PHONE, baseURL });
-    await prepareContext(context, { onboarding: true });
+    await prepareContext(context, { intro: true });
     const page = await context.newPage();
     try {
       await signIn(page);
       await page.goto('/trips');
-      const dialog = page.getByTestId('onboarding-dialog');
-      await expect(dialog).toBeVisible();
-      await expect(dialog).toContainText('1 / 3');
-
-      await page.getByTestId('onboarding-next').click();
-      await expect(dialog).toContainText('2 / 3');
-      await expect(dialog).toContainText('建立新行程');
-
-      await page.getByTestId('onboarding-next').click();
-      await expect(dialog).toContainText('3 / 3');
-      await expect(dialog).toContainText('花費');
-      // The last step sits right above the bar it describes, inside the screen
-      const bar = await box(page.getByTestId('nav-global'));
-      await expect.poll(async () => {
-        const tip = await box(dialog);
-        return tip.y + tip.height <= bar.y && tip.y + tip.height > bar.y - 40 && tip.x >= 0 && tip.x + tip.width <= PHONE.width;
-      }).toBe(true);
-
-      await page.getByTestId('onboarding-next').click();
-      await expect(dialog).toBeHidden();
-      // The bar is usable again
+      const card = page.getByTestId('trip-intro');
+      await expect(card).toBeVisible();
+      await expect(card).toContainText('路線');
+      await expect(card).toContainText('花費');
+      // A card in the page, not a layer over it: the bar and the page's button work at once
       await page.getByTestId('nav-global-profile').click({ trial: true });
+      await page.getByTestId('trip-create').click({ trial: true });
 
-      // Seen once: it does not come back
+      const close = page.getByTestId('trip-intro-close');
+      await expect(close).toHaveAccessibleName('關閉說明');
+      const size = await box(close);
+      expect(Math.round(size.width)).toBeGreaterThanOrEqual(36);
+      await close.click();
+      await expect(card).toHaveCount(0);
+      // Closing it did not load the page again
+      await expect(page).toHaveURL(/\/trips$/);
+
+      // Closed once: it does not come back
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
-      await expect(dialog).toBeHidden();
+      await expect(page.getByTestId('trip-list-page')).toBeVisible();
+      await expect(card).toHaveCount(0);
     } finally {
       await context.close();
     }

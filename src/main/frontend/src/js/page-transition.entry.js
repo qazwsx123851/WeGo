@@ -9,6 +9,7 @@
  * Markup it reads:
  *   <html data-nav-kind="trip" data-nav-item="expenses">   the layout writes these
  *   <a data-vt-card href="/trips/12"> … <h3 data-vt-part="title"> …   a card on a list
+ *                                    (the card itself may carry data-vt-part too)
  *   <header data-vt-detail="/trips"> … data-vt-part="cover" … data-vt-part="title"
  *                                                           the page a card leads to
  *
@@ -27,7 +28,8 @@ function here() {
 function sharedParts(otherPath) {
   // This page is the list: the card that leads there (or that we come back from)
   const card = [...document.querySelectorAll('a[data-vt-card]')].find((link) => link.pathname === otherPath);
-  if (card) return [...card.querySelectorAll('[data-vt-part]')];
+  // The card itself can be a part (the boarding pass as a whole becomes the trip's board)
+  if (card) return [...(card.matches('[data-vt-part]') ? [card] : []), ...card.querySelectorAll('[data-vt-part]')];
 
   // This page is what a card leads to, and the other page is its list
   const detail = document.querySelector('[data-vt-detail]');

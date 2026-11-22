@@ -851,9 +851,10 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 第 3 階段開始前的重新評估（2026-11-21）：**維持 4.0.1**。4.0.2 在 2026-11-18 發佈，還沒滿兩週；待辦頁改寫成抽屜與整份清單置換之後，上面七項與下面新增的用法在五個引擎都通過（`todo-htmx.spec.ts`、`sheet-route.spec.ts`），沒有遇到需要新版才能解決的問題。npm 的 `latest` 仍是 2.0.11。
 
 使用規則（寫模板時遵守）：
-- 只用 `hx-get`／`hx-post`／`hx-put`／`hx-delete`、`hx-target`、`hx-swap`、`hx-swap-oob`、`hx-trigger`（不帶條件運算式）、`hx-confirm`（純文字）。要用其他屬性先更新這份清單
+- 只用 `hx-get`／`hx-post`／`hx-put`／`hx-delete`、`hx-target`、`hx-swap`、`hx-swap-oob`、`hx-trigger`（不帶條件運算式）、`hx-confirm`（純文字）、`hx-encoding="multipart/form-data"`（表單裡有檔案、又不需要上傳進度時：行程的封面）。要用其他屬性先更新這份清單
 - `hx-confirm` 的問題由頁面自己的對話框顯示，不是瀏覽器的 `confirm()`（`htmx-setup.js` 接 `htmx:confirm`）。補充說明與按鈕文字寫在同一個元素的 `data-confirm-text`、`data-confirm-label`；不可復原的動作加 `data-confirm-danger`
 - 不用 `hx-on:*`、`js:` 值、觸發條件運算式：htmx 用 `new Function` 執行它們，CSP 不允許 `unsafe-eval`
+- 回應裡的 `<title>` 會被 htmx 拿去換掉分頁標題（htmx 的預設行為）。整個主要內容被換掉、標題也該跟著變的時候才放（行程設定存檔後的 `trip/fragments :: saved`）；其他片段不要帶 `<title>`
 - 不用 `<hx-partial>`（htmx 4 才有），多處更新一律用 `hx-swap-oob`
 - 屬性寫在元素本身，不靠繼承
 - 觸發元素用真的 `<form>` 或 `<a>`，controller 依 `HX-Request` 標頭回片段或轉向，沒有 JS 時功能照常

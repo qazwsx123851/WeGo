@@ -264,7 +264,7 @@ class TodoWebControllerTest {
 
         String fragment = body(mockMvc.perform(get(base() + "/new").header("HX-Request", "true").with(oidcLogin()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("todo/fragments :: form")));
+                .andExpect(view().name("todo/fragments :: editor")));
 
         assertThat(fragment)
                 .contains("data-sheet-title=\"新增待辦\"")
@@ -381,7 +381,7 @@ class TodoWebControllerTest {
                         .with(oidcLogin())
                         .with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("todo/fragments :: form"))
+                .andExpect(view().name("todo/fragments :: editor"))
                 .andExpect(header().doesNotExist("HX-Trigger"))
                 .andExpect(header().doesNotExist("HX-Retarget"));
 
@@ -416,7 +416,7 @@ class TodoWebControllerTest {
                         .with(oidcLogin())
                         .with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("todo/fragments :: form")));
+                .andExpect(view().name("todo/fragments :: editor")));
 
         assertThat(fragment)
                 .contains("最多 200 個字", "請重新選一個日期")
@@ -462,7 +462,7 @@ class TodoWebControllerTest {
         String action = base() + "/" + todoId;
         String fragment = body(mockMvc.perform(get(action + "/edit").header("HX-Request", "true").with(oidcLogin()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("todo/fragments :: form")));
+                .andExpect(view().name("todo/fragments :: editor")));
 
         assertThat(fragment)
                 .contains("data-sheet-title=\"編輯待辦\"")
@@ -558,7 +558,7 @@ class TodoWebControllerTest {
                         .with(oidcLogin())
                         .with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(view().name("todo/fragments :: form"))
+                .andExpect(view().name("todo/fragments :: editor"))
                 .andExpect(header().doesNotExist("HX-Trigger")));
 
         assertThat(fragment)

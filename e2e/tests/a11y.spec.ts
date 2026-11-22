@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, isTestAuthAvailable, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi, addPersonWithoutAccount, addStopThroughForm, apiPost, createTestActivity, createTestTrip,
-  createTripThroughApi, joinTrip, localDay,
+  createTripThroughApi, joinTrip, localDay, setTripDates,
 } from '../fixtures/test-setup';
 
 /**
@@ -737,6 +737,48 @@ test.describe('Accessibility: rebuilt pages', () => {
       await ready();
       await expect(page.getByTestId('invite-accept')).toBeVisible();
       await check('invite, a trip one can join');
+
+      // --- 行程清單與行程表單：沒有行程（含說明卡）、新增的抽屜與有錯、三組都有、
+      //     行程設定與有錯、刪除前的確認 ---
+      await page.context().clearCookies({ name: 'wego_intro' });
+      await page.goto('/trips');
+      await ready();
+      await expect(page.getByTestId('trip-intro')).toBeVisible();
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await check('trip list, no trips yet, with the card that says what the product is for');
+      await page.getByTestId('trip-create').click();
+      await expect(page.getByTestId('trip-form')).toBeVisible();
+      await check('trip list, the sheet for a new trip');
+      await page.getByTestId('trip-save').click();
+      await expect(page.getByTestId('trip-dates-error')).toBeVisible();
+      await check('trip list, the sheet with errors at the name and the days');
+      await page.getByTestId('trip-cover').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') });
+      await page.getByTestId('trip-name').fill('東京四天');
+      await setTripDates(page, localDay(12).iso, localDay(15).iso);
+      await page.getByTestId('trip-save').click();
+      await expect(page.getByTestId('trip-cover-error')).toBeVisible();
+      await check('trip list, the sheet with an error at the cover');
+
+      await createTripThroughApi(page, { title: '這幾天的首爾', startOffset: -1, endOffset: 1 });
+      const mine = await createTripThroughApi(page, { title: '下個月的東京', startOffset: 12, endOffset: 15 });
+      await createTripThroughApi(page, { title: '名字很長很長的北海道道東冬季流冰與溫泉十日', startOffset: 400, endOffset: 409 });
+      await createTripThroughApi(page, { title: '去年的大阪', startOffset: -40, endOffset: -36 });
+      await page.goto('/trips');
+      await ready();
+      await expect(page.locator('[data-testid^="trip-group-"]')).toHaveCount(3);
+      await check('trip list, trips under way, coming up and over');
+
+      await page.goto(`/trips/${mine}/edit`);
+      await ready();
+      await expect(page.getByTestId('trip-form')).toBeVisible();
+      await check('trip settings in the sheet');
+      await page.getByTestId('trip-name').fill('');
+      await page.getByTestId('trip-save').click();
+      await expect(page.getByTestId('trip-name')).toHaveAttribute('aria-invalid', 'true');
+      await check('trip settings with an error at the name');
+      await page.getByTestId('trip-delete').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('trip settings, the question before deleting the trip');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });

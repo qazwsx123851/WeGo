@@ -91,7 +91,7 @@
     sheet (the form again, with what is wrong) or closes it; without JavaScript it is an
     ordinary form post. data-sheet-title is what the sheet is called while this is in it.
 */-->
-<div th:fragment="form" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="todo-form-box">
+<div th:fragment="editor" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="todo-form-box">
     <form id="todo-form" class="grid gap-3.5" method="post" novalidate data-testid="todo-form"
           th:action="${formAction}" th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML">
         <div th:replace="~{fragments/ui/form :: text(id='todo-title', name='title', label='要做什麼', value=${todoForm.title},

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, transitionOver } from '../fixtures/test-setup';
 
@@ -257,6 +257,7 @@ test.describe('Settling page', () => {
     const trip = await makeTrip(page);
     await hotelPaidByMe(page, trip);
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    await prepareContext(plain);
     try {
       const noJs = await plain.newPage();
       await noJs.goto(`/trips/${trip.tripId}/settlement`);

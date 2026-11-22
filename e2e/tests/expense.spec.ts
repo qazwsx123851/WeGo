@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi,
@@ -631,6 +631,7 @@ test.describe('Expense page', () => {
     const { tripId, me } = await makeTrip(page);
     await addExpenseThroughApi(page, tripId, { description: '飯店', amount: 60000, paidBy: me, dayOffset: -1 });
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    await prepareContext(plain);
     try {
       const noJs = await plain.newPage();
       await noJs.goto(`/trips/${tripId}/expenses`);

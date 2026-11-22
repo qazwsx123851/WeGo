@@ -382,7 +382,7 @@
             單一日期（待辦的期限、花費的日期）用原生的日期輸入框。
         </p>
         <form class="mt-4 grid max-w-md gap-4 rounded-card border border-line bg-surface p-4" data-dev-noop-form data-testid="dev-dates-form">
-            <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('dev-dates-range', '行程日期', 'startDate', 'endDate', '2026-04-10', '2026-04-13', '2026-04-08', true)}"></wego-date-range>
+            <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('dev-dates-range', '行程日期', 'startDate', 'endDate', '2026-04-10', '2026-04-13', '2026-04-08', true, null)}"></wego-date-range>
             <p class="text-md text-ink-2">送出的值：<output data-testid="dev-dates-output" class="ui-num text-base text-ink">2026-04-10 → 2026-04-13</output></p>
             <div><button th:replace="~{fragments/ui/button :: btn(label='儲存日期', variant='accent', size='sm', type='submit', testid='dev-dates-submit')}"></button></div>
             <div th:replace="~{fragments/ui/form :: text(id='dev-date-single', name='dueDate', label='期限', type='date', value='2026-04-08', testid='dev-date-single')}"></div>

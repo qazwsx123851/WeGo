@@ -57,7 +57,7 @@ import java.util.UUID;
 public class TodoWebController extends BaseWebController {
 
     static final String LIST_VIEW = "todo/list";
-    static final String FORM_FRAGMENT = "todo/fragments :: form";
+    static final String FORM_FRAGMENT = "todo/fragments :: editor";
     static final String BOARD_FRAGMENT = "todo/fragments :: board-update";
 
     private static final String NEW_TITLE = "新增待辦";

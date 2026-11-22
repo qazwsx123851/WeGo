@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiDelete, apiPost, apiPut, createTestTodo, createTestTrip } from '../fixtures/test-setup';
 
@@ -345,6 +345,7 @@ test.describe('Todo page in the demo trip', () => {
 
   test('E2E-TODO-011: without JavaScript a write leads to the login page with a note', async ({ browser, baseURL }) => {
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    await prepareContext(plain);
     try {
       const page = await plain.newPage();
       await page.goto('/demo/trip/todos');

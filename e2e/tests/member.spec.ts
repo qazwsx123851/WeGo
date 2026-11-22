@@ -216,8 +216,12 @@ test.describe('Members sheet', () => {
     const tripId = await makeTrip(page);
     const meika = await joinTrip(browser, page, tripId, { name: '美香' });
     try {
+      // An editor can add to the trip; its settings are the owner's alone
+      await meika.page.goto(`/trips/${tripId}/documents`);
+      await expect(meika.page.getByTestId('document-upload-open')).toBeVisible();
       await meika.page.goto(`/trips/${tripId}`);
-      await expect(meika.page.getByTestId('trip-edit')).toBeVisible();
+      await expect(meika.page.getByTestId('trip-title')).toHaveText('東京四天');
+      await expect(meika.page.getByTestId('trip-edit')).toHaveCount(0);
 
       await openSheet(page, tripId);
       await row(page, '美香').click();
@@ -244,7 +248,6 @@ test.describe('Members sheet', () => {
       // 美香 can look and no longer change
       await meika.page.reload();
       await expect(meika.page.getByTestId('trip-title')).toHaveText('東京四天');
-      await expect(meika.page.getByTestId('trip-edit')).toHaveCount(0);
       await meika.page.goto(`/trips/${tripId}/documents`);
       await expect(meika.page.getByTestId('document-list')).toBeVisible();
       await expect(meika.page.getByTestId('document-upload-open')).toHaveCount(0);
@@ -430,6 +433,7 @@ test.describe('Members sheet', () => {
   test('E2E-MEM-010: without JavaScript: the sheet is the page, every form redirects', async ({ page, browser, baseURL }) => {
     const tripId = await makeTrip(page);
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    await prepareContext(plain);
     try {
       const noJs = await plain.newPage();
       await noJs.goto(`/trips/${tripId}`);

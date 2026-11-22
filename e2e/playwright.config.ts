@@ -18,7 +18,10 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   // content depends on the browser (a PDF shown in the page or not)
   '**/document.spec.ts',
   // Two people in two browsers, a clipboard, and a sheet with two contents
-  '**/member.spec.ts'];
+  '**/member.spec.ts',
+  // A form sent by htmx with a file in it, a calendar element, a <title> in the answer,
+  // and a rule that only holds without scripting (@media (scripting: none))
+  '**/trip.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

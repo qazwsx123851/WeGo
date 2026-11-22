@@ -676,7 +676,20 @@ public class TripService {
         }
     }
 
-    private void validateCoverImage(MultipartFile file) {
+    /**
+     * Checks that a file can be a trip's cover, before anything is stored.
+     *
+     * @contract
+     *   - post: returns normally only for a JPEG, PNG or WebP of at most 5 MB whose content
+     *           is what its type says
+     *   - calledBy: TripService#uploadCoverImage, TripController (to say what is wrong at
+     *               the form's field before the trip is made or changed)
+     *
+     * @param file the chosen file
+     * @throws ValidationException EMPTY_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT or
+     *                             INVALID_FILE_CONTENT
+     */
+    public void validateCoverImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ValidationException("EMPTY_FILE", "請選擇要上傳的封面圖片");
         }

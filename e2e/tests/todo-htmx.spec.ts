@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiDelete, createTestTodo, createTestTrip } from '../fixtures/test-setup';
 
@@ -243,6 +243,7 @@ test.describe('Todo status with htmx', () => {
       javaScriptEnabled: false,
       storageState: await page.context().storageState(),
     });
+    await prepareContext(plain);
     try {
       const plainPage = await plain.newPage();
       await plainPage.goto(`/trips/${tripId}/todos`);

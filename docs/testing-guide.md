@@ -739,7 +739,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts` 與 `member.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts` 與 `trip.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -834,7 +834,9 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 `<details>` 開著沒有、伺服器渲染的屬性有沒有，用 `toHaveAttribute('open', /.*/)`：Thymeleaf 把布林屬性寫成 `open="open"`，而 `toHaveJSProperty` 在沒有 JavaScript 的 context 裡不能用。
 
-沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`fixtures/test-setup.ts` 的 `transitionOver(page)`；不要自己量一次 `document.getAnimations()`——新文件剛出現時轉場還沒開始，會量到 0）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。
+沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`fixtures/test-setup.ts` 的 `transitionOver(page)`；不要自己量一次 `document.getAnimations()`——新文件剛出現時轉場還沒開始，會量到 0）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。整個測試都在沒有 JavaScript 的 context 裡走流程時，開 context 就加 `reducedMotion: 'reduce'`（沒有轉場，不用每一步都等；`trip.spec.ts` 的 E2E-TRIP-010）。
+
+沒有 JavaScript 時通知關不掉，所以它不擋點擊、過一會兒自己消失（`components/toast.css` 的 `@media (scripting: none)`）。E2E-TRIP-010 在通知還在的時候點它底下的「行程設定」，就是在驗這件事。
 
 重構過的頁面在 `a11y.spec.ts` 的「rebuilt pages」那一組加上它的每一種狀態（有資料、空、抽屜開著、欄位有錯誤、demo），那一組有違規就失敗。
 
@@ -842,9 +844,11 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 | 要做的事 | 用法 | 原因 |
 |----------|------|------|
-| 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把首次造訪的導覽標成已看過。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，行程列表的點擊會被遮罩擋住 |
+| 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把行程清單上方的說明卡標成已關閉（cookie `wego_intro`）。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，行程清單的截圖與位置會多一張卡。要測說明卡本身時用 `prepareContext(context, { intro: true })`；context 的登入狀態如果是從別的 context 複製來的（`storageState`），cookie 也一起複製了，要再 `context.clearCookies({ name: 'wego_intro' })` |
 | 自己開的 context | `await prepareContext(context)` | `browser.newContext()` 開的 context 不會自動套用上面的處理 |
-| 填行程日期 | `fillDate(page, '#startDate', '2027-03-15')` | 日期選擇器把原欄位變成隱藏欄位，`page.fill()` 填不到 |
+| 外部的字型與套件 | 不用做什麼（`prepareContext` 處理） | 每一頁都從 Google Fonts 載入字型，`load` 事件會等它；請求卡住時 `page.goto` 會在一個已經完整的頁面上等到 30 秒逾時。fixture 替 `fonts.googleapis.com`、`fonts.gstatic.com`、`cdn.jsdelivr.net` 的請求加上 8 秒期限並在 worker 裡快取。看到 `page.goto … waiting until "load"` 逾時，先看失敗時的頁面快照：內容完整的話就是外部請求，不是頁面 |
+| 填行程日期 | `setTripDates(page, '2027-03-15', '2027-03-19')` | 行程表單的日期是 `<wego-date-range>`（一個日曆點兩下），兩個欄位由元素寫入。這個方法透過元素設定，等同在日曆上選。要測伺服器怎麼擋「回程日比出發日早」時加 `{ direct: true }`（元素與日曆都選不出這種範圍）。在日曆上實際點選的測試是 E2E-UI-073 與 E2E-TRIP-003 |
+| 需要一個行程 | `createTripThroughApi(page, { title, startOffset, endOffset })`；要走表單時 `createTestTrip(page)` | API 比較快，也能建立進行中或已結束的行程（表單建立後停在新行程的總覽，上面有「已建立行程」的通知） |
 | 選景點日期 | `setActivityDate(locator, '2027-03-15')` | 這個欄位是下拉選單 |
 | 呼叫需要 CSRF 的 API | `apiPost`、`apiPut`、`apiDelete` | token 從 `<meta name="_csrf">` 讀。`XSRF-TOKEN` cookie 的原始值放進標頭會被拒絕（403） |
 | 斷言開關狀態 | `toHaveAttribute('data-state', 'open')`、`aria-expanded` | 不要斷言樣式 class（`scale-100`、`text-red-500`） |

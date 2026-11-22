@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip } from '../fixtures/test-data';
-import { createTestTodo, apiPost, getCSRFToken, fillDate } from '../fixtures/test-setup';
+import { createTestTodo, apiPost, getCSRFToken, setTripDates } from '../fixtures/test-setup';
 
 /**
  * Complete User Journey E2E Test
@@ -35,14 +35,16 @@ test.describe('User Journey: Complete Happy Path', () => {
 
     // === Step 4: Create Trip ===
     const trip = generateRandomTrip();
-    await page.goto('/trips/create');
-    await page.fill('input[name="title"], #title', trip.title);
-    await fillDate(page, '#startDate', trip.startDate);
-    await fillDate(page, '#endDate', trip.endDate);
-    await page.click('button[type="submit"], button:has-text("建立")');
+    // From the list: 新增行程 opens the form in the page's sheet
+    await page.getByTestId('trip-create').click();
+    await expect(page).toHaveURL(/\/trips\/create$/);
+    await page.getByTestId('trip-name').fill(trip.title);
+    await setTripDates(page, trip.startDate, trip.endDate);
+    await page.getByTestId('trip-save').click();
 
-    // Wait for redirect to trip detail
-    await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 15000 });
+    // The browser is sent on to the new trip, which says it was made
+    await page.waitForURL(/trips\/[a-f0-9-]{36}$/, { timeout: 15000 });
+    await expect(page.getByTestId('toast-success')).toContainText('已建立行程');
     const tripUrl = page.url();
     const tripId = tripUrl.match(/trips\/([a-f0-9-]{36})/)?.[1];
     expect(tripId).toBeTruthy();

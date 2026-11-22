@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, createTripThroughApi, localDay, transitionOver } from '../fixtures/test-setup';
 
@@ -669,6 +669,7 @@ test.describe('Route page: the rest', () => {
   test('E2E-ROUTE-018: without JavaScript: the tabs are links, the form is a page, saving redirects', async ({ page, browser, baseURL }) => {
     const tripId = await makeTrip(page, [{ name: '淺草寺', day: 1 }, { name: '明治神宮', day: 2 }]);
     const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    await prepareContext(plain);
     try {
       const noJs = await plain.newPage();
       await noJs.goto(`/trips/${tripId}/activities`);

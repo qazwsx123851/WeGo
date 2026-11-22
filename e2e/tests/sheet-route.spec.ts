@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestActivity, createTestTodo, createTestTrip, transitionOver } from '../fixtures/test-setup';
 
@@ -241,6 +241,7 @@ test.describe('Sheet with an address', () => {
       javaScriptEnabled: false,
       storageState: await page.context().storageState(),
     });
+    await prepareContext(plain);
     try {
       const plainPage = await plain.newPage();
       await plainPage.goto(list);

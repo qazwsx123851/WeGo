@@ -1,6 +1,6 @@
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, logoutTestUser, isTestAuthAvailable, DEFAULT_TEST_USER } from '../fixtures/auth-helper';
-import { fillDate } from '../fixtures/test-setup';
+import { createTestTrip } from '../fixtures/test-setup';
 
 /**
  * Authentication E2E Tests
@@ -231,18 +231,7 @@ test.describe('E2E-AUTH-004: Multi-User Isolation', () => {
 
     // User A creates a trip
     const tripTitle = `隔離測試 ${Date.now()}`;
-    await pageA.goto('/trips/create');
-    await pageA.fill('input[name="title"], #title', tripTitle);
-
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() + 7);
-    const endDate = new Date(startDate);
-    endDate.setDate(endDate.getDate() + 3);
-
-    await fillDate(pageA, '#startDate', startDate.toISOString().split('T')[0]);
-    await fillDate(pageA, '#endDate', endDate.toISOString().split('T')[0]);
-    await pageA.click('button[type="submit"], button:has-text("建立")');
-    await pageA.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 10000 });
+    await createTestTrip(pageA, { title: tripTitle });
 
     // Verify User A can see the trip on the trip list
     await pageA.goto('/trips');

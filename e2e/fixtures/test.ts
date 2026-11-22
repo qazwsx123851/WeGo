@@ -8,8 +8,12 @@
  * - Third-party images are answered locally. The trip overview loads weather icons from
  *   openweathermap.org; when that host is slow or unreachable the page never becomes
  *   network-idle and every test that waits for it times out.
- * - The first-visit tour on the trip list is marked as seen. Its overlay covers the whole
- *   page and swallows clicks.
+ * - Fonts and libraries from other hosts (Google Fonts, jsDelivr) are fetched once per worker
+ *   and with a time limit. Every page waits for them before its `load` event; when one of
+ *   those requests hung, `page.goto` timed out after 30 seconds on a page that was complete.
+ *   A request that takes too long is dropped: the page then loads with its fallback fonts.
+ * - The card on the trip list that says what the product is for is marked as closed (the
+ *   cookie the server sets when a person closes it), so the list starts with the trips.
  *
  * Nothing in the app is changed.
  */
@@ -23,28 +27,58 @@ const TRANSPARENT_PNG = Buffer.from(
 
 const EXTERNAL_IMAGES = /^https?:\/\/openweathermap\.org\/img\//;
 
+/** What every page loads from other hosts (templates/fragments/head.html) */
+const EXTERNAL_ASSETS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
+const EXTERNAL_ASSET_TIMEOUT = 8000;
+
+/**
+ * Answers already fetched in this worker, by browser and address (Google Fonts answers
+ * differently per browser).
+ */
+const keptAssets = new Map<string, { status: number; headers: Record<string, string>; body: Buffer }>();
+
+/** The same address as `use.baseURL` in playwright.config.ts */
+const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
+
 /**
  * Prepares a browser context (see the file comment). The default context gets this
  * automatically; call it yourself for a context made with `browser.newContext()`.
  *
- * Pass `{ onboarding: true }` to keep the first-visit tour, for a test about the tour itself.
+ * Pass `{ intro: true }` to keep the card, for a test about the card itself.
  */
 export async function prepareContext(
   context: BrowserContext,
-  opts?: { onboarding?: boolean }
+  opts?: { intro?: boolean }
 ): Promise<void> {
   await context.route(EXTERNAL_IMAGES, (route) =>
     route.fulfill({ status: 200, contentType: 'image/png', body: TRANSPARENT_PNG })
   );
 
-  if (!opts?.onboarding) {
-    await context.addInitScript(() => {
-      try {
-        localStorage.setItem('wego_onboarded', '1');
-      } catch {
-        /* storage unavailable */
+  await context.route(EXTERNAL_ASSETS, async (route) => {
+    const request = route.request();
+    const key = `${(await request.headerValue('user-agent')) ?? ''} ${request.url()}`;
+    try {
+      let answer = keptAssets.get(key);
+      if (!answer) {
+        const response = await route.fetch({ timeout: EXTERNAL_ASSET_TIMEOUT });
+        // The body is already decoded: the headers that describe the encoded one must go
+        const headers = { ...response.headers() };
+        delete headers['content-encoding'];
+        delete headers['content-length'];
+        answer = { status: response.status(), headers, body: await response.body() };
+        if (response.ok()) {
+          keptAssets.set(key, answer);
+        }
       }
-    });
+      await route.fulfill(answer);
+    } catch {
+      // Too slow, unreachable, or the page is gone: the page does without it
+      await route.abort().catch(() => {});
+    }
+  });
+
+  if (!opts?.intro) {
+    await context.addCookies([{ name: 'wego_intro', value: 'seen', url: BASE_URL }]);
   }
 }
 

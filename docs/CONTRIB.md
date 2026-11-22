@@ -212,7 +212,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 寫片段與呼叫片段時要知道的 Thymeleaf 規則（這一批每一條都踩過）：
 
-- **片段不能取跟 HTML 標籤一樣的名字**（`button`、`link`、`textarea`、`select`、`summary`、`meter`…）。片段選擇器也會比對標籤名稱，`:: button(…)` 會把檔案裡每一個 `<button>` 都帶出來。所以按鈕叫 `btn`、多行欄位叫 `multiline`。
+- **片段不能取跟 HTML 標籤一樣的名字**（`button`、`link`、`form`、`textarea`、`select`、`summary`、`meter`…）。片段選擇器也會比對標籤名稱，`:: button(…)` 會把檔案裡每一個 `<button>` 都帶出來。所以按鈕叫 `btn`、多行欄位叫 `multiline`、抽屜裡的表單叫 `editor`（待辦）或 `settings`（行程）——行程的表單原本叫 `form`，結果同一個檔案裡說明卡的 `<form>` 也被帶進抽屜。
 - **`th:replace`／`th:insert` 比同一個元素上的 `th:if`、`th:each` 先執行**。條件與迴圈寫在外面包一層 `<th:block th:if=…>`、`<th:block th:each=…>`。
 - **可以不給的片段參數**（`aside`、`action` 這類片段型的參數）在片段裡要先判斷：`<th:block th:if="${action != null}"><div th:insert="${action}"></div></th:block>`。
 - **沒有寫參數列的片段**（`btn`、`text`、`stop`…）用名字給參數，沒給的就是 `null`。沒給的名字會往外層找同名的變數，所以 model 的屬性不要取 `label`、`icon`、`size`、`value` 這種名字。
@@ -231,7 +231,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 - `page-transition.js` 是 `<head>` 裡唯一沒有 `defer` 的腳本：`pagereveal` 在頁面第一次畫出來時觸發，比 module 與 `defer` 的腳本早。它只做轉場的判斷，不要往裡面加別的東西。
 - 新頁面只要 `nav`、`navItem` 給對，方向就是對的，不用另外寫。導覽項目的順序在 `lib/page-transition.js` 的 `NAV_ORDER` 有一份，改 `fragments/nav.html` 的順序時要一起改（單元測試會比對兩邊）。
-- 清單上的卡片與它通往的頁面要共用元素時：卡片的連結加 `data-vt-card`，裡面要共用的部分加 `data-vt-part="cover"` 或 `"title"`；目的頁在頁首加 `th:attr="data-vt-detail=@{/trips}"`（值是清單的網址），對應的部分加同樣的 `data-vt-part`。腳本只替被點的那張卡片命名，離開後把名字拿掉。要多一種共用的部分，在 `page-transition.css` 加 `::view-transition-group(shared-名字)` 的規則。
+- 清單上的卡片與它通往的頁面要共用元素時：卡片的連結加 `data-vt-card`，裡面要共用的部分加 `data-vt-part="cover"` 或 `"title"`（卡片整張都要共用時，`data-vt-part` 可以直接寫在連結上：登機證整張變成行程總覽的看板）；目的頁在頁首加 `th:attr="data-vt-detail=@{/trips}"`（值是清單的網址），對應的部分加同樣的 `data-vt-part`。腳本只替被點的那張卡片命名，離開後把名字拿掉。要多一種共用的部分，在 `page-transition.css` 加 `::view-transition-group(shared-名字)` 的規則。
 - 不要在樣式裡直接寫 `view-transition-name`（導覽列除外）：同一頁有兩個元素同名，整個轉場會被瀏覽器取消。
 
 ### 新介面的元件（重構第 2 階段起）
@@ -282,8 +282,9 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 <!-- 入口是真的連結，加上 data-sheet-link -->
 <a th:href="|${tripBase}/todos/new|" data-sheet-link data-testid="todo-add">新增</a>
 
-<!-- 表單片段：根元素用 data-sheet-title 說自己叫什麼；表單送進抽屜 -->
-<div th:fragment="form" th:attr="data-sheet-title=${sheetTitle}">
+<!-- 表單片段：根元素用 data-sheet-title 說自己叫什麼；表單送進抽屜。
+     片段不叫 form：選擇器 `:: form` 也會選到檔案裡其他的 <form> -->
+<div th:fragment="editor" th:attr="data-sheet-title=${sheetTitle}">
   <form method="post" th:action="${formAction}"
         th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML" novalidate>
     …欄位（第一個欄位加 data-sheet-focus）…
@@ -302,6 +303,7 @@ Controller（`BaseWebController` 的方法）：
 | `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出） |
 | `POST`，成功，htmx | 更新用的片段，加上 `HX-Retarget`／`HX-Reswap` 指向清單、`sheetDone(response, "已新增待辦")` 關閉抽屜並顯示訊息 |
 | `POST`，成功，htmx，抽屜要留著 | 抽屜的新內容，加上 `notice(response, "邀請連結好了")`：只顯示訊息，不關抽屜（成員抽屜） |
+| `POST`，成功，htmx，抽屜底下整頁的內容都要跟著變 | 回頁面的主要內容，`HX-Retarget: #main-content`、`HX-Reswap: outerHTML`、`sheetDone(…)`；分頁標題也要變時，片段裡放一個 `<title>`（行程設定：`trip/fragments :: saved`） |
 | `POST`，成功，一般送出 | `redirectWithSuccess(清單網址, 訊息)` |
 | 做完要離開這一頁（離開行程、行程不見了） | 一樣是 `redirectWithSuccess`／`redirectWithError`。htmx 請求時它回 200 與 `HX-Redirect`，訊息照樣帶到下一頁（回 302 的話 htmx 會在背景跟著轉向，訊息在那裡就被用掉、使用者看不到） |
 
@@ -315,7 +317,11 @@ Controller（`BaseWebController` 的方法）：
 
 複製按鈕：`<button type="button" data-copy="欄位的 id" data-copied="已複製邀請連結">`（`js/lib/copy.js`）。要複製的字放在一個唯讀的 `<input>` 裡：瀏覽器不讓頁面寫剪貼簿、或沒有 JavaScript 時，使用者還是可以自己選取。
 
-刪除放在編輯的抽屜裡，用 `hx-confirm`（見 ADR-004）。每個回片段的端點都要有 `@WebMvcTest`：htmx 與一般請求各一、403、404。E2E 是 `sheet-route.spec.ts`。
+刪除放在編輯的抽屜裡，用 `hx-confirm`（見 ADR-004）。`hx-confirm` 只在有 JavaScript 時會問；刪掉之後連同別人的資料一起不見的動作（刪除行程），伺服器要自己再問一次：不是 htmx 的請求、又沒帶 `confirmed=true` 時，不刪除，回一頁確認（`TripController#deleteTrip`、`trip/fragments :: delete-check`），那一頁的表單帶著 `confirmed=true` 再送一次。
+
+表單裡有檔案、又不需要顯示上傳進度時（行程的封面），表單加 `enctype="multipart/form-data"` 與 `hx-encoding="multipart/form-data"`，其餘照一般的抽屜表單寫；檔案的問題（太大、格式不對）在建立或修改任何東西之前先檢查，寫在欄位下面。
+
+只出現到使用者關掉為止的說明（行程清單上方的說明卡）：關閉是一個表單，伺服器用 cookie 記住（`TripController#closeIntro`、cookie `wego_intro`），頁面渲染時就決定要不要放，不用 `localStorage`——沒有 JavaScript 也能關，有 JavaScript 時也不會先出現再消失。每個回片段的端點都要有 `@WebMvcTest`：htmx 與一般請求各一、403、404。E2E 是 `sheet-route.spec.ts`。
 
 ### demo 行程
 

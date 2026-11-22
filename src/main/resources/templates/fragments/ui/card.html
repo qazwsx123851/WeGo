@@ -4,9 +4,9 @@
     Trip card, avatars, tags (components/card.css; docs/ui-design-guide.md, 6.3).
 
     Usage:
-        <a th:replace="~{fragments/ui/card :: pass(href=@{/trips/{id}(id=${trip.id})}, title=${trip.title},
-               fromCode='TPE', fromCity='台北', toCode='NRT', toCity='東京',
-               dates='04/10 – 04/13', length='4 天 3 夜', state='upcoming',
+        <a th:replace="~{fragments/ui/card :: pass(href=${card.href}, title=${card.title},
+               fromCode='12/04', fromCity='週五出發', toCode='12/07', toCity='週一回程',
+               spoken='12/04 週五出發，12/07 週一回程', dates=null, length='4 天 3 夜', state='upcoming',
                tag='還有 12 天', tagTone='accent', members=${memberNames}, testid='trip-card')}"></a>
         <span th:replace="~{fragments/ui/card :: avatar('小明', 0, 32)}"></span>
         <span th:replace="~{fragments/ui/card :: avatars(${memberNames}, 3, 32)}"></span>
@@ -15,14 +15,17 @@
     pass — a trip as a boarding pass. Parameters by name:
       href      where the card leads
       title     the trip's name
-      fromCode, fromCity, toCode, toCity   where from and where to: a three-letter code and
-                the place's name
-      dates     「04/10 – 04/13」
+      fromCode, fromCity, toCode, toCity   the two ends of the pass, each a short code in
+                large type and a line under it. The trip list puts the first and the last
+                day there (「12/04」「週五出發」): a trip has no place of departure.
+      spoken    the two ends in words, for the card's name: 「12/04 週五出發，12/07 週一回程」.
+                Without it the name says 「{fromCity}到{toCity}」.
+      dates     「04/10 – 04/13」, or 「2027 年」 when the ends are the dates already; optional
       length    「4 天 3 夜」
       state     'upcoming' (the plane is at the start), 'ongoing' (on the way) or 'ended'
                 (arrived, in grey)
-      tag       the short label on the stub: 「還有 12 天」「旅途中」「已結束」; tagTone its
-                tone (see tag)
+      tag       the short label on the stub: 「還有 12 天」「第 2 天」「已結束」; tagTone its
+                tone (see tag). Its test id is `{testid}-tag`.
       members   a list of names, shown as up to three avatars and 「+N」
       testid    data-testid
     The whole card is one link, named by what it shows, title first: the title, the dates,
@@ -39,7 +42,7 @@
       for something not known for sure (「估算」).
 */-->
 
-<a th:fragment="pass" class="ui-pass" data-ui="v3" data-vt-card th:href="${href}"
+<a th:fragment="pass" class="ui-pass" data-ui="v3" data-vt-card data-vt-part="cover" th:href="${href}"
    th:attr="data-state=${state} ?: 'upcoming', data-testid=${testid}">
     <div class="ui-pass__main">
         <div class="ui-pass__route" aria-hidden="true">
@@ -54,11 +57,12 @@
             </div>
         </div>
         <p class="ui-pass__title" data-vt-part="title" th:text="${title}">東京四天三夜自由行</p>
-        <p class="ui-pass__meta"><span class="ui-num" th:text="${dates}">04/10 – 04/13</span>　<th:block th:text="${length}">4 天 3 夜</th:block><span class="sr-only" th:text="|，${fromCity}到${toCity}|">，台北到東京</span></p>
+        <p class="ui-pass__meta"><th:block th:if="${dates != null}"><span class="ui-num" th:text="${dates}">04/10 – 04/13</span>　</th:block><th:block th:text="${length}">4 天 3 夜</th:block><span class="sr-only" th:text="|，${spoken != null ? spoken : fromCity + '到' + toCity}|">，台北到東京</span></p>
     </div>
     <div class="ui-pass__stub">
         <span th:replace="~{fragments/ui/card :: avatars(${members}, 3, 32)}"></span>
-        <th:block th:if="${tag != null}"><span th:replace="~{fragments/ui/card :: tag(${tag}, ${tagTone})}"></span></th:block>
+        <span th:if="${tag != null}" class="ui-tag" th:classappend="${tagTone != null} ? |ui-tag--${tagTone}|"
+              th:attr="data-testid=${testid != null} ? |${testid}-tag|" th:text="${tag}">還有 12 天</span>
     </div>
 </a>
 

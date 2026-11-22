@@ -82,6 +82,35 @@ wego-toast-region:not([data-ready]) .ui-toast {
   position: static;
 }
 
+/*
+ * Without the script nothing can close a message, and on a phone it lies over the page
+ * header's buttons. So there it lets clicks through, has no close button, and leaves by
+ * itself: a success after the 4.5 seconds the script gives it, an error after 20 seconds,
+ * long enough to read it twice. (Browsers older than this media feature keep the message; the page
+ * under it can still be scrolled.)
+ */
+@media (scripting: none) {
+  .ui-toast {
+    pointer-events: none;
+    animation: ui-toast-unscripted-leave var(--t3) var(--ease) 4.5s forwards;
+  }
+
+  .ui-toast[data-type='neg'] {
+    animation-delay: 20s;
+  }
+
+  .ui-toast__close {
+    display: none;
+  }
+}
+
+@keyframes ui-toast-unscripted-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
 .ui-toast__icon {
   display: grid;
   width: 30px;

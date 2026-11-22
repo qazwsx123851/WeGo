@@ -13,60 +13,43 @@ import { prepareContext } from './test';
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
 
 /**
- * Fills a date field.
+ * Sets the first and the last day in the trip form (the sheet over the trip list or over
+ * the overview), the way picking them on the calendar does: through the <wego-date-range>
+ * element, which writes the two inputs the form submits.
  *
- * Date fields are enhanced by flatpickr with `altInput`: the original input becomes
- * `type="hidden"` and a formatted copy is shown instead, so `page.fill()` can never reach it.
- * This sets the date through the flatpickr instance, which is what picking a day does.
- * A date the picker does not allow (before `minDate`, for example) leaves the field empty,
- * the same as in the browser.
+ * The element refuses a last day before the first, as the calendar does. To check what the
+ * server says about such a range, pass `{ direct: true }`: the two inputs are written as
+ * they are.
  *
- * `bypassPicker` writes straight to the submitted input. Use it only to check that the
- * server rejects a value the picker would never let a person choose.
+ * Picking on the calendar itself is in components-controls.spec.ts (E2E-UI-073) and once
+ * in trip.spec.ts.
  */
-export async function fillDate(
+export async function setTripDates(
   page: Page,
-  selector: string,
-  value: string,
-  opts?: { bypassPicker?: boolean }
+  start: string,
+  end: string,
+  opts?: { direct?: boolean }
 ): Promise<void> {
-  const input = page.locator(selector).first();
-  await input.waitFor({ state: 'attached' });
-
-  const bypass = opts?.bypassPicker === true;
-  const handled = await input.evaluate(
-    async (el, { value, bypass }) => {
-      const field = el as HTMLInputElement & {
-        _flatpickr?: { setDate: (date: string, triggerChange: boolean) => void };
-      };
-      if (bypass) {
-        field.value = value;
-        return true;
-      }
-      // The picker is attached on DOMContentLoaded; give it a moment on slow loads
-      if (field.hasAttribute('data-datepicker')) {
-        for (let i = 0; i < 50 && !field._flatpickr; i++) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      }
-      if (field._flatpickr) {
-        field._flatpickr.setDate(value, true);
-        return true;
-      }
-      return false;
-    },
-    { value, bypass }
-  );
-
-  if (!handled) {
-    await input.fill(value);
+  const dates = page.getByTestId('trip-dates');
+  // The calendar is there once the element is upgraded
+  await page.getByTestId('trip-dates-calendar').waitFor({ state: 'attached' });
+  if (opts?.direct) {
+    await page.getByTestId('trip-dates-start').evaluate((el, value) => { (el as HTMLInputElement).value = value; }, start);
+    await page.getByTestId('trip-dates-end').evaluate((el, value) => { (el as HTMLInputElement).value = value; }, end);
+    return;
   }
+  await dates.evaluate(
+    (el, range) => { (el as HTMLElement & { value: { start: string; end: string } | null }).value = range; },
+    { start, end }
+  );
 }
 
 /**
- * Creates a trip via the web form and returns the trip ID.
- * This is the most reliable method since the web form handles
- * Place creation and other dependencies automatically.
+ * Creates a trip with the product's own form (the sheet at /trips/create) and returns the
+ * trip's id. The page ends on the new trip's overview, with the 「已建立行程」 message.
+ *
+ * For a trip that only has to exist (or has to be under way or over), createTripThroughApi
+ * is quicker.
  */
 export async function createTestTrip(
   page: Page,
@@ -75,28 +58,21 @@ export async function createTestTrip(
   const tripData = { ...generateRandomTrip(), ...trip };
 
   await page.goto('/trips/create');
-  await page.fill('input[name="title"], #title', tripData.title);
-
-  const descField = page.locator('input[name="description"], #description, textarea[name="description"]');
-  if (await descField.count() > 0 && tripData.description) {
-    await descField.fill(tripData.description);
+  await page.getByTestId('trip-name').fill(tripData.title);
+  if (tripData.description) {
+    await page.getByTestId('trip-about').fill(tripData.description);
   }
+  await setTripDates(page, tripData.startDate, tripData.endDate);
+  await page.getByTestId('trip-save').click();
 
-  await fillDate(page, '#startDate', tripData.startDate);
-  await fillDate(page, '#endDate', tripData.endDate);
+  // A whole id (36 characters): "/trips/create" itself starts with a hex letter and would
+  // pass a looser pattern before the browser is sent on.
+  await page.waitForURL(/trips\/[a-f0-9-]{36}$/, { timeout: 15000 });
 
-  await page.click('button[type="submit"], button:has-text("建立")');
-
-  // Wait for redirect to trip detail page. A whole id (36 characters): "/trips/create"
-  // itself starts with a hex letter and would pass a looser pattern before the redirect.
-  await page.waitForURL(/trips\/[a-f0-9-]{36}/, { timeout: 15000 });
-
-  const url = page.url();
-  const match = url.match(/trips\/([a-f0-9-]{36})/);
+  const match = page.url().match(/trips\/([a-f0-9-]{36})/);
   if (!match) {
-    throw new Error(`Failed to extract tripId from URL: ${url}`);
+    throw new Error(`Failed to extract tripId from URL: ${page.url()}`);
   }
-
   return match[1];
 }
 
@@ -449,7 +425,15 @@ export async function addExpenseThroughApi(
  * be taken just before it does.
  */
 export async function transitionOver(page: Page): Promise<void> {
-  const moving = () => page.evaluate(() => document.getAnimations().length);
+  // Only the transition's own layers: a page may hold other animations for as long as it
+  // is open (a message that leaves by itself when there is no script to close it)
+  const moving = () =>
+    page.evaluate(
+      () =>
+        document.getAnimations().filter((animation) =>
+          ((animation.effect as KeyframeEffect | null)?.pseudoElement ?? '').startsWith('::view-transition')
+        ).length
+    );
   await expect
     .poll(async () => {
       const first = await moving();

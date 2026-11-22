@@ -6,7 +6,7 @@
     single date stays a plain <input type="date">.
 
     Usage:
-        <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${trip?.startDate}, ${trip?.endDate}, ${today}, true)}"></wego-date-range>
+        <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${trip?.startDate}, ${trip?.endDate}, ${today}, true, ${datesError})}"></wego-date-range>
 
     Parameters:
       id         also the test id; the inputs are {id}-start and {id}-end, the calendar
@@ -18,12 +18,13 @@
       end        the last day now, or null
       today      today for the server (LocalDate or ISO text), or null to use the device's
       required   true: the form cannot be sent without a range
+      message    what the server found wrong with the dates, or null; shown under the control
 
     Without JavaScript the two native date inputs are the control.
     The element fires `wego-date-range:change` with `detail.start`, `detail.end`, `detail.nights`.
 */-->
-<wego-date-range th:fragment="date-range(id, label, startName, endName, start, end, today, required)" th:id="${id}" data-ui="v3"
-                 th:attr="today=${today}, data-testid=${id}">
+<wego-date-range th:fragment="date-range(id, label, startName, endName, start, end, today, required, message)" th:id="${id}" data-ui="v3"
+                 th:attr="today=${today}, data-testid=${id}, data-invalid=${message != null} ? 'true'">
     <fieldset class="ui-dates">
         <legend class="ui-dates__label" th:text="${label}">日期</legend>
         <div class="ui-dates__fields" data-date-fields>
@@ -38,7 +39,7 @@
                        th:value="${end}" th:required="${required == true}" th:attr="data-testid=|${id}-end|">
             </div>
         </div>
-        <p class="ui-field__msg" role="alert" data-date-error th:attr="data-testid=|${id}-error|"></p>
+        <p class="ui-field__msg" role="alert" data-date-error th:attr="data-testid=|${id}-error|" th:text="${message}"></p>
     </fieldset>
 </wego-date-range>
 </html>

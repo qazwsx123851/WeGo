@@ -367,18 +367,18 @@
 - [x] 3.6.2 成員列表：角色標記、還沒加入的受邀者、邀請連結（複製、有效期限）。「還沒加入的人」是還沒有帳號的佔位成員（邀請連結不記錄邀了誰）；邀請連結固定給編輯者、7 天
 - [x] 3.6.3 角色變更、移除成員、離開行程：確認對話框、局部更新；只有 Owner 看得到管理動作
 - [x] 3.6.4 虛擬成員（ghost member）的新增、合併、刪除改成局部更新
-- [ ] 3.6.5 建立與編輯行程改成抽屜；日期區間用 `wego-date-range`
-- [ ] 3.6.6 行程設定加入「刪除行程」（既有 `DELETE /api/trips/{tripId}`）；只有 Owner 看得到；執行前要求確認，並說明無法復原
+- [x] 3.6.5 建立與編輯行程改成抽屜；日期區間用 `wego-date-range`。`/trips/create` 開在行程清單上、`/trips/{id}/edit` 開在總覽上；行程設定只有建立者能開（原本編輯者開得了表單，存檔才被擋）
+- [x] 3.6.6 行程設定加入「刪除行程」（web 端點 `POST /trips/{id}/delete`，呼叫同一個 `TripService#deleteTrip`）；只有 Owner 看得到；執行前要求確認，並說明無法復原。沒有 JavaScript 時由伺服器先回一頁確認，確認後才刪
 - [x] 3.6.7 `trip/invite.html`（邀請落地頁）維持獨立頁面，改用新樣式；`InviteController` 的 flash 訊息改走通知出口
-- [ ] 3.6.8 `@WebMvcTest`：Owner／Editor／Viewer 對每個管理動作的結果（成員的部分完成：`MemberWebControllerTest`；行程的編輯與刪除在批 7b）
-- [ ] 3.6.9 `trip.spec.ts` 更新；新增刪除行程的案例（成員的部分完成：`member.spec.ts`；行程表單與刪除在批 7b）
+- [x] 3.6.8 `@WebMvcTest`：Owner／Editor／Viewer 對每個管理動作的結果（成員：`MemberWebControllerTest`；行程的設定與刪除：`TripControllerTest`）
+- [x] 3.6.9 `trip.spec.ts` 更新；新增刪除行程的案例（成員：`member.spec.ts`；行程：`trip.spec.ts` 重寫成 E2E-TRIP-001～012，加入跨引擎清單）
 - [x] 3.6.10 刪除 `demo/trip/members.html`
 
 ### 3.7 全站頁
 
 範圍：`trip/list.html`（94）、`dashboard.html`（243）、`expense/global-overview.html`（171）、`document/global-overview.html`（372）、`profile/index.html`（174）、`profile/edit.html`（138）
 
-- [ ] 3.7.1 行程清單：登機證卡片、進行中／即將出發／已結束分組、空狀態
+- [x] 3.7.1 行程清單：登機證卡片、進行中／即將出發／已結束分組、空狀態。卡片兩端是出發日與回程日（行程沒有出發地、目的地的欄位）；第一次使用的導覽改成清單上方可以關掉的說明卡（伺服器用 cookie `wego_intro` 記住）
 - [x] 3.7.2 刪除 `dashboard.html`（2.4.7 已轉向）— 提前在 2.4.7 一起刪除
 - [ ] 3.7.3 全站花費：跨行程的結餘摘要，每一列連到該行程的花費
 - [ ] 3.7.4 全站文件：依行程分組
