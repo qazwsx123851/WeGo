@@ -974,7 +974,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 |------|----------|--------|------|------|
 | `chat.js` | `/api/trips/{tripId}/chat` | POST | Yes | AI 聊天 |
 | `app.js` (WeatherUI) | `/api/weather/forecast?lat=&lng=` | GET | No | 天氣預報 |
-| `expense.js` | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
+| `personal-expense.js` | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
 | （頁面不再呼叫；待辦頁改用 `/trips/{tripId}/todos/**` 的表單與片段） | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |
 | 同上 | `/api/trips/{tripId}/todos` | POST | Yes | 建立 Todo |
 | 同上 | `/api/trips/{tripId}/todos/{todoId}` | GET | No | 取得單一 Todo |
@@ -995,8 +995,8 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `members.html` | `/api/trips/{tripId}/members/{userId}` | DELETE | Yes | 移除成員 |
 | `members.html` | `/api/trips/{tripId}/invites` | POST | Yes | 產生邀請連結 |
 | `members.html` | `/api/trips/{tripId}/members/{currentUserId}` | DELETE | Yes | 離開行程 |
-| `expense/list.html` | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
-| `expense/list.html` + `detail.html` | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
+| （頁面不再呼叫；花費頁改用 `/trips/{tripId}/expenses/**` 的表單與片段） | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
+| 同上 | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
 | `settlement.html` | `/api/trips/{tripId}/settlement/settle` | PUT | Yes | 結清債務 |
 | `document/list.html` + `upload.html` | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
 | `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
@@ -1014,7 +1014,8 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `activity/fragments.html`（`day`） | `POST /trips/{id}/activities/reorder`（`day`、`ids`） | 一天的站點順序 |
 | `activity/fragments.html`（`shorter`） | `POST /trips/{id}/activities/optimize`（`day`、`ids`） | 套用比較短的順序 |
 | `activity/fragments.html`（`day`） | `POST /trips/{id}/recalculate-transport`（`day`） | 重新計算整個行程的交通時間 |
-| `expense/create.html` | `POST /trips/{id}/expenses[/{expenseId}]` | 建立/更新支出 |
+| `expense/fragments.html`（`expense-form`） | `POST /trips/{id}/expenses[/{expenseId}]` | 記一筆／更新一筆花費（htmx 回清單與摘要的片段，驗證沒過回 200 與表單；一般送出轉向 `…/expenses`） |
+| `expense/fragments.html`（`detail`） | `POST /trips/{id}/expenses/{expenseId}/delete` | 刪除一筆花費 |
 | `profile/edit.html` | `POST /profile/edit` | 更新暱稱 |
 | `invite.html` | `POST /invite/{token}/accept` | 接受邀請 |
 | `profile/index.html` | `POST /logout` | 登出 |

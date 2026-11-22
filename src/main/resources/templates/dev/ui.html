@@ -363,12 +363,12 @@
             送給伺服器的是不含逗號的數字。
         </p>
         <form class="mt-4 grid max-w-md gap-3 rounded-card border border-line bg-surface p-4" data-dev-noop-form novalidate>
-            <wego-amount th:replace="~{fragments/ui/amount :: amount('dev-amount-input', 'amount', '金額', '4500', 'JPY', ~{::dev-amount-currency})}"></wego-amount>
+            <wego-amount th:replace="~{fragments/ui/amount :: amount('dev-amount-input', 'amount', '金額', '4500', 'JPY', ~{::dev-amount-currency}, null)}"></wego-amount>
             <p class="text-md text-ink-2">送出的值：<output data-testid="dev-amount-output" class="ui-num text-base text-ink">4500 JPY</output></p>
         </form>
         <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
             <dt class="font-bold text-ink">模板</dt>
-            <dd><code class="ui-num">~{fragments/ui/amount :: amount(id, name, label, value, currency, aside)}</code>；<code class="ui-num">aside</code> 可以放切換幣別的分段選擇。</dd>
+            <dd><code class="ui-num">~{fragments/ui/amount :: amount(id, name, label, value, currency, aside, invalid)}</code>；<code class="ui-num">aside</code> 可以放切換幣別的分段選擇，<code class="ui-num">invalid</code> 是錯誤訊息。</dd>
             <dt class="font-bold text-ink">結果</dt>
             <dd>事件 <code class="ui-num">wego-amount:change</code>（<code class="ui-num">detail.value</code>、<code class="ui-num">detail.currency</code>）。</dd>
         </dl>

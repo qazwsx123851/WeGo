@@ -382,3 +382,58 @@ export async function addStopThroughForm(
     throw new Error(`Failed to add stop "${stop.name}": status=${response.status()}`);
   }
 }
+
+/**
+ * Adds someone to a trip who has no account (a "ghost" member): a person expenses can be
+ * paid by and shared with.
+ *
+ * The page must be on a page of the product (the CSRF token is read from it).
+ *
+ * @returns the id expenses name this person by
+ */
+export async function addPersonWithoutAccount(page: Page, tripId: string, name: string): Promise<string> {
+  const result = await apiPost<ApiResponse<{ id: string }>>(page, `/api/trips/${tripId}/ghost-members`, { displayName: name });
+  if (result.status >= 300 || !result.data.data) {
+    throw new Error(`Failed to add ${name}: status=${result.status}, body=${JSON.stringify(result.data)}`);
+  }
+  return result.data.data.id;
+}
+
+/**
+ * Records an expense through the API. Shared equally by everyone on the trip unless
+ * `splits` names the people (and, for CUSTOM or PERCENTAGE, their parts).
+ *
+ * The page must be on a page of the product (the CSRF token is read from it).
+ *
+ * @returns the expense's id
+ */
+export async function addExpenseThroughApi(
+  page: Page,
+  tripId: string,
+  expense: {
+    description: string;
+    amount: number;
+    paidBy: string;
+    currency?: string;
+    category?: string;
+    /** Days from today; without it the expense has no date */
+    dayOffset?: number;
+    splitType?: 'EQUAL' | 'PERCENTAGE' | 'CUSTOM';
+    splits?: Array<{ userId: string; amount?: number; percentage?: number }>;
+    note?: string;
+    activityId?: string;
+  }
+): Promise<string> {
+  const { dayOffset, ...rest } = expense;
+  const result = await apiPost<ApiResponse<{ id: string }>>(page, `/api/trips/${tripId}/expenses`, {
+    currency: 'JPY',
+    splitType: 'EQUAL',
+    category: 'OTHER',
+    ...rest,
+    ...(dayOffset !== undefined ? { expenseDate: localDay(dayOffset).iso } : {}),
+  });
+  if (result.status >= 300 || !result.data.data) {
+    throw new Error(`Failed to record "${expense.description}": status=${result.status}, body=${JSON.stringify(result.data)}`);
+  }
+  return result.data.data.id;
+}

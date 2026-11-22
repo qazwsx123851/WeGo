@@ -315,19 +315,19 @@
 
 範圍：`expense/list.html`（492）、`detail.html`（195）、`create.html`（460）、`personal-tab.html`（378）、`personal-create.html`（281）、`personal-edit.html`（282）、`settlement.html`（283）、`statistics.html`（158）、`expense-list.js`（511，重載 1 處）、`expense.js`（454）、`personal-expense.js`（839，重載 3 處）、`settlement.js`（61，重載 1 處）、`expense-statistics.js`（657）、`demo/expense/*`
 
-- [ ] 3.3.1 摘要卡：總支出、我的結餘（可以收回／還要付）、結算入口與未結清筆數
-- [ ] 3.3.2 團隊與個人用 `wego-segmented` 切換，網址跟著變，可直接連結
-- [ ] 3.3.3 清單依日期分組，每組有小計
-- [ ] 3.3.4 「記一筆」抽屜：金額優先、品項可之後補、類別、誰先付、預設全員均分；進階分攤方式收在第二層
-- [ ] 3.3.5 存檔後新的一列插進清單、總額與結餘更新，不重載
-- [ ] 3.3.6 花費細節改成抽屜；編輯沿用同一個抽屜
+- [x] 3.3.1 摘要卡：總支出、我的結餘（可以收回／還要付）、結算入口與未結清筆數。數字來自 `SettlementService`（換算成行程的幣別）；有幣別換不了時用一句話說明。還沒有花費時只有總額與一句說明，主要按鈕留給空狀態。demo 沒有結算頁，所以只顯示筆數、不是連結
+- [x] 3.3.2 團隊與個人用 `wego-segmented` 切換，網址跟著變，可直接連結。分頁是連結（`…/expenses`、`…/expenses?tab=personal`；demo 是 `/demo/trip/personal-expenses`），方向鍵也會跟著走。個人那一頁到 3.3.7 之前還是舊頁面（`expense/personal.html`，只剩個人的內容）
+- [x] 3.3.3 清單依日期分組，每組有小計。新的日子在上面、同一天裡後記的在上面；小計一種幣別一個數字，不同幣別不相加（原本直接加在一起）
+- [x] 3.3.4 「記一筆」抽屜：金額優先、品項可之後補、類別、誰先付、預設全員均分；進階分攤方式收在第二層。只填金額就能存（沒填品項時用類別當名稱）。分攤收在 `<details>` 裡：均分（可以只勾幾個人）、百分比、各自金額，邊填邊說明每人多少或還差多少（`js/pages/expenses.js` 的 `sharing()`，13 個單元測試）。表單物件是 `ExpenseForm`；網址 `…/expenses/create`（`/new` 是同一個表單），帶 `?activityId=` 時記在那一站、日期跟著那一站
+- [x] 3.3.5 存檔後新的一列插進清單、總額與結餘更新，不重載。回應是清單加上摘要（`hx-swap-oob`）；剛存的那一列淡淡亮一下。驗證沒過時留在抽屜、輸入的內容都在（原本轉向回空白的表單）
+- [x] 3.3.6 花費細節改成抽屜；編輯沿用同一個抽屜。網址 `…/expenses/{id}`、`…/{id}/edit` 保留。細節列出誰分攤多少、已付清的人、記在哪一站（可以點回去）。編輯時只有分攤真的變了才送出分攤：改品項或日期不會把「已付清」的標記洗掉（原本每次存檔都重建）。刪除先問（`hx-confirm`），清單與摘要局部更新
 - [ ] 3.3.7 個人花費的新增與編輯改成抽屜
 - [ ] 3.3.8 結算：誰付給誰一筆一張卡、標記已付用樂觀更新、失敗還原；全部結清的狀態
 - [ ] 3.3.9 統計併入「花費」的摘要與行程總覽的「回程後」；`…/expenses/statistics` 轉向到新位置
 - [ ] 3.3.10 分類佔比與每日趨勢改由伺服器輸出 SVG：ViewHelper 算座標並補單元測試；圖例顯示金額；不只用顏色區分
 - [ ] 3.3.11 移除這幾頁的 Chart.js 載入
-- [ ] 3.3.12 金額顯示：等寬數字、小數位數依幣別
-- [ ] 3.3.13 `ExpenseWebController` 的 flash 訊息改走通知出口
+- [x] 3.3.12 金額顯示：等寬數字、小數位數依幣別。伺服器端是 `MoneyFormat`（批 2 加的，¥4,500／NT$1,200／$60.00），頁面上的每個金額都經過它；表單裡即時的說明用 `lib/amount.js` 的同一套規則
+- [x] 3.3.13 `ExpenseWebController` 的 flash 訊息改走通知出口。整支重寫：沒有 `?error=`、不接 `e.getMessage()`，每個端點都有 htmx／一般請求、403、404 的測試（`ExpenseWebControllerTest`）；`ExpenseViewHelper`、`ExpenseForm` 各有單元測試。`expense.spec.ts` 重寫成 E2E-EXPENSE-001～017（3.3.14 的團隊部分先做了）；刪除 `expense/detail.html`、`expense/create.html`、`expense.js`、`expense-list.js`、`demo/expense/list.html`、`demo/expense/detail.html`（3.3.15 的前兩個）
 - [ ] 3.3.14 `expense.spec.ts`、`personal-expense.spec.ts` 更新；新增：樂觀更新失敗還原（用 Playwright 攔截請求模擬）
 - [ ] 3.3.15 刪除 `demo/expense/list.html`、`detail.html`、`personal-tab.html`
 - [ ] 3.3.16 `PLAN.md`（個人記帳每日趨勢圖優化）的需求併入 3.3.10 後，把 `PLAN.md` 移到 `docs/archive/`

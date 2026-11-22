@@ -156,7 +156,7 @@ com.wego
 │   ├── PlaceService.java
 │   ├── RouteViewHelper.java          # 路線頁的顯示邏輯（一天的站、站點細節、最短順序、天氣）
 │   ├── RouteText.java                # 站點與交通的文字（總覽與路線頁共用）
-│   ├── ExpenseViewHelper.java        # Expense 顯示邏輯（從 Controller 提取）
+│   ├── ExpenseViewHelper.java        # 花費頁的顯示邏輯（摘要、分組、細節、表單裡的人）
 │   └── external/                     # 外部服務整合 (4 個，各有 Mock 實作)
 │       ├── GoogleMapsService.java
 │       ├── WeatherService.java
@@ -864,6 +864,7 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - **htmx 的歷史功能是關掉的**（`fragments/head.html` 的 `<meta name="htmx-config">`；htmx 在載入時就讀設定，寫在腳本裡來不及）。不用 `hx-push-url`、`hx-replace-url`：按返回鍵時 htmx 會重新抓整頁。需要網址的地方只有抽屜，由 `lib/sheet-route.js` 自己管 `pushState`／`popstate`
 - 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js`、`lib/sheet-route.js` 與 `lib/fragment.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx。頁面需要「不是點連結也要載入片段」時（路線頁用方向鍵切換日期）呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`
 - `hx-trigger="load"` 用在「頁面出來之後再補上」的區塊（路線頁的天氣）：元素本身帶 `hx-get` 與骨架，回應用 `outerHTML` 換掉整個元素，所以只會載入一次
+- **沒有 settle 步驟**（`htmx-setup.js` 設 `htmx.config.defaultSettleDelay = 0`，2026-11-22）。有延遲時，htmx 會在新內容放進頁面後把「`id` 與標籤都跟舊元素一樣」的新元素的屬性先改回舊的、再改回新的，讓 CSS 轉場有起點；這會蓋掉自訂元素在 `connectedCallback` 裡對子元素做的修改（`<wego-amount>` 把 `name` 搬到隱藏欄位，結果驗證沒過之後再送出時金額被送兩次）。專案不靠這個做轉場，所以關掉；需要「置換時的轉場」時用 CSS 的 `@starting-style` 或頁面自己的動畫
 
 ---
 

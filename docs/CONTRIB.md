@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-22: 介面重構第 3 階段批 4 — 花費頁（團隊）換成新介面：`ExpenseViewHelper`（重寫）、`ExpenseForm`、`js/pages/expenses.js`、`.ui-facts`；刪除 `expense.js`、`expense-list.js`；htmx 的 settle 步驟關掉
 > - 2026-11-22: 介面重構第 3 階段批 3 — 路線頁換成新介面：`RouteViewHelper`、`RouteText`、`StopForm`、`js/pages/route.js`、`lib/fragment.js`；刪除 `sortable-reorder.js` 等四支舊腳本與 `ActivityViewHelper`
 > - 2026-11-18: 介面重構第 0 階段（設計定案）完成 — 新增提案頁、OpenSpec change `ui-refactor`、UI 設計指南 v3；`demo-full-session` 封存，規格併入 `openspec/specs/demo-session/`
 > - 2026-02-20: 拖曳排序遷移至 SortableJS — 移除自訂 HTML5 DnD 實作，改用 SortableJS 函式庫，新增 sortable-reorder.js 模組
@@ -259,7 +260,10 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 沒有自己的行為的頁面不用寫模組（行程總覽 `trip/view.html` 就沒有），`pageId` 照樣傳。
 - 一頁要顯示好幾種資料時，只載入這個狀態會用到的；其中一種載入失敗時留空、記 log，頁面照常顯示（`TripController#showTripDetail` 的 `load`）。
 - 一頁有好幾個片段、細節也在抽屜裡的例子是路線頁：`ActivityWebController`、`templates/activity/fragments.html`、`RouteViewHelper`、`js/pages/route.js`。表單用一個表單物件接（`StopForm`：`@Valid @ModelAttribute`，訊息寫在驗證標註上，`toCreateRequest`／`toUpdateRequest` 轉成 service 的請求），跨欄位的檢查在 controller 補進 `BindingResult`。
-- 片段的名字不要跟檔案裡任何 HTML 標籤同名：`:: form` 會連同檔案裡每一個 `<form>` 一起選到（路線頁的表單片段因此叫 `stop-form`）。
+- 片段的名字不要跟檔案裡任何 HTML 標籤同名：`:: form` 會連同檔案裡每一個 `<form>` 一起選到（路線頁的表單片段因此叫 `stop-form`；花費頁的摘要叫 `totals`，因為 `<details>` 裡有 `<summary>`）。
+- 欄位多、有第二層選項的表單看花費頁：`ExpenseWebController`、`templates/expense/fragments.html`、`ExpenseForm`、`js/pages/expenses.js`。少用的選項收在 `<details>` 裡，摘要那一行說明現在的設定；伺服器回錯誤時把它展開。編輯時由表單物件比對原本的內容，沒變的部分不送出（`ExpenseForm#toUpdateRequest`：分攤沒變就不重建，已付清的標記才不會不見）。
+- 抽屜裡「標籤＋內容」的幾列（時間、地點、誰先付、備註）用 `.ui-facts`（`components/sheet.css`），站點細節與花費細節共用。
+- 自訂元素在連上頁面時改自己子元素的屬性（`<wego-amount>` 把 `name` 搬到隱藏欄位）是可以的：htmx 的 settle 步驟已經關掉（ADR-004），不會把屬性改回去。
 - 頁面出來之後才補的區塊（路線頁的天氣）：元素帶 `hx-get`、`hx-trigger="load"`、`hx-swap="outerHTML"` 與骨架，回應是同一個 `id` 的片段。
 - 不是點連結也要換片段時（路線頁用方向鍵切換日期），頁面的腳本呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`，不直接呼叫 htmx。
 - 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
@@ -509,7 +513,8 @@ src/
 | `PlaceService` | 地點查詢與建立 (find-or-create) | PlaceRepository |
 | `RouteViewHelper` | 路線頁的顯示邏輯（一天的站、站點細節、最短順序的預覽、天氣） | - (純邏輯) |
 | `RouteText` | 站點與交通的文字（「停留 90 分」「步行 6 分，450 m」），總覽與路線頁共用 | - (純邏輯) |
-| `ExpenseViewHelper` | Expense 顯示邏輯（分組、人均、分帳） | - (純邏輯) |
+| `ExpenseViewHelper` | 花費頁的顯示邏輯（摘要、依日期分組與小計、一筆花費的細節、表單裡的人） | - (純邏輯) |
+| `ExpenseForm`（`dto/request`） | 花費表單送來的欄位：檢查分攤、轉成建立／更新的請求（分攤沒變就不送） | - (純邏輯) |
 | `PermissionChecker` | 角色權限檢查 (含請求級 Caffeine 快取) | TripMemberRepository, CacheManager |
 | `ChatService` | AI 聊天 prompt 組裝、輸入清理、Gemini 整合 | GeminiClient, TripRepository, ActivityRepository, PlaceRepository |
 | `RateLimitService` | 應用層限流（Caffeine 滑動視窗） | Caffeine Cache |

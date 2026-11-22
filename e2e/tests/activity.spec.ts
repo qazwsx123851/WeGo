@@ -281,7 +281,7 @@ test.describe('Route page', () => {
     await expect(page.getByTestId('stop-next')).toContainText('晴空塔');
     await expect(page.getByTestId('stop-note')).toHaveText('帶零錢');
     await expect(page.getByTestId('stop-expenses-none')).toBeVisible();
-    await expect(page.getByTestId('stop-expense-add')).toHaveAttribute('href', `/trips/${tripId}/expenses/new?activityId=${id}`);
+    await expect(page.getByTestId('stop-expense-add')).toHaveAttribute('href', `/trips/${tripId}/expenses/create?activityId=${id}`);
 
     await page.goBack({ waitUntil: 'commit' });
     await expectClosed(page);

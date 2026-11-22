@@ -193,7 +193,12 @@ public class ExpenseService {
      *   - pre: expenseId != null, request != null, userId != null
      *   - pre: user has edit permission on the expense's trip
      *   - post: Expense is updated with non-null fields from request
-     *   - calledBy: ExpenseApiController#updateExpense
+     *   - post: the shares are worked out again (and are then all unpaid) when the way of
+     *           sharing changes, when a new amount is given, or when the request names the
+     *           shares; otherwise they stay as they are
+     *   - post: an equally shared expense is shared among the people the request names,
+     *           or, when it names none, among the people who share it now
+     *   - calledBy: ExpenseApiController#updateExpense, ExpenseWebController#updateExpense
      *
      * @param expenseId The expense ID
      * @param request The update request
@@ -261,30 +266,37 @@ public class ExpenseService {
 
             List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
             expenseSplitRepository.saveAll(newSplits);
-        } else if (request.getAmount() != null && expense.getSplitType() == SplitType.EQUAL) {
-            // Recalculate equal splits if amount changed, preserving existing split members
-            List<ExpenseSplit> existingSplits = expenseSplitRepository.findByExpenseId(expenseId);
-            List<CreateExpenseRequest.SplitRequest> existingParticipants = existingSplits.stream()
-                    .map(s -> CreateExpenseRequest.SplitRequest.builder()
-                            .userId(s.getUserId())
-                            .build())
-                    .toList();
+        } else if (expense.getSplitType() == SplitType.EQUAL
+                   && (request.getAmount() != null || hasSplits(request))) {
+            // Recalculate equal splits: among the people the request names, or, when it
+            // names none, among the people who share the expense now
+            List<CreateExpenseRequest.SplitRequest> participants;
+            if (hasSplits(request)) {
+                participants = request.getSplits();
+            } else {
+                participants = expenseSplitRepository.findByExpenseId(expenseId).stream()
+                        .map(s -> CreateExpenseRequest.SplitRequest.builder()
+                                .userId(s.getUserId())
+                                .build())
+                        .toList();
+            }
 
             expenseSplitRepository.deleteByExpenseId(expenseId);
 
             CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
                     .amount(expense.getAmount())
                     .splitType(SplitType.EQUAL)
-                    .splits(existingParticipants)
+                    .splits(participants)
                     .build();
 
             List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
             expenseSplitRepository.saveAll(newSplits);
-        } else if (request.getAmount() != null && request.getSplits() != null
+        } else if (request.getSplits() != null
                    && (expense.getSplitType() == SplitType.CUSTOM
                        || expense.getSplitType() == SplitType.PERCENTAGE
                        || expense.getSplitType() == SplitType.SHARES)) {
-            // Recalculate non-EQUAL splits when amount changes and new splits provided
+            // Recalculate non-EQUAL splits when new splits are provided, with or without
+            // a new amount (the shares are checked against the amount either way)
             expenseSplitRepository.deleteByExpenseId(expenseId);
 
             CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
@@ -304,6 +316,10 @@ public class ExpenseService {
         settlementService.evictExpenseCaches(expense.getTripId());
 
         return buildExpenseResponse(expense);
+    }
+
+    private static boolean hasSplits(UpdateExpenseRequest request) {
+        return request.getSplits() != null && !request.getSplits().isEmpty();
     }
 
     /**

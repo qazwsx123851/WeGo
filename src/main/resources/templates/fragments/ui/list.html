@@ -35,6 +35,8 @@
     expense — a row of the expense list. The whole row is one link.
       href, title 「淺草寺周邊午餐」, sub 「小明付　04/10」, amount 「¥4,500」,
       icon, line (the category), testid
+      Optional: id (written as data-id), sheet (true: the link opens in the page's sheet),
+      fresh (true: the row was just saved, and the page points it out once).
 
     doc — a row of the document list: href, title, sub 「PDF　1.2 MB　小美上傳」, icon, testid
 
@@ -95,7 +97,9 @@
     </div>
 </li>
 
-<a th:fragment="expense" class="ui-row" data-ui="v3" th:href="${href}" th:attr="data-line=${line} ?: 'other', data-testid=${testid}">
+<a th:fragment="expense" class="ui-row" data-ui="v3" th:href="${href}"
+   th:attr="data-line=${line} ?: 'other', data-testid=${testid}, data-id=${id},
+            data-sheet-link=${sheet == true} ? 'true', data-fresh=${fresh == true} ? 'true'">
     <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon} ?: 'receipt', 20)}"></svg></span>
     <span class="ui-row__text">
         <span class="ui-row__title" th:text="${title}">淺草寺周邊午餐</span>

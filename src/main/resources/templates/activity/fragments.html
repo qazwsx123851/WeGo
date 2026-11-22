@@ -161,7 +161,7 @@
         </div>
     </div>
 
-    <dl class="stop-facts">
+    <dl class="ui-facts">
         <div>
             <dt>哪一天</dt>
             <dd data-testid="stop-when" th:text="${stop.when}">第 2 天　04/11 週日</dd>
@@ -177,17 +177,17 @@
             <dt>下一站</dt>
             <dd data-testid="stop-next">
                 <span th:text="${stop.nextName}">晴空塔</span>
-                <span th:if="${stop.nextLeg != null}" class="stop-facts__leg">
+                <span th:if="${stop.nextLeg != null}" class="ui-facts__leg">
                     <svg th:replace="~{fragments/ui/icon :: icon(${stop.nextLeg.icon}, 16)}"></svg>
                     <span th:text="${stop.nextLeg.text}">步行 6 分，450 m</span>
                     <span th:if="${stop.nextLeg.estimated}" class="ui-tag ui-tag--dash">估算</span>
                 </span>
-                <span th:if="${stop.nextWarning != null}" class="stop-facts__warn" data-testid="stop-next-warning" th:text="${stop.nextWarning}">步行距離較長，建議改用其他交通方式</span>
+                <span th:if="${stop.nextWarning != null}" class="ui-facts__warn" data-testid="stop-next-warning" th:text="${stop.nextWarning}">步行距離較長，建議改用其他交通方式</span>
             </dd>
         </div>
         <div th:if="${stop.note != null}">
             <dt>備註</dt>
-            <dd class="stop-facts__note" data-testid="stop-note" th:text="${stop.note}">記得帶零錢投香油錢</dd>
+            <dd class="ui-facts__note" data-testid="stop-note" th:text="${stop.note}">記得帶零錢投香油錢</dd>
         </div>
     </dl>
 
@@ -200,7 +200,7 @@
     <section class="grid gap-2" aria-labelledby="stop-expenses-h">
         <div class="ui-ov__head">
             <h3 id="stop-expenses-h" class="ui-ov__h">這一站的花費</h3>
-            <a th:if="${canEdit}" class="ui-ov__more" th:href="|${tripBase}/expenses/new?activityId=${stop.id}|" data-testid="stop-expense-add">
+            <a th:if="${canEdit}" class="ui-ov__more" th:href="|${tripBase}/expenses/create?activityId=${stop.id}|" data-testid="stop-expense-add">
                 記一筆<svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
             </a>
         </div>

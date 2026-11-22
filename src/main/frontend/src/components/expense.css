@@ -1,0 +1,357 @@
+/*
+ * The expense page (templates/expense/list.html, expense/fragments.html;
+ * docs/ui-design-guide.md, section 11).
+ *
+ *   .exp-sum        the summary card: total, the viewer's balance, the way to settling
+ *   .exp-views      the row with the team / personal tabs
+ *   .exp-list       the expenses, day by day; .exp-group one day
+ *   .exp-head       an expense's amount and category, at the top of its sheet
+ *   .exp-who        a person: avatar and name on one line
+ *   .exp-shares     who pays how much of an expense
+ *   .exp-person     a person as a choice (who paid)
+ *   .exp-currency   the currency choice inside the amount field
+ *   .exp-split      how an expense is shared: folded away while it is everyone, equally
+ */
+
+/* ---------- Summary ---------- */
+.exp-sum {
+  display: grid;
+  gap: 14px;
+}
+
+.exp-sum__top,
+.exp-sum__bal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+}
+
+.exp-sum__bal {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.exp-sum__label {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.exp-sum__total {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 700 var(--text-4xl) / 1.15 var(--f-cond);
+}
+
+.exp-sum__sub {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.exp-sum__balance {
+  margin: 0;
+  font: 700 var(--text-2xl) / 1.2 var(--f-cond);
+}
+
+.exp-sum__balance[data-tone='pos'] {
+  color: var(--pos);
+}
+
+.exp-sum__balance[data-tone='neg'] {
+  color: var(--neg);
+}
+
+.exp-sum__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--warn-soft);
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.exp-sum__warn > .ui-icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* ---------- Views ---------- */
+.exp-views {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ---------- List ---------- */
+.exp-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.exp-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.exp-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding-inline: 4px;
+}
+
+.exp-group__date {
+  margin: 0;
+  font: 700 var(--text-md) / 1.5 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.exp-group__sum {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.exp-group__sum > .ui-num {
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+/* The expense that was just saved: a wash of the accent that fades once */
+@keyframes exp-fresh {
+  from {
+    background: var(--accent-soft);
+  }
+}
+
+.ui-row[data-fresh] {
+  animation: exp-fresh 1.6s var(--ease) 0.2s backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-row[data-fresh] {
+    animation: none;
+  }
+}
+
+/* ---------- Detail ---------- */
+.exp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.exp-head__amount {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 700 var(--text-3xl) / 1.2 var(--f-cond);
+}
+
+.exp-head__kind {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.exp-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.exp-shares {
+  display: grid;
+  gap: 6px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exp-shares > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-md);
+}
+
+.exp-shares__end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+/* ---------- Form ---------- */
+.exp-person {
+  --c: var(--accent-ink);
+  padding-left: 5px;
+}
+
+/* A message inside a fieldset of chips takes a line of its own */
+.exp-fieldset__msg {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+
+.exp-currency > select {
+  height: 40px;
+  padding: 0 30px 0 12px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-ctl);
+  background: var(--sunken);
+  color: var(--ink);
+  font: 700 var(--text-md) / 1 var(--f-cond);
+  letter-spacing: 0.04em;
+  appearance: none;
+  cursor: pointer;
+}
+
+.exp-currency > .ui-icon {
+  right: 8px;
+}
+
+.exp-split {
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+}
+
+.exp-split__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 12px 0 14px;
+  border-radius: var(--r-ctl);
+  font-size: var(--text-md);
+  cursor: pointer;
+  list-style: none;
+}
+
+.exp-split__summary::-webkit-details-marker {
+  display: none;
+}
+
+.exp-split__label {
+  font-weight: 700;
+}
+
+.exp-split__now {
+  min-width: 0;
+  margin-left: auto;
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.exp-split__summary > .ui-icon {
+  flex: none;
+  color: var(--ink-2);
+  transition: rotate var(--t2) var(--ease);
+}
+
+.exp-split[open] > .exp-split__summary > .ui-icon {
+  rotate: 180deg;
+}
+
+.exp-split__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 4px 14px 14px;
+}
+
+.exp-split__panel {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.exp-split__panel[hidden] {
+  display: none;
+}
+
+.exp-split__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  font-size: var(--text-md);
+}
+
+.exp-split__row + .exp-split__row {
+  border-top: 1px solid var(--line);
+}
+
+/* A ticked person: name first, the box at the row's start */
+label.exp-split__row {
+  justify-content: flex-start;
+}
+
+.exp-split__row > label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.exp-split__input {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+}
+
+.exp-split__input > input {
+  width: 7.5rem;
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-ctl);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 var(--text-base) / 1 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.exp-split__sum {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.exp-split__sum:empty {
+  display: none;
+}
+
+.exp-split__sum[data-state='off'] {
+  color: var(--warn);
+  font-weight: 600;
+}

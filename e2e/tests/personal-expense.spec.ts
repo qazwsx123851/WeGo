@@ -37,36 +37,29 @@ test.describe('Personal Expense Feature', () => {
   // E2E-PE-001: Tab Switching
   // =========================================================================
   test.describe('E2E-PE-001: Tab Switching', () => {
-    test('clicking 個人記帳 tab reveals personal content panel', async ({ page }) => {
+    test('the 個人 tab of the expense page leads to the personal view, and its 團隊 tab leads back', async ({ page }) => {
       await page.goto(`/trips/${tripId}/expenses`);
-      await page.waitForLoadState('networkidle');
+      await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
-      // By default the team tab is active; personal content should be hidden or not active
-      const personalTabBtn = page.locator('button#tab-personal');
-      await expect(personalTabBtn).toBeVisible();
+      // The trip's expenses are the rebuilt page; the two views are links
+      const personalTab = page.getByTestId('expense-tab-personal');
+      await expect(personalTab).toHaveText('個人');
+      await personalTab.click();
+      await page.waitForURL(/\/expenses\?tab=personal$/);
 
-      // Click the personal tab
-      await personalTabBtn.click();
+      // The personal view (still the older page) shows its panel and none of the team's
+      await expect(page.locator('div#content-personal')).toBeVisible({ timeout: 5000 });
+      await expect(page.locator('div#content-team')).toHaveCount(0);
+      await expect(page.locator('a#tab-personal')).toHaveAttribute('aria-current', 'page');
 
-      // After clicking, the personal content div should become visible
-      const personalContent = page.locator('div#content-personal');
-      await expect(personalContent).toBeVisible({ timeout: 5000 });
-
-      // Team content should be hidden
-      const teamContent = page.locator('div#content-team');
-      const teamContentClass = await teamContent.getAttribute('class');
-      const isTeamHidden =
-        (teamContentClass ?? '').includes('hidden') ||
-        !(await teamContent.isVisible());
-      expect(isTeamHidden).toBe(true);
+      await page.locator('a#tab-team').click();
+      await page.waitForURL(new RegExp(`/trips/${tripId}/expenses$`));
+      await expect(page.getByTestId('expense-list')).toBeVisible();
     });
 
-    test('personal tab button has correct text label', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses`);
-      await page.waitForLoadState('networkidle');
-
-      const personalTabBtn = page.locator('button#tab-personal');
-      await expect(personalTabBtn).toContainText('個人記帳');
+    test('the personal view adds to the personal expenses', async ({ page }) => {
+      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
+      await expect(page.getByTestId('expense-add')).toHaveAttribute('href', `/trips/${tripId}/personal-expenses/create`);
     });
 
     test('visiting expenses page with ?tab=personal pre-selects personal tab', async ({ page }) => {

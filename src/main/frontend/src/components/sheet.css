@@ -156,3 +156,68 @@ wego-sheet[open] {
     padding-bottom: 32px;
   }
 }
+
+/* ---------- Facts ---------- */
+/* What a sheet says about one thing (a stop, an expense): label and value pairs */
+.ui-facts {
+  display: grid;
+  margin: 0;
+  border-block: 1px solid var(--line);
+}
+
+.ui-facts > div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.ui-facts > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.ui-facts dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.ui-facts dd {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+.ui-facts__leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-facts__warn {
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.ui-facts__note {
+  white-space: pre-line;
+}
+
+.ui-facts__aside {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-facts__link {
+  color: var(--accent-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

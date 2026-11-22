@@ -42,6 +42,13 @@ export function setupHtmx() {
   // (htmx 4 swaps 4xx and 5xx bodies by default; htmx 2 did not.)
   htmx.config.noSwap = [204, 304, '4xx', '5xx'];
 
+  // No "settle" step. With a delay, htmx gives an element that arrives with the id of one
+  // already on the page its attributes back a moment after it was placed (a hook for CSS
+  // transitions we do not use). That undoes whatever a custom element set on it when it
+  // connected: <wego-amount> moves `name` from the visible field to the hidden one, and the
+  // form then sent the amount twice.
+  htmx.config.defaultSettleDelay = 0;
+
   // CSRF: the same token and header name the other scripts use (WeGo.getCsrfToken)
   document.addEventListener('htmx:config:request', (event) => {
     const { headers } = event.detail.ctx.request;

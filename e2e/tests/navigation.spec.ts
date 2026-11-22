@@ -211,20 +211,21 @@ test.describe('Navigation', () => {
     expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(bar.y);
 
     // A form with its own bar fixed at the bottom: the buttons are above the navigation
-    await page.goto(`/trips/${tripId}/expenses/create`);
-    const submit = await box(page.getByTestId('expense-form-submit'));
+    // (one of the pages not rebuilt yet; the rebuilt forms are in a sheet and have no such bar)
+    await page.goto(`/trips/${tripId}/personal-expenses/create`);
+    const submit = await box(page.getByTestId('personal-expense-form-submit'));
     const formNav = await box(page.getByTestId('nav-trip'));
     expect(submit.y + submit.height).toBeLessThanOrEqual(formNav.y);
     // … and can be clicked there (nothing lies on top of it)
-    await page.getByTestId('expense-form-submit').click({ trial: true });
+    await page.getByTestId('personal-expense-form-submit').click({ trial: true });
 
     // Desktop: the fixed bar starts after the rail
     await page.setViewportSize(DESKTOP);
-    await page.goto(`/trips/${tripId}/expenses/create`);
+    await page.goto(`/trips/${tripId}/personal-expenses/create`);
     const rail = await box(page.locator('wego-nav'));
     const pageBar = await box(page.locator('.ui-page-bar'));
     expect(pageBar.x).toBeGreaterThanOrEqual(rail.x + rail.width);
-    await page.getByTestId('expense-form-submit').click({ trial: true });
+    await page.getByTestId('personal-expense-form-submit').click({ trial: true });
   });
 
   test('E2E-NAV-007: the indicator moves to the tapped item before the next page arrives', async ({ page }) => {

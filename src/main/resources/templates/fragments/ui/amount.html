@@ -5,10 +5,10 @@
     components/amount.css; docs/ui-design-guide.md, 6.2).
 
     Usage:
-        <wego-amount th:replace="~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${expense?.amount}, ${trip.baseCurrency}, null)}"></wego-amount>
+        <wego-amount th:replace="~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${expense?.amount}, ${trip.baseCurrency}, null, ${amountError})}"></wego-amount>
 
     With a currency switch inside the field:
-        <wego-amount th:replace="~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', null, 'JPY', ~{::expense-currency})}"></wego-amount>
+        <wego-amount th:replace="~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', null, 'JPY', ~{::expense-currency}, null)}"></wego-amount>
 
         <wego-segmented th:fragment="expense-currency" th:replace="~{fragments/ui/segmented :: choice-sm('expense-currency', '幣別', 'currency', 'JPY', ~{::currencies})}"></wego-segmented>
 
@@ -20,21 +20,27 @@
       currency  ISO 4217 code: decides the sign, the decimals and the phone keyboard
       aside     null, or a fragment shown at the right of the field — a control marked
                 `data-amount-currency` (a segmented choice or a <select>) changes the currency
+      invalid   null, or the error message: the field is marked invalid and the message is
+                announced. Say how to fix it: 「請輸入金額。」
+
+    In a sheet the amount is where typing starts (data-sheet-focus).
 
     The element fires `wego-amount:change` with `detail.value` and `detail.currency`.
 
     The signs below are the same list as in js/lib/amount.js (`currencySymbol`); the server
     writes the sign so it is there before the script runs. Change both together.
 */-->
-<wego-amount th:fragment="amount(id, name, label, value, currency, aside)" data-ui="v3" th:attr="currency=${currency}, data-testid=|${id}-field|">
+<wego-amount th:fragment="amount(id, name, label, value, currency, aside, invalid)" data-ui="v3" th:attr="currency=${currency}, data-testid=|${id}-field|">
     <label class="ui-amount__label" th:for="${id}" th:text="${label}">金額</label>
-    <div class="ui-amount">
+    <div class="ui-amount" th:attr="data-invalid=${invalid != null} ? 'true'">
         <span class="ui-amount__symbol ui-num" data-amount-symbol aria-hidden="true" th:attr="data-testid=|${id}-symbol|"
               th:text="${ {TWD:'NT$', JPY:'¥', USD:'$', EUR:'€', KRW:'₩', GBP:'£', CNY:'CN¥', HKD:'HK$', THB:'฿'}[currency + ''] ?: currency }">¥</span>
         <input class="ui-amount__input" type="text" inputmode="decimal" autocomplete="off" placeholder="0" data-amount-input
-               th:id="${id}" th:name="${name}" th:value="${value}" th:attr="data-testid=${id}">
+               data-sheet-focus="true" th:id="${id}" th:name="${name}" th:value="${value}"
+               th:attr="data-testid=${id}, aria-invalid=${invalid != null} ? 'true', aria-describedby=${invalid != null} ? |${id}-msg|">
         <input type="hidden" data-amount-value th:value="${value}">
         <th:block th:if="${aside != null}"><div class="ui-amount__aside" data-amount-currency th:insert="${aside}"></div></th:block>
     </div>
+    <p th:if="${invalid != null}" class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:text="${invalid}">請輸入金額。</p>
 </wego-amount>
 </html>

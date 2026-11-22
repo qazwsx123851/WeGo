@@ -67,23 +67,18 @@ test.describe('User Journey: Complete Happy Path', () => {
     await page.reload();
     await expect(page.getByTestId('route-stop')).toContainText('旅程測試景點');
 
-    // === Step 8: Navigate to Expense Creation ===
-    await page.goto(`/trips/${tripId}/expenses/create`, { waitUntil: 'domcontentloaded' });
-    await page.waitForLoadState('networkidle');
-
-    const descInput = page.locator('input[name="description"], #description').first();
-    const amountInput = page.locator('input[name="amount"], #amount').first();
-
-    if (await descInput.count() > 0 && await amountInput.count() > 0) {
-      await descInput.fill('旅程測試支出');
-      await amountInput.fill('1500');
-
-      const submitBtn = page.locator('button[type="submit"], button:has-text("新增"), button:has-text("建立")').first();
-      if (await submitBtn.count() > 0) {
-        await submitBtn.click();
-        await page.waitForURL(/expenses/, { timeout: 10000 });
-      }
-    }
+    // === Step 8: Record an expense (the form opens in the expense page's sheet) ===
+    await page.goto(`/trips/${tripId}/expenses`);
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await page.getByTestId('expense-add-first').click();
+    await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
+    await page.getByTestId('expense-amount').fill('1500');
+    await page.getByTestId('expense-description').fill('旅程測試支出');
+    await page.getByTestId('expense-save').click();
+    await expect(page.getByTestId('route-sheet')).not.toHaveAttribute('data-open', /.*/);
+    await expect(page.getByTestId('expense-row')).toHaveCount(1);
+    await expect(page.getByTestId('expense-row')).toContainText('旅程測試支出');
+    await expect(page.getByTestId('expense-total')).toContainText('1,500');
 
     // === Step 9: View Settlement ===
     await page.goto(`/trips/${tripId}/settlement`);

@@ -7,7 +7,6 @@
  *   .route-day        the day the page shows: heading, stops, tools, forecast
  *   .route-weather    the day's forecast
  *   .stop-head        a stop's kind and address, at the top of its sheet
- *   .stop-facts       a stop's details: label and value pairs
  *   .place-search     the name field of the form with the places found for it
  *   .route-order      the stops in a suggested order
  */
@@ -134,57 +133,6 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.5;
-}
-
-.stop-facts {
-  display: grid;
-  margin: 0;
-  border-block: 1px solid var(--line);
-}
-
-.stop-facts > div {
-  display: grid;
-  grid-template-columns: 5em minmax(0, 1fr);
-  gap: 12px;
-  padding: 12px 0;
-}
-
-.stop-facts > div + div {
-  border-top: 1px solid var(--line);
-}
-
-.stop-facts dt {
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  line-height: 1.6;
-}
-
-.stop-facts dd {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--text-md);
-  line-height: 1.6;
-}
-
-.stop-facts__leg {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-}
-
-.stop-facts__warn {
-  color: var(--warn);
-  font-size: var(--text-sm);
-  font-weight: 600;
-}
-
-.stop-facts__note {
-  white-space: pre-line;
 }
 
 /* ---------- Place search ---------- */

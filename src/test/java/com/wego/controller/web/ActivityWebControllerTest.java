@@ -779,7 +779,7 @@ class ActivityWebControllerTest {
                     .contains("晴空塔", "步行 40 分，3.1 km", ">估算<", "步行距離較長")
                     .contains("https://www.google.com/maps/search/?api=1&amp;query=35.7148,139.7967", "rel=\"noopener noreferrer\"")
                     .contains("香油錢", "¥500", "href=\"" + base() + "/expenses/" + expenseId + "\"")
-                    .contains("href=\"" + base() + "/expenses/new?activityId=" + temple.getId() + "\"")
+                    .contains("href=\"" + base() + "/expenses/create?activityId=" + temple.getId() + "\"")
                     .contains("href=\"" + stopBase + "/edit\" data-sheet-link", "href=\"" + stopBase + "/duplicate\" data-sheet-link")
                     .contains("hx-post=\"" + stopBase + "/delete\"", "hx-confirm=\"刪除這一站？\"", "data-confirm-danger")
                     .doesNotContain("<html", "data-testid=\"app-shell\"");

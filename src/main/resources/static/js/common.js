@@ -123,7 +123,7 @@
 
     /**
      * Shared category labels (Traditional Chinese).
-     * Used by personal-expense.js, expense-statistics.js, expense-list.js.
+     * Used by personal-expense.js, expense-statistics.js.
      */
     WeGo.CATEGORY_LABELS = {
         FOOD: '餐飲', TRANSPORT: '交通', ACCOMMODATION: '住宿',

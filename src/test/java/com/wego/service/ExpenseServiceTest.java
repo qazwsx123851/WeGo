@@ -14,6 +14,7 @@ import com.wego.entity.User;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
+import com.wego.exception.ValidationException;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.GhostMemberRepository;
@@ -502,6 +503,146 @@ class ExpenseServiceTest {
             assertThat(response.getDescription()).isEqualTo("Test Expense"); // unchanged
             assertThat(response.getAmount()).isEqualByComparingTo(new BigDecimal("1000")); // unchanged
             assertThat(response.getCategory()).isEqualTo("Restaurant"); // updated
+        }
+    }
+
+    /**
+     * When an edit works the shares out again, and when it leaves them alone (a share that
+     * was paid back is forgotten whenever they are worked out again).
+     */
+    @Nested
+    @DisplayName("updateExpense: the shares")
+    class UpdateExpenseSplitTests {
+
+        private UUID otherId;
+
+        @BeforeEach
+        void aTripOfTwo() {
+            otherId = testUser2.getId();
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(tripMemberRepository.findByTripId(tripId)).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(userId).role(Role.OWNER).build(),
+                    TripMember.builder().tripId(tripId).userId(otherId).role(Role.EDITOR).build()));
+            when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(List.of(
+                    ExpenseSplit.builder().expenseId(expenseId).userId(userId).amount(new BigDecimal("500")).build(),
+                    ExpenseSplit.builder().expenseId(expenseId).userId(otherId).amount(new BigDecimal("500")).build()));
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<ExpenseSplit> savedSplits() {
+            ArgumentCaptor<List<ExpenseSplit>> saved = ArgumentCaptor.forClass(List.class);
+            verify(expenseSplitRepository).saveAll(saved.capture());
+            return saved.getValue();
+        }
+
+        private CreateExpenseRequest.SplitRequest of(UUID person) {
+            return CreateExpenseRequest.SplitRequest.builder().userId(person).build();
+        }
+
+        @Test
+        @DisplayName("neither an amount nor shares - the shares are left alone")
+        void update_wordsOnly_leavesTheShares() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .description("改了名字").category("FOOD").note("").build(), userId);
+
+            verify(expenseSplitRepository, never()).deleteByExpenseId(any());
+            verify(expenseSplitRepository, never()).saveAll(any());
+        }
+
+        @Test
+        @DisplayName("equally, shares without an amount - shared again among the people named")
+        void update_equal_newPeople() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .splitType(SplitType.EQUAL).splits(List.of(of(otherId))).build(), userId);
+
+            verify(expenseSplitRepository).deleteByExpenseId(expenseId);
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(otherId);
+            assertThat(splits.get(0).getAmount()).isEqualByComparingTo("1000");
+        }
+
+        @Test
+        @DisplayName("equally, an amount without shares - shared again among the people who share it now")
+        void update_equal_newAmount() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().amount(new BigDecimal("3000")).build(), userId);
+
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(userId, otherId);
+            assertThat(splits).extracting(ExpenseSplit::getAmount).allSatisfy(
+                    amount -> assertThat((BigDecimal) amount).isEqualByComparingTo("1500"));
+        }
+
+        @Test
+        @DisplayName("equally, an amount and shares - the new amount among the people named")
+        void update_equal_newAmountAndPeople() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .amount(new BigDecimal("900")).splitType(SplitType.EQUAL).splits(List.of(of(userId))).build(), userId);
+
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(userId);
+            assertThat(splits.get(0).getAmount()).isEqualByComparingTo("900");
+        }
+
+        @Test
+        @DisplayName("equally, someone who is not on the trip - refused")
+        void update_equal_outsider() {
+            UpdateExpenseRequest request = UpdateExpenseRequest.builder()
+                    .splitType(SplitType.EQUAL).splits(List.of(of(UUID.randomUUID()))).build();
+
+            assertThatThrownBy(() -> expenseService.updateExpense(expenseId, request, userId))
+                    .isInstanceOf(ValidationException.class);
+        }
+
+        @Test
+        @DisplayName("by amount, shares without an amount - the new shares, checked against the amount it has")
+        void update_custom_newShares() {
+            testExpense.setSplitType(SplitType.CUSTOM);
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .splitType(SplitType.CUSTOM)
+                    .splits(List.of(
+                            CreateExpenseRequest.SplitRequest.builder().userId(userId).amount(new BigDecimal("700")).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(otherId).amount(new BigDecimal("300")).build()))
+                    .build(), userId);
+
+            verify(expenseSplitRepository).deleteByExpenseId(expenseId);
+            assertThat(savedSplits()).extracting(ExpenseSplit::getAmount).satisfiesExactly(
+                    first -> assertThat((BigDecimal) first).isEqualByComparingTo("700"),
+                    second -> assertThat((BigDecimal) second).isEqualByComparingTo("300"));
+
+            UpdateExpenseRequest short200 = UpdateExpenseRequest.builder()
+                    .splits(List.of(CreateExpenseRequest.SplitRequest.builder().userId(userId).amount(new BigDecimal("800")).build()))
+                    .build();
+            assertThatThrownBy(() -> expenseService.updateExpense(expenseId, short200, userId))
+                    .isInstanceOf(ValidationException.class);
+        }
+
+        @Test
+        @DisplayName("by amount, neither an amount nor shares - the shares are left alone")
+        void update_custom_wordsOnly() {
+            testExpense.setSplitType(SplitType.CUSTOM);
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().description("藥妝").build(), userId);
+
+            verify(expenseSplitRepository, never()).deleteByExpenseId(any());
+        }
+
+        @Test
+        @DisplayName("from equally to by percentage - the type changes and the shares follow the percentages")
+        void update_changeOfType() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .splitType(SplitType.PERCENTAGE)
+                    .splits(List.of(
+                            CreateExpenseRequest.SplitRequest.builder().userId(userId).percentage(new BigDecimal("60")).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(otherId).percentage(new BigDecimal("40")).build()))
+                    .build(), userId);
+
+            assertThat(testExpense.getSplitType()).isEqualTo(SplitType.PERCENTAGE);
+            assertThat(savedSplits()).extracting(ExpenseSplit::getAmount).satisfiesExactly(
+                    first -> assertThat((BigDecimal) first).isEqualByComparingTo("600"),
+                    second -> assertThat((BigDecimal) second).isEqualByComparingTo("400"));
         }
     }
 

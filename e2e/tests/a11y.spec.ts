@@ -3,7 +3,8 @@ import type { Page, TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import {
-  addStopThroughForm, apiPost, createTestActivity, createTestTrip, createTripThroughApi, localDay,
+  addExpenseThroughApi, addPersonWithoutAccount, addStopThroughForm, apiPost, createTestActivity, createTestTrip,
+  createTripThroughApi, localDay,
 } from '../fixtures/test-setup';
 
 /**
@@ -292,7 +293,7 @@ test.describe('Accessibility: component page', () => {
  * in the demo trip. When a page is rebuilt, add it here.
  */
 test.describe('Accessibility: rebuilt pages', () => {
-  test.setTimeout(180000);
+  test.setTimeout(240000);
 
   for (const [id, theme] of [['011', 'light'], ['012', 'dark']] as const) {
     test(`E2E-A11Y-${id}: rebuilt pages in every state, ${theme} theme`, async ({ page }) => {
@@ -461,6 +462,71 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('stop-edit').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('demo route, the sign-in prompt');
+
+      // --- 花費：空的、有內容（兩種幣別）、一筆、表單、分攤方式、錯誤、刪除前、demo ---
+      const money = await createTripThroughApi(page, { title: '東京四天', startOffset: -1, endOffset: 2, baseCurrency: 'JPY' });
+      const expenses = `/trips/${money}/expenses`;
+      await page.goto(expenses);
+      await ready();
+      await check('expenses, empty');
+
+      const mika = await addPersonWithoutAccount(page, money, '美香');
+      await addPersonWithoutAccount(page, money, '大輝');
+      await addExpenseThroughApi(page, money, { description: '飯店三晚', amount: 96000, paidBy: mika, dayOffset: -1, category: 'ACCOMMODATION' });
+      await addExpenseThroughApi(page, money, { description: '一蘭拉麵', amount: 4500, paidBy: me.userId, dayOffset: 0, category: 'FOOD', note: '含加麵' });
+      await addExpenseThroughApi(page, money, {
+        description: '藥妝', amount: 60, currency: 'USD', paidBy: me.userId, dayOffset: 0, category: 'SHOPPING',
+        splitType: 'CUSTOM', splits: [{ userId: me.userId, amount: 40 }, { userId: mika, amount: 20 }],
+      });
+      await page.goto(expenses);
+      await ready();
+      await expect(page.getByTestId('expense-row')).toHaveCount(3);
+      await check('expenses, with content');
+
+      await page.getByTestId('expense-row').filter({ hasText: '一蘭拉麵' }).click();
+      await expect(page.getByTestId('expense-detail')).toBeVisible();
+      await check('expenses, an expense in the sheet');
+      await page.getByTestId('expense-delete').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('expenses, the question before deleting');
+      await page.getByTestId('confirm-dialog-cancel').click();
+      await page.getByTestId('expense-edit').click();
+      await expect(page.getByTestId('expense-form')).toBeVisible();
+      await check('expenses, the sheet for editing');
+
+      // Opened directly: the form for a new one, each way of sharing, and what the server says
+      await page.goto(`${expenses}/create`);
+      await ready();
+      await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
+      await check('expenses, the sheet for a new one');
+      await page.getByTestId('expense-split-summary').click();
+      await expect(page.getByTestId('expense-split-equal')).toBeVisible();
+      await check('expenses, sharing equally');
+      await page.locator('#split-mode [data-value="PERCENTAGE"]').click();
+      await page.getByTestId('expense-share-percent').first().fill('50');
+      await expect(page.getByTestId('expense-split-sum')).toHaveAttribute('data-state', 'off');
+      await check('expenses, sharing by percentage');
+      await page.locator('#split-mode [data-value="CUSTOM"]').click();
+      await expect(page.getByTestId('expense-split-custom')).toBeVisible();
+      await check('expenses, sharing by amount');
+      await page.getByTestId('expense-save').click();
+      await expect(page.getByTestId('expense-amount')).toHaveAttribute('aria-invalid', 'true');
+      await check('expenses, the sheet with an error at the amount');
+      await page.getByTestId('expense-amount').fill('10000');
+      await page.getByTestId('expense-share-amount').first().fill('6000');
+      await page.getByTestId('expense-save').click();
+      await expect(page.getByTestId('expense-split-error')).toBeVisible();
+      await check('expenses, the sheet with an error at the shares');
+
+      await page.goto('/demo/trip/expenses');
+      await ready();
+      await check('demo expenses');
+      await page.getByTestId('expense-row').first().click();
+      await expect(page.getByTestId('expense-detail')).toBeVisible();
+      await check('demo expenses, an expense in the sheet');
+      await page.getByTestId('expense-edit').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo expenses, the sign-in prompt');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });
