@@ -8,13 +8,14 @@
  *
  * What counts as a write:
  * - a form that is not a GET and goes to an address under /demo/;
- * - a link under /demo/ whose address ends in new, create, edit, duplicate or upload;
+ * - a link under /demo/ whose address ends in new, create, edit, duplicate, upload or
+ *   optimize;
  * - an element marked `data-demo-cta` — on a page that does not carry the older prompt
  *   (templates/demo/fragments/cta-modal.html, static/js/demo.js), which handles those itself.
  */
 import { confirm } from '../elements/wego-dialog.js';
 
-const WRITE_ADDRESS = /\/(new|create|edit|duplicate|upload)\/?$/;
+const WRITE_ADDRESS = /\/(new|create|edit|duplicate|upload|optimize)\/?$/;
 
 let asking = false;
 

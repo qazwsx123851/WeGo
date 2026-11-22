@@ -262,9 +262,13 @@ public class ActivityService {
         }
         if (request.getStartTime() != null) {
             activity.setStartTime(request.getStartTime());
+        } else if (request.isClearStartTime()) {
+            activity.setStartTime(null);
         }
         if (request.getDurationMinutes() != null) {
             activity.setDurationMinutes(request.getDurationMinutes());
+        } else if (request.isClearDuration()) {
+            activity.setDurationMinutes(null);
         }
         if (request.getNote() != null) {
             activity.setNote(request.getNote());

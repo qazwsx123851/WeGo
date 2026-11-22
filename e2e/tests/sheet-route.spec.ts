@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
-import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
+import { createTestActivity, createTestTodo, createTestTrip } from '../fixtures/test-setup';
 
 /**
  * The sheet whose content has an address (UI refactor 3.0; design.md, Decision 5;
@@ -22,6 +22,8 @@ import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
  * - E2E-SHEET-009: an address that cannot be loaded: a message, no sheet, the address stays
  * - E2E-SHEET-010: a modified click opens the address in a new tab, as a link does
  * - E2E-SHEET-011: focus goes into the sheet and returns to the link that opened it
+ * - E2E-SHEET-012: a link inside the open sheet (the route page: a stop → 編輯) changes what the sheet shows
+ *                  and its address without a new history entry; one step back closes the sheet
  */
 
 async function openTodos(page: Page, titles: string[] = ['訂機票']): Promise<{ tripId: string; ids: string[]; list: string }> {
@@ -355,5 +357,58 @@ test.describe('Sheet with an address', () => {
     await page.keyboard.press('Escape');
     await expectClosed(page);
     await expect(add).toBeFocused();
+  });
+
+  test('E2E-SHEET-012: a link inside the open sheet changes its content, not the history', async ({ page }) => {
+    await authenticateTestUser(page, { email: uniqueEmail('sheet-in'), name: 'Sheet Tester' });
+    const tripId = await createTestTrip(page);
+    await createTestActivity(page, tripId, { placeName: '淺草寺' });
+    const list = `/trips/${tripId}/activities`;
+    // Arrive from the overview, so "back" from the list has somewhere to go
+    await page.goto(`/trips/${tripId}`);
+    await page.goto(`${list}?day=1`);
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await markDocument(page);
+    const stop = page.getByTestId('route-stop').first();
+    const id = await stop.getAttribute('data-id');
+
+    await stop.locator('a').click();
+    await expectOpen(page);
+    expect(path(page)).toBe(`${list}/${id}`);
+    const lengthInSheet = await page.evaluate(() => window.history.length);
+
+    // 編輯 is a link to another address of the sheet
+    const loaded = page.waitForResponse((r) => r.url().endsWith(`${list}/${id}/edit`));
+    await page.getByTestId('stop-edit').click();
+    expect((await loaded).request().headers()['hx-request']).toBe('true');
+    await expect(page.getByTestId('stop-form')).toBeVisible();
+    await expect(page.getByTestId('stop-detail')).toHaveCount(0);
+    await expectOpen(page);
+    await expect(sheet(page).getByRole('dialog', { name: '編輯這一站' })).toBeVisible();
+    expect(path(page)).toBe(`${list}/${id}/edit`);
+    expect(await page.evaluate(() => window.history.length)).toBe(lengthInSheet);
+    expect(await isSameDocument(page)).toBe(true);
+
+    // One step back closes the sheet: the stop's details are not an entry of their own
+    await page.goBack({ waitUntil: 'commit' });
+    await expectClosed(page);
+    expect(path(page)).toBe(list);
+    expect(await isSameDocument(page)).toBe(true);
+
+    // Forward opens what the sheet showed last
+    await page.goForward({ waitUntil: 'commit' });
+    await expectOpen(page);
+    expect(path(page)).toBe(`${list}/${id}/edit`);
+    await expect(page.getByTestId('stop-form')).toBeVisible();
+
+    // Reloading keeps it
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await expectOpen(page);
+    await expect(page.getByTestId('stop-name')).toHaveValue('淺草寺');
+
+    await page.keyboard.press('Escape');
+    await expectClosed(page);
+    await expect.poll(() => path(page)).toBe(list);
   });
 });

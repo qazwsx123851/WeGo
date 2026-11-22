@@ -31,6 +31,7 @@
 - 新增 `e2e/tests/components-controls.spec.ts`（E2E-UI-060～086，26 個，五個引擎）：按鈕、表單欄位、分段選擇與分頁、金額、日期範圍、排序、翻牌、卡片與清單、空狀態／骨架／錯誤區塊，含沒有 JavaScript 時的樣子。`a11y.spec.ts` 新增 E2E-A11Y-009／010（控制項的其他狀態）。JS 單元測試 13 → 28 個（金額與日期範圍的規則）
 - 介面重構第 3 階段批 1：新增 `e2e/tests/sheet-route.spec.ts`（E2E-SHEET-001～011，五個引擎：抽屜的網址、返回與往前、直接開啟、重新整理、沒有 JavaScript、焦點）；`todo.spec.ts` 重寫成明確的斷言（E2E-TODO-001～011，含 demo）；`todo-htmx.spec.ts` 新增樂觀更新與分頁篩選；`a11y.spec.ts` 新增 E2E-A11Y-011、012（重構過的頁面的每一種狀態，有違規就失敗）。Java 測試 1257 → 1333
 - 介面重構第 3 階段批 2：新增 `e2e/tests/trip-overview.spec.ts`（E2E-OV-001～012：三個階段各自的內容、每一列通往哪裡、長文字不會撐寬頁面、demo）；`a11y.spec.ts` 的嚴格清單加入總覽的八種狀態；新增 fixture `createTripThroughApi()`（可以建立已經出發或已經結束的行程）、`addStopThroughForm()`、`localDay()`
+- 介面重構第 3 階段批 3：`activity.spec.ts` 重寫成 E2E-ROUTE-001～018（一天一頁的分頁、抽屜的網址、搜尋地點、驗證、複製、刪除、鍵盤與上移下移排序、排序失敗還原、最短順序的預覽與套用、重新計算、天氣、demo、沒有 JavaScript）；`sheet-route.spec.ts` 新增 E2E-SHEET-012；`a11y.spec.ts` 的嚴格清單加入路線頁的十一種狀態；`ActivityWebControllerTest` 重寫（63 個），新增 `RouteViewHelperTest`、`RouteTextTest`、`StopFormTest`。fixture `createTestActivity()`、`addStopThroughForm()` 改成直接送出表單（不開頁面），`setActivityDate()` 移除
 
 ### Changed - 變更
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
@@ -61,6 +62,14 @@
 - 換頁有轉場了（介面重構 2.5；Chrome 126、Safari 18.2 起，其他瀏覽器照舊直接換頁）：同一條導覽的項目之間，內容往導覽排列的方向移動；從行程列表點進行程，卡片的封面與標題移到頁首，返回時移回去；其他換頁淡入淡出。導覽列留在原地。系統開啟「減少動態效果」時不做轉場。原本 `<head>` 裡的 `<meta name="view-transition">` 是早期草案的寫法，沒有瀏覽器認得，已移除
 - 新增輸入與清單的元件（介面重構 2.2.5、2.2.7～2.2.10、2.3.1～2.3.9），目前只在元件頁 `/dev/ui`，既有頁面還沒使用：分段選擇與分頁 `<wego-segmented>`、金額 `<wego-amount>`、日期範圍 `<wego-date-range>`（Cally）、排序 `<wego-sortable>`（SortableJS，改由 npm 安裝）、翻牌 `<wego-flap>`；片段有按鈕、表單欄位、頁首、行程卡、頭像與標記、路線的一站、花費列、摘要卡、預算條、待辦列、結算卡、文件列、空狀態、骨架、錯誤區塊（`templates/fragments/ui/`）。`fragments/components.html` 裡沒有頁面使用的舊片段已刪除
 - 介面重構第 2 階段的地基：共用工具 `lib/motion.js`（彈簧、FLIP）、`lib/focus.js`（浮動層的焦點）、`lib/announce.js`（給螢幕閱讀器的播報）；圖示集中成一份 sprite（`static/images/icons.svg`）；新增元件頁 `/dev/ui`（只在 `dev`、`e2e` profile 存在）。既有頁面外觀不變
+- 路線頁換成新介面（介面重構 3.2）：一次顯示一天，上方的分頁切換日期並顯示每天排了幾站（旅途中預設開在今天）；景點是站、交通是線段，步行畫成虛線，用直線距離估的標「估算」；站點細節、新增、編輯、複製都在抽屜裡完成，網址照舊（`…/activities/{id}`、`/new`、`/{id}/edit`、`/{id}/duplicate`）可以直接開啟；排序可以拖曳、用上移／下移或方向鍵，存不進去會還原；刪除前會問。沒有 JavaScript 時整頁都能用
+- **找最短的順序先給你看再套用**：抽屜裡列出新的順序與少走多少，按「換成這個順序」才會改；原本的順序已經最短時會直接說。永遠算的是畫面上這一天（原本只算網址上 `?day=` 那一天，沒帶就是第一天）
+- 編輯一站時把時間或停留時間清空，現在會真的清掉（原本清空後存檔，舊的值還在）
+- 只有檢視權限的成員不再看到新增、編輯、複製、刪除的入口（原本看得到，按了才被伺服器擋下），也沒有排序的把手
+- 天氣預報移到路線頁：顯示在那一天的站點下方，位置取當天第一個有座標的站；出發前 5 天內才有預報，更早的日子會說明
+- 重新計算交通時間會先問；做完只更新這一天的畫面並說明結果（有幾段只能用直線距離估算、是否到了查詢上限）
+- demo 的路線頁改用正式頁面（刪除 `templates/demo/activity/`）：可以切換日期、看每一站的細節；新增、編輯、排序、找最短順序會顯示登入提示
+- 路線頁不再載入 Lottie 與 CDN 上的 SortableJS；刪除 `activity-list.js`、`activity-form.js`、`sortable-reorder.js`、`route-optimizer.js`（共 1,385 行，含 3 處整頁重載）與 `animations/route-loading.json`
 
 ### Fixed - 修正
 - 日期選擇器選中的日子沒有底色（主色變數原本不是有效的顏色值）

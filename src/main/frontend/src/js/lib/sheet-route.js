@@ -21,6 +21,9 @@
  *   the page and the `wego:sheet-done` event (HX-Trigger, BaseWebController#sheetDone): the
  *   sheet closes and the message is shown.
  * - What is in the sheet names it: `data-sheet-title` on the root of the fragment.
+ * - A link inside the sheet that leads to another sheet (a stop's details → 編輯) takes its
+ *   place: the address changes, the history gets no new entry, so closing still leads back
+ *   to the page.
  *
  * The history is kept here, with pushState and popstate; htmx's own history handling is
  * off (js/htmx-setup.js).
@@ -51,7 +54,7 @@ export function setupSheetRoute() {
    * Fetches `address` into the sheet and opens it.
    * @returns {Promise<boolean>} false when nothing came back (the reader has been told)
    */
-  async function open(address, { push, from }) {
+  async function open(address, { push, replace = false, from }) {
     const load = ++latest;
     const button = from?.closest?.('.ui-btn');
     if (button) setButtonState(button, 'loading');
@@ -67,6 +70,13 @@ export function setupSheetRoute() {
 
     nameSheet();
     if (push) window.history.pushState({ wegoSheet: true, back: window.location.href }, '', address);
+    if (replace && sheet.open) {
+      // The sheet stays open with something else in it: same history entry, new address
+      window.history.replaceState(window.history.state, '', address);
+      body.scrollTop = 0;
+      (body.querySelector('[data-sheet-focus]') ?? sheet.querySelector('.ui-sheet__panel'))?.focus();
+      return true;
+    }
     sheet.show({ from: from ? returnTargetFor(from) : null });
     return true;
   }
@@ -76,7 +86,8 @@ export function setupSheetRoute() {
     const link = event.target.closest?.('a[data-sheet-link][href]');
     if (!link || (link.target && link.target !== '_self')) return;
     event.preventDefault();
-    open(link.href, { push: true, from: link });
+    const inside = sheet.open && body.contains(link);
+    open(link.href, { push: !inside, replace: inside, from: link });
   });
 
   sheet.addEventListener('wego-sheet:close', () => {

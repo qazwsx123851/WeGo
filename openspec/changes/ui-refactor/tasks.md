@@ -298,17 +298,18 @@
 
 範圍：`activity/list.html`（643）、`activity/detail.html`（548）、`activity/create.html`（613）、`activity-list.js`（317，重載 1 處）、`activity-form.js`（464）、`sortable-reorder.js`（168，重載 1 處）、`route-optimizer.js`（436，重載 1 處）、`demo/activity/*`
 
-- [ ] 3.2.1 日期切換用 `wego-segmented`；每天顯示站數
-- [ ] 3.2.2 路線圖：景點是站、交通是線段、步行畫成虛線；交通時間為估算時標示「估算」
-- [ ] 3.2.3 排序用 `wego-sortable`；排序後只更新交通資訊，不重載；Viewer 不顯示把手
-- [ ] 3.2.4 站點細節改成抽屜（原 `activity/detail.html`）；網址 `…/activities/{activityId}` 保留
-- [ ] 3.2.5 新增與編輯改成抽屜（原 `activity/create.html`）；網址 `…/activities/new`、`…/{id}/edit` 保留；複製 `…/{id}/duplicate` 行為不變
-- [ ] 3.2.6 路線最佳化：計算中的狀態改用 CSS 動畫（移除 Lottie 的 `route-loading.json`）；結果先預覽、確認後才套用
-- [ ] 3.2.7 重新計算交通 `POST …/recalculate-transport` 改成局部更新
-- [ ] 3.2.8 空狀態：這一天還沒有排路線
-- [ ] 3.2.9 `ActivityWebController` 的 flash 訊息改走通知出口；補 `@WebMvcTest`
-- [ ] 3.2.10 `activity.spec.ts` 更新，新增：鍵盤排序、上移下移、抽屜網址直接開啟
-- [ ] 3.2.11 刪除 `demo/activity/list.html`、`demo/activity/detail.html`；舊 JS 併入模組後刪除
+- [x] 3.2.1 日期切換用 `wego-segmented`；每天顯示站數。一次顯示一天，分頁是連結（`?day=2`，沒有 JavaScript 也能用）；有 JS 時只換「這一天」的區塊、網址跟著變。旅途中預設開在今天；天數取「行程天數」與「最後一站在第幾天」較大的那個，行程縮短後原本排在後面的站還找得到
+- [x] 3.2.2 路線圖：景點是站、交通是線段、步行畫成虛線；交通時間為估算時標示「估算」。文字由 `RouteText` 決定（總覽與路線頁同一份）；`TransportSource#getBadgeClass`（Java 裡寫死的 Tailwind class）刪除
+- [x] 3.2.3 排序用 `wego-sortable`；排序後只更新交通資訊，不重載；Viewer 不顯示把手。清單本身不置換（正在用的把手不會失去焦點），存檔後只把每一站到下一站的交通換掉；存不進去會還原並通知。demo 也沒有把手
+- [x] 3.2.4 站點細節改成抽屜（原 `activity/detail.html`）；網址 `…/activities/{activityId}` 保留。抽屜裡的「編輯」「複製」是通往抽屜另一個網址的連結：內容換掉、網址跟著換，但不多一筆歷史（返回一次就關閉）
+- [x] 3.2.5 新增與編輯改成抽屜（原 `activity/create.html`）；網址 `…/activities/new`、`…/{id}/edit` 保留；複製 `…/{id}/duplicate` 行為不變。表單物件是 `StopForm`；驗證沒過時輸入的內容留著、錯誤在欄位旁。時間與停留清空會真的清掉（原本清不掉）。複製照舊是一份照原本那一站填好的新增表單，表單上多一行說明內容是照哪一站填的
+- [x] 3.2.6 路線最佳化：計算中的狀態改用 CSS 動畫（移除 Lottie 的 `route-loading.json`）；結果先預覽、確認後才套用。預覽是抽屜（`…/activities/optimize?day=N`），顯示新的順序與少走多少；計算在本機（直線距離）不到一秒，等待的樣子就是連結的載入狀態，沒有另外的動畫
+- [x] 3.2.7 重新計算交通 `POST …/recalculate-transport` 改成局部更新。先問再做（`hx-confirm`），回這一天的片段與結果的訊息（有幾段只能估算、是否到了查詢上限）
+- [x] 3.2.8 空狀態：這一天還沒有排路線。能編輯的人看到「新增第一站」，Viewer 看到說明
+- [x] 3.2.9 `ActivityWebController` 的 flash 訊息改走通知出口；補 `@WebMvcTest`。整支重寫：沒有 `?error=`，每個端點都有 htmx／一般請求、403、404 的測試（63 個）；`RouteViewHelper`、`RouteText`、`StopForm` 各有單元測試。新增、編輯、複製、最佳化、重新計算的入口只給能編輯的人
+- [x] 3.2.10 `activity.spec.ts` 更新，新增：鍵盤排序、上移下移、抽屜網址直接開啟。重寫成 E2E-ROUTE-001～018（明確的斷言，含排序失敗還原、demo、沒有 JavaScript）；`sheet-route.spec.ts` 新增 E2E-SHEET-012（抽屜裡的連結，五個引擎）
+- [x] 3.2.11 刪除 `demo/activity/list.html`、`demo/activity/detail.html`；舊 JS 併入模組後刪除。刪除 `activity-list.js`、`activity-form.js`、`sortable-reorder.js`、`route-optimizer.js`（共 1,385 行，3 處整頁重載）、`animations/route-loading.json`、`ActivityViewHelper`；新的是 `js/pages/route.js`
+- [x] 3.2.12（新增）天氣接到路線頁（3.1.10 留下的）：這一天在 5 天的預報範圍內、而且有一站有座標時，頁面載入後再去拿預報（伺服器輸出的片段，`hx-trigger="load"`），不拖慢頁面；更遠的日子說明什麼時候會有
 
 ### 3.3 花費
 

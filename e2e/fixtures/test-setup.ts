@@ -5,7 +5,7 @@
  * and making API calls during E2E tests.
  */
 
-import { Locator, Page } from '@playwright/test';
+import { Page } from '@playwright/test';
 import { generateRandomTrip, TestTrip } from './test-data';
 import { authenticateTestUser, AuthenticatedUser } from './auth-helper';
 
@@ -59,21 +59,6 @@ export async function fillDate(
 
   if (!handled) {
     await input.fill(value);
-  }
-}
-
-/**
- * Sets the day of an activity. The field is a <select> of the trip's days, so `fill()`
- * does not apply; a date outside the trip keeps the default (the first day).
- */
-export async function setActivityDate(field: Locator, value: string): Promise<void> {
-  const isSelect = await field.evaluate((el) => el.tagName === 'SELECT');
-  if (!isSelect) {
-    await field.fill(value);
-    return;
-  }
-  if ((await field.locator(`option[value="${value}"]`).count()) > 0) {
-    await field.selectOption(value);
   }
 }
 
@@ -265,8 +250,10 @@ export async function createTestTodo(
 }
 
 /**
- * Creates an activity via the web form endpoint (bypasses Place API dependency).
- * The web form automatically creates a Place entity.
+ * Adds a stop to a trip by posting the product's own form (which also creates the place),
+ * without opening the page. Without a date the stop goes to the trip's first day.
+ *
+ * The page stays where it is; open the route page afterwards to see the stop.
  */
 export async function createTestActivity(
   page: Page,
@@ -278,50 +265,20 @@ export async function createTestActivity(
     notes?: string;
   }
 ): Promise<void> {
-  await page.goto(`/trips/${tripId}/activities/new`);
-
-  // Fill place name
-  const placeInput = page.locator('input[name="placeName"], #placeName, [data-place-search]').first();
-  await placeInput.fill(opts?.placeName ?? '測試地點');
-
-  // Pick the date. It is required and starts empty, so without a date from the caller
-  // the first day of the trip is used; otherwise the form is rejected and nothing is created.
-  const dateInput = page.locator('input[name="activityDate"], #activityDate').first();
-  if (await dateInput.count() > 0) {
-    if (opts?.activityDate) {
-      await setActivityDate(dateInput, opts.activityDate);
-    }
-    if ((await dateInput.inputValue()) === '') {
-      const firstDay = await dateInput
-        .locator('option:not([value=""])')
-        .first()
-        .getAttribute('value')
-        .catch(() => null);
-      if (firstDay) {
-        await dateInput.selectOption(firstDay);
-      }
+  let date = opts?.activityDate;
+  if (!date) {
+    const trip = await page.request.get(`${BASE_URL}/api/trips/${tripId}`);
+    date = ((await trip.json()) as ApiResponse<{ startDate: string }>).data?.startDate;
+    if (!date) {
+      throw new Error(`Failed to read the trip's first day: status=${trip.status()}`);
     }
   }
-
-  // Fill start time if provided (a time picker replaces the field with a hidden one)
-  if (opts?.startTime) {
-    await fillDate(page, '#startTime', opts.startTime);
-  }
-
-  // Fill notes if provided
-  if (opts?.notes) {
-    const notesInput = page.locator('textarea[name="notes"], #notes, input[name="notes"]').first();
-    if (await notesInput.count() > 0) {
-      await notesInput.fill(opts.notes);
-    }
-  }
-
-  // Submit form
-  await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
-
-  // Wait for the redirect away from the form. `/activities/new` must not match:
-  // staying on the form means the activity was rejected.
-  await page.waitForURL(/trips\/[a-f0-9-]{36}(\/activities)?\/?(\?.*)?$/, { timeout: 10000 });
+  await addStopThroughForm(page, tripId, {
+    name: opts?.placeName ?? '測試地點',
+    date,
+    startTime: opts?.startTime,
+    notes: opts?.notes,
+  });
 }
 
 /**
@@ -379,23 +336,49 @@ export async function createTripThroughApi(
 /**
  * Adds a stop to a day of a trip by posting the product's own form (which also creates
  * the place), without opening the form page.
+ *
+ * Posted the way the page's sheet posts it (as htmx), so the answer is the day's fragment
+ * and no message is left waiting for the next page load. A form the server does not accept
+ * comes back 200 with the form again and without the "sheet done" event: that is an error
+ * here.
  */
 export async function addStopThroughForm(
   page: Page,
   tripId: string,
-  stop: { name: string; date: string; startTime?: string; durationMinutes?: number; type?: string }
+  stop: {
+    name: string;
+    date: string;
+    startTime?: string;
+    durationMinutes?: number;
+    type?: string;
+    notes?: string;
+    latitude?: number;
+    longitude?: number;
+    transportMode?: string;
+    manualTransportMinutes?: number;
+  }
 ): Promise<void> {
   const form: Record<string, string> = {
     placeName: stop.name,
     activityDate: stop.date,
     type: stop.type ?? 'ATTRACTION',
-    transportMode: 'WALKING',
+    transportMode: stop.transportMode ?? 'WALKING',
     _csrf: await getCSRFToken(page),
   };
   if (stop.startTime) form.startTime = stop.startTime;
   if (stop.durationMinutes) form.durationMinutes = String(stop.durationMinutes);
-  const response = await page.request.post(`${BASE_URL}/trips/${tripId}/activities`, { form, maxRedirects: 0 });
-  if (response.status() >= 400) {
-    throw new Error(`Failed to add stop: status=${response.status()}`);
+  if (stop.notes) form.notes = stop.notes;
+  if (stop.latitude !== undefined && stop.longitude !== undefined) {
+    form.latitude = String(stop.latitude);
+    form.longitude = String(stop.longitude);
+  }
+  if (stop.manualTransportMinutes) form.manualTransportMinutes = String(stop.manualTransportMinutes);
+  const response = await page.request.post(`${BASE_URL}/trips/${tripId}/activities`, {
+    form,
+    headers: { 'HX-Request': 'true' },
+    maxRedirects: 0,
+  });
+  if (response.status() !== 200 || !response.headers()['hx-trigger']) {
+    throw new Error(`Failed to add stop "${stop.name}": status=${response.status()}`);
   }
 }

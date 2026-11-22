@@ -13,7 +13,9 @@ class CategoryLookTest {
     @Test
     @DisplayName("a place looks like its category; without one, or with an unknown one, like a sight")
     void ofPlace() {
-        assertThat(CategoryLook.ofPlace("restaurant")).isEqualTo(new CategoryLook("food", "food", null));
+        assertThat(CategoryLook.ofPlace("restaurant")).isEqualTo(new CategoryLook("food", "food", "餐飲"));
+        assertThat(CategoryLook.ofPlace(null).label()).isEqualTo("景點");
+        assertThat(CategoryLook.ofPlace("airport").label()).isEqualTo("機場");
         assertThat(CategoryLook.ofPlace("LODGING").line()).isEqualTo("stay");
         assertThat(CategoryLook.ofPlace("transit_station").icon()).isEqualTo("train");
         assertThat(CategoryLook.ofPlace(null)).isEqualTo(CategoryLook.ofPlace("something_new"));

@@ -330,6 +330,26 @@ class ActivityServiceTest {
     class UpdateActivityTests {
 
         @Test
+        @DisplayName("a field left out stays as it is; clearStartTime and clearDuration empty theirs")
+        void updateActivity_clearTimeAndDuration() {
+            testActivity.setStartTime(LocalTime.of(9, 30));
+            testActivity.setDurationMinutes(90);
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(placeRepository.findById(placeId)).thenReturn(Optional.of(testPlace));
+            when(activityRepository.save(any(Activity.class))).thenReturn(testActivity);
+
+            activityService.updateActivity(activityId, UpdateActivityRequest.builder().note("帶傘").build(), userId);
+            assertThat(testActivity.getStartTime()).isEqualTo(LocalTime.of(9, 30));
+            assertThat(testActivity.getDurationMinutes()).isEqualTo(90);
+
+            activityService.updateActivity(activityId,
+                    UpdateActivityRequest.builder().clearStartTime(true).clearDuration(true).build(), userId);
+            assertThat(testActivity.getStartTime()).isNull();
+            assertThat(testActivity.getDurationMinutes()).isNull();
+        }
+
+        @Test
         @DisplayName("should update activity fields")
         void updateActivity_validRequest_shouldUpdate() {
             UpdateActivityRequest request = UpdateActivityRequest.builder()

@@ -9,7 +9,6 @@ import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TodoResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.TodoStatus;
-import com.wego.entity.TransportSource;
 import com.wego.util.MoneyFormat;
 import org.springframework.stereotype.Component;
 
@@ -60,7 +59,6 @@ public class TripOverviewViewHelper {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final String WEEKDAYS = "一二三四五六日";
-    private static final int METERS_PER_KM = 1000;
 
     /**
      * What the overview is built from. The lists a phase does not show may be null.
@@ -140,8 +138,6 @@ public class TripOverviewViewHelper {
      */
     public record Stop(String label, String time, String name, String sub, String icon, String line, String href) {}
 
-    /** The way to the next stop: 「步行 6 分，450 m」; estimated when it was not looked up. */
-    public record Leg(String icon, String text, boolean estimated) {}
 
     /** A document needed today. */
     public record Ticket(String title, String sub, String icon, String href) {}
@@ -161,7 +157,7 @@ public class TripOverviewViewHelper {
      * @param spent what was spent today: 「¥4,500」, 「¥4,500＋NT$320」 with more than one currency
      * @param spentCount how many expenses that is
      */
-    public record During(int day, DayState state, String note, Stop now, Stop next, Leg leg, int stops,
+    public record During(int day, DayState state, String note, Stop now, Stop next, RouteText.Leg leg, int stops,
                          String routeHref, List<Ticket> tickets, String spent, int spentCount) {}
 
     /** Who still pays whom. The tones are the avatar colours of the two people. */
@@ -390,7 +386,7 @@ public class TripOverviewViewHelper {
                 current != null ? nowStop(current, input.tripBase()) : null,
                 upcoming != null ? nextStop("下一站", upcoming, input.tripBase())
                         : tomorrow != null ? nextStop("明天", tomorrow, input.tripBase()) : null,
-                upcoming != null && upcoming != timed.get(0) ? leg(upcoming) : null,
+                upcoming != null && upcoming != timed.get(0) ? RouteText.legTo(upcoming) : null,
                 today.size(),
                 routeHref(input.tripBase(), day),
                 tickets,
@@ -424,10 +420,8 @@ public class TripOverviewViewHelper {
     }
 
     private Stop nextStop(String label, ActivityResponse stop, String tripBase) {
-        String sub = null;
-        if (stop.getDurationMinutes() != null && stop.getDurationMinutes() > 0) {
-            sub = "停留 " + stop.getDurationMinutes() + " 分";
-        } else if (endOf(stop) != null) {
+        String sub = RouteText.stay(stop.getDurationMinutes());
+        if (sub == null && endOf(stop) != null) {
             sub = "到 " + TIME.format(endOf(stop));
         }
         return stop(label, stop, sub, tripBase);
@@ -435,33 +429,8 @@ public class TripOverviewViewHelper {
 
     private Stop stop(String label, ActivityResponse stop, String sub, String tripBase) {
         CategoryLook look = CategoryLook.ofPlace(stop.getPlace() != null ? stop.getPlace().getCategory() : null);
-        String name = stop.getPlace() != null && stop.getPlace().getName() != null
-                ? stop.getPlace().getName() : "還沒命名的地點";
-        return new Stop(label, TIME.format(stop.getStartTime()), name, sub, look.icon(), look.line(),
+        return new Stop(label, TIME.format(stop.getStartTime()), RouteText.nameOf(stop), sub, look.icon(), look.line(),
                 tripBase + "/activities/" + stop.getId());
-    }
-
-    /** The way to a stop is stored with that stop. */
-    private Leg leg(ActivityResponse to) {
-        CategoryLook look = CategoryLook.ofTransport(to.getTransportMode());
-        if (look == null || to.getTransportDurationMinutes() == null) {
-            return null;
-        }
-        StringBuilder text = new StringBuilder(look.label())
-                .append(' ').append(to.getTransportDurationMinutes()).append(" 分");
-        Integer meters = to.getTransportDistanceMeters();
-        if (meters != null && meters > 0) {
-            text.append('，').append(distance(meters));
-        }
-        return new Leg(look.icon(), text.toString(), to.getTransportSource() == TransportSource.HAVERSINE);
-    }
-
-    private String distance(int meters) {
-        if (meters < METERS_PER_KM) {
-            return meters + " m";
-        }
-        BigDecimal km = BigDecimal.valueOf(meters).divide(BigDecimal.valueOf(METERS_PER_KM), 1, RoundingMode.HALF_UP);
-        return km.stripTrailingZeros().toPlainString() + " km";
     }
 
     private Ticket ticket(DocumentResponse doc, String tripBase) {

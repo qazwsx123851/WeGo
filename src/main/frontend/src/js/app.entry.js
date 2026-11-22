@@ -31,6 +31,7 @@ import { openLayer } from './lib/focus.js';
 import * as motion from './lib/motion.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
 import { rememberTimeZone } from './lib/timezone.js';
+import { setupRoutePage } from './pages/route.js';
 import { setupTodosPage } from './pages/todos.js';
 
 // The shared tools, for the older scripts in static/js (which are not modules and cannot
@@ -60,4 +61,5 @@ setupDemo();
 setupSheetRoute();
 // The pages' own behaviour; each one runs on its page only (<html data-page>)
 setupTodosPage();
+setupRoutePage();
 markReady();

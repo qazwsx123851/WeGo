@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Route fragments: the pieces of the route page that change, and what opens in the page's
+    sheet.
+
+    The list page (activity/list.html) includes `tabs` and `day` when it renders.
+    ActivityWebController (and DemoActivityController for the sample trip) returns
+
+      day           to the day tabs: the day alone
+      day-update    after the route changed: the day, and the tabs with their counts
+      weather       to the day, once it is on the page: the forecast
+      detail        a stop's details, in the sheet
+      stop-form     add or edit a stop, in the sheet (not `form`: a fragment selector also
+                    matches elements by tag name, and this file has other <form>s)
+      shorter       the preview of a shorter order, in the sheet
+
+    (docs/CONTRIB.md, 「抽屜有網址」.) oob=true adds hx-swap-oob, which tells htmx to replace
+    the element with the same id wherever it is on the page, not at the request's target.
+
+    Expects: route (RouteViewHelper.Route), canEdit, canSort, tripBase; the sheet's fragments
+    say what else they need.
+*/-->
+<body>
+
+<!--/*
+    The days of the trip. Each tab is a link to the page of that day, so it works without
+    JavaScript; with it the day is fetched into #route-day (js/pages/route.js).
+*/-->
+<div th:fragment="tabs(oob)" id="route-tabs-box" th:attr="hx-swap-oob=${oob} ? 'true'">
+    <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('route-tabs', '行程的每一天', ~{activity/fragments :: tab-items})}"></wego-segmented>
+</div>
+
+<th:block th:fragment="tab-items">
+    <a th:each="tab : ${route.tabs}" role="tab" th:href="${tab.href}" th:id="|route-tab-${tab.day}|"
+       th:attr="data-value=${tab.day}, aria-selected=${tab.selected} ? 'true' : 'false'" data-testid="route-tab">
+        <span class="ui-num" th:text="${tab.date}">04/10</span>
+        <span class="route-tab__day" th:if="${tab.today or tab.weekday != null}" th:text="${tab.today} ? '今天' : ${tab.weekday}">週五</span>
+        <span class="ui-tabs__count ui-num" th:text="${tab.stops}">3</span><span class="sr-only">站</span>
+    </a>
+</th:block>
+
+<!--/*
+    The day the page shows. The element is replaced as a whole whenever the day or its
+    stops change.
+*/-->
+<section th:fragment="day" id="route-day" class="route-day" role="tabpanel" data-testid="route-day"
+         th:attr="aria-labelledby=|route-tab-${route.day.day}|, data-day=${route.day.day}, data-href=|${tripBase}/activities?day=${route.day.day}|">
+    <div class="route-day__head">
+        <div class="min-w-0">
+            <h2 class="route-day__title" data-testid="route-day-title">
+                <span th:text="${route.day.title}">第 2 天</span>
+                <span class="route-day__sum" data-testid="route-day-summary" th:text="${route.day.summary}">3 站</span>
+            </h2>
+            <p th:if="${route.day.date != null}" class="route-day__date" th:text="${route.day.date}">04/11 週日</p>
+        </div>
+        <a th:if="${canEdit and !#lists.isEmpty(route.day.stops)}" class="ui-btn ui-btn--signal ui-btn--sm"
+           th:href="|${tripBase}/activities/new?day=${route.day.day}|" data-sheet-link data-testid="route-add">
+            <th:block th:replace="~{fragments/ui/button :: content('新增一站', 'plus')}"></th:block>
+        </a>
+    </div>
+
+    <!--/* The order can be changed: handles, 上移／下移, ↑ ↓ (wego-sortable) */-->
+    <wego-sortable th:if="${canSort and #lists.size(route.day.stops) > 1}" data-unit="站" data-testid="route-sortable"
+                   th:attr="data-reorder=|${tripBase}/activities/reorder|, data-day=${route.day.day}">
+        <ol class="ui-route" data-sortable-list data-testid="route-list" th:attr="aria-label=|${route.day.title}的站點|">
+            <th:block th:each="row : ${route.day.stops}">
+            <li th:replace="~{fragments/ui/list :: stop(id=${row.id}, name=${row.name}, time=${row.time}, stay=${row.stay},
+                    icon=${row.icon}, line=${row.line}, href=${row.href}, sheet=true,
+                    legMode=${row.legMode}, legText=${row.legText}, legEstimated=${row.legEstimated},
+                    sortable=true, testid='route-stop')}"></li>
+            </th:block>
+        </ol>
+    </wego-sortable>
+
+    <ol th:if="${!(canSort and #lists.size(route.day.stops) > 1) and !#lists.isEmpty(route.day.stops)}" class="ui-route"
+        data-testid="route-list" th:attr="aria-label=|${route.day.title}的站點|">
+        <th:block th:each="row : ${route.day.stops}">
+        <li th:replace="~{fragments/ui/list :: stop(id=${row.id}, name=${row.name}, time=${row.time}, stay=${row.stay},
+                icon=${row.icon}, line=${row.line}, href=${row.href}, sheet=true,
+                legMode=${row.legMode}, legText=${row.legText}, legEstimated=${row.legEstimated},
+                sortable=false, testid='route-stop')}"></li>
+        </th:block>
+    </ol>
+
+    <th:block th:if="${#lists.isEmpty(route.day.stops) and canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('這天還沒排景點', '加第一站，到下一站的交通時間會自動算好。', ~{activity/fragments :: add-first})}"></div>
+    </th:block>
+    <th:block th:if="${#lists.isEmpty(route.day.stops) and !canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('這天還沒排景點', '行程的編輯者排了站點之後，會出現在這裡。', null)}"></div>
+    </th:block>
+
+    <div th:if="${canEdit and (route.day.canOptimize or (route.totalStops > 1 and !#lists.isEmpty(route.day.stops)))}"
+         class="route-day__tools" data-testid="route-tools">
+        <a th:if="${route.day.canOptimize}" class="ui-btn ui-btn--sm"
+           th:href="|${tripBase}/activities/optimize?day=${route.day.day}|" data-sheet-link data-testid="route-shorter">
+            <th:block th:replace="~{fragments/ui/button :: content('找最短的順序', 'spark')}"></th:block>
+        </a>
+        <!--/* Asks first (hx-confirm, shown as the page's dialog: js/htmx-setup.js) */-->
+        <form th:if="${route.totalStops > 1}" method="post" data-testid="route-recalculate-form"
+              th:action="|${tripBase}/recalculate-transport|" th:attr="hx-post=|${tripBase}/recalculate-transport|"
+              hx-target="#route-day" hx-swap="outerHTML"
+              hx-confirm="重新計算交通時間？" data-confirm-text="會重新查詢整個行程每一段的交通時間與距離。自己填的時間不會變。"
+              data-confirm-label="重新計算">
+            <input type="hidden" name="day" th:value="${route.day.day}">
+            <button th:replace="~{fragments/ui/button :: btn(label='重新計算交通', size='sm', type='submit', testid='route-recalculate')}"></button>
+        </form>
+    </div>
+
+    <!--/* The forecast is asked for once the day is on the page, so it never holds the page back */-->
+    <div th:if="${route.day.weatherHref != null}" id="route-weather" class="route-weather" data-testid="route-weather"
+         aria-busy="true" th:attr="hx-get=${route.day.weatherHref}" hx-trigger="load" hx-swap="outerHTML">
+        <span class="sr-only">正在載入天氣預報</span>
+        <div th:replace="~{fragments/ui/state :: skeleton(1, 'line')}"></div>
+    </div>
+    <p th:if="${route.day.weatherNote != null}" class="route-day__note" data-testid="route-weather-note" th:text="${route.day.weatherNote}">出發前 5 天內，這裡會顯示當天的天氣預報。</p>
+</section>
+
+<th:block th:fragment="add-first">
+    <a class="ui-btn ui-btn--accent" th:href="|${tripBase}/activities/new?day=${route.day.day}|" data-sheet-link data-testid="route-add-first">
+        <th:block th:replace="~{fragments/ui/button :: content('新增第一站', 'plus')}"></th:block>
+    </a>
+</th:block>
+
+<!--/*
+    The answer to a change: the day goes to the request's target (#route-day); the tabs
+    carry hx-swap-oob and go to their own place.
+*/-->
+<th:block th:fragment="day-update">
+<section th:replace="~{activity/fragments :: day}"></section>
+<div th:replace="~{activity/fragments :: tabs(oob=true)}"></div>
+</th:block>
+
+<!--/* The day's forecast. Expects: weather (RouteViewHelper.Weather), or null when there is none. */-->
+<div th:fragment="weather" id="route-weather" class="route-weather" data-testid="route-weather"
+     th:attr="data-state=${weather != null} ? 'ready' : 'none'">
+    <th:block th:if="${weather != null}">
+        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${weather.icon}, 20)}"></svg></span>
+        <div class="min-w-0">
+            <p class="route-weather__main">
+                <span th:text="${weather.label}">晴</span>，最高 <span class="ui-num" th:text="${weather.high}">24°</span>、最低 <span class="ui-num" th:text="${weather.low}">17°</span>
+            </p>
+            <p class="route-weather__sub">
+                <th:block th:text="|${weather.place}一帶的預報|">淺草寺一帶的預報</th:block><th:block th:if="${weather.rain != null}" th:text="|，${weather.rain}|">，降雨機率 40%</th:block>
+            </p>
+        </div>
+    </th:block>
+    <p th:if="${weather == null}" class="route-weather__sub">現在拿不到這一天的天氣預報。</p>
+</div>
+
+<!--/*
+    A stop's details, in the page's sheet.
+    Expects: stop (RouteViewHelper.StopDetail), canEdit, tripBase.
+*/-->
+<div th:fragment="detail" class="grid gap-4" th:attr="data-sheet-title=${stop.name}" data-testid="stop-detail">
+    <div class="stop-head" th:attr="data-line=${stop.line}">
+        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${stop.icon}, 20)}"></svg></span>
+        <div class="min-w-0">
+            <p class="stop-head__kind" data-testid="stop-category" th:text="${stop.category}">餐飲</p>
+            <p th:if="${stop.address != null}" class="stop-head__address" data-testid="stop-address" th:text="${stop.address}">東京都台東區淺草 2-3-1</p>
+        </div>
+    </div>
+
+    <dl class="stop-facts">
+        <div>
+            <dt>哪一天</dt>
+            <dd data-testid="stop-when" th:text="${stop.when}">第 2 天　04/11 週日</dd>
+        </div>
+        <div>
+            <dt>時間</dt>
+            <!-- One line: the dd lays its children out one under the other -->
+            <dd data-testid="stop-time">
+                <span><span th:if="${stop.time != null}" class="ui-num" th:text="${stop.time}">10:30 到 12:00</span><th:block th:if="${stop.time != null and stop.stay != null}">，</th:block><th:block th:if="${stop.stay != null}" th:text="${stop.stay}">停留 90 分</th:block><th:block th:if="${stop.time == null and stop.stay == null}">還沒排時間</th:block></span>
+            </dd>
+        </div>
+        <div th:if="${stop.nextName != null}">
+            <dt>下一站</dt>
+            <dd data-testid="stop-next">
+                <span th:text="${stop.nextName}">晴空塔</span>
+                <span th:if="${stop.nextLeg != null}" class="stop-facts__leg">
+                    <svg th:replace="~{fragments/ui/icon :: icon(${stop.nextLeg.icon}, 16)}"></svg>
+                    <span th:text="${stop.nextLeg.text}">步行 6 分，450 m</span>
+                    <span th:if="${stop.nextLeg.estimated}" class="ui-tag ui-tag--dash">估算</span>
+                </span>
+                <span th:if="${stop.nextWarning != null}" class="stop-facts__warn" data-testid="stop-next-warning" th:text="${stop.nextWarning}">步行距離較長，建議改用其他交通方式</span>
+            </dd>
+        </div>
+        <div th:if="${stop.note != null}">
+            <dt>備註</dt>
+            <dd class="stop-facts__note" data-testid="stop-note" th:text="${stop.note}">記得帶零錢投香油錢</dd>
+        </div>
+    </dl>
+
+    <a th:if="${stop.mapHref != null}" class="ui-btn ui-btn--sm justify-self-start" th:href="${stop.mapHref}"
+       target="_blank" rel="noopener noreferrer" data-testid="stop-map">
+        <th:block th:replace="~{fragments/ui/button :: content('在 Google 地圖上看', 'pin')}"></th:block>
+        <span class="sr-only">（開新分頁）</span>
+    </a>
+
+    <section class="grid gap-2" aria-labelledby="stop-expenses-h">
+        <div class="ui-ov__head">
+            <h3 id="stop-expenses-h" class="ui-ov__h">這一站的花費</h3>
+            <a th:if="${canEdit}" class="ui-ov__more" th:href="|${tripBase}/expenses/new?activityId=${stop.id}|" data-testid="stop-expense-add">
+                記一筆<svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
+            </a>
+        </div>
+        <ul th:if="${!#lists.isEmpty(stop.expenses)}" class="ui-rows" data-testid="stop-expenses">
+            <li th:each="line : ${stop.expenses}">
+                <a class="ui-row" data-ui="v3" th:href="${line.href}" th:attr="data-line=${line.line}" data-testid="stop-expense">
+                    <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${line.icon}, 20)}"></svg></span>
+                    <span class="ui-row__text"><span class="ui-row__title" th:text="${line.title}">午餐</span></span>
+                    <span class="ui-row__end"><span class="ui-row__amount" th:text="${line.amount}">¥4,500</span></span>
+                </a>
+            </li>
+        </ul>
+        <p th:if="${#lists.isEmpty(stop.expenses)}" class="ui-ov__hint" data-testid="stop-expenses-none">還沒有記在這一站的花費。</p>
+    </section>
+
+    <th:block th:if="${canEdit}">
+    <div class="ui-sheet__actions">
+        <a class="ui-btn" th:href="|${tripBase}/activities/${stop.id}/duplicate|" data-sheet-link data-testid="stop-duplicate">
+            <th:block th:replace="~{fragments/ui/button :: content('複製', 'copy')}"></th:block>
+        </a>
+        <a class="ui-btn ui-btn--accent" th:href="|${tripBase}/activities/${stop.id}/edit|" data-sheet-link data-testid="stop-edit">
+            <th:block th:replace="~{fragments/ui/button :: content('編輯', 'pencil')}"></th:block>
+        </a>
+    </div>
+    <form method="post" data-testid="stop-delete-form"
+          th:action="|${tripBase}/activities/${stop.id}/delete|" th:attr="hx-post=|${tripBase}/activities/${stop.id}/delete|" hx-swap="none"
+          hx-confirm="刪除這一站？" data-confirm-text="刪除之後無法復原。記在這一站的花費會留著。" data-confirm-label="刪除" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除這一站', variant='ghost', type='submit', icon='trash', block=true, testid='stop-delete')}"></button>
+    </form>
+    </th:block>
+</div>
+
+<!--/*
+    Add or edit a stop, in the page's sheet. Sent with htmx the answer comes back into the
+    sheet (the form again, with what is wrong) or closes it; without JavaScript it is an
+    ordinary form post. js/pages/route.js adds the place search and shows the travel time
+    field only when it is needed.
+
+    Expects: stopForm (StopForm), formAction, editingId, dayOptions, searchLat, searchLng,
+    listHref, sheetTitle; copiedFrom when the form starts as a copy of a stop.
+*/-->
+<div th:fragment="stop-form" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="stop-form-box">
+    <p th:if="${copiedFrom != null}" class="ui-ov__hint" data-testid="stop-copied" th:text="|內容照「${copiedFrom}」填好了。改好之後加入路線，原本那一站不會變。|">內容照「淺草寺」填好了。</p>
+
+    <form id="stop-form" class="grid gap-3.5" method="post" novalidate data-testid="stop-form" data-stop-form
+          th:action="${formAction}" th:attr="hx-post=${formAction}, data-search-lat=${searchLat}, data-search-lng=${searchLng}"
+          hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <div class="place-search" data-place-search>
+            <div th:replace="~{fragments/ui/form :: text(id='stop-name', name='placeName', label='地點名稱', value=${stopForm.placeName},
+                    maxlength=200, required=true, autocomplete='off', invalid=${placeNameError}, focus=true, testid='stop-name')}"></div>
+            <input type="hidden" name="address" th:value="${stopForm.address}" data-place-field="address">
+            <input type="hidden" name="placeId" th:value="${stopForm.placeId}" data-place-field="placeId">
+            <input type="hidden" name="latitude" th:value="${stopForm.latitude}" data-place-field="latitude">
+            <input type="hidden" name="longitude" th:value="${stopForm.longitude}" data-place-field="longitude">
+            <p class="place-search__picked" data-place-picked data-testid="stop-picked-address"
+               th:hidden="${stopForm.address == null or #strings.isEmpty(stopForm.address)}" th:text="${stopForm.address}">東京都台東區淺草 2-3-1</p>
+            <p class="place-search__status" role="status" data-place-status data-testid="place-status"></p>
+            <ul class="place-search__results" data-place-results data-testid="place-results" aria-label="符合的地點" hidden></ul>
+        </div>
+
+        <th:block th:with="kind=${stopForm.type ?: 'ATTRACTION'}">
+        <fieldset th:replace="~{fragments/ui/form :: chips(label='類別', items=~{activity/fragments :: kind-chips}, testid='stop-kind')}"></fieldset>
+        </th:block>
+
+        <div th:replace="~{fragments/ui/form :: dropdown(id='stop-day', name='activityDate', label='哪一天',
+                options=~{activity/fragments :: day-options}, invalid=${activityDateError}, testid='stop-day')}"></div>
+
+        <div class="grid grid-cols-2 gap-3">
+            <div th:replace="~{fragments/ui/form :: text(id='stop-time', name='startTime', label='幾點到', type='time',
+                    value=${stopForm.startTime}, invalid=${startTimeError}, testid='stop-time')}"></div>
+            <div th:replace="~{fragments/ui/form :: text(id='stop-duration', name='durationMinutes', label='停留幾分鐘', type='number',
+                    inputmode='numeric', value=${stopForm.durationMinutes}, invalid=${durationMinutesError}, testid='stop-duration')}"></div>
+        </div>
+
+        <div th:replace="~{fragments/ui/form :: dropdown(id='stop-transport', name='transportMode', label='從上一站怎麼來',
+                options=~{activity/fragments :: transport-options}, invalid=${transportModeError},
+                hint='交通時間會自動估算。這一天的第一站不用管這一欄。', testid='stop-transport')}"></div>
+
+        <div data-manual-minutes>
+            <div th:replace="~{fragments/ui/form :: text(id='stop-manual', name='manualTransportMinutes', label='交通時間（分鐘）', type='number',
+                    inputmode='numeric', value=${stopForm.manualTransportMinutes}, invalid=${manualTransportMinutesError},
+                    hint='飛機和高鐵查不到路線，要自己填。其他方式留空就會自動估算。', testid='stop-manual')}"></div>
+        </div>
+
+        <div th:replace="~{fragments/ui/form :: multiline(id='stop-notes', name='notes', label='備註', value=${stopForm.notes},
+                rows=3, maxlength=1000, invalid=${notesError}, testid='stop-notes')}"></div>
+
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${listHref}" data-sheet-close data-testid="stop-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label=${editingId != null} ? '儲存' : '加入路線', variant='accent', type='submit', testid='stop-save')}"></button>
+        </div>
+    </form>
+</div>
+
+<th:block th:fragment="kind-chips">
+    <label th:replace="~{fragments/ui/form :: chip(name='type', value='ATTRACTION', label='景點', icon='sight', line='sight', checked=${kind == 'ATTRACTION'}, testid='stop-kind-attraction')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='type', value='RESTAURANT', label='餐飲', icon='food', line='food', checked=${kind == 'RESTAURANT'}, testid='stop-kind-restaurant')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='type', value='ACCOMMODATION', label='住宿', icon='bed', line='stay', checked=${kind == 'ACCOMMODATION'}, testid='stop-kind-accommodation')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='type', value='TRANSPORT', label='車站、機場', icon='train', line='move', checked=${kind == 'TRANSPORT'}, testid='stop-kind-transport')}"></label>
+</th:block>
+
+<th:block th:fragment="day-options">
+    <option th:each="option : ${dayOptions}" th:value="${option.value}" th:text="${option.label}"
+            th:selected="${stopForm.activityDate != null and option.value == stopForm.activityDate.toString()}">第 1 天　04/10 週五</option>
+</th:block>
+
+<th:block th:fragment="transport-options" th:with="mode=${stopForm.transportMode != null} ? ${stopForm.transportMode.name()} : 'WALKING'">
+    <option value="WALKING" th:selected="${mode == 'WALKING'}">步行</option>
+    <option value="TRANSIT" th:selected="${mode == 'TRANSIT'}">大眾運輸</option>
+    <option value="DRIVING" th:selected="${mode == 'DRIVING'}">開車</option>
+    <option value="BICYCLING" th:selected="${mode == 'BICYCLING'}">騎車</option>
+    <option value="HIGH_SPEED_RAIL" th:selected="${mode == 'HIGH_SPEED_RAIL'}" data-manual>高鐵</option>
+    <option value="FLIGHT" th:selected="${mode == 'FLIGHT'}" data-manual>飛機</option>
+    <option value="NOT_CALCULATED" th:selected="${mode == 'NOT_CALCULATED'}">不用算</option>
+</th:block>
+
+<!--/*
+    The preview of a shorter order, in the page's sheet. Nothing changes until it is applied.
+    Expects: shorter (RouteViewHelper.Shorter), tripBase, sheetCloseHref.
+*/-->
+<div th:fragment="shorter" class="grid gap-4" data-sheet-title="最短的順序" data-testid="shorter"
+     th:attr="data-shorter=${shorter.shorter} ? 'true' : 'false'">
+    <th:block th:if="${shorter.shorter}">
+        <p class="route-shorter__lead" data-testid="shorter-saved">
+            照這個順序走，<strong th:text="${shorter.saved}">少走 3.3 km（27%）</strong>：從
+            <span class="ui-num" th:text="${shorter.before}">12.4 km</span> 變成
+            <span class="ui-num" th:text="${shorter.after}">9.1 km</span>。
+        </p>
+        <ol class="route-order" data-testid="shorter-order">
+            <li th:each="name : ${shorter.names}" th:text="${name}">淺草寺</li>
+        </ol>
+        <p class="ui-ov__hint" th:text="${shorter.note}">距離是站與站之間的直線距離，實際路程會長一些。</p>
+        <form method="post" class="ui-sheet__actions" data-testid="shorter-form"
+              th:action="|${tripBase}/activities/optimize|" th:attr="hx-post=|${tripBase}/activities/optimize|" hx-swap="none">
+            <input type="hidden" name="day" th:value="${shorter.day}">
+            <input type="hidden" name="ids" th:value="${shorter.ids}">
+            <a class="ui-btn" th:href="${sheetCloseHref}" data-sheet-close data-testid="shorter-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('維持原本的', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label='換成這個順序', variant='accent', type='submit', testid='shorter-apply')}"></button>
+        </form>
+    </th:block>
+    <th:block th:if="${!shorter.shorter}">
+        <p class="route-shorter__lead" data-testid="shorter-none" th:text="${shorter.reason}">現在的順序已經是最短的了。</p>
+        <a class="ui-btn ui-btn--accent" th:href="${sheetCloseHref}" data-sheet-close data-testid="shorter-close">
+            <th:block th:replace="~{fragments/ui/button :: content('知道了', null)}"></th:block>
+        </a>
+    </th:block>
+</div>
+
+</body>
+</html>

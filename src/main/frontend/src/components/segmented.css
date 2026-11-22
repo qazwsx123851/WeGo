@@ -123,21 +123,24 @@ wego-segmented:not([data-ready]) .ui-seg > button[aria-checked='true'] {
   display: none;
 }
 
-.ui-tabs > button {
+.ui-tabs > :is(button, a) {
+  display: inline-flex;
   flex: none;
+  align-items: center;
   height: 44px;
   padding: 0 12px;
   border: 0;
   background: none;
   color: var(--ink-2);
   font: 700 var(--text-md) / 1 var(--f-ui);
+  text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   transition: color var(--t2) var(--ease);
 }
 
-.ui-tabs > button:hover,
-.ui-tabs > button[aria-selected='true'] {
+.ui-tabs > :is(button, a):hover,
+.ui-tabs > :is(button, a)[aria-selected='true'] {
   color: var(--ink);
 }
 
@@ -149,7 +152,7 @@ wego-segmented:not([data-ready]) .ui-seg > button[aria-checked='true'] {
 }
 
 /* The focus outline would be cut off by the scrolling row: draw it inside */
-.ui-tabs > button:focus-visible {
+.ui-tabs > :is(button, a):focus-visible {
   outline-offset: -2px;
 }
 
@@ -165,7 +168,7 @@ wego-segmented:not([data-ready]) .ui-seg > button[aria-checked='true'] {
   content: '';
 }
 
-wego-segmented:not([data-ready]) .ui-tabs > button[aria-selected='true'] {
+wego-segmented:not([data-ready]) .ui-tabs > :is(button, a)[aria-selected='true'] {
   box-shadow: inset 0 -3px 0 var(--accent-ink);
 }
 

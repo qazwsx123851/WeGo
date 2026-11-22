@@ -18,28 +18,50 @@ import { apiDelete, createTestActivity, createTestTrip, getCSRFToken } from '../
  *                used to draw notifications of its own
  */
 test.describe('Server messages', () => {
-  /** Opens the edit form of the trip's only activity and returns the activity id. */
-  async function openEditForm(page: import('@playwright/test').Page, tripId: string): Promise<string> {
-    await page.goto(`/trips/${tripId}/activities`);
-    const activityId = await page.locator('[data-testid="activity-card"]').first().getAttribute('data-activity-id');
-    expect(activityId).toBeTruthy();
-    await page.goto(`/trips/${tripId}/activities/${activityId}/edit`);
-    await expect(page.locator('[data-testid="activity-form"]')).toBeVisible();
-    return activityId as string;
+  /** Posts a form the way a browser without scripts does: the answer is a redirect. */
+  async function postForm(page: import('@playwright/test').Page, action: string, fields: Record<string, string>): Promise<void> {
+    const csrf = await getCSRFToken(page);
+    await page.evaluate(
+      ({ action, fields }) => {
+        const form = document.createElement('form');
+        form.method = 'post';
+        form.action = action;
+        for (const [name, value] of Object.entries(fields)) {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = name;
+          input.value = value;
+          form.appendChild(input);
+        }
+        document.body.appendChild(form);
+        form.submit();
+      },
+      { action, fields: { ...fields, _csrf: csrf } }
+    );
   }
 
-  test('E2E-MSG-001: success message after saving an activity', async ({ page }) => {
+  test('E2E-MSG-001: success message after saving a stop', async ({ page }) => {
     await authenticateTestUser(page, { email: uniqueEmail('msg-1'), name: 'Msg One' });
     const tripId = await createTestTrip(page);
     await createTestActivity(page, tripId, { placeName: '淺草寺' });
-    await openEditForm(page, tripId);
+    await page.goto(`/trips/${tripId}/activities`);
+    const stopId = await page.getByTestId('route-stop').first().getAttribute('data-id');
+    expect(stopId).toBeTruthy();
+    // The form's day is a date: the trip's first day
+    const trip = await (await page.request.get(`/api/trips/${tripId}`)).json();
+    const date: string = trip.data.startDate;
 
-    await page.locator('[data-testid="activity-form-submit"]').click();
-    await page.waitForURL(new RegExp(`/trips/${tripId}/activities$`));
+    await postForm(page, `/trips/${tripId}/activities/${stopId}`, {
+      placeName: '淺草寺・雷門',
+      activityDate: date,
+      transportMode: 'WALKING',
+    });
+    await page.waitForURL(new RegExp(`/trips/${tripId}/activities\\?day=1$`));
 
     const message = page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
     await expect(message).toBeVisible();
-    await expect(message).toContainText('景點已更新');
+    await expect(message).toContainText('已儲存這一站');
+    await expect(page.getByTestId('route-stop')).toContainText('淺草寺・雷門');
 
     // Closing it removes it; a reload does not bring it back (flash messages show once)
     await message.locator('[data-testid="toast-close"]').click();
@@ -48,23 +70,23 @@ test.describe('Server messages', () => {
     await expect(page.locator('[data-testid="toast-success"]')).toHaveCount(0);
   });
 
-  test('E2E-MSG-002: error message when the activity was deleted meanwhile', async ({ page }) => {
+  test('E2E-MSG-002: error message when the trip was deleted meanwhile', async ({ page }) => {
     await authenticateTestUser(page, { email: uniqueEmail('msg-2'), name: 'Msg Two' });
     const tripId = await createTestTrip(page);
-    await createTestActivity(page, tripId, { placeName: '東京鐵塔' });
-    const activityId = await openEditForm(page, tripId);
+    await page.goto(`/trips/${tripId}/activities`);
+    await expect(page.getByTestId('route-day')).toBeVisible();
 
-    // Someone else deletes the activity while the form is open
-    const deleted = await apiDelete(page, `/api/activities/${activityId}`);
+    // The trip is deleted while its route is open
+    const deleted = await apiDelete(page, `/api/trips/${tripId}`);
     expect(deleted.status).toBeLessThan(300);
 
-    await page.locator('[data-testid="activity-form-submit"]').click();
-    await page.waitForURL(new RegExp(`/trips/${tripId}/activities$`));
+    await page.reload();
+    await page.waitForURL(/\/trips$/);
 
     const message = page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
     await expect(message).toBeVisible();
     await expect(message).toHaveAttribute('role', 'alert');
-    await expect(message).toContainText('找不到這個景點');
+    await expect(message).toContainText('找不到這個行程');
     // The text is written for the reader, not copied from an exception
     await expect(message).not.toContainText('not found');
 
@@ -77,21 +99,8 @@ test.describe('Server messages', () => {
 
   test('E2E-MSG-003: error message on the trip list for a malformed invite link', async ({ page }) => {
     await authenticateTestUser(page, { email: uniqueEmail('msg-3'), name: 'Msg Three' });
-    const csrf = await getCSRFToken(page);
-
     // Accepting an invite is a form post; post a token the server rejects by its format
-    await page.evaluate((token) => {
-      const form = document.createElement('form');
-      form.method = 'post';
-      form.action = '/invite/bad!token/accept';
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = '_csrf';
-      input.value = token;
-      form.appendChild(input);
-      document.body.appendChild(form);
-      form.submit();
-    }, csrf);
+    await postForm(page, '/invite/bad!token/accept', {});
     await page.waitForURL(/\/trips$/);
 
     const message = page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');

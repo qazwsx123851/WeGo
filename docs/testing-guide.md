@@ -981,8 +981,8 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | 同上 | `/api/trips/{tripId}/todos/{todoId}` | PUT | Yes | 更新 Todo |
 | 同上 | `/api/trips/{tripId}/todos/{todoId}` | DELETE | Yes | 刪除 Todo |
 | `drag-reorder.js` | `/api/trips/{tripId}/activities/reorder` | PUT | Yes | 景點排序 |
-| `route-optimizer.js` | `/api/trips/{tripId}/activities/optimize?day=` | GET | No | 路線優化建議 |
-| `route-optimizer.js` | `/api/trips/{tripId}/activities/apply-optimization` | POST | Yes | 套用路線優化 |
+| （頁面不再呼叫；路線頁改用 `/trips/{tripId}/activities/optimize` 的片段與表單） | `/api/trips/{tripId}/activities/optimize?day=` | GET | No | 路線優化建議 |
+| 同上 | `/api/trips/{tripId}/activities/apply-optimization` | POST | Yes | 套用路線優化 |
 | `expense-statistics.js` | `/api/trips/{tripId}/statistics/category` | GET | No | 分類統計 |
 | `expense-statistics.js` | `/api/trips/{tripId}/statistics/trend` | GET | No | 趨勢統計 |
 | `expense-statistics.js` | `/api/trips/{tripId}/statistics/members` | GET | No | 成員統計 |
@@ -1002,15 +1002,18 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
 | `document/list.html` | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |
 | `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/preview` | GET | No | 預覽文件 |
-| `activity/create.html` | `/api/places/search?query=&lat=&lng=&radius=` | GET | No | 搜尋地點 |
+| `js/pages/route.js`（新增／編輯一站的表單） | `/api/places/search?query=&lat=&lng=&radius=` | GET | No | 搜尋地點 |
 
 #### Web Controller 表單提交 (HTML POST)
 
 | 模板 | Action | 說明 |
 |------|--------|------|
 | `trip/create.html` | `POST /trips/create` 或 `/trips/{id}/edit` | 建立/編輯行程 |
-| `activity/create.html` | `POST /trips/{id}/activities[/{activityId}]` | 建立/更新景點 |
-| `activity/detail.html` + `create.html` | `POST /trips/{id}/activities/{activityId}/delete` | 刪除景點 |
+| `activity/fragments.html`（`stop-form`） | `POST /trips/{id}/activities[/{activityId}]` | 建立/更新一站（htmx 回這一天的片段，一般送出轉向 `…/activities?day=N`） |
+| `activity/fragments.html`（`detail`） | `POST /trips/{id}/activities/{activityId}/delete` | 刪除一站 |
+| `activity/fragments.html`（`day`） | `POST /trips/{id}/activities/reorder`（`day`、`ids`） | 一天的站點順序 |
+| `activity/fragments.html`（`shorter`） | `POST /trips/{id}/activities/optimize`（`day`、`ids`） | 套用比較短的順序 |
+| `activity/fragments.html`（`day`） | `POST /trips/{id}/recalculate-transport`（`day`） | 重新計算整個行程的交通時間 |
 | `expense/create.html` | `POST /trips/{id}/expenses[/{expenseId}]` | 建立/更新支出 |
 | `profile/edit.html` | `POST /profile/edit` | 更新暱稱 |
 | `invite.html` | `POST /invite/{token}/accept` | 接受邀請 |

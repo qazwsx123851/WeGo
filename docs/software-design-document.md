@@ -154,7 +154,8 @@ com.wego
 │   ├── StatisticsService.java
 │   ├── ExchangeRateService.java
 │   ├── PlaceService.java
-│   ├── ActivityViewHelper.java       # Activity 顯示邏輯（從 Controller 提取）
+│   ├── RouteViewHelper.java          # 路線頁的顯示邏輯（一天的站、站點細節、最短順序、天氣）
+│   ├── RouteText.java                # 站點與交通的文字（總覽與路線頁共用）
 │   ├── ExpenseViewHelper.java        # Expense 顯示邏輯（從 Controller 提取）
 │   └── external/                     # 外部服務整合 (4 個，各有 Mock 實作)
 │       ├── GoogleMapsService.java
@@ -861,7 +862,8 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - **驗證沒過回 200**，內容是帶錯誤訊息的表單片段（輸入的內容留著）。4xx／5xx 不置換，只會顯示通用的錯誤通知，所以「使用者可以修正的錯誤」不用 4xx 回
 - controller 可以用三個回應標頭：`HX-Retarget` 與 `HX-Reswap`（表單送進抽屜，成功時改成更新頁面上的清單）、`HX-Trigger`（告訴頁面發生了什麼事；值是 JSON，非 ASCII 字元要跳脫，用 `BaseWebController#sheetDone`）。其他 `HX-*` 回應標頭要用先更新這份清單
 - **htmx 的歷史功能是關掉的**（`fragments/head.html` 的 `<meta name="htmx-config">`；htmx 在載入時就讀設定，寫在腳本裡來不及）。不用 `hx-push-url`、`hx-replace-url`：按返回鍵時 htmx 會重新抓整頁。需要網址的地方只有抽屜，由 `lib/sheet-route.js` 自己管 `pushState`／`popstate`
-- 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js` 與 `lib/sheet-route.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx
+- 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js`、`lib/sheet-route.js` 與 `lib/fragment.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx。頁面需要「不是點連結也要載入片段」時（路線頁用方向鍵切換日期）呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`
+- `hx-trigger="load"` 用在「頁面出來之後再補上」的區塊（路線頁的天氣）：元素本身帶 `hx-get` 與骨架，回應用 `outerHTML` 換掉整個元素，所以只會載入一次
 
 ---
 

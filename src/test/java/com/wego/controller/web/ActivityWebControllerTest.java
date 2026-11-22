@@ -1,39 +1,39 @@
 package com.wego.controller.web;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.wego.dto.request.CreateActivityRequest;
+import com.wego.dto.request.ReorderActivitiesRequest;
+import com.wego.dto.request.UpdateActivityRequest;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.PlaceResponse;
 import com.wego.dto.response.RecalculationResult;
+import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.dto.response.TripResponse;
+import com.wego.dto.response.WeatherForecast;
+import com.wego.dto.response.WeatherResponse;
 import com.wego.entity.Role;
 import com.wego.entity.TransportMode;
+import com.wego.entity.TransportSource;
+import com.wego.entity.TransportWarning;
 import com.wego.entity.User;
-import com.wego.security.UserPrincipal;
-import com.wego.service.ActivityService;
-import com.wego.service.ActivityViewHelper;
-import com.wego.service.ExpenseService;
-import com.wego.service.PlaceService;
+import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
+import com.wego.security.UserPrincipal;
+import com.wego.service.ActivityService;
+import com.wego.service.ExpenseService;
+import com.wego.service.PlaceService;
+import com.wego.service.RateLimitService;
+import com.wego.service.RouteViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
+import com.wego.service.WeatherService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.test.web.servlet.ResultMatcher;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import java.util.stream.Stream;
-import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
-import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
-import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
-import static org.hamcrest.Matchers.allOf;
-import static org.hamcrest.Matchers.containsString;
-import static org.hamcrest.Matchers.instanceOf;
-import static org.hamcrest.Matchers.not;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
@@ -41,21 +41,26 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.Collections;
+import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -64,25 +69,30 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 /**
  * Tests for ActivityWebController.
  *
  * @contract
- *   - Tests activity CRUD endpoints within a trip
- *   - Verifies model attributes and view names
- *   - Tests authentication and permission checks (OWNER vs VIEWER)
+ *   - The route page: one day at a time, what an editor and a viewer get, the day alone
+ *     for the day tabs
+ *   - The sheet's addresses (a stop, the form, a copy, the shorter order): a fragment for
+ *     htmx, the whole page with the sheet open when opened directly
+ *   - Adding, editing, deleting, reordering, applying a shorter order, recalculating: the
+ *     answer to htmx and to a plain form post
+ *   - 200 / 403 / 404 for every address
  */
 @WebMvcTest(ActivityWebController.class)
-@Import(ActivityViewHelper.class)
+@Import({RouteViewHelper.class, ViewerTime.class})
 @ActiveProfiles("test")
 class ActivityWebControllerTest {
+
+    private static final ZoneId TAIPEI = ZoneId.of("Asia/Taipei");
 
     @Autowired
     private MockMvc mockMvc;
@@ -102,23 +112,24 @@ class ActivityWebControllerTest {
     @MockBean
     private ExpenseService expenseService;
 
+    @MockBean
+    private WeatherService weatherService;
+
+    @MockBean
+    private RateLimitService rateLimitService;
+
     private UUID userId;
     private UUID tripId;
-    private UUID activityId;
-    private User testUser;
     private UserPrincipal testPrincipal;
     private TripResponse testTrip;
-    private TripResponse viewerTrip;
-    private ActivityResponse testActivity;
-    private UUID testPlaceId;
+    private LocalDate start;
 
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
         tripId = UUID.randomUUID();
-        activityId = UUID.randomUUID();
 
-        testUser = User.builder()
+        User testUser = User.builder()
                 .id(userId)
                 .email("test@example.com")
                 .nickname("Test User")
@@ -126,6 +137,7 @@ class ActivityWebControllerTest {
                 .provider("google")
                 .providerId("google-id")
                 .build();
+        testPrincipal = new UserPrincipal(testUser);
 
         TripResponse.MemberSummary ownerMember = TripResponse.MemberSummary.builder()
                 .userId(userId)
@@ -133,743 +145,1328 @@ class ActivityWebControllerTest {
                 .role(Role.OWNER)
                 .build();
 
+        // Four days, well ahead: no day is today and no forecast reaches it
+        start = LocalDate.now(TAIPEI).plusDays(20);
         testTrip = TripResponse.builder()
                 .id(tripId)
                 .title("Tokyo Trip")
-                .description("Summer vacation")
-                .startDate(LocalDate.of(2026, 3, 1))
-                .endDate(LocalDate.of(2026, 3, 5))
-                .baseCurrency("TWD")
+                .startDate(start)
+                .endDate(start.plusDays(3))
+                .baseCurrency("JPY")
                 .members(List.of(ownerMember))
                 .build();
 
-        TripResponse.MemberSummary viewerMember = TripResponse.MemberSummary.builder()
+        when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
+    }
+
+    private SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor oidcLogin() {
+        return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
+    }
+
+    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
+    private String body(ResultActions result) throws Exception {
+        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
+    }
+
+    private String base() {
+        return "/trips/" + tripId;
+    }
+
+    private MockHttpServletRequestBuilder htmx(MockHttpServletRequestBuilder request) {
+        return request.header("HX-Request", "true").with(oidcLogin());
+    }
+
+    private PlaceResponse place(String name, double latitude, double longitude, String category) {
+        return PlaceResponse.builder()
+                .id(UUID.randomUUID())
+                .name(name)
+                .address(name + " 的地址")
+                .latitude(latitude)
+                .longitude(longitude)
+                .category(category)
+                .build();
+    }
+
+    private ActivityResponse stop(String name, int day, int order) {
+        return ActivityResponse.builder()
+                .id(UUID.randomUUID())
+                .tripId(tripId)
+                .place(place(name, 35.7 + order / 100.0, 139.7 + order / 100.0, null))
+                .day(day)
+                .sortOrder(order)
+                .transportMode(TransportMode.WALKING)
+                .build();
+    }
+
+    /** The trip as someone who can only look sees it. */
+    private void asViewer() {
+        TripResponse.MemberSummary viewer = TripResponse.MemberSummary.builder()
                 .userId(userId)
                 .nickname("Test User")
                 .role(Role.VIEWER)
                 .build();
-
-        viewerTrip = TripResponse.builder()
-                .id(tripId)
-                .title("Tokyo Trip")
-                .startDate(LocalDate.of(2026, 3, 1))
-                .endDate(LocalDate.of(2026, 3, 5))
-                .baseCurrency("TWD")
-                .members(List.of(viewerMember))
-                .build();
-
-        PlaceResponse placeResponse = PlaceResponse.builder()
-                .id(UUID.randomUUID())
-                .name("Tokyo Tower")
-                .address("4 Chome-2-8 Shibakoen")
-                .latitude(35.6586)
-                .longitude(139.7454)
-                .build();
-
-        testActivity = ActivityResponse.builder()
-                .id(activityId)
-                .tripId(tripId)
-                .place(placeResponse)
-                .day(1)
-                .sortOrder(0)
-                .startTime(LocalTime.of(9, 0))
-                .endTime(LocalTime.of(11, 0))
-                .durationMinutes(120)
-                .note("Visit observation deck")
-                .transportMode(TransportMode.WALKING)
-                .build();
-
-        testPlaceId = placeResponse.getId();
-
-        testPrincipal = new UserPrincipal(testUser);
+        testTrip.setMembers(List.of(viewer));
     }
 
-    private RequestPostProcessor oauth2Login() {
-        return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
+    private void tripWithStops(ActivityResponse... stops) {
+        when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+        when(activityService.getActivitiesByTrip(tripId, userId)).thenReturn(new ArrayList<>(List.of(stops)));
+        for (ActivityResponse stop : stops) {
+            when(activityService.getActivity(stop.getId(), userId)).thenReturn(stop);
+        }
+    }
+
+    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
+    private String sheetDoneMessage(MvcResult result) throws Exception {
+        String header = result.getResponse().getHeader("HX-Trigger");
+        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
+        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asText();
+    }
+
+    private RouteViewHelper.Route routeOf(MvcResult result) {
+        return (RouteViewHelper.Route) result.getModelAndView().getModel().get("route");
     }
 
     @Nested
-    @DisplayName("GET /trips/{tripId}/activities")
-    class ListActivitiesTests {
+    @DisplayName("GET /activities")
+    class ListTests {
 
         @Test
-        @DisplayName("should return activity list view with model attributes")
-        void listActivities_authenticated_shouldReturnListView() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(List.of(testActivity));
+        @DisplayName("the route page, rebuilt: day tabs with their counts, the first day's stops, the sheet closed")
+        void list_shouldRenderTheDay() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 1, 0);
+            temple.setStartTime(LocalTime.of(9, 30));
+            temple.setDurationMinutes(90);
+            ActivityResponse tower = stop("晴空塔", 1, 1);
+            tripWithStops(temple, tower, stop("明治神宮", 2, 0));
 
-            mockMvc.perform(get("/trips/{tripId}/activities", tripId).with(oauth2Login()))
+            ResultActions result = mockMvc.perform(get(base() + "/activities").with(oidcLogin()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("activity/list"))
                     .andExpect(usesPageLayout(NAV_TRIP, "activities"))
-                    .andExpect(model().attributeExists(
-                            "trip", "dates", "activitiesByDate", "allActivities",
-                            "totalActivityCount", "currentDay", "currentMember",
-                            "canEdit", "isOwner", "name", "picture"))
+                    .andExpect(model().attributeExists("trip", "route", "canEdit", "canSort", "tripBase"))
                     .andExpect(model().attribute("canEdit", true))
-                    .andExpect(model().attribute("isOwner", true))
-                    .andExpect(model().attribute("totalActivityCount", 1))
-                    .andExpect(model().attribute("name", "Test User"));
+                    .andExpect(model().attribute("tripBase", base()));
+            String page = body(result);
+
+            RouteViewHelper.Route route = routeOf(result.andReturn());
+            assertThat(route.tabs()).hasSize(4);
+            assertThat(route.tabs()).extracting(RouteViewHelper.DayTab::stops).containsExactly(2, 1, 0, 0);
+            assertThat(route.day().day()).isEqualTo(1);
+
+            assertThat(page)
+                    .contains("data-ui=\"v3\"", "data-page=\"route\"")
+                    .contains("id=\"route-tabs\"", "role=\"tablist\"", "id=\"route-tab-1\"", "id=\"route-tab-4\"")
+                    .contains("href=\"" + base() + "/activities?day=2\"")
+                    .contains("id=\"route-day\"", "data-day=\"1\"", "aria-labelledby=\"route-tab-1\"")
+                    .contains("第 1 天", "2 站", "淺草寺", "晴空塔", ">09:30<", "停留 90 分", "還沒排時間")
+                    .doesNotContain("明治神宮")
+                    // a stop opens in the sheet, at its own address
+                    .contains("href=\"" + base() + "/activities/" + temple.getId() + "\" data-sheet-link=\"true\"")
+                    .contains("href=\"" + base() + "/activities/new?day=1\"")
+                    // the sheet is on the page, closed
+                    .contains("id=\"route-sheet\"")
+                    .doesNotContain("open=\"open\"", "hx-swap-oob")
+                    // a rebuilt page loads none of the old scripts and libraries
+                    .doesNotContain("animejs", "flatpickr", "lottie", "sortable-reorder", "route-optimizer",
+                            "activity-list.js", "activity-form.js", "onclick=");
         }
 
         @Test
-        @DisplayName("shows the server's success and error messages (listActivities)")
-        void listActivities_authenticated_shouldReturnListView_showsServerMessages() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(List.of(testActivity));
+        @DisplayName("?day=2 shows the second day; a day past the end or not a number is brought back into the trip")
+        void list_dayParameter() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 2, 0));
 
-            mockMvc.perform(get("/trips/{tripId}/activities", tripId).with(oauth2Login())
-                            .flashAttr("success", SAMPLE_SUCCESS)
-                            .flashAttr("error", SAMPLE_ERROR))
+            String second = body(mockMvc.perform(get(base() + "/activities").param("day", "2").with(oidcLogin()))
+                    .andExpect(status().isOk()));
+            assertThat(second).contains("data-day=\"2\"", "明治神宮", "第 2 天").doesNotContain("淺草寺");
+            assertThat(second).containsPattern("id=\"route-tab-2\"[^>]*aria-selected=\"true\"");
+
+            assertThat(body(mockMvc.perform(get(base() + "/activities").param("day", "99").with(oidcLogin()))))
+                    .contains("data-day=\"4\"");
+            assertThat(body(mockMvc.perform(get(base() + "/activities").param("day", "0").with(oidcLogin()))))
+                    .contains("data-day=\"1\"");
+            assertThat(body(mockMvc.perform(get(base() + "/activities").param("day", "abc").with(oidcLogin()))
+                    .andExpect(status().isOk())))
+                    .contains("data-day=\"1\"");
+        }
+
+        @Test
+        @DisplayName("without ?day during the trip - today's day, and its tab says 今天")
+        void list_duringTheTrip_showsToday() throws Exception {
+            testTrip.setStartDate(LocalDate.now(TAIPEI).minusDays(1));
+            testTrip.setEndDate(LocalDate.now(TAIPEI).plusDays(2));
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 2, 0));
+
+            String page = body(mockMvc.perform(get(base() + "/activities").with(oidcLogin())).andExpect(status().isOk()));
+
+            assertThat(page).contains("data-day=\"2\"", "明治神宮", "今天");
+        }
+
+        @Test
+        @DisplayName("with htmx (the day tabs) - the day alone")
+        void list_htmx_shouldReturnTheDayAlone() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 2, 0));
+
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities")).param("day", "2"))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("activity/list"))
-                    .andExpect(usesPageLayout(NAV_TRIP, "activities"))
-                    .andExpect(showsServerMessages())
-                    .andExpect(model().attributeExists(
-                            "trip", "dates", "activitiesByDate", "allActivities",
-                            "totalActivityCount", "currentDay", "currentMember",
-                            "canEdit", "isOwner", "name", "picture"))
-                    .andExpect(model().attribute("canEdit", true))
-                    .andExpect(model().attribute("isOwner", true))
-                    .andExpect(model().attribute("totalActivityCount", 1))
-                    .andExpect(model().attribute("name", "Test User"));
+                    .andExpect(view().name("activity/fragments :: day")));
+
+            assertThat(fragment)
+                    .contains("id=\"route-day\"", "data-day=\"2\"", "明治神宮")
+                    .doesNotContain("<html", "data-testid=\"app-shell\"", "id=\"route-tabs\"");
         }
 
         @Test
-        @DisplayName("should redirect when trip not found")
-        void listActivities_tripNotFound_shouldRedirect() throws Exception {
+        @DisplayName("an editor can change the order of a day with two stops or more; one stop has no handle")
+        void list_sortable() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("晴空塔", 1, 1), stop("明治神宮", 2, 0));
+
+            String first = body(mockMvc.perform(get(base() + "/activities").param("day", "1").with(oidcLogin())));
+            assertThat(first)
+                    .contains("<wego-sortable", "data-reorder=\"" + base() + "/activities/reorder\"", "data-unit=\"站\"")
+                    .contains("data-sortable-handle", "aria-label=\"調整順序：淺草寺\"", "aria-label=\"上移：晴空塔\"");
+
+            String second = body(mockMvc.perform(get(base() + "/activities").param("day", "2").with(oidcLogin())));
+            assertThat(second).contains("明治神宮").doesNotContain("<wego-sortable", "data-sortable-handle");
+        }
+
+        @Test
+        @DisplayName("the way to a stop is shown on the row before it; a straight-line estimate is marked 估算")
+        void list_legs() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 1, 0);
+            ActivityResponse tower = stop("晴空塔", 1, 1);
+            tower.setTransportMode(TransportMode.WALKING);
+            tower.setTransportDurationMinutes(18);
+            tower.setTransportDistanceMeters(1400);
+            tower.setTransportSource(TransportSource.HAVERSINE);
+            ActivityResponse park = stop("上野公園", 1, 2);
+            park.setTransportMode(TransportMode.TRANSIT);
+            park.setTransportDurationMinutes(25);
+            park.setTransportSource(TransportSource.GOOGLE_API);
+            tripWithStops(temple, tower, park);
+
+            String page = body(mockMvc.perform(get(base() + "/activities").with(oidcLogin())));
+
+            assertThat(page)
+                    .contains("步行 18 分，1.4 km", "大眾運輸 25 分", "data-mode=\"walk\"", "data-mode=\"train\"")
+                    .containsOnlyOnce(">估算<");
+            assertThat(page.indexOf("步行 18 分")).isBetween(page.indexOf("淺草寺"), page.indexOf("晴空塔"));
+            assertThat(page.indexOf("大眾運輸 25 分")).isBetween(page.indexOf("晴空塔"), page.indexOf("上野公園"));
+        }
+
+        @Test
+        @DisplayName("tools: a shorter order from three stops on, recalculating from two stops in the trip")
+        void list_tools() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("晴空塔", 1, 1), stop("上野公園", 1, 2), stop("明治神宮", 2, 0));
+
+            String first = body(mockMvc.perform(get(base() + "/activities").param("day", "1").with(oidcLogin())));
+            assertThat(first)
+                    .contains("href=\"" + base() + "/activities/optimize?day=1\"", "data-testid=\"route-shorter\"")
+                    .contains("hx-post=\"" + base() + "/recalculate-transport\"", "hx-confirm=\"重新計算交通時間？\"")
+                    .contains("name=\"day\" value=\"1\"");
+
+            String second = body(mockMvc.perform(get(base() + "/activities").param("day", "2").with(oidcLogin())));
+            assertThat(second).contains("route-recalculate").doesNotContain("route-shorter");
+
+            String third = body(mockMvc.perform(get(base() + "/activities").param("day", "3").with(oidcLogin())));
+            assertThat(third).doesNotContain("route-recalculate", "route-shorter", "route-tools");
+        }
+
+        @Test
+        @DisplayName("a day without stops says so and offers the first one")
+        void list_emptyDay() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0));
+
+            String page = body(mockMvc.perform(get(base() + "/activities").param("day", "3").with(oidcLogin())));
+
+            assertThat(page)
+                    .contains("data-testid=\"empty-state\"", "這天還沒排景點", "還沒排")
+                    .contains("data-testid=\"route-add-first\"", "href=\"" + base() + "/activities/new?day=3\"")
+                    .doesNotContain("data-testid=\"route-add\"", "data-testid=\"route-list\"");
+        }
+
+        @Test
+        @DisplayName("as a viewer - the stops, and nothing that changes them")
+        void list_viewer_shouldOfferNoChanges() throws Exception {
+            asViewer();
+            tripWithStops(stop("淺草寺", 1, 0), stop("晴空塔", 1, 1), stop("上野公園", 1, 2));
+
+            String page = body(mockMvc.perform(get(base() + "/activities").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("canEdit", false))
+                    .andExpect(model().attribute("canSort", false)));
+
+            assertThat(page)
+                    .contains("淺草寺", "data-testid=\"route-stop\"")
+                    .doesNotContain("route-add", "/activities/new", "<wego-sortable", "data-sortable-handle",
+                            "route-shorter", "route-recalculate", "hx-post");
+
+            String empty = body(mockMvc.perform(get(base() + "/activities").param("day", "2").with(oidcLogin())));
+            assertThat(empty).contains("這天還沒排景點", "行程的編輯者排了站點之後").doesNotContain("route-add-first");
+        }
+
+        @Test
+        @DisplayName("the forecast: asked for when the day is within reach and a stop has a position; else a note or nothing")
+        void list_weather() throws Exception {
+            testTrip.setStartDate(LocalDate.now(TAIPEI).plusDays(3));
+            testTrip.setEndDate(LocalDate.now(TAIPEI).plusDays(6));
+            ActivityResponse typed = stop("巷口的麵店", 4, 0);
+            typed.setPlace(place("巷口的麵店", 0, 0, "restaurant"));
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 3, 0), typed);
+
+            String near = body(mockMvc.perform(get(base() + "/activities").param("day", "1").with(oidcLogin())));
+            assertThat(near)
+                    .contains("id=\"route-weather\"", "hx-get=\"" + base() + "/activities/weather?day=1\"", "hx-trigger=\"load\"")
+                    .doesNotContain("route-weather-note");
+
+            String far = body(mockMvc.perform(get(base() + "/activities").param("day", "3").with(oidcLogin())));
+            assertThat(far).contains("route-weather-note", "出發前 5 天內").doesNotContain("id=\"route-weather\"");
+
+            String nowhere = body(mockMvc.perform(get(base() + "/activities").param("day", "4").with(oidcLogin())));
+            assertThat(nowhere).doesNotContain("id=\"route-weather\"", "route-weather-note");
+        }
+
+        @Test
+        @DisplayName("a trip that cannot be opened - back to the trip list with a message")
+        void list_tripNotFound_shouldRedirect() throws Exception {
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
 
-            mockMvc.perform(get("/trips/{tripId}/activities", tripId).with(oauth2Login()))
-                    .andExpect(status().is3xxRedirection())
+            mockMvc.perform(get(base() + "/activities").with(oidcLogin()))
+                    .andExpect(redirectedUrl("/trips"))
+                    .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
+        }
+
+        @Test
+        @DisplayName("not signed in - redirected")
+        void list_notAuthenticated_shouldRedirect() throws Exception {
+            mockMvc.perform(get(base() + "/activities")).andExpect(status().is3xxRedirection());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /activities/new")
+    class NewTests {
+
+        @Test
+        @DisplayName("with htmx - the form alone, for the sheet, on the day the page was showing")
+        void new_htmx_shouldReturnFormFragment() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0));
+
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/new")).param("day", "2"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: stop-form")));
+
+            assertThat(fragment)
+                    .contains("data-sheet-title=\"新增一站\"")
+                    .contains("action=\"" + base() + "/activities\"", "hx-post=\"" + base() + "/activities\"",
+                            "hx-target=\"#route-sheet-body\"")
+                    .contains("name=\"placeName\"", "name=\"address\"", "name=\"placeId\"", "name=\"latitude\"",
+                            "name=\"longitude\"", "name=\"type\"", "name=\"activityDate\"", "name=\"startTime\"",
+                            "name=\"durationMinutes\"", "name=\"transportMode\"", "name=\"manualTransportMinutes\"",
+                            "name=\"notes\"", "name=\"_csrf\"")
+                    .contains("type=\"time\"", ">加入路線<")
+                    // the second day is chosen, and a new stop is an attraction on foot
+                    .containsPattern("<option value=\"" + start.plusDays(1) + "\"[^>]*selected")
+                    .containsPattern("value=\"ATTRACTION\"[^>]*checked")
+                    .containsPattern("<option value=\"WALKING\"[^>]*selected")
+                    // places are looked up around the trip's first stop with a position
+                    .contains("data-search-lat=\"35.7\"", "data-search-lng=\"139.7\"")
+                    .doesNotContain("<html", "data-testid=\"app-shell\"", "stop-copied");
+        }
+
+        @Test
+        @DisplayName("opened directly - the route page of that day with the form in the open sheet")
+        void new_direct_shouldReturnPageWithOpenSheet() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 2, 0));
+
+            String page = body(mockMvc.perform(get(base() + "/activities/new").param("day", "2").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/list"))
+                    .andExpect(usesPageLayout(NAV_TRIP, "activities")));
+
+            assertThat(page)
+                    .contains("data-day=\"2\"", "明治神宮")
+                    .contains("open=\"open\"", "data-close-href=\"" + base() + "/activities?day=2\"")
+                    .contains(">新增一站</h2>", "id=\"stop-form\"", "data-testid=\"stop-cancel\"");
+        }
+
+        @Test
+        @DisplayName("a trip without a stop that has a position - places are looked up around Taipei")
+        void new_noPosition_searchesAroundTaipei() throws Exception {
+            tripWithStops();
+
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/new"))).andExpect(status().isOk()));
+
+            assertThat(fragment).contains("data-search-lat=\"25.033\"", "data-search-lng=\"121.5654\"");
+        }
+
+        @Test
+        @DisplayName("as a viewer - 403")
+        void new_viewer_shouldReturn403() throws Exception {
+            asViewer();
+            tripWithStops();
+
+            mockMvc.perform(htmx(get(base() + "/activities/new"))).andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("a trip that cannot be opened - back to the trip list")
+        void new_tripNotFound_shouldRedirect() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(null);
+
+            mockMvc.perform(get(base() + "/activities/new").with(oidcLogin()))
                     .andExpect(redirectedUrl("/trips"))
                     .andExpect(flash().attribute("error", BaseWebController.TRIP_NOT_FOUND));
         }
     }
 
     @Nested
-    @DisplayName("GET /trips/{tripId}/activities/{activityId}")
-    class ShowActivityDetailTests {
+    @DisplayName("POST /activities")
+    class CreateTests {
+
+        private MockHttpServletRequestBuilder validForm(MockHttpServletRequestBuilder request) {
+            return request
+                    .param("placeName", "  淺草寺  ")
+                    .param("address", "東京都台東區淺草 2-3-1")
+                    .param("placeId", "ChIJ8T1GpMGOGGARDYGSgpooDWw")
+                    .param("latitude", "35.7148")
+                    .param("longitude", "139.7967")
+                    .param("type", "ATTRACTION")
+                    .param("activityDate", start.plusDays(1).toString())
+                    .param("startTime", "09:30")
+                    .param("durationMinutes", "90")
+                    .param("notes", "  帶零錢  ")
+                    .param("transportMode", "TRANSIT")
+                    .param("manualTransportMinutes", "")
+                    .with(csrf());
+        }
 
         @Test
-        @DisplayName("should return activity detail view with model attributes")
-        void showDetail_shouldReturnViewWithAttributes() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivity(activityId, userId)).thenReturn(testActivity);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(List.of(testActivity));
-            when(expenseService.getExpensesByActivity(tripId, activityId, userId))
-                    .thenReturn(Collections.emptyList());
+        @DisplayName("with htmx - saves, answers with the stop's day and the tabs, and closes the sheet")
+        void create_htmx_shouldReturnTheDayAndCloseSheet() throws Exception {
+            UUID placeUuid = UUID.randomUUID();
+            ActivityResponse saved = stop("淺草寺", 2, 0);
+            tripWithStops(saved);
+            when(placeService.findOrCreate(any(), any(), any(), any(), any(), any())).thenReturn(placeUuid);
+            when(activityService.createActivity(eq(tripId), any(), eq(userId))).thenReturn(saved);
 
-            mockMvc.perform(get("/trips/{tripId}/activities/{activityId}", tripId, activityId)
-                            .with(oauth2Login()))
+            ResultActions result = mockMvc.perform(validForm(htmx(post(base() + "/activities"))))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("activity/detail"))
-                    .andExpect(usesPageLayout(NAV_TRIP, "activities"))
-                    .andExpect(model().attributeExists(
-                            "trip", "activity", "currentMember", "canEdit",
-                            "isOwner", "name", "picture", "relatedExpenses"))
-                    .andExpect(model().attribute("canEdit", true));
+                    .andExpect(view().name("activity/fragments :: day-update"))
+                    .andExpect(header().string("HX-Retarget", "#route-day"))
+                    .andExpect(header().string("HX-Reswap", "outerHTML"));
+            String fragment = body(result);
+
+            assertThat(sheetDoneMessage(result.andReturn())).isEqualTo("已加入路線");
+            assertThat(fragment)
+                    .contains("id=\"route-day\"", "data-day=\"2\"", "淺草寺")
+                    // the tabs carry the new counts to their own place
+                    .contains("id=\"route-tabs-box\" hx-swap-oob=\"true\"")
+                    .doesNotContain("<html");
+
+            verify(placeService).findOrCreate("ChIJ8T1GpMGOGGARDYGSgpooDWw", "淺草寺", "東京都台東區淺草 2-3-1",
+                    35.7148, 139.7967, "ATTRACTION");
+            ArgumentCaptor<CreateActivityRequest> request = ArgumentCaptor.forClass(CreateActivityRequest.class);
+            verify(activityService).createActivity(eq(tripId), request.capture(), eq(userId));
+            assertThat(request.getValue().getPlaceId()).isEqualTo(placeUuid);
+            assertThat(request.getValue().getDay()).isEqualTo(2);
+            assertThat(request.getValue().getStartTime()).isEqualTo(LocalTime.of(9, 30));
+            assertThat(request.getValue().getDurationMinutes()).isEqualTo(90);
+            assertThat(request.getValue().getNote()).isEqualTo("帶零錢");
+            assertThat(request.getValue().getTransportMode()).isEqualTo(TransportMode.TRANSIT);
+            assertThat(request.getValue().getManualTransportMinutes()).isNull();
         }
 
         @Test
-        @DisplayName("should redirect when activity not found")
-        void showDetail_activityNotFound_shouldRedirect() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivity(activityId, userId))
-                    .thenThrow(new ResourceNotFoundException("Activity", activityId.toString()));
+        @DisplayName("without htmx - saves and redirects to the stop's day with a message")
+        void create_form_shouldRedirect() throws Exception {
+            ActivityResponse saved = stop("淺草寺", 2, 0);
+            tripWithStops(saved);
+            when(placeService.findOrCreate(any(), any(), any(), any(), any(), any())).thenReturn(UUID.randomUUID());
+            when(activityService.createActivity(eq(tripId), any(), eq(userId))).thenReturn(saved);
 
-            mockMvc.perform(get("/trips/{tripId}/activities/{activityId}", tripId, activityId)
-                            .with(oauth2Login()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities?error=activity_not_found"));
+            mockMvc.perform(validForm(post(base() + "/activities").with(oidcLogin())))
+                    .andExpect(redirectedUrl(base() + "/activities?day=2"))
+                    .andExpect(flash().attribute("success", "已加入路線"));
         }
-    }
-
-    @Nested
-    @DisplayName("GET /trips/{tripId}/activities/new")
-    class ShowCreateFormTests {
 
         @Test
-        @DisplayName("should return create form for owner")
-        void showCreateForm_owner_shouldReturnForm() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(Collections.emptyList());
+        @DisplayName("only a name and a day (what a person fills in first) - saved without a time, on foot")
+        void create_minimal() throws Exception {
+            ActivityResponse saved = stop("巷口的麵店", 1, 0);
+            tripWithStops(saved);
+            when(placeService.findOrCreate(any(), any(), any(), any(), any(), any())).thenReturn(UUID.randomUUID());
+            when(activityService.createActivity(eq(tripId), any(), eq(userId))).thenReturn(saved);
 
-            mockMvc.perform(get("/trips/{tripId}/activities/new", tripId).with(oauth2Login()))
+            mockMvc.perform(htmx(post(base() + "/activities"))
+                            .param("placeName", "巷口的麵店")
+                            .param("address", "").param("placeId", "").param("latitude", "").param("longitude", "")
+                            .param("type", "RESTAURANT")
+                            .param("activityDate", start.toString())
+                            .param("startTime", "").param("durationMinutes", "").param("notes", "")
+                            .param("transportMode", "WALKING").param("manualTransportMinutes", "")
+                            .with(csrf()))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("activity/create"))
-                    .andExpect(usesPageLayout(NAV_TRIP, "activities"))
-                    .andExpect(model().attributeExists(
-                            "trip", "tripId", "dates", "selectedDay",
-                            "canEdit", "name", "picture",
-                            "searchLat", "searchLng", "searchRadius"))
-                    .andExpect(model().attribute("canEdit", true))
-                    .andExpect(model().attribute("selectedDay", 1));
+                    .andExpect(view().name("activity/fragments :: day-update"));
+
+            verify(placeService).findOrCreate("", "巷口的麵店", null, null, null, "RESTAURANT");
+            ArgumentCaptor<CreateActivityRequest> request = ArgumentCaptor.forClass(CreateActivityRequest.class);
+            verify(activityService).createActivity(eq(tripId), request.capture(), eq(userId));
+            assertThat(request.getValue().getDay()).isEqualTo(1);
+            assertThat(request.getValue().getStartTime()).isNull();
+            assertThat(request.getValue().getDurationMinutes()).isNull();
+            assertThat(request.getValue().getNote()).isNull();
         }
 
         @Test
-        @DisplayName("shows the server's success and error messages (showCreateForm)")
-        void showCreateForm_owner_shouldReturnForm_showsServerMessages() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(Collections.emptyList());
+        @DisplayName("without a name, htmx - 200 with the form again; what was typed is kept, nothing is saved")
+        void create_blankName_shouldReturnForm() throws Exception {
+            tripWithStops();
 
-            mockMvc.perform(get("/trips/{tripId}/activities/new", tripId).with(oauth2Login())
-                            .flashAttr("success", SAMPLE_SUCCESS)
-                            .flashAttr("error", SAMPLE_ERROR))
+            String blank = body(mockMvc.perform(htmx(post(base() + "/activities"))
+                            .param("placeName", " ")
+                            .param("activityDate", start.plusDays(1).toString())
+                            .param("notes", "帶零錢")
+                            .param("transportMode", "DRIVING")
+                            .with(csrf()))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("activity/create"))
-                    .andExpect(usesPageLayout(NAV_TRIP, "activities"))
-                    .andExpect(showsServerMessages())
-                    .andExpect(model().attributeExists(
-                            "trip", "tripId", "dates", "selectedDay",
-                            "canEdit", "name", "picture",
-                            "searchLat", "searchLng", "searchRadius"))
-                    .andExpect(model().attribute("canEdit", true))
-                    .andExpect(model().attribute("selectedDay", 1));
+                    .andExpect(view().name("activity/fragments :: stop-form"))
+                    .andExpect(header().doesNotExist("HX-Trigger")));
+            assertThat(blank)
+                    .contains("id=\"stop-form\"", "寫下要去的地方", "aria-invalid=\"true\"", "role=\"alert\"")
+                    .contains("帶零錢")
+                    .containsPattern("<option value=\"" + start.plusDays(1) + "\"[^>]*selected")
+                    .containsPattern("<option value=\"DRIVING\"[^>]*selected");
+            verify(placeService, never()).findOrCreate(any(), any(), any(), any(), any(), any());
+            verify(activityService, never()).createActivity(any(), any(), any());
         }
 
         @Test
-        @DisplayName("should redirect when viewer tries to access create form")
-        void showCreateForm_viewer_shouldRedirect() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(viewerTrip);
+        @DisplayName("without a name, without htmx - the page with the form open and the error")
+        void create_blankName_form_shouldReturnPage() throws Exception {
+            tripWithStops(stop("明治神宮", 2, 0));
 
-            mockMvc.perform(get("/trips/{tripId}/activities/new", tripId).with(oauth2Login()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "?error=access_denied"));
-        }
-    }
-
-    @Nested
-    @DisplayName("POST /trips/{tripId}/activities")
-    class CreateActivityTests {
-
-        @Test
-        @DisplayName("should create activity and redirect to list")
-        void createActivity_validData_shouldRedirect() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(placeService.findOrCreate(anyString(), anyString(), anyString(),
-                    any(Double.class), any(Double.class), anyString()))
-                    .thenReturn(testPlaceId);
-            when(activityService.createActivity(eq(tripId), any(), eq(userId)))
-                    .thenReturn(testActivity);
-
-            mockMvc.perform(post("/trips/{tripId}/activities", tripId)
-                            .param("placeName", "Tokyo Tower")
-                            .param("address", "4 Chome-2-8 Shibakoen")
-                            .param("placeId", "ChIJ123")
-                            .param("latitude", "35.6586")
-                            .param("longitude", "139.7454")
-                            .param("activityDate", "2026-03-01")
-                            .param("startTime", "09:00")
-                            .param("durationMinutes", "120")
-                            .param("notes", "Visit observation deck")
-                            .param("type", "ATTRACTION")
+            String page = body(mockMvc.perform(post(base() + "/activities").with(oidcLogin())
+                            .param("placeName", "")
+                            .param("activityDate", start.plusDays(1).toString())
                             .param("transportMode", "WALKING")
-                            .with(oauth2Login())
                             .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"));
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/list")));
 
-            verify(activityService).createActivity(eq(tripId), any(), eq(userId));
+            assertThat(page).contains("open=\"open\"", "寫下要去的地方", "data-day=\"2\"", "明治神宮");
         }
 
         @Test
-        @DisplayName("should redirect with error when creation fails")
-        void createActivity_serviceFails_shouldRedirectWithError() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(placeService.findOrCreate(anyString(), anyString(), anyString(),
-                    any(Double.class), any(Double.class), anyString()))
-                    .thenThrow(new RuntimeException("Place creation failed"));
+        @DisplayName("a day outside the trip, a flight without a time, a time that is not one - each says so at its field")
+        void create_invalid_shouldSayWhatToDo() throws Exception {
+            tripWithStops();
 
-            mockMvc.perform(post("/trips/{tripId}/activities", tripId)
-                            .param("placeName", "Tokyo Tower")
-                            .param("address", "4 Chome-2-8 Shibakoen")
-                            .param("placeId", "ChIJ123")
-                            .param("latitude", "35.6586")
-                            .param("longitude", "139.7454")
-                            .param("activityDate", "2026-03-01")
-                            .param("type", "ATTRACTION")
-                            .param("transportMode", "WALKING")
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrlPattern("/trips/" + tripId + "/activities/new?error=*"));
+            String outside = body(mockMvc.perform(htmx(post(base() + "/activities"))
+                    .param("placeName", "淺草寺").param("activityDate", start.plusDays(9).toString())
+                    .param("transportMode", "WALKING").with(csrf())).andExpect(status().isOk()));
+            assertThat(outside).contains("請選行程期間內的一天。");
+
+            String noDay = body(mockMvc.perform(htmx(post(base() + "/activities"))
+                    .param("placeName", "淺草寺").param("activityDate", "")
+                    .param("transportMode", "WALKING").with(csrf())).andExpect(status().isOk()));
+            assertThat(noDay).contains("選這一站排在哪一天。");
+
+            String flight = body(mockMvc.perform(htmx(post(base() + "/activities"))
+                    .param("placeName", "成田機場").param("activityDate", start.toString())
+                    .param("transportMode", "FLIGHT").param("manualTransportMinutes", "").with(csrf()))
+                    .andExpect(status().isOk()));
+            assertThat(flight).contains("飛機和高鐵查不到路線，請填預估的交通時間（分鐘）。")
+                    .containsPattern("<option value=\"FLIGHT\"[^>]*selected");
+
+            String time = body(mockMvc.perform(htmx(post(base() + "/activities"))
+                    .param("placeName", "淺草寺").param("activityDate", start.toString())
+                    .param("startTime", "早上").param("durationMinutes", "很久")
+                    .param("transportMode", "WALKING").with(csrf())).andExpect(status().isOk()));
+            assertThat(time).contains("時間請用 24 小時制填寫，例如 09:30。", "這一欄請填數字。");
+
+            String tooLong = body(mockMvc.perform(htmx(post(base() + "/activities"))
+                    .param("placeName", "淺".repeat(201)).param("activityDate", start.toString())
+                    .param("durationMinutes", "2000").param("transportMode", "WALKING").with(csrf()))
+                    .andExpect(status().isOk()));
+            assertThat(tooLong).contains("地點名稱最多 200 個字", "停留時間請填 0 到 1440 分鐘。");
+
+            verify(activityService, never()).createActivity(any(), any(), any());
         }
 
         @Test
-        @DisplayName("should answer 400 when required placeName is missing")
-        void createActivity_missingPlaceName_shouldNotSucceed() throws Exception {
-            // A missing parameter is the request's fault (400). It used to be reported as a
-            // server error (500) because no handler recognised it.
-            mockMvc.perform(post("/trips/{tripId}/activities", tripId)
-                            .param("activityDate", "2026-03-01")
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().isBadRequest());
+        @DisplayName("a flight with a time - saved with the time typed")
+        void create_flightWithTime() throws Exception {
+            ActivityResponse saved = stop("成田機場", 1, 0);
+            tripWithStops(saved);
+            when(placeService.findOrCreate(any(), any(), any(), any(), any(), any())).thenReturn(UUID.randomUUID());
+            when(activityService.createActivity(eq(tripId), any(), eq(userId))).thenReturn(saved);
+
+            mockMvc.perform(htmx(post(base() + "/activities"))
+                    .param("placeName", "成田機場").param("activityDate", start.toString())
+                    .param("type", "TRANSPORT").param("transportMode", "FLIGHT")
+                    .param("manualTransportMinutes", "210").with(csrf())).andExpect(status().isOk());
+
+            ArgumentCaptor<CreateActivityRequest> request = ArgumentCaptor.forClass(CreateActivityRequest.class);
+            verify(activityService).createActivity(eq(tripId), request.capture(), eq(userId));
+            assertThat(request.getValue().getTransportMode()).isEqualTo(TransportMode.FLIGHT);
+            assertThat(request.getValue().getManualTransportMinutes()).isEqualTo(210);
+        }
+
+        @Test
+        @DisplayName("as a viewer - 403, nothing is saved")
+        void create_viewer_shouldReturn403() throws Exception {
+            asViewer();
+            tripWithStops();
+
+            mockMvc.perform(validForm(htmx(post(base() + "/activities")))).andExpect(status().isForbidden());
+
+            verify(activityService, never()).createActivity(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("without a CSRF token - 403, nothing is saved")
+        void create_noCsrf_shouldReturn403() throws Exception {
+            tripWithStops();
+
+            mockMvc.perform(htmx(post(base() + "/activities")).param("placeName", "淺草寺")
+                    .param("activityDate", start.toString())).andExpect(status().isForbidden());
 
             verify(activityService, never()).createActivity(any(), any(), any());
         }
     }
 
     @Nested
-    @DisplayName("GET /trips/{tripId}/activities/{activityId}/edit")
-    class ShowEditFormTests {
+    @DisplayName("GET /activities/{id}")
+    class DetailTests {
+
+        private ActivityResponse temple;
+        private ActivityResponse tower;
+
+        @BeforeEach
+        void stops() {
+            temple = stop("淺草寺", 2, 0);
+            temple.setPlace(place("淺草寺", 35.7148, 139.7967, "restaurant"));
+            temple.setStartTime(LocalTime.of(10, 30));
+            temple.setEndTime(LocalTime.of(12, 0));
+            temple.setDurationMinutes(90);
+            temple.setNote("帶零錢");
+            tower = stop("晴空塔", 2, 1);
+            tower.setTransportDurationMinutes(40);
+            tower.setTransportDistanceMeters(3100);
+            tower.setTransportSource(TransportSource.HAVERSINE);
+            tower.setTransportWarning(TransportWarning.UNREALISTIC_WALKING);
+        }
 
         @Test
-        @DisplayName("should return edit form for owner")
-        void showEditForm_owner_shouldReturnForm() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivity(activityId, userId)).thenReturn(testActivity);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(List.of(testActivity));
+        @DisplayName("with htmx - the stop alone: what, when, the way to the next stop, its expenses, and what an editor can do")
+        void detail_htmx_shouldReturnFragment() throws Exception {
+            tripWithStops(temple, tower);
+            UUID expenseId = UUID.randomUUID();
+            when(expenseService.getExpensesByActivity(tripId, temple.getId(), userId)).thenReturn(List.of(
+                    ExpenseResponse.builder().id(expenseId).description("香油錢").amount(new BigDecimal("500"))
+                            .currency("JPY").category("OTHER").build()));
 
-            mockMvc.perform(get("/trips/{tripId}/activities/{activityId}/edit", tripId, activityId)
-                            .with(oauth2Login()))
+            String stopBase = base() + "/activities/" + temple.getId();
+            String fragment = body(mockMvc.perform(htmx(get(stopBase)))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("activity/create"))
-                    .andExpect(model().attributeExists(
-                            "trip", "tripId", "activity", "dates",
-                            "selectedDay", "selectedDate", "isEdit", "canEdit",
-                            "name", "picture", "searchLat", "searchLng", "searchRadius"))
-                    .andExpect(model().attribute("isEdit", true))
-                    .andExpect(model().attribute("canEdit", true));
+                    .andExpect(view().name("activity/fragments :: detail")));
+
+            assertThat(fragment)
+                    .contains("data-sheet-title=\"淺草寺\"", "餐飲", "淺草寺 的地址")
+                    .contains("第 2 天", "10:30 到 12:00", "停留 90 分", "帶零錢")
+                    .contains("晴空塔", "步行 40 分，3.1 km", ">估算<", "步行距離較長")
+                    .contains("https://www.google.com/maps/search/?api=1&amp;query=35.7148,139.7967", "rel=\"noopener noreferrer\"")
+                    .contains("香油錢", "¥500", "href=\"" + base() + "/expenses/" + expenseId + "\"")
+                    .contains("href=\"" + base() + "/expenses/new?activityId=" + temple.getId() + "\"")
+                    .contains("href=\"" + stopBase + "/edit\" data-sheet-link", "href=\"" + stopBase + "/duplicate\" data-sheet-link")
+                    .contains("hx-post=\"" + stopBase + "/delete\"", "hx-confirm=\"刪除這一站？\"", "data-confirm-danger")
+                    .doesNotContain("<html", "data-testid=\"app-shell\"");
         }
 
         @Test
-        @DisplayName("shows the server's success and error messages (showEditForm)")
-        void showEditForm_owner_shouldReturnForm_showsServerMessages() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivity(activityId, userId)).thenReturn(testActivity);
-            when(activityService.getActivitiesByTrip(tripId, userId))
-                    .thenReturn(List.of(testActivity));
+        @DisplayName("opened directly - the route page of the stop's day with the stop in the open sheet")
+        void detail_direct_shouldReturnPageWithOpenSheet() throws Exception {
+            tripWithStops(stop("明治神宮", 1, 0), temple, tower);
+            when(expenseService.getExpensesByActivity(tripId, tower.getId(), userId)).thenReturn(List.of());
 
-            mockMvc.perform(get("/trips/{tripId}/activities/{activityId}/edit", tripId, activityId)
-                            .with(oauth2Login())
-                            .flashAttr("success", SAMPLE_SUCCESS)
-                            .flashAttr("error", SAMPLE_ERROR))
+            String page = body(mockMvc.perform(get(base() + "/activities/" + tower.getId()).with(oidcLogin()))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("activity/create"))
-                    .andExpect(showsServerMessages())
-                    .andExpect(model().attributeExists(
-                            "trip", "tripId", "activity", "dates",
-                            "selectedDay", "selectedDate", "isEdit", "canEdit",
-                            "name", "picture", "searchLat", "searchLng", "searchRadius"))
-                    .andExpect(model().attribute("isEdit", true))
-                    .andExpect(model().attribute("canEdit", true));
+                    .andExpect(view().name("activity/list"))
+                    .andExpect(usesPageLayout(NAV_TRIP, "activities")));
+
+            assertThat(page)
+                    .contains("data-day=\"2\"", "open=\"open\"", "data-close-href=\"" + base() + "/activities?day=2\"")
+                    .contains(">晴空塔</h2>", "data-testid=\"stop-detail\"", "還沒排時間", "還沒有記在這一站的花費。")
+                    // the last stop of the day has no next one
+                    .doesNotContain("data-testid=\"stop-next\"");
         }
 
         @Test
-        @DisplayName("should redirect when viewer tries to edit")
-        void showEditForm_viewer_shouldRedirect() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(viewerTrip);
+        @DisplayName("as a viewer - the stop, and nothing that changes it")
+        void detail_viewer() throws Exception {
+            asViewer();
+            tripWithStops(temple, tower);
+            when(expenseService.getExpensesByActivity(tripId, temple.getId(), userId)).thenReturn(List.of());
 
-            mockMvc.perform(get("/trips/{tripId}/activities/{activityId}/edit", tripId, activityId)
-                            .with(oauth2Login()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "?error=access_denied"));
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/" + temple.getId())))
+                    .andExpect(status().isOk()));
+
+            assertThat(fragment).contains("淺草寺 的地址", "帶零錢")
+                    .doesNotContain("stop-edit", "stop-duplicate", "stop-delete", "stop-expense-add", "hx-post");
         }
 
         @Test
-        @DisplayName("should redirect when activity not found")
-        void showEditForm_activityNotFound_shouldRedirect() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(activityService.getActivity(activityId, userId))
-                    .thenThrow(new ResourceNotFoundException("Activity", activityId.toString()));
+        @DisplayName("a stop that does not exist, or one of another trip - 404")
+        void detail_notFound() throws Exception {
+            tripWithStops(temple);
+            UUID missing = UUID.randomUUID();
+            when(activityService.getActivity(missing, userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
+            mockMvc.perform(htmx(get(base() + "/activities/" + missing))).andExpect(status().isNotFound());
 
-            mockMvc.perform(get("/trips/{tripId}/activities/{activityId}/edit", tripId, activityId)
-                            .with(oauth2Login()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities?error=activity_not_found"));
+            ActivityResponse elsewhere = stop("別人的行程", 1, 0);
+            elsewhere.setTripId(UUID.randomUUID());
+            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            mockMvc.perform(htmx(get(base() + "/activities/" + elsewhere.getId()))).andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("no right to see the stop - 403")
+        void detail_forbidden() throws Exception {
+            tripWithStops();
+            UUID secret = UUID.randomUUID();
+            when(activityService.getActivity(secret, userId)).thenThrow(new ForbiddenException("activity", "view"));
+
+            mockMvc.perform(htmx(get(base() + "/activities/" + secret))).andExpect(status().isForbidden());
         }
     }
 
     @Nested
-    @DisplayName("POST /trips/{tripId}/activities/{activityId}")
-    class UpdateActivityTests {
+    @DisplayName("GET /activities/{id}/edit and /duplicate")
+    class EditFormTests {
+
+        private ActivityResponse flight;
+
+        @BeforeEach
+        void stops() {
+            flight = stop("成田機場", 3, 0);
+            flight.setPlace(place("成田機場", 35.7720, 140.3929, "airport"));
+            flight.getPlace().setGooglePlaceId("ChIJnarita");
+            flight.setStartTime(LocalTime.of(14, 5));
+            flight.setDurationMinutes(120);
+            flight.setNote("第二航廈");
+            flight.setTransportMode(TransportMode.FLIGHT);
+            flight.setTransportDurationMinutes(210);
+            flight.setTransportSource(TransportSource.MANUAL);
+        }
 
         @Test
-        @DisplayName("should update activity and redirect to list")
-        void updateActivity_validData_shouldRedirect() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(placeService.findOrCreate(anyString(), anyString(), anyString(),
-                    any(Double.class), any(Double.class), anyString()))
-                    .thenReturn(testPlaceId);
-            when(activityService.updateActivity(eq(activityId), any(), eq(userId)))
-                    .thenReturn(testActivity);
+        @DisplayName("edit with htmx - the form filled in with the stop, posting to the stop")
+        void edit_htmx_shouldReturnFilledForm() throws Exception {
+            tripWithStops(flight);
 
-            mockMvc.perform(post("/trips/{tripId}/activities/{activityId}", tripId, activityId)
-                            .param("placeName", "Tokyo Skytree")
-                            .param("address", "1 Chome-1-2 Oshiage")
-                            .param("placeId", "ChIJ456")
-                            .param("latitude", "35.7101")
-                            .param("longitude", "139.8107")
-                            .param("activityDate", "2026-03-02")
-                            .param("startTime", "10:00")
-                            .param("durationMinutes", "90")
-                            .param("notes", "Updated notes")
-                            .param("type", "ATTRACTION")
+            String stopBase = base() + "/activities/" + flight.getId();
+            String fragment = body(mockMvc.perform(htmx(get(stopBase + "/edit")))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: stop-form")));
+
+            assertThat(fragment)
+                    .contains("data-sheet-title=\"編輯這一站\"", "action=\"" + stopBase + "\"", "hx-post=\"" + stopBase + "\"")
+                    .contains("value=\"成田機場\"", "value=\"成田機場 的地址\"", "value=\"ChIJnarita\"", "value=\"35.772\"")
+                    .contains("value=\"14:05\"", "value=\"120\"", "value=\"210\"", "第二航廈", ">儲存<")
+                    .containsPattern("value=\"TRANSPORT\"[^>]*checked")
+                    .containsPattern("<option value=\"" + start.plusDays(2) + "\"[^>]*selected")
+                    .containsPattern("<option value=\"FLIGHT\"[^>]*selected")
+                    .doesNotContain("stop-copied", ">加入路線<");
+        }
+
+        @Test
+        @DisplayName("edit opened directly - the route page of the stop's day with the form in the open sheet")
+        void edit_direct_shouldReturnPageWithOpenSheet() throws Exception {
+            tripWithStops(flight);
+
+            String page = body(mockMvc.perform(get(base() + "/activities/" + flight.getId() + "/edit").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/list")));
+
+            assertThat(page).contains("data-day=\"3\"", "open=\"open\"", ">編輯這一站</h2>",
+                    "data-close-href=\"" + base() + "/activities?day=3\"");
+        }
+
+        @Test
+        @DisplayName("edit a stop whose time was looked up - the travel time field is empty")
+        void edit_calculatedTime_isNotManual() throws Exception {
+            flight.setTransportMode(TransportMode.TRANSIT);
+            flight.setTransportSource(TransportSource.GOOGLE_API);
+            tripWithStops(flight);
+
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/edit"))));
+
+            assertThat(fragment).doesNotContain("value=\"210\"").containsPattern("<option value=\"TRANSIT\"[^>]*selected");
+        }
+
+        @Test
+        @DisplayName("duplicate with htmx - the form filled in like the stop, adding a new one")
+        void duplicate_htmx_shouldReturnFilledCreateForm() throws Exception {
+            tripWithStops(flight);
+
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/duplicate")))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: stop-form")));
+
+            assertThat(fragment)
+                    .contains("data-sheet-title=\"新增一站\"", "action=\"" + base() + "/activities\"", "hx-post=\"" + base() + "/activities\"")
+                    .contains("data-testid=\"stop-copied\"", "內容照「成田機場」填好了")
+                    .contains("value=\"成田機場\"", "value=\"14:05\"", "value=\"210\"", "第二航廈", ">加入路線<")
+                    .doesNotContain(">儲存<");
+            verify(activityService, never()).createActivity(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("duplicate opened directly - the page with the form open")
+        void duplicate_direct() throws Exception {
+            tripWithStops(flight);
+
+            String page = body(mockMvc.perform(get(base() + "/activities/" + flight.getId() + "/duplicate").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/list")));
+
+            assertThat(page).contains("open=\"open\"", "data-day=\"3\"", "內容照「成田機場」填好了");
+        }
+
+        @Test
+        @DisplayName("as a viewer - 403 for both")
+        void viewer_shouldReturn403() throws Exception {
+            asViewer();
+            tripWithStops(flight);
+
+            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/edit"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/duplicate"))).andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("a stop that does not exist - 404 for both")
+        void notFound_shouldReturn404() throws Exception {
+            tripWithStops();
+            UUID missing = UUID.randomUUID();
+            when(activityService.getActivity(missing, userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
+
+            mockMvc.perform(htmx(get(base() + "/activities/" + missing + "/edit"))).andExpect(status().isNotFound());
+            mockMvc.perform(htmx(get(base() + "/activities/" + missing + "/duplicate"))).andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /activities/{id}")
+    class UpdateTests {
+
+        private ActivityResponse temple;
+
+        @BeforeEach
+        void stops() {
+            temple = stop("淺草寺", 1, 0);
+            temple.setStartTime(LocalTime.of(9, 30));
+            temple.setDurationMinutes(90);
+        }
+
+        private MockHttpServletRequestBuilder unchangedPlace(MockHttpServletRequestBuilder request) {
+            return request
+                    .param("placeName", "淺草寺")
+                    .param("address", "淺草寺 的地址")
+                    .param("placeId", "")
+                    .param("latitude", String.valueOf(temple.getPlace().getLatitude()))
+                    .param("longitude", String.valueOf(temple.getPlace().getLongitude()))
+                    .param("type", "ATTRACTION")
+                    .with(csrf());
+        }
+
+        @Test
+        @DisplayName("with htmx - saves to the new day; the place stays the same place; an emptied time and duration are cleared")
+        void update_htmx_shouldSaveAndCloseSheet() throws Exception {
+            tripWithStops(temple);
+
+            ResultActions result = mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + temple.getId())))
+                            .param("activityDate", start.plusDays(2).toString())
+                            .param("startTime", "").param("durationMinutes", "")
+                            .param("notes", "").param("transportMode", "DRIVING").param("manualTransportMinutes", ""))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: day-update"))
+                    .andExpect(header().string("HX-Retarget", "#route-day"));
+
+            assertThat(sheetDoneMessage(result.andReturn())).isEqualTo("已儲存這一站");
+            assertThat(body(result)).contains("data-day=\"3\"");
+            verify(placeService, never()).findOrCreate(any(), any(), any(), any(), any(), any());
+            ArgumentCaptor<UpdateActivityRequest> request = ArgumentCaptor.forClass(UpdateActivityRequest.class);
+            verify(activityService).updateActivity(eq(temple.getId()), request.capture(), eq(userId));
+            assertThat(request.getValue().getPlaceId()).isEqualTo(temple.getPlace().getId());
+            assertThat(request.getValue().getDay()).isEqualTo(3);
+            assertThat(request.getValue().getStartTime()).isNull();
+            assertThat(request.getValue().isClearStartTime()).isTrue();
+            assertThat(request.getValue().getDurationMinutes()).isNull();
+            assertThat(request.getValue().isClearDuration()).isTrue();
+            assertThat(request.getValue().getNote()).isEmpty();
+            assertThat(request.getValue().getTransportMode()).isEqualTo(TransportMode.DRIVING);
+        }
+
+        @Test
+        @DisplayName("a changed name or kind - the place is found or created anew")
+        void update_changedPlace_shouldFindOrCreate() throws Exception {
+            tripWithStops(temple);
+            UUID other = UUID.randomUUID();
+            when(placeService.findOrCreate(any(), any(), any(), any(), any(), any())).thenReturn(other);
+
+            mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + temple.getId())))
+                            .param("activityDate", start.toString())
+                            .param("startTime", "10:00").param("durationMinutes", "60")
                             .param("transportMode", "WALKING")
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"));
+                            .param("notes", "x"))
+                    .andExpect(status().isOk());
+            verify(placeService, never()).findOrCreate(any(), any(), any(), any(), any(), any());
 
-            verify(activityService).updateActivity(eq(activityId), any(), eq(userId));
+            mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId()))
+                            .param("placeName", "淺草寺 雷門").param("address", "").param("placeId", "")
+                            .param("type", "ATTRACTION").param("activityDate", start.toString())
+                            .param("transportMode", "WALKING").with(csrf()))
+                    .andExpect(status().isOk());
+            verify(placeService).findOrCreate("", "淺草寺 雷門", null, null, null, "ATTRACTION");
+
+            mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId()))
+                            .param("placeName", "淺草寺").param("address", "淺草寺 的地址").param("placeId", "")
+                            .param("type", "RESTAURANT").param("activityDate", start.toString())
+                            .param("transportMode", "WALKING").with(csrf()))
+                    .andExpect(status().isOk());
+            verify(placeService).findOrCreate("", "淺草寺", "淺草寺 的地址", null, null, "RESTAURANT");
+
+            ArgumentCaptor<UpdateActivityRequest> request = ArgumentCaptor.forClass(UpdateActivityRequest.class);
+            verify(activityService, org.mockito.Mockito.times(3)).updateActivity(eq(temple.getId()), request.capture(), eq(userId));
+            assertThat(request.getAllValues().get(0).getStartTime()).isEqualTo(LocalTime.of(10, 0));
+            assertThat(request.getAllValues().get(0).isClearStartTime()).isFalse();
+            assertThat(request.getAllValues().get(2).getPlaceId()).isEqualTo(other);
         }
 
         @Test
-        @DisplayName("should redirect with error when update fails")
-        void updateActivity_serviceFails_shouldRedirectWithError() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(placeService.findOrCreate(anyString(), anyString(), anyString(),
-                    any(Double.class), any(Double.class), anyString()))
-                    .thenReturn(testPlaceId);
-            when(activityService.updateActivity(eq(activityId), any(), eq(userId)))
-                    .thenThrow(new RuntimeException("Update failed"));
+        @DisplayName("without htmx - saves and redirects to the stop's day")
+        void update_form_shouldRedirect() throws Exception {
+            tripWithStops(temple);
 
-            mockMvc.perform(post("/trips/{tripId}/activities/{activityId}", tripId, activityId)
-                            .param("placeName", "Tokyo Skytree")
-                            .param("address", "1 Chome-1-2 Oshiage")
-                            .param("placeId", "ChIJ456")
-                            .param("latitude", "35.7101")
-                            .param("longitude", "139.8107")
-                            .param("activityDate", "2026-03-02")
-                            .param("type", "ATTRACTION")
-                            .param("transportMode", "WALKING")
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrlPattern("/trips/" + tripId + "/activities/" + activityId + "/edit?error=*"));
+            mockMvc.perform(unchangedPlace(post(base() + "/activities/" + temple.getId()).with(oidcLogin()))
+                            .param("activityDate", start.plusDays(1).toString()).param("transportMode", "WALKING"))
+                    .andExpect(redirectedUrl(base() + "/activities?day=2"))
+                    .andExpect(flash().attribute("success", "已儲存這一站"));
+        }
+
+        @Test
+        @DisplayName("without a name - 200 with the editing form again, nothing is saved")
+        void update_blankName_shouldReturnEditForm() throws Exception {
+            tripWithStops(temple);
+
+            String stopBase = base() + "/activities/" + temple.getId();
+            String fragment = body(mockMvc.perform(htmx(post(stopBase))
+                            .param("placeName", "").param("activityDate", start.toString())
+                            .param("transportMode", "WALKING").with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: stop-form")));
+
+            assertThat(fragment).contains("寫下要去的地方", "hx-post=\"" + stopBase + "\"", ">儲存<", "data-sheet-title=\"編輯這一站\"");
+            verify(activityService, never()).updateActivity(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("as a viewer - 403; a stop of another trip - 404; nothing is saved")
+        void update_notAllowed() throws Exception {
+            tripWithStops(temple);
+            ActivityResponse elsewhere = stop("別人的行程", 1, 0);
+            elsewhere.setTripId(UUID.randomUUID());
+            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + elsewhere.getId())))
+                    .param("activityDate", start.toString()).param("transportMode", "WALKING"))
+                    .andExpect(status().isNotFound());
+
+            asViewer();
+            mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + temple.getId())))
+                    .param("activityDate", start.toString()).param("transportMode", "WALKING"))
+                    .andExpect(status().isForbidden());
+
+            verify(activityService, never()).updateActivity(any(), any(), any());
         }
     }
 
     @Nested
-    @DisplayName("POST /trips/{tripId}/activities/{activityId}/delete")
-    class DeleteActivityTests {
+    @DisplayName("POST /activities/{id}/delete")
+    class DeleteTests {
 
         @Test
-        @DisplayName("should delete activity and redirect to list")
-        void deleteActivity_shouldRedirectToList() throws Exception {
-            doNothing().when(activityService).deleteActivity(activityId, userId);
+        @DisplayName("with htmx - deletes, answers with the day the stop was on, closes the sheet")
+        void delete_htmx() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 2, 0);
+            tripWithStops(temple);
+            // once deleted, the trip has no stops left
+            when(activityService.getActivitiesByTrip(tripId, userId)).thenReturn(List.of());
 
-            mockMvc.perform(post("/trips/{tripId}/activities/{activityId}/delete", tripId, activityId)
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"));
+            ResultActions result = mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId() + "/delete")).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: day-update"))
+                    .andExpect(header().string("HX-Retarget", "#route-day"))
+                    .andExpect(header().string("HX-Reswap", "outerHTML"));
 
-            verify(activityService).deleteActivity(activityId, userId);
+            assertThat(sheetDoneMessage(result.andReturn())).isEqualTo("已刪除這一站");
+            assertThat(body(result)).contains("data-day=\"2\"", "這天還沒排景點", "hx-swap-oob=\"true\"");
+            verify(activityService).deleteActivity(temple.getId(), userId);
         }
 
         @Test
-        @DisplayName("should redirect with error when delete fails")
-        void deleteActivity_serviceFails_shouldRedirectWithError() throws Exception {
-            doThrow(new RuntimeException("Delete failed"))
-                    .when(activityService).deleteActivity(activityId, userId);
+        @DisplayName("without htmx - deletes and redirects to the day with a message")
+        void delete_form() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 2, 0);
+            tripWithStops(temple);
 
-            mockMvc.perform(post("/trips/{tripId}/activities/{activityId}/delete", tripId, activityId)
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"));
+            mockMvc.perform(post(base() + "/activities/" + temple.getId() + "/delete").with(oidcLogin()).with(csrf()))
+                    .andExpect(redirectedUrl(base() + "/activities?day=2"))
+                    .andExpect(flash().attribute("success", "已刪除這一站"));
+        }
+
+        @Test
+        @DisplayName("no right to edit - 403; a stop that does not exist - 404; a stop of another trip - 404")
+        void delete_notAllowed() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 2, 0);
+            tripWithStops(temple);
+            doThrow(new ForbiddenException("activity", "delete")).when(activityService).deleteActivity(temple.getId(), userId);
+            mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId() + "/delete")).with(csrf()))
+                    .andExpect(status().isForbidden());
+
+            UUID missing = UUID.randomUUID();
+            when(activityService.getActivity(missing, userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
+            mockMvc.perform(htmx(post(base() + "/activities/" + missing + "/delete")).with(csrf()))
+                    .andExpect(status().isNotFound());
+
+            ActivityResponse elsewhere = stop("別人的行程", 1, 0);
+            elsewhere.setTripId(UUID.randomUUID());
+            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            mockMvc.perform(htmx(post(base() + "/activities/" + elsewhere.getId() + "/delete")).with(csrf()))
+                    .andExpect(status().isNotFound());
+            verify(activityService, never()).deleteActivity(elsewhere.getId(), userId);
+        }
+
+        @Test
+        @DisplayName("without a CSRF token - 403, nothing is deleted")
+        void delete_noCsrf() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 2, 0);
+            tripWithStops(temple);
+
+            mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId() + "/delete")))
+                    .andExpect(status().isForbidden());
+            verify(activityService, never()).deleteActivity(any(), any());
         }
     }
 
     @Nested
-    @DisplayName("POST /trips/{tripId}/recalculate-transport")
-    class RecalculateTransportTests {
+    @DisplayName("POST /activities/reorder")
+    class ReorderTests {
 
-        private RecalculationResult buildResult() {
-            return RecalculationResult.builder()
-                    .totalActivities(5)
-                    .recalculatedCount(3)
-                    .apiSuccessCount(2)
-                    .fallbackCount(1)
-                    .skippedCount(1)
-                    .manualCount(1)
-                    .rateLimitReached(false)
+        @Test
+        @DisplayName("with htmx - saves the order and answers with the day alone")
+        void reorder_htmx() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 2, 1);
+            ActivityResponse tower = stop("晴空塔", 2, 0);
+            tripWithStops(tower, temple);
+
+            String fragment = body(mockMvc.perform(htmx(post(base() + "/activities/reorder"))
+                            .param("day", "2").param("ids", tower.getId() + "," + temple.getId()).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: day")));
+
+            assertThat(fragment).contains("id=\"route-day\"", "data-day=\"2\"").doesNotContain("hx-swap-oob", "<html");
+            ArgumentCaptor<ReorderActivitiesRequest> request = ArgumentCaptor.forClass(ReorderActivitiesRequest.class);
+            verify(activityService).reorderActivities(eq(tripId), request.capture(), eq(userId));
+            assertThat(request.getValue().getDay()).isEqualTo(2);
+            assertThat(request.getValue().getActivityIds()).containsExactly(tower.getId(), temple.getId());
+        }
+
+        @Test
+        @DisplayName("without htmx - saves and redirects to the day")
+        void reorder_form() throws Exception {
+            tripWithStops();
+
+            mockMvc.perform(post(base() + "/activities/reorder").with(oidcLogin())
+                            .param("day", "2").param("ids", UUID.randomUUID().toString()).with(csrf()))
+                    .andExpect(redirectedUrl(base() + "/activities?day=2"));
+        }
+
+        @Test
+        @DisplayName("the day changed meanwhile - 400; no right to edit - 403; ids that are not ids - 400")
+        void reorder_refused() throws Exception {
+            tripWithStops();
+            when(activityService.reorderActivities(eq(tripId), any(), eq(userId)))
+                    .thenThrow(new BusinessException("REORDER_MISMATCH", "count mismatch"));
+            mockMvc.perform(htmx(post(base() + "/activities/reorder"))
+                    .param("day", "1").param("ids", UUID.randomUUID().toString()).with(csrf()))
+                    .andExpect(status().isBadRequest());
+
+            when(activityService.reorderActivities(eq(tripId), any(), eq(userId)))
+                    .thenThrow(new ForbiddenException("activity", "reorder"));
+            mockMvc.perform(htmx(post(base() + "/activities/reorder"))
+                    .param("day", "1").param("ids", UUID.randomUUID().toString()).with(csrf()))
+                    .andExpect(status().isForbidden());
+
+            mockMvc.perform(htmx(post(base() + "/activities/reorder"))
+                    .param("day", "1").param("ids", "not-an-id").with(csrf()))
+                    .andExpect(status().isBadRequest());
+        }
+
+        @Test
+        @DisplayName("without a CSRF token - 403, nothing is saved")
+        void reorder_noCsrf() throws Exception {
+            tripWithStops();
+
+            mockMvc.perform(htmx(post(base() + "/activities/reorder"))
+                    .param("day", "1").param("ids", UUID.randomUUID().toString()))
+                    .andExpect(status().isForbidden());
+            verify(activityService, never()).reorderActivities(any(), any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("/activities/optimize")
+    class ShorterTests {
+
+        private ActivityResponse temple;
+        private ActivityResponse tower;
+        private ActivityResponse park;
+
+        @BeforeEach
+        void stops() {
+            temple = stop("淺草寺", 1, 0);
+            tower = stop("晴空塔", 1, 1);
+            park = stop("上野公園", 1, 2);
+        }
+
+        private RouteOptimizationResponse result(boolean applied, List<UUID> order, double saved) {
+            return RouteOptimizationResponse.builder()
+                    .tripId(tripId).day(1)
+                    .originalOrder(List.of(temple.getId(), tower.getId(), park.getId()))
+                    .optimizedOrder(order)
+                    .originalDistanceMeters(12400).optimizedDistanceMeters(12400 - saved)
+                    .distanceSavedMeters(saved).savingsPercentage(saved / 124)
+                    .optimizationApplied(applied).activityCount(3)
                     .build();
         }
 
         @Test
-        @DisplayName("regular POST should redirect with success flash")
-        void regularPost_shouldRedirectWithSuccessFlash() throws Exception {
-            when(activityService.recalculateAllTransport(eq(tripId), eq(userId), eq(50)))
-                    .thenReturn(buildResult());
+        @DisplayName("GET with htmx - the new order, how much shorter it is, and a form that applies it")
+        void preview_htmx() throws Exception {
+            tripWithStops(temple, tower, park);
+            when(activityService.getOptimizedRoute(tripId, 1, userId))
+                    .thenReturn(result(true, List.of(temple.getId(), park.getId(), tower.getId()), 3300));
 
-            mockMvc.perform(post("/trips/{tripId}/recalculate-transport", tripId)
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(flash().attributeExists("success"));
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: shorter")));
+
+            assertThat(fragment)
+                    .contains("data-sheet-title=\"最短的順序\"", "data-shorter=\"true\"")
+                    .contains("少走 3.3 km（27%）", "12.4 km", "9.1 km", "直線距離")
+                    .contains("hx-post=\"" + base() + "/activities/optimize\"", "name=\"day\" value=\"1\"")
+                    .contains("name=\"ids\" value=\"" + temple.getId() + "," + park.getId() + "," + tower.getId() + "\"")
+                    .contains("href=\"" + base() + "/activities?day=1\"", ">換成這個順序<")
+                    .doesNotContain("<html");
+            assertThat(fragment.indexOf("上野公園")).isLessThan(fragment.indexOf("晴空塔"));
+            verify(activityService, never()).applyOptimizedRoute(any(), anyInt(), any(), any());
         }
 
         @Test
-        @DisplayName("AJAX POST should return 202 Accepted with async message")
-        void ajaxPost_shouldReturnJsonSuccess() throws Exception {
-            // Permission check passes (no throw)
-            // Async method is fire-and-forget
+        @DisplayName("GET when the order is already the shortest - says so, with nothing to apply")
+        void preview_nothingToGain() throws Exception {
+            tripWithStops(temple, tower, park);
+            when(activityService.getOptimizedRoute(tripId, 1, userId))
+                    .thenReturn(result(false, List.of(temple.getId(), tower.getId(), park.getId()), 0));
 
-            mockMvc.perform(post("/trips/{tripId}/recalculate-transport", tripId)
-                            .with(oauth2Login())
-                            .with(csrf())
-                            .header("X-Requested-With", "XMLHttpRequest")
-                            .header("Accept", "application/json"))
-                    .andExpect(status().isAccepted())
-                    .andExpect(jsonPath("$.success").value(true))
-                    .andExpect(jsonPath("$.message").isNotEmpty())
-                    .andExpect(jsonPath("$.async").value(true));
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1"))
+                    .andExpect(status().isOk()));
+
+            assertThat(fragment).contains("data-shorter=\"false\"", "現在的順序已經是最短的了。", ">知道了<")
+                    .doesNotContain("hx-post", "shorter-apply");
         }
 
         @Test
-        @DisplayName("AJAX POST should return 403 JSON when forbidden")
-        void ajaxPost_forbidden_shouldReturnForbiddenJson() throws Exception {
-            doThrow(new ForbiddenException("activity", "recalculate transport"))
-                    .when(activityService).checkTransportRecalculatePermission(any(), any());
+        @DisplayName("GET opened directly - the route page of the day with the preview in the open sheet")
+        void preview_direct() throws Exception {
+            tripWithStops(temple, tower, park);
+            when(activityService.getOptimizedRoute(tripId, 1, userId))
+                    .thenReturn(result(true, List.of(temple.getId(), park.getId(), tower.getId()), 3300));
 
-            mockMvc.perform(post("/trips/{tripId}/recalculate-transport", tripId)
-                            .with(oauth2Login())
-                            .with(csrf())
-                            .header("X-Requested-With", "XMLHttpRequest")
-                            .header("Accept", "application/json"))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.success").value(false))
-                    .andExpect(jsonPath("$.errorCode").value("FORBIDDEN"));
+            String page = body(mockMvc.perform(get(base() + "/activities/optimize").param("day", "1").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/list")));
+
+            assertThat(page).contains("open=\"open\"", ">最短的順序</h2>", "data-testid=\"shorter\"",
+                    "data-close-href=\"" + base() + "/activities?day=1\"");
         }
 
         @Test
-        @DisplayName("regular POST should redirect with error when forbidden")
-        void regularPost_forbidden_shouldRedirectWithError() throws Exception {
-            doThrow(new ForbiddenException("activity", "recalculate transport"))
-                    .when(activityService).checkTransportRecalculatePermission(any(), any());
+        @DisplayName("GET as a viewer - 403")
+        void preview_viewer() throws Exception {
+            asViewer();
+            tripWithStops(temple, tower, park);
 
-            mockMvc.perform(post("/trips/{tripId}/recalculate-transport", tripId)
-                            .with(oauth2Login())
-                            .with(csrf()))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(flash().attributeExists("error"));
+            mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1")).andExpect(status().isForbidden());
+            verify(activityService, never()).getOptimizedRoute(any(), anyInt(), any());
+        }
+
+        @Test
+        @DisplayName("POST with htmx - applies the order, answers with the day, closes the sheet")
+        void apply_htmx() throws Exception {
+            tripWithStops(temple, park, tower);
+            List<UUID> order = List.of(temple.getId(), park.getId(), tower.getId());
+
+            ResultActions result = mockMvc.perform(htmx(post(base() + "/activities/optimize"))
+                            .param("day", "1")
+                            .param("ids", temple.getId() + "," + park.getId() + "," + tower.getId()).with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: day-update"))
+                    .andExpect(header().string("HX-Retarget", "#route-day"));
+
+            assertThat(sheetDoneMessage(result.andReturn())).isEqualTo("已換成比較短的順序");
+            verify(activityService).applyOptimizedRoute(tripId, 1, order, userId);
+        }
+
+        @Test
+        @DisplayName("POST refused: the day changed since the preview - 400; no right to edit - 403")
+        void apply_refused() throws Exception {
+            tripWithStops(temple, tower, park);
+            when(activityService.applyOptimizedRoute(eq(tripId), eq(1), any(), eq(userId)))
+                    .thenThrow(new BusinessException("OPTIMIZATION_MISMATCH", "count mismatch"));
+            mockMvc.perform(htmx(post(base() + "/activities/optimize"))
+                    .param("day", "1").param("ids", temple.getId().toString()).with(csrf()))
+                    .andExpect(status().isBadRequest());
+
+            when(activityService.applyOptimizedRoute(eq(tripId), eq(1), any(), eq(userId)))
+                    .thenThrow(new ForbiddenException("activity", "reorder"));
+            mockMvc.perform(htmx(post(base() + "/activities/optimize"))
+                    .param("day", "1").param("ids", temple.getId().toString()).with(csrf()))
+                    .andExpect(status().isForbidden());
         }
     }
 
-    /**
-     * Every message a controller hands to the next page (UI refactor 1.7): where the redirect
-     * goes, that the message travels as a flash attribute so the layout can show it, and that
-     * it never carries the text of an internal exception.
-     */
     @Nested
-    @DisplayName("Messages shown after a redirect")
-    class ServerMessageTests {
+    @DisplayName("POST /recalculate-transport")
+    class RecalculateTests {
 
-        private static final String INTERNAL = "internal detail that must not reach the page";
+        @Test
+        @DisplayName("with htmx - recalculates the trip, answers with the day the page was showing and what is still estimated")
+        void recalculate_htmx() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 2, 0), stop("澀谷", 2, 1));
+            when(activityService.recalculateAllTransport(tripId, userId, 50)).thenReturn(RecalculationResult.builder()
+                    .totalActivities(3).apiSuccessCount(1).fallbackCount(2).rateLimitReached(true).build());
 
-        private MockHttpServletRequestBuilder createRequest() {
-            return createRequest("WALKING");
-        }
+            ResultActions result = mockMvc.perform(htmx(post(base() + "/recalculate-transport")).param("day", "2").with(csrf()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: day-update"))
+                    .andExpect(header().string("HX-Retarget", "#route-day"));
 
-        private MockHttpServletRequestBuilder createRequest(String transportMode) {
-            return post("/trips/{tripId}/activities", tripId)
-                    .param("placeName", "Tokyo Skytree")
-                    .param("address", "1 Chome-1-2 Oshiage")
-                    .param("placeId", "ChIJ456")
-                    .param("latitude", "35.7101")
-                    .param("longitude", "139.8107")
-                    .param("activityDate", "2026-03-02")
-                    .param("type", "ATTRACTION")
-                    .param("transportMode", transportMode)
-                    .with(oauth2Login())
-                    .with(csrf());
-        }
-
-        private MockHttpServletRequestBuilder updateRequest() {
-            return updateRequest("WALKING");
-        }
-
-        private MockHttpServletRequestBuilder updateRequest(String transportMode) {
-            return post("/trips/{tripId}/activities/{activityId}", tripId, activityId)
-                    .param("placeName", "Tokyo Skytree")
-                    .param("address", "1 Chome-1-2 Oshiage")
-                    .param("placeId", "ChIJ456")
-                    .param("latitude", "35.7101")
-                    .param("longitude", "139.8107")
-                    .param("activityDate", "2026-03-02")
-                    .param("type", "ATTRACTION")
-                    .param("transportMode", transportMode)
-                    .with(oauth2Login())
-                    .with(csrf());
-        }
-
-        private void stubTripAndPlace() {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(placeService.findOrCreate(anyString(), anyString(), anyString(),
-                    any(Double.class), any(Double.class), anyString()))
-                    .thenReturn(testPlaceId);
-        }
-
-        private ResultMatcher errorMessageWithoutInternals() {
-            return flash().attribute("error", allOf(
-                    instanceOf(String.class),
-                    not(containsString(INTERNAL)),
-                    not(containsString("not found with id")),
-                    not(containsString("You do not have permission"))));
-        }
-
-        // ---- create ----
-
-        static Stream<Arguments> createFailures() {
-            return Stream.of(
-                    Arguments.of(new ResourceNotFoundException("Place", "p-1")),
-                    Arguments.of(new ForbiddenException("activity", "create")),
-                    Arguments.of(new IllegalArgumentException(INTERNAL)),
-                    Arguments.of(new RuntimeException(INTERNAL)));
-        }
-
-        @ParameterizedTest(name = "create fails with {0}")
-        @MethodSource("createFailures")
-        @DisplayName("create: failure returns to the form with an error message")
-        void create_failure_shouldFlashError(RuntimeException failure) throws Exception {
-            stubTripAndPlace();
-            when(activityService.createActivity(eq(tripId), any(), eq(userId))).thenThrow(failure);
-
-            mockMvc.perform(createRequest())
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities/new?error=create_failed"))
-                    .andExpect(errorMessageWithoutInternals());
+            assertThat(sheetDoneMessage(result.andReturn()))
+                    .isEqualTo("交通時間已重新計算。有 2 段查不到路線，用直線距離估算。這次能查的路線數到上限了，其餘的維持原本的時間。");
+            assertThat(body(result)).contains("data-day=\"2\"", "明治神宮");
         }
 
         @Test
-        @DisplayName("create: flight without a manual duration returns to the form with an error message")
-        void create_manualTimeMissing_shouldFlashError() throws Exception {
-            stubTripAndPlace();
+        @DisplayName("without htmx - recalculates and redirects to the day with the message")
+        void recalculate_form() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 1, 1));
+            when(activityService.recalculateAllTransport(tripId, userId, 50)).thenReturn(RecalculationResult.builder()
+                    .totalActivities(2).apiSuccessCount(1).build());
 
-            mockMvc.perform(createRequest("FLIGHT"))
-                    .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities/new?error=manual_time_required"))
-                    .andExpect(flash().attribute("error", "選擇飛機或高鐵時，必須輸入預估交通時間"));
-        }
-
-        // ---- update ----
-
-        @Test
-        @DisplayName("update: success goes to the list with a success message")
-        void update_success_shouldFlashSuccess() throws Exception {
-            stubTripAndPlace();
-            when(activityService.updateActivity(eq(activityId), any(), eq(userId))).thenReturn(testActivity);
-
-            mockMvc.perform(updateRequest())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(flash().attribute("success", "景點已更新，交通時間已重新計算"));
+            mockMvc.perform(post(base() + "/recalculate-transport").with(oidcLogin()).param("day", "1").with(csrf()))
+                    .andExpect(redirectedUrl(base() + "/activities?day=1"))
+                    .andExpect(flash().attribute("success", "交通時間已重新計算。"));
         }
 
         @Test
-        @DisplayName("update: flight without a manual duration returns to the form with an error message")
-        void update_manualTimeMissing_shouldFlashError() throws Exception {
-            stubTripAndPlace();
+        @DisplayName("no right to edit - 403; without a CSRF token - 403")
+        void recalculate_refused() throws Exception {
+            tripWithStops();
+            when(activityService.recalculateAllTransport(tripId, userId, 50))
+                    .thenThrow(new ForbiddenException("activity", "recalculate transport"));
+            mockMvc.perform(htmx(post(base() + "/recalculate-transport")).with(csrf())).andExpect(status().isForbidden());
 
-            mockMvc.perform(updateRequest("FLIGHT"))
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities/" + activityId
-                            + "/edit?error=manual_time_required"))
-                    .andExpect(flash().attribute("error", "選擇飛機或高鐵時，必須輸入預估交通時間"));
+            mockMvc.perform(htmx(post(base() + "/recalculate-transport"))).andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /activities/weather")
+    class WeatherTests {
+
+        private LocalDate today;
+
+        @BeforeEach
+        void nearTrip() {
+            today = LocalDate.now(TAIPEI);
+            testTrip.setStartDate(today);
+            testTrip.setEndDate(today.plusDays(2));
         }
 
         @Test
-        @DisplayName("update: a missing activity goes to the list, because its edit page no longer exists")
-        void update_notFound_shouldFlashErrorOnList() throws Exception {
-            stubTripAndPlace();
-            when(activityService.updateActivity(eq(activityId), any(), eq(userId)))
-                    .thenThrow(new ResourceNotFoundException("Activity", activityId.toString()));
+        @DisplayName("with htmx - the day's forecast at its first stop with a position, in the page's words")
+        void weather_htmx() throws Exception {
+            ActivityResponse typed = stop("巷口的麵店", 2, 0);
+            typed.setPlace(place("巷口的麵店", 0, 0, null));
+            ActivityResponse temple = stop("淺草寺", 2, 1);
+            temple.setPlace(place("淺草寺", 35.7148, 139.7967, null));
+            tripWithStops(typed, temple);
+            WeatherForecast forecast = WeatherForecast.builder().date(today.plusDays(1)).condition("Rain")
+                    .tempHigh(23.6).tempLow(16.4).rainProbability(0.62).build();
+            when(weatherService.getWeatherForDate(35.7148, 139.7967, today.plusDays(1)))
+                    .thenReturn(WeatherResponse.forDate(35.7148, 139.7967, today.plusDays(1), forecast));
 
-            mockMvc.perform(updateRequest())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(errorMessageWithoutInternals());
+            String fragment = body(mockMvc.perform(htmx(get(base() + "/activities/weather")).param("day", "2"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("activity/fragments :: weather")));
+
+            assertThat(fragment)
+                    .contains("id=\"route-weather\"", "data-state=\"ready\"", "雨", "24°", "16°", "淺草寺一帶的預報", "降雨機率 62%")
+                    .doesNotContain("<html", "hx-get");
+            verify(rateLimitService).isAllowed("weather:user:" + userId, 30);
         }
 
         @Test
-        @DisplayName("update: no permission goes to the list with an error message")
-        void update_forbidden_shouldFlashErrorOnList() throws Exception {
-            stubTripAndPlace();
-            when(activityService.updateActivity(eq(activityId), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("activity", "update"));
+        @DisplayName("no forecast (none available, the service failed, too many requests, no position) - says so")
+        void weather_none() throws Exception {
+            ActivityResponse temple = stop("淺草寺", 1, 0);
+            tripWithStops(temple);
+            double lat = temple.getPlace().getLatitude();
+            double lng = temple.getPlace().getLongitude();
 
-            mockMvc.perform(updateRequest())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(errorMessageWithoutInternals());
+            when(weatherService.getWeatherForDate(lat, lng, today)).thenReturn(WeatherResponse.notAvailable(lat, lng, today));
+            assertThat(body(mockMvc.perform(htmx(get(base() + "/activities/weather")).param("day", "1")).andExpect(status().isOk())))
+                    .contains("data-state=\"none\"", "現在拿不到這一天的天氣預報。");
+
+            when(weatherService.getWeatherForDate(lat, lng, today)).thenThrow(new IllegalStateException("down"));
+            assertThat(body(mockMvc.perform(htmx(get(base() + "/activities/weather")).param("day", "1")).andExpect(status().isOk())))
+                    .contains("data-state=\"none\"");
+
+            when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(false);
+            assertThat(body(mockMvc.perform(htmx(get(base() + "/activities/weather")).param("day", "1")).andExpect(status().isOk())))
+                    .contains("data-state=\"none\"");
+
+            // day 2 has no stop: nothing to ask the service
+            assertThat(body(mockMvc.perform(htmx(get(base() + "/activities/weather")).param("day", "2")).andExpect(status().isOk())))
+                    .contains("data-state=\"none\"");
+            verify(weatherService, never()).getWeatherForDate(anyDouble(), anyDouble(), eq(today.plusDays(1)));
         }
-
-        static Stream<Arguments> updateFailuresBackToForm() {
-            return Stream.of(
-                    Arguments.of(new IllegalArgumentException(INTERNAL)),
-                    Arguments.of(new RuntimeException(INTERNAL)));
-        }
-
-        @ParameterizedTest(name = "update fails with {0}")
-        @MethodSource("updateFailuresBackToForm")
-        @DisplayName("update: other failures return to the form with an error message")
-        void update_failure_shouldFlashErrorOnForm(RuntimeException failure) throws Exception {
-            stubTripAndPlace();
-            when(activityService.updateActivity(eq(activityId), any(), eq(userId))).thenThrow(failure);
-
-            mockMvc.perform(updateRequest())
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities/" + activityId
-                            + "/edit?error=update_failed"))
-                    .andExpect(errorMessageWithoutInternals());
-        }
-
-        // ---- delete ----
 
         @Test
-        @DisplayName("delete: success goes to the list with a success message")
-        void delete_success_shouldFlashSuccess() throws Exception {
-            mockMvc.perform(post("/trips/{tripId}/activities/{activityId}/delete", tripId, activityId)
-                            .with(oauth2Login()).with(csrf()))
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(flash().attribute("success", "景點已刪除"));
-        }
+        @DisplayName("without htmx - redirected to the day; a trip that cannot be opened - back to the trip list")
+        void weather_direct() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0));
+            mockMvc.perform(get(base() + "/activities/weather").param("day", "2").with(oidcLogin()))
+                    .andExpect(redirectedUrl(base() + "/activities?day=2"));
 
-        static Stream<Arguments> deleteFailures() {
-            return Stream.of(
-                    Arguments.of(new ResourceNotFoundException("Activity", "a-1")),
-                    Arguments.of(new ForbiddenException("activity", "delete")),
-                    Arguments.of(new RuntimeException(INTERNAL)));
-        }
-
-        @ParameterizedTest(name = "delete fails with {0}")
-        @MethodSource("deleteFailures")
-        @DisplayName("delete: failure goes to the list with an error message")
-        void delete_failure_shouldFlashError(RuntimeException failure) throws Exception {
-            doThrow(failure).when(activityService).deleteActivity(activityId, userId);
-
-            mockMvc.perform(post("/trips/{tripId}/activities/{activityId}/delete", tripId, activityId)
-                            .with(oauth2Login()).with(csrf()))
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(errorMessageWithoutInternals());
-        }
-
-        // ---- recalculate transport ----
-
-        static Stream<Arguments> recalculateFailures() {
-            return Stream.of(
-                    Arguments.of(new ForbiddenException("activity", "recalculate transport")),
-                    Arguments.of(new ResourceNotFoundException("Trip", "t-1")),
-                    Arguments.of(new RuntimeException(INTERNAL)));
-        }
-
-        @ParameterizedTest(name = "recalculate fails with {0}")
-        @MethodSource("recalculateFailures")
-        @DisplayName("recalculate: failure goes to the list with an error message")
-        void recalculate_failure_shouldFlashError(RuntimeException failure) throws Exception {
-            doThrow(failure).when(activityService).checkTransportRecalculatePermission(any(), any());
-
-            mockMvc.perform(post("/trips/{tripId}/recalculate-transport", tripId)
-                            .with(oauth2Login()).with(csrf()))
-                    .andExpect(redirectedUrl("/trips/" + tripId + "/activities"))
-                    .andExpect(errorMessageWithoutInternals());
+            when(tripService.getTrip(tripId, userId)).thenReturn(null);
+            mockMvc.perform(htmx(get(base() + "/activities/weather"))).andExpect(redirectedUrl("/trips"));
         }
     }
 }

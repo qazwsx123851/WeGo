@@ -22,9 +22,10 @@
     stop — one stop of a day's route, with the way to the next one.
       id        the stop's id (data-id; what a reorder reports)
       name      「淺草寺・雷門」
-      time      「11:30」            stay   「停留 60 分」 (optional)
+      time      「11:30」 (optional)  stay   「停留 60 分」 (optional)
       icon      the category's icon  line   its line colour: sight, food, stay, move, shop …
       href      where the stop opens (optional: without it the row is not a link)
+      sheet     true: the link opens in the page's sheet (data-sheet-link)
       legMode   how to get to the next stop: 'walk', 'train' … (the icon's name); leave out
                 on the last stop
       legText   「步行 5 分，400 m」  legEstimated  true: marks the leg 「估算」
@@ -66,13 +67,13 @@
     <span class="ui-stop__rail ui-stop__rail--node"><i class="ui-stop__node"></i></span>
     <div class="ui-stop__card">
         <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon} ?: 'pin', 20)}"></svg></span>
-        <a th:if="${href != null}" class="ui-stop__text" th:href="${href}">
+        <a th:if="${href != null}" class="ui-stop__text" th:href="${href}" th:attr="data-sheet-link=${sheet == true} ? 'true'">
             <span class="ui-stop__name" th:text="${name}">淺草寺・雷門</span>
-            <span class="ui-stop__when"><span class="ui-num" th:text="${time}">11:30</span><th:block th:if="${stay != null}" th:text="|　${stay}|">　停留 60 分</th:block></span>
+            <span class="ui-stop__when"><span th:if="${time != null}" class="ui-num" th:text="${time}">11:30</span><th:block th:if="${stay != null}" th:text="${time != null} ? |　${stay}| : ${stay}">　停留 60 分</th:block></span>
         </a>
         <div th:if="${href == null}" class="ui-stop__text">
             <span class="ui-stop__name" th:text="${name}">淺草寺・雷門</span>
-            <span class="ui-stop__when"><span class="ui-num" th:text="${time}">11:30</span><th:block th:if="${stay != null}" th:text="|　${stay}|">　停留 60 分</th:block></span>
+            <span class="ui-stop__when"><span th:if="${time != null}" class="ui-num" th:text="${time}">11:30</span><th:block th:if="${stay != null}" th:text="${time != null} ? |　${stay}| : ${stay}">　停留 60 分</th:block></span>
         </div>
         <th:block th:if="${sortable == true}">
             <span class="ui-sort__move">

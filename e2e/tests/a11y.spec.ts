@@ -93,9 +93,9 @@ async function runSuite(page: Page, testInfo: TestInfo, theme: Theme): Promise<v
   await page.goto(`/trips/${tripId}/activities`);
   await page.waitForLoadState('networkidle');
   const activityId = await page
-    .getByTestId('activity-card')
+    .getByTestId('route-stop')
     .first()
-    .getAttribute('data-activity-id')
+    .getAttribute('data-id')
     .catch(() => null);
 
   const pages: [string, string][] = [
@@ -410,6 +410,57 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('overview-add-expense').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('demo overview, the sign-in prompt');
+
+      // --- 路線：空的一天、排好的一天（含預報）、站點、表單、錯誤、最短順序、demo ---
+      const route = `/trips/${underWay}/activities`;
+      await addStopThroughForm(page, underWay, { name: '安平古堡', date: localDay(0).iso, latitude: 23.0015, longitude: 120.1606, durationMinutes: 60 });
+      await addStopThroughForm(page, underWay, { name: '神農街', date: localDay(0).iso, latitude: 22.9977, longitude: 120.1966, transportMode: 'TRANSIT' });
+      await addStopThroughForm(page, underWay, { name: '林百貨', date: localDay(0).iso, latitude: 22.9918, longitude: 120.2023 });
+      await page.goto(`${route}?day=3`);
+      await ready();
+      await check('route, a day without stops');
+
+      await page.goto(route);
+      await ready();
+      await expect(page.getByTestId('route-weather')).toHaveAttribute('data-state', /.+/);
+      await check('route, a day with stops');
+
+      await page.locator('[data-sortable-handle]').first().click();
+      await expect(page.locator('[data-sortable-handle]').first()).toHaveAttribute('aria-pressed', 'true');
+      await check('route, the move buttons of a stop');
+      await page.keyboard.press('Escape');
+
+      await page.getByTestId('route-stop').nth(2).locator('a').click();
+      await expect(page.getByTestId('stop-detail')).toBeVisible();
+      await check('route, a stop in the sheet');
+      await page.getByTestId('stop-edit').click();
+      await expect(page.getByTestId('stop-form')).toBeVisible();
+      await check('route, the sheet for editing');
+      await page.getByTestId('stop-name').fill('');
+      await page.getByTestId('stop-transport').selectOption('FLIGHT');
+      await page.getByTestId('stop-save').click();
+      await expect(page.getByTestId('stop-name')).toHaveAttribute('aria-invalid', 'true');
+      await check('route, the sheet with errors');
+      await page.getByTestId('stop-name').fill('台南');
+      await expect(page.getByTestId('place-result').first()).toBeVisible();
+      await check('route, the places found for a name');
+      await page.keyboard.press('Escape');
+
+      await page.goto(`${route}/optimize?day=2`);
+      await ready();
+      await expect(page.getByTestId('shorter')).toBeVisible();
+      await check('route, a shorter order');
+
+      await page.goto('/demo/trip/activities');
+      await ready();
+      await expect(page.getByTestId('route-weather')).toHaveAttribute('data-state', /.+/);
+      await check('demo route');
+      await page.getByTestId('route-stop').first().locator('a').click();
+      await expect(page.getByTestId('stop-detail')).toBeVisible();
+      await check('demo route, a stop in the sheet');
+      await page.getByTestId('stop-edit').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo route, the sign-in prompt');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });

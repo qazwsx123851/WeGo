@@ -141,14 +141,16 @@ test.describe('Page transitions', () => {
     expect(arrival.transition).toBe(supported);
     if (supported) expect(arrival.types).toEqual(['nav-back']);
 
-    // A page inside an item counts as that item: 新增景點 (路線) → 待辦 is forward
-    arrival = await travel(page, `${trip}/activities/new`, 'nav-trip-todos', `**${trip}/todos`, supported);
+    // A page inside an item counts as that item: 結算 (花費) → 待辦 is forward.
+    // (Not a form's address: those open a sheet over the list, and the bar behind an open
+    // sheet cannot be reached.)
+    arrival = await travel(page, `${trip}/settlement`, 'nav-trip-todos', `**${trip}/todos`, supported);
     expect(arrival.transition).toBe(supported);
     if (supported) expect(arrival.types).toEqual(['nav-forward']);
 
     // Back with the browser's button: the way we came, reversed
     await page.goBack();
-    await page.waitForURL(`**${trip}/activities/new`);
+    await page.waitForURL(`**${trip}/settlement`);
     arrival = await seen(page);
     if (arrival.transition) expect(arrival.types).toEqual(['nav-back']);
   });

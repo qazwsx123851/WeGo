@@ -1,7 +1,7 @@
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { generateRandomTrip } from '../fixtures/test-data';
-import { createTestTodo, apiPost, getCSRFToken, fillDate, setActivityDate } from '../fixtures/test-setup';
+import { createTestTodo, apiPost, getCSRFToken, fillDate } from '../fixtures/test-setup';
 
 /**
  * Complete User Journey E2E Test
@@ -52,27 +52,20 @@ test.describe('User Journey: Complete Happy Path', () => {
     await page.waitForLoadState('networkidle');
     await expect(page.locator(`text=${trip.title}`).first()).toBeVisible();
 
-    // === Step 6: Add Activity ===
-    await page.goto(`/trips/${tripId}/activities/new`);
-
-    const placeInput = page.locator('input[name="placeName"], #placeName, [data-place-search]').first();
-    if (await placeInput.count() > 0) {
-      await placeInput.fill('旅程測試景點');
-
-      const dateInput = page.locator('input[name="activityDate"], #activityDate').first();
-      if (await dateInput.count() > 0) {
-        await setActivityDate(dateInput, trip.startDate);
-      }
-
-      await page.click('button[type="submit"], button:has-text("新增"), button:has-text("建立")');
-      await page.waitForURL(/activities/, { timeout: 10000 });
-    }
-
-    // === Step 7: View Activities List ===
+    // === Step 6: Add a stop to the route, in the sheet ===
     await page.goto(`/trips/${tripId}/activities`);
-    await page.waitForLoadState('networkidle');
-    const activitiesPage = page.locator('main, [role="main"]').first();
-    await expect(activitiesPage).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await page.getByTestId('route-add-first').click();
+    await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
+    await page.getByTestId('stop-name').fill('旅程測試景點');
+    await page.getByTestId('stop-save').click();
+
+    // === Step 7: The stop is on the route ===
+    await expect(page.getByTestId('route-sheet')).not.toHaveAttribute('data-open', /.*/);
+    await expect(page.getByTestId('route-stop')).toHaveCount(1);
+    await expect(page.getByTestId('route-stop')).toContainText('旅程測試景點');
+    await page.reload();
+    await expect(page.getByTestId('route-stop')).toContainText('旅程測試景點');
 
     // === Step 8: Navigate to Expense Creation ===
     await page.goto(`/trips/${tripId}/expenses/create`, { waitUntil: 'domcontentloaded' });

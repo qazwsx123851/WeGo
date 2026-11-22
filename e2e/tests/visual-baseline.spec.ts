@@ -90,9 +90,9 @@ test.describe('Visual baseline', () => {
     await page.goto(`/trips/${tripId}/activities`);
     await page.waitForLoadState('networkidle');
     const activityId = await page
-      .getByTestId('activity-card')
+      .getByTestId('route-stop')
       .first()
-      .getAttribute('data-activity-id')
+      .getAttribute('data-id')
       .catch(() => null);
 
     const pages: [string, string][] = [
@@ -133,7 +133,7 @@ test.describe('Visual baseline', () => {
                 page.getByTestId('trip-card-countdown'),
                 page.getByTestId('trip-stat-lead'),
                 page.getByTestId('trip-weather'),
-                page.getByTestId('activity-meta'),
+                page.getByTestId('route-weather'),
                 page.locator('#dark-mode-toggle'),
               ],
               // Two runs of the same build differ by up to ~0.05% of the pixels on a few

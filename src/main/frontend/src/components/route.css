@@ -1,0 +1,302 @@
+/*
+ * The route page (templates/activity/list.html and activity/fragments.html;
+ * docs/ui-design-guide.md, section 5). The stops themselves are .ui-route / .ui-stop
+ * (components/list.css) and the day tabs are .ui-tabs (components/segmented.css).
+ *
+ *   .route-tab__day   the weekday on a day tab (「今天」 on today's)
+ *   .route-day        the day the page shows: heading, stops, tools, forecast
+ *   .route-weather    the day's forecast
+ *   .stop-head        a stop's kind and address, at the top of its sheet
+ *   .stop-facts       a stop's details: label and value pairs
+ *   .place-search     the name field of the form with the places found for it
+ *   .route-order      the stops in a suggested order
+ */
+
+/* ---------- Day tabs ---------- */
+.route-tab__day {
+  margin-left: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* ---------- Day ---------- */
+.route-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  transition: opacity var(--t2) var(--ease);
+}
+
+/* Another day is on its way */
+.route-day[aria-busy='true'] {
+  opacity: 0.55;
+}
+
+.route-day__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.route-day__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.3;
+}
+
+.route-day__sum {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.route-day__date {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font: 600 var(--text-sm) / 1.4 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+}
+
+.route-day__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.route-day__note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+/* ---------- Forecast ---------- */
+.route-weather {
+  --c: var(--accent-ink);
+
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--sunken);
+}
+
+.route-weather > .ui-skeleton {
+  flex: 1;
+}
+
+.route-weather > .ui-skeleton > i {
+  height: 16px;
+  border-radius: 8px;
+  background-image: linear-gradient(100deg, var(--line) 30%, var(--raised) 50%, var(--line) 70%);
+}
+
+.route-weather__main {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.route-weather__sub {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+/* ---------- A stop's sheet ---------- */
+.stop-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.stop-head__kind {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.stop-head__address {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.stop-facts {
+  display: grid;
+  margin: 0;
+  border-block: 1px solid var(--line);
+}
+
+.stop-facts > div {
+  display: grid;
+  grid-template-columns: 5em minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.stop-facts > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.stop-facts dt {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.stop-facts dd {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+.stop-facts__leg {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.stop-facts__warn {
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.stop-facts__note {
+  white-space: pre-line;
+}
+
+/* ---------- Place search ---------- */
+.place-search {
+  display: grid;
+  gap: 6px;
+}
+
+.place-search__picked,
+.place-search__status {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.place-search__status:empty {
+  display: none;
+}
+
+.place-search__results {
+  display: grid;
+  gap: 4px;
+  max-height: 248px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  list-style: none;
+}
+
+.place-search__results button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.place-search__results button:hover {
+  background: var(--sunken);
+}
+
+.place-search__results button:focus-visible {
+  outline-offset: -2px;
+}
+
+.place-search__name {
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.place-search__address {
+  overflow-wrap: anywhere;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+}
+
+/* ---------- Shorter order ---------- */
+.route-shorter__lead {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.7;
+}
+
+.route-order {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  counter-reset: route-order;
+  list-style: none;
+}
+
+.route-order > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--sunken);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.4;
+  counter-increment: route-order;
+}
+
+/* The position in the order: these are steps, in sequence */
+.route-order > li::before {
+  flex: none;
+  width: 1.5em;
+  color: var(--ink-2);
+  font: 700 var(--text-md) / 1 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  content: counter(route-order);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-day {
+    transition: none;
+  }
+}

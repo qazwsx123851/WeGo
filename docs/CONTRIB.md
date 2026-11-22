@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-22: 介面重構第 3 階段批 3 — 路線頁換成新介面：`RouteViewHelper`、`RouteText`、`StopForm`、`js/pages/route.js`、`lib/fragment.js`；刪除 `sortable-reorder.js` 等四支舊腳本與 `ActivityViewHelper`
 > - 2026-11-18: 介面重構第 0 階段（設計定案）完成 — 新增提案頁、OpenSpec change `ui-refactor`、UI 設計指南 v3；`demo-full-session` 封存，規格併入 `openspec/specs/demo-session/`
 > - 2026-02-20: 拖曳排序遷移至 SortableJS — 移除自訂 HTML5 DnD 實作，改用 SortableJS 函式庫，新增 sortable-reorder.js 模組
 > - 2026-02-20: 前端品質改善 (7.8→9.0+) — 6 模板行內腳本抽取為外部 JS 模組、50+ onclick 改事件委派、Modal focus trap、skip-to-content、版權年份動態化
@@ -257,6 +258,10 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 金額用 `MoneyFormat.format(amount, currency)`（「¥4,500」「NT$1,200」「$12.50」，小數位依幣別，規則與瀏覽器端的 `lib/amount.js` 相同），在 ViewHelper 裡格式化好再給模板。類別的圖示、路線色、名稱用 `CategoryLook.ofPlace`／`ofExpense`／`ofTransport`，不在模板裡寫對照表。
 - 沒有自己的行為的頁面不用寫模組（行程總覽 `trip/view.html` 就沒有），`pageId` 照樣傳。
 - 一頁要顯示好幾種資料時，只載入這個狀態會用到的；其中一種載入失敗時留空、記 log，頁面照常顯示（`TripController#showTripDetail` 的 `load`）。
+- 一頁有好幾個片段、細節也在抽屜裡的例子是路線頁：`ActivityWebController`、`templates/activity/fragments.html`、`RouteViewHelper`、`js/pages/route.js`。表單用一個表單物件接（`StopForm`：`@Valid @ModelAttribute`，訊息寫在驗證標註上，`toCreateRequest`／`toUpdateRequest` 轉成 service 的請求），跨欄位的檢查在 controller 補進 `BindingResult`。
+- 片段的名字不要跟檔案裡任何 HTML 標籤同名：`:: form` 會連同檔案裡每一個 `<form>` 一起選到（路線頁的表單片段因此叫 `stop-form`）。
+- 頁面出來之後才補的區塊（路線頁的天氣）：元素帶 `hx-get`、`hx-trigger="load"`、`hx-swap="outerHTML"` 與骨架，回應是同一個 `id` 的片段。
+- 不是點連結也要換片段時（路線頁用方向鍵切換日期），頁面的腳本呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`，不直接呼叫 htmx。
 - 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
 
 ### 抽屜有網址
@@ -292,13 +297,17 @@ Controller（`BaseWebController` 的方法）：
 
 行為：點連結會把網址推進歷史並打開抽屜；✕、Esc、下拉、取消會回上一筆歷史（清單沒有重新載入，捲動位置不變）；返回鍵等於關閉，往前等於再打開。直接開啟網址時，關閉是把網址換成清單的網址。沒有 JavaScript 時，同一個回應就是「表單疊在清單上」，取消與 ✕ 是連結。
 
+抽屜裡的連結也可以帶 `data-sheet-link`（路線頁：站點細節裡的「編輯」「複製」）。這時抽屜的內容換成那個網址的片段、網址跟著換，但不多一筆歷史：返回一次就關閉抽屜，不會退回上一個內容。
+
+細節抽屜的標題是內容自己的名字（片段根元素的 `data-sheet-title`），controller 用同一個 `openSheet(model, 片段, 標題, 關閉後的網址)`。
+
 刪除放在編輯的抽屜裡，用 `hx-confirm`（見 ADR-004）。每個回片段的端點都要有 `@WebMvcTest`：htmx 與一般請求各一、403、404。E2E 是 `sheet-route.spec.ts`。
 
 ### demo 行程
 
 demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controller 繼承 `DemoWebController`，呼叫 `addDemoTrip(model, trip)`（設 `isDemo=true`、`tripBase='/demo/trip'`、`canEdit=true`、`isOwner=false`），回傳正式頁面的 view 名稱；版面傳 `demo=${isDemo}`。
 
-- 畫面與正式版一樣，看得到新增、編輯、勾選的入口。寫入一律被攔下、顯示登入提示：瀏覽器裡由 `js/lib/demo.js` 在送出前攔（`/demo/` 底下不是 GET 的表單，以及通往 `new`／`create`／`edit`／`duplicate`／`upload` 的連結），伺服器由 `DemoWriteFilter` 再擋一次（htmx 請求回 200 與 `HX-Trigger: wego:demo-prompt`，一般請求轉向 `/login?demo`）。模板不用為 demo 加任何標記。
+- 畫面與正式版一樣，看得到新增、編輯、勾選的入口。寫入一律被攔下、顯示登入提示：瀏覽器裡由 `js/lib/demo.js` 在送出前攔（`/demo/` 底下不是 GET 的表單，以及通往 `new`／`create`／`edit`／`duplicate`／`upload`／`optimize` 的連結），伺服器由 `DemoWriteFilter` 再擋一次（htmx 請求回 200 與 `HX-Trigger: wego:demo-prompt`，一般請求轉向 `/login?demo`）。模板不用為 demo 加任何標記。
 - demo 沒有表單的網址（`/demo/trip/todos/new` 是 404），所以 demo controller 只需要清單與細節的 `GET`。
 - 版面在 demo 頁面的最上面放「這是範例行程」的說明與註冊按鈕；不屬於範例行程但也傳 `demo=true` 的頁面傳 `demoNote=false`。
 - demo 行程的日期相對於今天：`demoDataProvider.on(viewerTime.today(request))` 回傳一份「今天是第 2 天」的資料（行程昨天出發、後天回程），所以 demo 的總覽固定是「旅途中」。不帶日期直接呼叫時用台北的今天。
@@ -498,7 +507,8 @@ src/
 | `StatisticsService` | 支出統計分析 (分類/趨勢/成員) | ExpenseRepository |
 | `WeatherService` | 天氣預報 (5天) | WeatherClient, CacheManager |
 | `PlaceService` | 地點查詢與建立 (find-or-create) | PlaceRepository |
-| `ActivityViewHelper` | Activity 顯示邏輯（分組、日期、交通驗證） | - (純邏輯) |
+| `RouteViewHelper` | 路線頁的顯示邏輯（一天的站、站點細節、最短順序的預覽、天氣） | - (純邏輯) |
+| `RouteText` | 站點與交通的文字（「停留 90 分」「步行 6 分，450 m」），總覽與路線頁共用 | - (純邏輯) |
 | `ExpenseViewHelper` | Expense 顯示邏輯（分組、人均、分帳） | - (純邏輯) |
 | `PermissionChecker` | 角色權限檢查 (含請求級 Caffeine 快取) | TripMemberRepository, CacheManager |
 | `ChatService` | AI 聊天 prompt 組裝、輸入清理、Gemini 整合 | GeminiClient, TripRepository, ActivityRepository, PlaceRepository |
@@ -666,17 +676,18 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 
 ### Activity 拖曳重排
 
-景點列表支援拖曳重新排序：
-- 使用 SortableJS 函式庫 (從自訂 HTML5 DnD 遷移，2026-02-20)
-- 前端模組: `sortable-reorder.js` (獨立 JS 模組)
-- 自動重新計算交通時間
-- 支援跨日拖曳（變更日期）
-- 前端即時回饋 + 後端持久化
+路線頁一次顯示一天，這一天的站可以重新排序：
+- 元件是 `<wego-sortable>`（包住打包進 `app.js` 的 SortableJS）：拖曳把手、點把手後的上移／下移、把手上的 ↑ ↓
+- `js/pages/route.js` 聽 `wego-sortable:change`，把整天的順序送到 `POST /trips/{id}/activities/reorder`（`day`、`ids`）；連續移動會合併成一次請求
+- 清單不置換（正在用的把手不會失去焦點）；存檔後只把每一站到下一站的交通換成伺服器算好的
+- 存不進去：還原成伺服器有的順序並通知
+- 換到另一天不靠拖曳：在編輯的抽屜裡改「哪一天」
+- Viewer 與 demo 沒有把手
 
 ### 批次重算交通時間
 
-提供一鍵重新計算所有景點的交通資訊：
-- 使用 Lottie 動畫顯示進度
+提供一鍵重新計算所有景點的交通資訊（路線頁「重新計算交通」，先問再做）：
+- 同步執行，回這一天的片段與結果的訊息；等待時按鈕是載入狀態
 - Google Maps API Rate Limiting (100ms 間隔)
 - 超過限額自動降級為 Haversine 估算
 - 返回詳細統計 (API 成功數、估算數、跳過數)

@@ -46,6 +46,15 @@ public class UpdateActivityRequest {
     @Size(max = 1000, message = "備註不可超過1000字")
     private String note;
 
+    /**
+     * True: the stop no longer has a start time. A null {@link #startTime} alone means
+     * "leave it as it is" (every field of this request is optional).
+     */
+    private boolean clearStartTime;
+
+    /** True: the stop no longer has a duration. See {@link #clearStartTime}. */
+    private boolean clearDuration;
+
     private TransportMode transportMode;
 
     /**
