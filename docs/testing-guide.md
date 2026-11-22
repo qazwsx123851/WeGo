@@ -721,7 +721,7 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 - 區域名稱：`trip`、`activity`、`expense`、`personal-expense`、`settlement`、`statistics`、`todo`、`document`、`member`、`invite`、`profile`、`chat`、`auth`、`nav`、`toast`、`error`。
 - 同一個清單的每一列用同一個標記，用 `.filter({ hasText })` 或 `.first()` 選出要的那一列。
 - 同一個畫面會同時出現的兩個元素不能用同一個標記（清單列除外）。
-- 由 JS 產生的元素也要加（`app.js` 的通知、`chat.js` 的訊息泡泡）。
+- 由 JS 產生的元素也要加（通知、助手的訊息：`js/pages/assistant.js`）。
 - 新增或改動互動元素時，同一個 PR 補上標記。
 
 **無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
@@ -739,7 +739,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts` 與 `profile.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts` 與 `chat.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -986,7 +986,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 | 模組 | Endpoint | Method | CSRF | 說明 |
 |------|----------|--------|------|------|
-| `chat.js` | `/api/trips/{tripId}/chat` | POST | Yes | AI 聊天 |
+| `js/pages/assistant.js` | `/api/trips/{tripId}/chat`；範例行程是 `/api/demo/chat` | POST | Yes（demo 的端點不檢查） | 助手 |
 | `app.js` (WeatherUI) | `/api/weather/forecast?lat=&lng=` | GET | No | 天氣預報 |
 | （頁面不再呼叫；個人花費改用 `/trips/{tripId}/personal-expenses/**` 的表單與片段，匯率由伺服器查） | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
 | （頁面不再呼叫；待辦頁改用 `/trips/{tripId}/todos/**` 的表單與片段） | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |

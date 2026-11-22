@@ -815,6 +815,57 @@ test.describe('Accessibility: rebuilt pages', () => {
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('trip settings, the question before deleting the trip');
 
+      // --- 助手：剛打開（建議問題）、等待回覆、有回覆（標題、清單、來源）與查最新資訊打開、
+      //     回覆失敗、字數到上限；範例行程還有問題可以問、問完了 ---
+      let chatCalls = 0;
+      await page.route(/\/api\/(trips\/[^/]+|demo)\/chat$/, async (route) => {
+        chatCalls += 1;
+        const ok = (reply: string, sources?: object[]) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { reply, sources } }) });
+        if (route.request().url().includes('/api/demo/')) return ok('淺草寺到晴空塔搭東武晴空塔線，一站就到。');
+        if (chatCalls === 1) {
+          await new Promise((resolve) => setTimeout(resolve, 2500));
+          return ok('## 午餐\n附近有**兩家**：\n- 一蘭拉麵\n- 大黑家天婦羅\n\n1. 從雷門出來右轉\n2. 過兩個路口', [
+            { title: '一蘭 淺草店', url: 'https://example.com/ichiran' },
+          ]);
+        }
+        return route.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false}' });
+      });
+      await page.goto(`/trips/${mine}/todos`);
+      await ready();
+      await page.getByTestId('chat-toggle').click();
+      await expect(page.getByTestId('chat-suggestion')).toHaveCount(3);
+      await check('assistant, just opened');
+      await page.getByTestId('chat-search-toggle').click();
+      await page.getByTestId('chat-input').fill('淺草附近午餐吃什麼？');
+      await page.getByTestId('chat-input').press('Enter');
+      await expect(page.getByTestId('chat-waiting')).toBeVisible();
+      // No wait here: the reply is two and a half seconds away
+      found.push(...(await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()).violations.map((v) => `assistant, waiting: ${v.id}${where(v)}`));
+      await expect(page.getByTestId('chat-sources')).toBeVisible();
+      await check('assistant, a reply with a list and sources');
+      await page.getByTestId('chat-input').fill('那晚餐呢');
+      await page.getByTestId('chat-input').press('Enter');
+      await expect(page.getByTestId('chat-message-error')).toBeVisible();
+      await page.getByTestId('chat-input').fill('a'.repeat(470));
+      await check('assistant, a failure with the way to ask again, and the count at its limit');
+      await page.keyboard.press('Escape');
+
+      await page.goto('/demo/trip/todos');
+      await ready();
+      await page.getByTestId('chat-toggle').click();
+      await expect(page.getByTestId('chat-limit')).toContainText('還剩');
+      await check('assistant in the demo, questions left');
+      for (let asked = 1; asked <= 3; asked++) {
+        await page.getByTestId('chat-input').fill(`第 ${asked} 個問題`);
+        await page.getByTestId('chat-input').press('Enter');
+        await expect(page.getByTestId('chat-message-bot')).toHaveCount(asked + 1);
+      }
+      await expect(page.getByTestId('chat-limit-signin')).toBeVisible();
+      await check('assistant in the demo, no questions left');
+      await page.evaluate(() => sessionStorage.clear());
+      await page.unroute(/\/api\/(trips\/[^/]+|demo)\/chat$/);
+
       // --- 全站花費、全站文件、我的：有資料、搜尋有結果與沒有結果、修改暱稱的抽屜與有錯、
       //     另一個還沒有任何東西的人看到的空狀態 ---
       const reader = await authenticateTestUser(page, { email: uniqueEmail('a11y-all'), name: '小明' });

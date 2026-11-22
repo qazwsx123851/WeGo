@@ -58,9 +58,33 @@ final class LayoutAssertions {
      *           trip: overview, activities, expenses, documents, todos)
      *   - post: matcher passes when the page is rendered by the shared layout, shows that
      *           navigation bar, `item` is the one and only current item, and <html> says
-     *           which bar and item the page belongs to (read by the page transition script)
+     *           which bar and item the page belongs to (read by the page transition script);
+     *           and the assistant (its button in the header, its sheet) is on the page
+     *           exactly when the bar is a trip's
      */
     static ResultMatcher usesPageLayout(String nav, String item) {
+        return result -> {
+            showsLayoutAndNav(nav, item).match(result);
+            String body = result.getResponse().getContentAsString();
+            int entries = countOf(body, "data-testid=\"chat-toggle\"");
+            int sheets = countOf(body, "<wego-sheet id=\"assistant\"");
+            int expected = NAV_TRIP.equals(nav) ? 1 : 0;
+            if (entries != expected || sheets != expected) {
+                throw new AssertionError("Expected " + expected + " assistant (its button in the header and its sheet) on a page with the "
+                        + nav + " navigation, found " + entries + " button(s) and " + sheets + " sheet(s)");
+            }
+        };
+    }
+
+    /**
+     * The layout and the bar alone, for a page that shows a trip's bar without being a
+     * page of a trip (the component page, /dev/ui).
+     *
+     * @contract
+     *   - pre: as usesPageLayout(nav, item)
+     *   - post: as usesPageLayout(nav, item), without the rule about the assistant
+     */
+    static ResultMatcher showsLayoutAndNav(String nav, String item) {
         return result -> {
             content().string(allOf(
                     containsString("<body data-testid=\"app-shell\""),
@@ -74,6 +98,21 @@ final class LayoutAssertions {
                     .match(result);
             showsNav(nav, item).match(result);
         };
+    }
+
+    /**
+     * @contract
+     *   - pre: endpoint is where the page's assistant sends a question; demo says whether
+     *          the page belongs to the demo trip
+     *   - post: matcher passes when the assistant's sheet names that endpoint; in the demo
+     *           it also carries the number of questions and has no search of the web, on a
+     *           trip the other way round
+     */
+    static ResultMatcher showsAssistant(String endpoint, boolean demo) {
+        return content().string(allOf(
+                containsString("data-endpoint=\"" + endpoint + "\""),
+                demo ? containsString("data-limit=\"3\"") : not(containsString("data-limit=")),
+                demo ? not(containsString("data-testid=\"chat-search-toggle\"")) : containsString("data-testid=\"chat-search-toggle\"")));
     }
 
     /**

@@ -419,9 +419,11 @@ test.describe('Trip overview in the demo trip', () => {
     await page.goto('/demo/trip');
     await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
-    const toggle = page.locator('#demo-chat-toggle-btn');
+    // In the header, after the members and the settings (the assistant itself: chat.spec.ts)
+    const toggle = page.getByTestId('page-header').getByTestId('chat-toggle');
     await expect(toggle).toBeVisible();
     await toggle.click();
-    await expect(page.locator('#demo-chat-window')).toBeVisible();
+    await expect(page.getByTestId('chat-panel').getByRole('dialog')).toBeVisible();
+    await expect(page.getByTestId('chat-input')).toBeFocused();
   });
 });

@@ -389,13 +389,13 @@
 
 範圍：`fragments/chat-widget.html`（171）、`chat.js`（565）、`demo-chat.js`（335）、`demo/fragments/chat-widget.html`
 
-- [ ] 3.8.1 面板改用共用的浮動層行為：鎖焦點、Esc、焦點返回
-- [ ] 3.8.2 入口改放頁首右側（0.3.4 的決定），移除浮動按鈕；面板從頁首展開，手機為底部抽屜
-- [ ] 3.8.3 等待回覆時顯示狀態並設 `aria-busy`；建議問題；錯誤與對話上限的提示
-- [ ] 3.8.4 `chat.js` 與 `demo-chat.js` 合併成一個模組，差異只在端點
-- [ ] 3.8.5 補 `openspec/specs/chat-ui` 的 delta spec
-- [ ] 3.8.6 `chat.spec.ts` 更新
-- [ ] 3.8.7 刪除 `demo/fragments/chat-widget.html`
+- [x] 3.8.1 面板改用共用的浮動層行為：鎖焦點、Esc、焦點返回。面板就是 `<wego-sheet id="assistant">`
+- [x] 3.8.2 入口改放頁首右側（0.3.4 的決定），移除浮動按鈕；手機為底部抽屜，1024px 以上是右側面板（和其他抽屜一樣，不另外做「從頁首展開」的浮動卡）
+- [x] 3.8.3 等待回覆時顯示狀態並設 `aria-busy`；建議問題；錯誤（可以再問一次）與範例行程問題數量的提示
+- [x] 3.8.4 `chat.js` 與 `demo-chat.js` 合併成一個模組（`js/pages/assistant.js`），差異只在元素上的端點與問題數量
+- [x] 3.8.5 補 `openspec/specs/chat-ui` 的 delta spec（`specs/chat-ui/spec.md`；`specs/demo-session` 也改了助手那一條）
+- [x] 3.8.6 `chat.spec.ts` 更新（重寫成 E2E-CHAT-001～012，五個引擎）
+- [x] 3.8.7 刪除 `demo/fragments/chat-widget.html`（連同 `fragments/chat-widget.html`、`chat.js`、`demo-chat.js`）
 
 ### 3.9 首頁、登入、錯誤頁
 

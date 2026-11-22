@@ -18,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.showsAssistant;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -64,7 +65,8 @@ class DemoTripControllerTest {
                 .andExpect(model().attribute("canEdit", true))
                 .andExpect(model().attribute("isOwner", false))
                 .andExpect(content().string(containsString("data-testid=\"demo-note\"")))
-                .andExpect(content().string(containsString("data-testid=\"trip-overview-page\"")));
+                .andExpect(content().string(containsString("data-testid=\"trip-overview-page\"")))
+                .andExpect(showsAssistant("/api/demo/chat", true));
     }
 
     @Test

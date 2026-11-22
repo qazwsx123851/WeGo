@@ -87,15 +87,11 @@
 
     <th:block th:replace="${content}"></th:block>
 
-    <th:block th:if="${hasAssistant and !isDemo}">
-    <div th:replace="~{fragments/chat-widget :: chat-widget(tripId=${tripId})}"></div>
+    <!--/* The assistant's sheet. The button that opens it is in the page header
+           (fragments/ui/page-header.html reads hasAssistant). */-->
+    <th:block th:if="${hasAssistant}">
+    <wego-sheet th:replace="~{fragments/assistant :: assistant(${tripId}, ${isDemo})}"></wego-sheet>
     </th:block>
-    <th:block th:if="${hasAssistant and isDemo}">
-    <div th:replace="~{demo/fragments/chat-widget :: demo-chat-widget}"></div>
-    </th:block>
-    <!--/* A rebuilt page has no script list of its own, so the demo assistant's script comes
-         with its widget. Pages that are not rebuilt yet still load it themselves. */-->
-    <script th:if="${hasAssistant and isDemo and ui == 'v3'}" th:src="@{/js/demo-chat.js}" defer></script>
 
     <th:block th:replace="${overlays} ?: ~{}"></th:block>
 

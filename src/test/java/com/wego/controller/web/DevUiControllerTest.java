@@ -13,6 +13,7 @@ import java.util.List;
 import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
 import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.showsLayoutAndNav;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -60,7 +61,7 @@ class DevUiControllerTest {
         mockMvc.perform(get("/dev/ui").with(oauth2Login()))
                 .andExpect(status().isOk())
                 .andExpect(model().attribute("devNav", "trip"))
-                .andExpect(usesPageLayout(NAV_TRIP, "overview"))
+                .andExpect(showsLayoutAndNav(NAV_TRIP, "overview"))
                 .andExpect(content().string(containsString("href=\"/demo/trip/activities\"")));
     }
 
@@ -73,7 +74,7 @@ class DevUiControllerTest {
                 .andExpect(usesPageLayout(NAV_NONE));
         mockMvc.perform(get("/dev/ui").param("nav", "\"><script>").with(oauth2Login()))
                 .andExpect(model().attribute("devNav", "trip"))
-                .andExpect(usesPageLayout(NAV_TRIP, "overview"));
+                .andExpect(showsLayoutAndNav(NAV_TRIP, "overview"));
     }
 
     @Test

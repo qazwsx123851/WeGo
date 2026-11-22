@@ -25,7 +25,10 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   // The theme: storage read before the first paint, the device's preference changing
   // under an open page; and a sheet whose answer replaces the page's content
   '**/dark-mode.spec.ts',
-  '**/profile.spec.ts'];
+  '**/profile.spec.ts',
+  // The assistant: a request of its own (fetch with a time limit), input-method keys,
+  // session storage, a sheet whose log scrolls
+  '**/chat.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

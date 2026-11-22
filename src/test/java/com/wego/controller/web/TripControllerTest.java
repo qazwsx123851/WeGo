@@ -63,6 +63,7 @@ import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
 import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
 import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
+import static com.wego.controller.web.LayoutAssertions.showsAssistant;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -373,6 +374,7 @@ class TripControllerTest {
                     .andExpect(status().isOk())
                     .andExpect(view().name("trip/view"))
                     .andExpect(usesPageLayout(NAV_TRIP, "overview"))
+                    .andExpect(showsAssistant("/api/trips/" + tripId + "/chat", false))
                     .andExpect(model().attributeExists("trip", "members", "overview"))
                     .andExpect(model().attribute("tripBase", "/trips/" + tripId))
                     .andExpect(model().attribute("canEdit", true))

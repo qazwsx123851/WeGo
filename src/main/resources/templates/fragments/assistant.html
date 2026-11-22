@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The travel assistant (js/pages/assistant.js, components/assistant.css): a sheet on the
+    pages of a trip, with a conversation in it.
+
+    The layout includes the sheet when a page passes assistant=true (fragments/layout.html);
+    a page does not include it. The button that opens it is in the page header
+    (fragments/ui/page-header.html; the overview writes its own header).
+
+    A trip and the demo trip use the same markup and the same script. The demo's questions
+    go to /api/demo/chat, which answers three per visit; it has no search of the web.
+
+    Without JavaScript the button is not shown: a conversation cannot work.
+
+    Test ids: chat-toggle, chat-panel, chat-close, chat-messages, chat-message-bot,
+    chat-message-user, chat-message-error, chat-waiting, chat-again, chat-sources,
+    chat-suggestions, chat-suggestion, chat-limit, chat-limit-signin, chat-form, chat-input,
+    chat-search-toggle, chat-char-count, chat-send.
+*/-->
+
+<button th:fragment="entry" type="button" class="ui-btn ui-btn--icon ui-btn--ghost ui-assistant-entry"
+        data-sheet-open="assistant" aria-haspopup="dialog" aria-expanded="false" aria-controls="assistant"
+        aria-label="旅遊助手" data-testid="chat-toggle">
+    <svg th:replace="~{fragments/ui/icon :: icon('spark', 20)}"></svg>
+</button>
+
+<wego-sheet th:fragment="assistant(tripId, demo)" id="assistant" class="ui-assistant" hidden data-ui="v3" data-testid="chat-panel"
+            th:attr="data-endpoint=${demo} ? @{/api/demo/chat} : @{/api/trips/{id}/chat(id=${tripId})}, data-limit=${demo} ? '3'">
+    <div class="ui-sheet__scrim" data-sheet-close></div>
+    <div class="ui-sheet__panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="assistant-title">
+        <div class="ui-sheet__head" data-sheet-grab>
+            <h2 class="ui-sheet__title" id="assistant-title">旅遊助手</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-sheet-close aria-label="關閉" data-testid="chat-close">
+                <svg th:replace="~{fragments/ui/icon :: icon('x', 20)}"></svg>
+            </button>
+        </div>
+        <div class="ui-sheet__body ui-chat">
+            <!--/* role="log": what is added is read out. tabindex: a region that scrolls
+                   has to be reachable with the keyboard. */-->
+            <div class="ui-chat__log" id="chat-messages" role="log" aria-label="對話" aria-busy="false" tabindex="0"
+                 data-chat-log data-testid="chat-messages">
+                <div class="ui-chat__msg ui-chat__msg--bot" data-testid="chat-message-bot">
+                    <span class="sr-only">助手：</span>
+                    <p>我知道這個行程排了哪些地方。可以問我吃什麼、怎麼走、下雨怎麼辦。</p>
+                </div>
+            </div>
+
+            <div class="ui-chat__ideas" role="group" aria-label="可以這樣問" data-chat-ideas data-testid="chat-suggestions">
+                <button type="button" class="ui-chat__idea" data-chat-ask data-testid="chat-suggestion">今天的路線順不順？</button>
+                <button type="button" class="ui-chat__idea" data-chat-ask data-testid="chat-suggestion">附近有什麼好吃的？</button>
+                <button type="button" class="ui-chat__idea" data-chat-ask data-testid="chat-suggestion">下雨的話可以去哪裡？</button>
+            </div>
+
+            <div class="ui-chat__limit" role="status" hidden data-chat-limit data-testid="chat-limit">
+                <span data-chat-limit-text></span>
+                <a class="ui-btn ui-btn--accent ui-btn--sm" th:href="@{/login}" hidden data-chat-signin data-testid="chat-limit-signin">
+                    <span class="ui-btn__label">登入</span>
+                </a>
+            </div>
+
+            <form class="ui-chat__form" novalidate data-chat-form data-testid="chat-form">
+                <label class="sr-only" for="chat-input">問助手</label>
+                <textarea class="ui-chat__input" id="chat-input" rows="1" maxlength="500" enterkeyhint="send"
+                          placeholder="問吃什麼、怎麼走、下雨怎麼辦" aria-describedby="chat-char-count"
+                          data-chat-input data-sheet-focus data-testid="chat-input"></textarea>
+                <div class="ui-chat__tools">
+                    <button th:unless="${demo}" type="button" class="ui-chat__latest" aria-pressed="false"
+                            data-chat-latest data-testid="chat-search-toggle">
+                        <svg th:replace="~{fragments/ui/icon :: icon('globe', 16)}"></svg>
+                        <svg th:replace="~{fragments/ui/icon :: icon('check', 16)}"></svg>
+                        <span>查最新資訊</span>
+                    </button>
+                    <span class="ui-chat__count ui-num" id="chat-char-count" data-state="normal"
+                          data-chat-count data-testid="chat-char-count">0/500</span>
+                    <button type="submit" class="ui-btn ui-btn--icon ui-btn--accent" aria-label="送出" aria-disabled="true"
+                            data-chat-send data-testid="chat-send">
+                        <svg th:replace="~{fragments/ui/icon :: icon('send', 20)}"></svg>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</wego-sheet>
+</html>

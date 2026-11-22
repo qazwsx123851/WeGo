@@ -33,6 +33,7 @@ import * as motion from './lib/motion.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
 import { setupTheme } from './lib/theme.js';
 import { rememberTimeZone } from './lib/timezone.js';
+import { setupAssistant } from './pages/assistant.js';
 import { setupDocumentsPage } from './pages/documents.js';
 import { setupExpensesPage } from './pages/expenses.js';
 import { setupSettlementPage } from './pages/settlement.js';
@@ -67,6 +68,8 @@ setupCopy({ toast, setButtonState });
 setupSheetRoute();
 // After the elements are defined: the choice on 「我的」 is a <wego-segmented>
 setupTheme();
+// On the pages of a trip: the assistant's sheet
+setupAssistant();
 // The pages' own behaviour; each one runs on its page only (<html data-page>)
 setupTodosPage();
 setupRoutePage();

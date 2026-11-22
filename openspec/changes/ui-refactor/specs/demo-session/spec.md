@@ -139,7 +139,25 @@ demo 的寫入動作 SHALL 由伺服器端的攔截器統一攔下：`/demo/**` 
 - **WHEN** 使用者直接瀏覽 `GET /demo/trip/activities/new` 或 `GET /demo/trip/activities/{id}/edit`
 - **THEN** 系統回應 404
 
+### Requirement: 範例行程的助手
+
+demo 的每一頁 SHALL 和正式的行程頁一樣，由版面掛上 `fragments/assistant :: assistant`，入口在頁首右側；系統 MUST NOT 另有一份 demo 專用的助手模板或腳本。問題送到 `POST /api/demo/chat`，由 `ChatService.demoChat()` 處理（每個 HTTP session 3 個問題），不需要登入。
+
+#### Scenario: 在範例行程打開助手
+
+- **WHEN** 訪客在任一 demo 頁面按頁首的助手按鈕
+- **THEN** 面板打開，寫出可以問幾個問題、還剩幾個
+- **AND** 沒有「查最新資訊」的開關
+
+#### Scenario: 問題問完了
+
+- **WHEN** 訪客在同一個 session 已經得到 3 個回覆
+- **THEN** 輸入的地方換成問完了的說明與「登入」的入口，對話仍然可以讀
+- **AND** 第 4 個請求若仍然送到伺服器，回應 429
+
 ## RENAMED Requirements
 
 - FROM: `### Requirement: Pill-bar 導航支援 Demo 模式`
 - TO: `### Requirement: 行程導覽支援 Demo 模式`
+- FROM: `### Requirement: AI 聊天 Widget 維持運作`
+- TO: `### Requirement: 範例行程的助手`
