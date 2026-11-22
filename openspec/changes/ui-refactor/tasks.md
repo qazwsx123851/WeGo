@@ -350,14 +350,14 @@
 
 範圍：`document/list.html`（470）、`document/upload.html`（568）、`document-list.js`（635，重載 6 處）
 
-- [ ] 3.5.1 依站點分組：用既有的 `relatedActivityId` 與 `relatedDay`；沒有關聯的放「出發前」
-- [ ] 3.5.2 上傳改成抽屜；進度、成功、失敗（檔案太大、格式不符）都有回饋；成功後新的一列插進清單
-- [ ] 3.5.3 上傳成功的動畫改用 CSS（移除 Lottie 的 `Success.json`）
-- [ ] 3.5.4 刪除文件：確認對話框、局部移除
-- [ ] 3.5.5 預覽：PDF 與圖片（確認 CSP 的 `frame-src` 仍涵蓋 Supabase）
-- [ ] 3.5.6 行程總覽「旅途中」引用同一份資料顯示今天要用的文件
-- [ ] 3.5.7 `document.spec.ts` 更新
-- [ ] 3.5.8 demo 補上文件頁 `/demo/trip/documents`：用正式模板與 `DemoDataProvider` 的範例資料（票券、訂房確認）。理由：行程導覽固定五項，其中一項點了只跳登入提示等於斷線
+- [x] 3.5.1 依站點分組：用既有的 `relatedActivityId` 與 `relatedDay`；沒有關聯的放「出發前」 — `DocumentViewHelper#board`：出發前 → 每一天（「第 N 天」那一組在前，接著那一天的站點依順序）。站點被刪掉的文件退回它的那一天或「出發前」。原本的分類篩選與排序拿掉（分組已經回答「什麼時候用」）
+- [x] 3.5.2 上傳改成抽屜；進度、成功、失敗（檔案太大、格式不符）都有回饋；成功後新的一列插進清單 — 網址 `…/documents/new` 不變。表單由 `js/pages/documents.js` 用 `XMLHttpRequest` 送出（htmx 4 用 fetch，沒有上傳進度），回應是伺服器渲染的片段，由 `lib/fragment.js#placeAnswer` 照 htmx 的方式放進頁面。沒選檔案、太大、格式不符在送出前就說（訊息與伺服器同一份）；伺服器拒絕時表單留著、訊息在檔案欄位旁。「什麼時候用」是一個下拉選單（出發前／某一天／某一站）。檔案選擇器的格式改成與伺服器一致
+- [x] 3.5.3 上傳成功的動畫改用 CSS（移除 Lottie 的 `Success.json`） — 進度條旁的勾（`.doc-progress`）；`static/animations/` 整個刪除，沒有任何頁面再載入 Lottie，CSP 的 `connect-src` 拿掉 `https://lottie.host`
+- [x] 3.5.4 刪除文件：確認對話框、局部移除 — 在文件的細節抽屜裡（`…/documents/{id}`，新的網址）；只有上傳的人與 Owner 看得到。回應是清單加上摘要（`hx-swap-oob`）
+- [x] 3.5.5 預覽：PDF 與圖片（確認 CSP 的 `frame-src` 仍涵蓋 Supabase） — 在細節抽屜裡。圖片直接顯示；PDF 放在 `<iframe>` 裡，只在瀏覽器說自己能在頁面裡顯示 PDF 時才載入（`navigator.pdfViewerEnabled`；手機瀏覽器多半不行，空的框會是一片白或開始下載），不行時寫出原因；兩種情況都有「在新分頁開啟」。HEIC 沒有頁面內的預覽。`frame-src` 仍有 `'self'` 與 `https://*.supabase.co`（簽名網址與本機 API 兩條路都驗證過）
+- [x] 3.5.6 行程總覽「旅途中」引用同一份資料顯示今天要用的文件 — 名稱、種類、圖示用 `DocumentViewHelper` 的同一組方法，每一列連到那份文件（`…/documents/{id}`）；demo 的總覽也有
+- [x] 3.5.7 `document.spec.ts` 更新 — 重寫成 E2E-DOC-001～010，並加入跨引擎清單（五個 project 都跑）；`server-messages.spec.ts` 的 E2E-MSG-005 改成「欄位的錯誤說在欄位旁，不出通知」
+- [x] 3.5.8 demo 補上文件頁 `/demo/trip/documents`：用正式模板與 `DemoDataProvider` 的範例資料（票券、訂房確認）。理由：行程導覽固定五項，其中一項點了只跳登入提示等於斷線 — `DemoDocumentController`；四份範例文件（機票、訂房確認、兩張門票），檔案放在 `static/images/demo/`、標明是範例。細節抽屜 `/demo/trip/documents/{id}` 可以開，上傳顯示登入提示
 
 ### 3.6 成員與行程設定
 

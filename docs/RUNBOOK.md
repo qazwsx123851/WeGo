@@ -166,7 +166,6 @@
 | Inline script | script-src | 移至外部 .js 檔案 |
 | Blob URL (圖片預覽) | img-src | 添加 `blob:` |
 | Google Fonts | font-src, style-src | 添加 `https://fonts.googleapis.com` |
-| Lottie 動畫 | script-src | 添加 `https://unpkg.com` |
 
 ### 8. 圖片上傳失敗
 

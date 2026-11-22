@@ -11,6 +11,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.HttpClientErrorException;
@@ -37,6 +38,11 @@ import java.util.Map;
 @Slf4j
 @Component
 @ConditionalOnProperty(name = "wego.supabase.url")
+// Not in the e2e profile: its database and sign-in are in memory, and so is its storage
+// (MockStorageClient takes over when this bean is absent). Every other profile defines
+// wego.supabase.url — empty when it is not configured — so this client is the one in use
+// there, and says that it is not configured when asked to store something.
+@Profile("!e2e")
 public class SupabaseStorageClient implements StorageClient {
 
     private static final String STORAGE_BASE_PATH = "/storage/v1/object";

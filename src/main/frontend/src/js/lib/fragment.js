@@ -24,3 +24,39 @@ export async function replaceWithFragment(address, target) {
     // No answer: js/htmx-setup.js has shown why
   }
 }
+
+/**
+ * Places the answer to a request the page sent itself, the way htmx places the answer to
+ * one of its own.
+ *
+ * For the one request htmx cannot send: an upload that shows how far it is (htmx uses
+ * fetch, which does not report upload progress; pages/documents.js uses XMLHttpRequest).
+ * The server answers it like any other form in a sheet, so the answer is treated the same:
+ * it goes to `target` unless the HX-Retarget header names another place, parts marked
+ * hx-swap-oob go to their own places, and the events named in HX-Trigger are sent
+ * (wego:sheet-done closes the sheet and shows the message).
+ *
+ * @param {object} answer
+ * @param {string} answer.text the response body
+ * @param {(name: string) => string|null} answer.header reads a response header
+ * @param {Element} answer.target where the answer goes when the server names no other place
+ * @returns {Promise<void>} settles when the answer is on the page
+ */
+export async function placeAnswer({ text, header, target }) {
+  const place = header('HX-Retarget');
+  await htmx.swap({
+    text,
+    target: place ? (document.querySelector(place) ?? target) : target,
+    swap: header('HX-Reswap') ?? 'innerHTML',
+    sourceElement: target,
+  });
+  const events = header('HX-Trigger');
+  if (!events) return;
+  if (events.startsWith('{')) {
+    for (const [name, detail] of Object.entries(JSON.parse(events))) {
+      htmx.trigger(document.body, name, detail !== null && typeof detail === 'object' ? detail : { value: detail });
+    }
+  } else {
+    for (const name of events.split(',')) htmx.trigger(document.body, name.trim(), {});
+  }
+}

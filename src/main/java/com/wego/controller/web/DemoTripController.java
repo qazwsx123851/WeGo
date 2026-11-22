@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * The overview of the demo trip (no sign-in needed).
@@ -48,10 +47,9 @@ public class DemoTripController extends DemoWebController {
         TripResponse trip = demo.getDemoTrip();
 
         addDemoTrip(model, trip);
-        // The demo has no documents yet (they come with the document page)
         model.addAttribute("overview", tripOverviewViewHelper.build(new TripOverviewViewHelper.Input(
                 trip, TRIP_BASE, now.toLocalDate(), now.toLocalTime(),
-                demo.getAllDemoActivities(), demo.getDemoTodos(), demo.getDemoExpenses(), List.of(),
+                demo.getAllDemoActivities(), demo.getDemoTodos(), demo.getDemoExpenses(), demo.getDemoDocuments(),
                 demo.getDemoSettlement(), null)));
 
         return "trip/view";

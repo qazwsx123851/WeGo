@@ -83,6 +83,19 @@ class DemoTripControllerTest {
     }
 
     @Test
+    @DisplayName("today's documents: the ticket of one of today's stops, leading to that document in the demo")
+    void showDemoTrip_todaysDocuments() throws Exception {
+        MvcResult result = mockMvc.perform(get("/demo/trip"))
+                .andExpect(content().string(containsString("data-testid=\"overview-ticket\"")))
+                .andExpect(content().string(containsString("href=\"/demo/trip/documents/00000000-0000-0000-0000-000000000303\"")))
+                .andReturn();
+
+        assertThat(overviewOf(result).during().tickets())
+                .extracting(TripOverviewViewHelper.Ticket::title, TripOverviewViewHelper.Ticket::sub, TripOverviewViewHelper.Ticket::icon)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("\u6e0b\u8c37 Sky \u5165\u5834\u5238", "\u5716\u7247\u3000\u6e0b\u8c37 Sky \u5c55\u671b\u53f0", "ticket"));
+    }
+
+    @Test
     @DisplayName("…also for a reader on the other side of the date line")
     void showDemoTrip_followsTheReadersDay() throws Exception {
         for (String zone : new String[] {"Pacific/Kiritimati", "Etc/GMT+12"}) {

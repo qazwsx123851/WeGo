@@ -8,6 +8,7 @@ import {
   createTripThroughApi,
   localDay,
   type ApiResponse,
+  transitionOver,
 } from '../fixtures/test-setup';
 
 /**
@@ -96,11 +97,6 @@ async function markDocument(page: Page): Promise<void> {
 }
 const isSameDocument = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
-
-/** Without JavaScript a click during the cross-fade between two documents never gets through. */
-async function transitionOver(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-}
 
 async function setBudget(page: Page, value: string): Promise<void> {
   await page.getByTestId('personal-budget-edit').click();

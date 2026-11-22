@@ -13,7 +13,7 @@
         <label th:replace="~{fragments/ui/form :: radio(id='role-editor', name='role', value='EDITOR', label='編輯者', checked=true)}"></label>
         <fieldset th:replace="~{fragments/ui/form :: chips(label='類別', items=~{::category-chips})}"></fieldset>
             <label th:replace="~{fragments/ui/form :: chip(name='category', value='FOOD', label='餐飲', icon='food', line='food', checked=true)}"></label>
-        <label th:replace="~{fragments/ui/form :: file(id='doc-file', name='file', title='選擇檔案', hint='PDF、JPG、PNG，最大 10 MB', accept='application/pdf,image/*')}"></label>
+        <div th:replace="~{fragments/ui/form :: file(id='doc-file', name='file', title='選擇檔案', hint='PDF、JPG、PNG，最大 10 MB', accept='application/pdf,image/*')}"></div>
 
     The fragments for <textarea> and <select> are called multiline and dropdown: a fragment
     selector also matches elements by tag name, so a fragment must not have the name of a tag.
@@ -129,12 +129,20 @@
 <!--/*
     Choosing a file. The browser's own control stays visible inside: it names the chosen
     file and takes a file dropped on it.
+
+    `invalid` is the message when the file was refused. The place for it is always there
+    (`{id}-msg`, empty when nothing is wrong), so a script that checks the file before it
+    is sent writes its message to the same place.
 */-->
-<label th:fragment="file" class="ui-drop" th:for="${id}">
-    <svg th:replace="~{fragments/ui/icon :: icon('upload', 24)}"></svg>
-    <span class="ui-drop__title" th:text="${title}">選擇檔案</span>
-    <span th:if="${hint != null}" th:id="|${id}-hint|" th:text="${hint}">PDF、JPG、PNG，最大 10 MB</span>
-    <input class="ui-drop__input" type="file" th:id="${id}" th:name="${name}" th:required="${required == true}"
-           th:attr="accept=${accept}, data-testid=${testid}, aria-describedby=${hint != null} ? |${id}-hint|">
-</label>
+<div th:fragment="file" class="ui-file" th:attr="data-invalid=${invalid != null} ? 'true'">
+    <label class="ui-drop" th:for="${id}">
+        <svg th:replace="~{fragments/ui/icon :: icon('upload', 24)}"></svg>
+        <span class="ui-drop__title" th:text="${title}">選擇檔案</span>
+        <span th:if="${hint != null}" th:id="|${id}-hint|" th:text="${hint}">PDF、JPG、PNG，最大 10 MB</span>
+        <input class="ui-drop__input" type="file" th:id="${id}" th:name="${name}" th:required="${required == true}"
+               th:attr="accept=${accept}, data-testid=${testid}, aria-invalid=${invalid != null} ? 'true',
+                        aria-describedby=${hint != null} ? |${id}-hint ${id}-msg| : |${id}-msg|">
+    </label>
+    <p class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:attr="data-testid=${testid != null} ? |${testid}-error|" th:text="${invalid}"></p>
+</div>
 </html>

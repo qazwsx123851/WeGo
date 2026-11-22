@@ -504,9 +504,9 @@ class TripOverviewViewHelperTest {
         void tickets() {
             ActivityResponse shrine = stop(2, 0, "明治神宮", "09:30", 90);
             DocumentResponse byDay = DocumentResponse.builder().id(UUID.randomUUID()).originalFileName("jr-pass.pdf")
-                    .description("JR Pass 兌換券").relatedDay(2).isPdf(true).build();
+                    .description("JR Pass 兌換券").relatedDay(2).mimeType("application/pdf").category("tickets").build();
             DocumentResponse byStop = DocumentResponse.builder().id(UUID.randomUUID()).originalFileName("ticket.png")
-                    .relatedActivityId(shrine.getId()).relatedActivityName("明治神宮").isImage(true).build();
+                    .relatedActivityId(shrine.getId()).relatedActivityName("明治神宮").mimeType("image/png").build();
             DocumentResponse otherDay = DocumentResponse.builder().id(UUID.randomUUID()).originalFileName("hotel.pdf")
                     .relatedDay(1).build();
             DocumentResponse loose = DocumentResponse.builder().id(UUID.randomUUID()).originalFileName("insurance.pdf").build();
@@ -518,7 +518,9 @@ class TripOverviewViewHelperTest {
                     .containsExactly("JR Pass 兌換券", "ticket.png");
             assertThat(during.tickets().get(0).sub()).isEqualTo("PDF");
             assertThat(during.tickets().get(1).sub()).isEqualTo("圖片　明治神宮");
-            assertThat(during.tickets().get(0).href()).isEqualTo("/trips/t1/documents");
+            // named and drawn as on the document page, and leading to the document itself
+            assertThat(during.tickets()).extracting(TripOverviewViewHelper.Ticket::icon).containsExactly("ticket", "file");
+            assertThat(during.tickets().get(0).href()).isEqualTo("/trips/t1/documents/" + byDay.getId());
         }
 
         @Test

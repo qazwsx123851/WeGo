@@ -1,6 +1,7 @@
 package com.wego.service;
 
 import com.wego.dto.response.ActivityResponse;
+import com.wego.dto.response.DocumentResponse;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.ExpenseSplitResponse;
 import com.wego.dto.response.PersonalExpenseItemResponse;
@@ -59,6 +60,10 @@ public class DemoDataProvider {
     // --- Timestamps ---
     private static final Instant CREATED_AT = Instant.parse("2026-03-20T08:00:00Z");
     private static final Instant UPDATED_AT = Instant.parse("2026-03-25T10:30:00Z");
+
+    /** The sizes of the sample ticket images in static/images/demo. */
+    private static final long SHIBUYA_TICKET_BYTES = 38273;
+    private static final long TEAMLAB_TICKET_BYTES = 36094;
 
     // --- Member names ---
     private static final String NAME_XIAOMING = "\u5c0f\u660e";
@@ -172,6 +177,69 @@ public class DemoDataProvider {
 
     public List<TodoResponse> getDemoTodos() {
         return buildTodos();
+    }
+
+    /**
+     * The sample trip's documents: a ticket and a booking for before the trip and its
+     * first day, and a ticket each for a stop of the second day (today) and of the third.
+     *
+     * @contract
+     *   - post: each document's fileUrl is a sample file served by this application
+     *           (static/images/demo); nothing is in the storage
+     *   - calledBy: DemoDocumentController, DemoTripController
+     */
+    public List<DocumentResponse> getDemoDocuments() {
+        return List.of(
+                document(1, "\u96fb\u5b50\u6a5f\u7968 TPE\u2013NRT", "eticket.pdf", "application/pdf", 3529,
+                        "tickets", null, null, MEMBER_XIAOMING, NAME_XIAOMING),
+                document(2, "\u98ef\u5e97\u8a02\u623f\u78ba\u8a8d", "hotel-booking.pdf", "application/pdf", 3619,
+                        "reservations", 1, null, MEMBER_MEIKA, NAME_MEIKA),
+                document(3, "\u6e0b\u8c37 Sky \u5165\u5834\u5238", "shibuya-sky-ticket.png", "image/png", SHIBUYA_TICKET_BYTES,
+                        "tickets", null, activityId(2, 3), MEMBER_XIAOMING, NAME_XIAOMING),
+                document(4, "teamLab \u9580\u7968", "teamlab-ticket.png", "image/png", TEAMLAB_TICKET_BYTES,
+                        "tickets", null, activityId(3, 1), MEMBER_DAHUI, NAME_DAHUI));
+    }
+
+    /**
+     * One of the sample trip's documents.
+     *
+     * @contract
+     *   - post: empty for an id that is not one of them
+     */
+    public Optional<DocumentResponse> getDemoDocument(UUID documentId) {
+        return getDemoDocuments().stream().filter(doc -> doc.getId().equals(documentId)).findFirst();
+    }
+
+    private DocumentResponse document(int number, String name, String file, String mimeType, long size,
+                                      String category, Integer day, UUID stopId, UUID by, String byName) {
+        return DocumentResponse.builder()
+                .id(UUID.fromString(String.format("00000000-0000-0000-0000-0000000003%02d", number)))
+                .tripId(TRIP_ID)
+                .fileName(file)
+                .originalFileName(file)
+                .fileUrl("/images/demo/" + file)
+                .fileSize(size)
+                .mimeType(mimeType)
+                .category(category)
+                .relatedDay(day)
+                .relatedActivityId(stopId)
+                .relatedActivityName(stopId == null ? null : getAllDemoActivities().stream()
+                        .filter(stop -> stop.getId().equals(stopId))
+                        .map(stop -> stop.getPlace().getName())
+                        .findFirst().orElse(null))
+                .description(name)
+                .uploadedBy(by)
+                .uploadedByName(byName)
+                .createdAt(CREATED_AT)
+                .isImage(mimeType.startsWith("image/"))
+                .isPdf("application/pdf".equals(mimeType))
+                .fileExtension(file.substring(file.lastIndexOf('.') + 1))
+                .build();
+    }
+
+    /** The id of the stop at a place in the route of a day; the same rule as {@link #activity}. */
+    private static UUID activityId(int day, int sortOrder) {
+        return UUID.fromString(String.format("00000000-0000-0000-0000-0000%02d%02d0000", day, sortOrder));
     }
 
     public String getDemoTripContextForChat() {
@@ -353,7 +421,7 @@ public class DemoDataProvider {
                                       String address, double lat, double lng,
                                       LocalTime startTime, LocalTime endTime, Integer durationMinutes,
                                       TransportMode transportMode, Integer transportDuration, Integer transportDistance) {
-        UUID activityId = UUID.fromString(String.format("00000000-0000-0000-0000-0000%02d%02d0000", day, sortOrder));
+        UUID activityId = activityId(day, sortOrder);
         UUID placeId = UUID.fromString(String.format("00000000-0000-0000-0000-0000%02d%02d0001", day, sortOrder));
 
         return ActivityResponse.builder()

@@ -321,17 +321,11 @@ test.describe('Navigation', () => {
 
     await page.goto('/demo/trip');
     await expectCurrent(page, 'trip', 'overview');
-    for (const [item, path] of [['activities', '/demo/trip/activities'], ['expenses', '/demo/trip/expenses'], ['todos', '/demo/trip/todos'], ['overview', '/demo/trip']]) {
+    for (const [item, path] of [['activities', '/demo/trip/activities'], ['expenses', '/demo/trip/expenses'], ['documents', '/demo/trip/documents'], ['todos', '/demo/trip/todos'], ['overview', '/demo/trip']]) {
       await page.getByTestId(`nav-trip-${item}`).click();
       await page.waitForURL((url) => url.pathname === path);
       await expectCurrent(page, 'trip', item);
     }
-
-    // The demo has no document page: 文件 asks to sign up and the page stays
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
-    await page.getByTestId('nav-trip-documents').click();
-    await expect(page.getByTestId('nav-trip-overview')).toHaveAttribute('data-on', '');
-    expect(new URL(page.url()).pathname).toBe('/demo/trip');
   });
 
   test('E2E-NAV-010: without JavaScript the links and the current item still show', async ({ browser, baseURL }) => {

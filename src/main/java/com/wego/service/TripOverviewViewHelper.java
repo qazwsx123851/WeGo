@@ -419,12 +419,12 @@ public class TripOverviewViewHelper {
                 tripBase + "/activities/" + stop.getId());
     }
 
+    /** A document as the overview lists it: named and drawn as on the document page, leading to the document itself. */
     private Ticket ticket(DocumentResponse doc, String tripBase) {
-        String title = doc.getDescription() != null && !doc.getDescription().isBlank()
-                ? doc.getDescription() : doc.getOriginalFileName();
-        String kind = doc.isPdf() ? "PDF" : doc.isImage() ? "圖片" : "檔案";
+        String kind = DocumentViewHelper.kindOf(doc);
         String sub = doc.getRelatedActivityName() != null ? kind + "　" + doc.getRelatedActivityName() : kind;
-        return new Ticket(title, sub, "ticket", tripBase + "/documents");
+        return new Ticket(DocumentViewHelper.titleOf(doc), sub, DocumentViewHelper.iconOf(doc.getCategory()),
+                tripBase + "/documents/" + doc.getId());
     }
 
     /**

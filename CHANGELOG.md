@@ -34,6 +34,7 @@
 - 介面重構第 3 階段批 3：`activity.spec.ts` 重寫成 E2E-ROUTE-001～018（一天一頁的分頁、抽屜的網址、搜尋地點、驗證、複製、刪除、鍵盤與上移下移排序、排序失敗還原、最短順序的預覽與套用、重新計算、天氣、demo、沒有 JavaScript）；`sheet-route.spec.ts` 新增 E2E-SHEET-012；`a11y.spec.ts` 的嚴格清單加入路線頁的十一種狀態；`ActivityWebControllerTest` 重寫（63 個），新增 `RouteViewHelperTest`、`RouteTextTest`、`StopFormTest`。fixture `createTestActivity()`、`addStopThroughForm()` 改成直接送出表單（不開頁面），`setActivityDate()` 移除
 - 介面重構第 3 階段批 4：`expense.spec.ts` 重寫成 E2E-EXPENSE-001～017（空狀態與第一筆、只填金額、依日期分組與各幣別小計、驗證沒過再改正、三種分攤方式的即時說明、抽屜的網址、編輯、刪除、從一站記一筆、分頁、demo、沒有 JavaScript、長文字）；`user-journey.spec.ts` 的「記一筆」改在抽屜裡完成；`a11y.spec.ts` 的嚴格清單加入花費頁的十四種狀態；`ExpenseWebControllerTest`、`ExpenseViewHelperTest` 重寫，新增 `ExpenseFormTest`；新增 fixture `addPersonWithoutAccount()`、`addExpenseThroughApi()`。Java 測試 1425 → 1497、JS 單元測試 39 → 52、E2E 923 → 929（922 通過、7 略過）
 - 介面重構第 3 階段批 5：`personal-expense.spec.ts` 重寫成 E2E-PE-001～010（空狀態與第一筆、驗證沒過、預算的三種程度、分攤的部分、編輯與刪除、伺服器畫的圖、抽屜的網址、沒有 JavaScript、demo、手機寬度）；新增 `settlement.spec.ts`（E2E-SETTLE-001～009，含標記失敗還原）；`expense.spec.ts` 新增 E2E-EXPENSE-016～018（統計）；`a11y.spec.ts` 的嚴格清單加入統計、結算、個人花費共二十二種狀態；新增 `ExpenseChartViewHelperTest`、`SettlementViewHelperTest`、`PersonalExpenseViewHelperTest`、`PersonalExpenseFormTest`、`DemoSettlementControllerTest`，`SettlementWebControllerTest`、`PersonalExpenseWebControllerTest` 重寫
+- 介面重構第 3 階段批 6：`document.spec.ts` 重寫成 E2E-DOC-001～010（空狀態與第一份、上傳的進度、送出前與伺服器的錯誤、依站點與日期分組、圖片與 PDF 的細節、刪除、抽屜的網址、沒有 JavaScript、總覽的今日文件、demo、手機寬度），加入跨引擎清單；`a11y.spec.ts` 的嚴格清單加入文件頁的十一種狀態；新增 `DocumentViewHelperTest`、`DemoDocumentControllerTest`，`DocumentWebControllerTest` 重寫；JS 單元測試 52 → 61（`upload.test.js`）；`e2e` profile 的檔案改存在記憶體（原本上傳一定失敗，舊的測試沒有發現）；等換頁轉場結束的寫法收成 `fixtures/test-setup.ts` 的 `transitionOver()` 一份（原本六份，有競爭，沒有 JavaScript 的測試偶爾點不到東西）
 
 ### Changed - 變更
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
@@ -83,6 +84,12 @@
 - demo 新增結算頁與統計（`/demo/trip/settlement`、`/demo/trip/expenses/statistics`）；demo 的個人花費改用正式頁面（刪除 `templates/demo/expense/personal-tab.html`）
 - 沒有任何頁面再載入 Chart.js；刪除 `personal-expense.js`、`settlement.js`、`expense-statistics.js`（共 1,557 行，含 4 處整頁重載）、`expense/statistics.html`、`personal-tab.html`、`personal-create.html`、`personal-edit.html`
 - 桌機上側邊的抽屜打開時，通知移到抽屜旁邊，不再蓋住抽屜的標題與關閉鈕
+- 文件頁換成新介面（介面重構 3.5）：文件依「什麼時候用」分組——出發前、某一天、某一站，照行程的順序排；上傳在抽屜裡（`…/documents/new`），看得到進度，傳完新的一列出現在清單裡，不重載。沒選檔案、超過 10 MB、格式不符在送出前就說；伺服器拒絕時表單與填的內容都留著
+- 文件有自己的細節抽屜（`…/documents/{id}`，可以直接開啟）：圖片直接顯示；PDF 在瀏覽器能在頁面裡顯示時直接顯示，不能時說明並提供「在新分頁開啟」；刪除在這裡，先問
+- 上傳時可以取名稱（沒填就用檔名），「什麼時候用」從一個選單選某一天或某一站；檔案選擇器只列出伺服器收的格式（PDF、JPG、PNG、HEIC）
+- 行程總覽「今天要用的文件」每一列連到那份文件
+- demo 新增文件頁（`/demo/trip/documents`）與四份範例文件；行程導覽的「文件」不再是登入提示
+- 沒有任何頁面再載入 Lottie；刪除 `document-list.js`（635 行，含 6 處整頁重載）、`document/upload.html`、`static/animations/`；CSP 的 `connect-src` 拿掉 `https://lottie.host`
 
 ### Fixed - 修正
 - 編輯一筆花費現在可以改分給誰（原本的編輯表單不會送出分攤，改了也沒有用）

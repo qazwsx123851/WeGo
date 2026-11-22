@@ -739,7 +739,7 @@ npm run test:a11y:strict   # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts` 與 `page-transitions.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts` 與 `document.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -824,7 +824,11 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 
 demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/trips/` 開頭的連結（`DemoTodoControllerTest`）；`@Import` 要帶 `DemoWriteFilter`，寫入才會被攔下。
 
-沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`sheet-route.spec.ts` 的 `transitionOver()`）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。
+上傳檔案的 E2E（`document.spec.ts`）：`e2e` profile 的檔案存在記憶體裡（`MockStorageClient`），不需要 Supabase。伺服器會檢查檔案內容和它的格式是不是相符，所以測試用的檔案要是真的 PNG 或 PDF（規格開頭的 `PNG`、`PDF` 兩個常數）。要看到上傳中的畫面，用 `page.route` 把那個 POST 拖住一下；要測伺服器的 413、500，用 `route.fulfill`。和瀏覽器有關的內容（PDF 能不能在頁面裡顯示）在測試裡照 `navigator.pdfViewerEnabled` 分兩邊斷言，不要假設是哪一種。
+
+量元素的高度時先四捨五入（`Math.round(box.height)`）：Firefox 量 44px 的按鈕會得到 43.99994。
+
+沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`fixtures/test-setup.ts` 的 `transitionOver(page)`；不要自己量一次 `document.getAnimations()`——新文件剛出現時轉場還沒開始，會量到 0）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。
 
 重構過的頁面在 `a11y.spec.ts` 的「rebuilt pages」那一組加上它的每一種狀態（有資料、空、抽屜開著、欄位有錯誤、demo），那一組有違規就失敗。
 
@@ -998,10 +1002,10 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | （頁面不再呼叫；花費頁改用 `/trips/{tripId}/expenses/**` 的表單與片段） | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
 | 同上 | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
 | （頁面不再呼叫；結算頁改用 `/trips/{tripId}/settlement/settle`、`/unsettle` 的表單與片段） | `/api/trips/{tripId}/settlement/settle` | PUT | Yes | 結清債務 |
-| `document/list.html` + `upload.html` | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
-| `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
-| `document/list.html` | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |
-| `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/preview` | GET | No | 預覽文件 |
+| （頁面不再呼叫；文件頁改用 `/trips/{tripId}/documents` 的表單與片段） | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
+| `document/global-overview.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
+| （頁面不再呼叫；文件頁改用 `/trips/{tripId}/documents/{docId}/delete`） | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |
+| `document/fragments.html`（細節抽屜，儲存空間沒有給簽名網址時）、`document/global-overview.html` | `/api/trips/{tripId}/documents/{docId}/preview` | GET | No | 預覽文件 |
 | `js/pages/route.js`（新增／編輯一站的表單） | `/api/places/search?query=&lat=&lng=&radius=` | GET | No | 搜尋地點 |
 
 #### Web Controller 表單提交 (HTML POST)

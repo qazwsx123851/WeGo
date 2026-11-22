@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
-import { addStopThroughForm, createTripThroughApi, localDay } from '../fixtures/test-setup';
+import { addStopThroughForm, createTripThroughApi, localDay, transitionOver } from '../fixtures/test-setup';
 
 /**
  * The route page (UI refactor 3.2): one day at a time, the stops of the day, and the sheet
@@ -74,15 +74,6 @@ async function markDocument(page: Page): Promise<void> {
 }
 const isSameDocument = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
-
-/**
- * Waits until the page transition is over. Only needed without JavaScript: a click that
- * Playwright starts while the browser is still cross-fading two documents never gets
- * through (the transition's layer takes the pointer), although a person's click does.
- */
-async function transitionOver(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-}
 
 test.describe('Route page', () => {
   test('E2E-ROUTE-001: a trip without stops: a tab per day, the empty state, the first stop', async ({ page }) => {

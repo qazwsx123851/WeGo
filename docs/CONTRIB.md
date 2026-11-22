@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-22: 介面重構第 3 階段批 6 — 文件頁換成新介面：`DocumentViewHelper`、`DemoDocumentController`、`js/pages/documents.js`、`lib/upload.js`、`lib/fragment.js#placeAnswer`；檔案欄位片段 `form :: file` 會顯示錯誤；刪除 `document-list.js`、`document/upload.html`、`static/animations/`，沒有頁面再載入 Lottie；`e2e` profile 的檔案存在記憶體裡
 > - 2026-11-22: 介面重構第 3 階段批 5 — 個人花費、結算、統計換成新介面：`ExpenseChartViewHelper`（SVG 圖表的座標）、`SettlementViewHelper`、`PersonalExpenseViewHelper`、`PersonalExpenseForm`、`DemoSettlementController`、`js/pages/settlement.js`；刪除 `personal-expense.js`、`settlement.js`、`expense-statistics.js`，沒有頁面再載入 Chart.js；`ui-page-bar` 移除
 > - 2026-11-22: 介面重構第 3 階段批 4 — 花費頁（團隊）換成新介面：`ExpenseViewHelper`（重寫）、`ExpenseForm`、`js/pages/expenses.js`、`.ui-facts`；刪除 `expense.js`、`expense-list.js`；htmx 的 settle 步驟關掉
 > - 2026-11-22: 介面重構第 3 階段批 3 — 路線頁換成新介面：`RouteViewHelper`、`RouteText`、`StopForm`、`js/pages/route.js`、`lib/fragment.js`；刪除 `sortable-reorder.js` 等四支舊腳本與 `ActivityViewHelper`
@@ -35,7 +36,6 @@
 | 前端模板 | Thymeleaf | (Spring Boot managed) |
 | 安全 | Spring Security + OAuth2 | (Spring Boot managed) |
 | CSS 框架 | Tailwind CSS | 4.3 |
-| 動畫 | Lottie-web | CDN |
 | 資料庫 | PostgreSQL (Supabase) | 15+ |
 | 建置工具 | Maven | 3.9.x |
 | Node.js | (Frontend build) | 20.11.0 |
@@ -267,6 +267,9 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 自訂元素在連上頁面時改自己子元素的屬性（`<wego-amount>` 把 `name` 搬到隱藏欄位）是可以的：htmx 的 settle 步驟已經關掉（ADR-004），不會把屬性改回去。
 - 頁面出來之後才補的區塊（路線頁的天氣）：元素帶 `hx-get`、`hx-trigger="load"`、`hx-swap="outerHTML"` 與骨架，回應是同一個 `id` 的片段。
 - 不是點連結也要換片段時（路線頁用方向鍵切換日期），頁面的腳本呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`，不直接呼叫 htmx。
+- 表單要自己送出時（文件的上傳要顯示進度，htmx 用的 fetch 做不到）：看 `js/pages/documents.js`。表單本身仍是一般的 `<form method="post">`（沒有 JavaScript 時照常送出、轉向）；腳本攔下送出，用 `XMLHttpRequest` 帶 `HX-Request: true` 與 CSRF 標頭送到同一個網址，controller 不用分兩種寫法。回應交給 `lib/fragment.js` 的 `placeAnswer({ text, header, target })`：它照 htmx 的方式處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob` 與 `HX-Trigger`，所以抽屜會關、清單與摘要會換、通知會出現。能在送出前判斷的錯誤（沒選檔案、太大、格式不符）由純函式判斷（`lib/upload.js`，有單元測試），訊息由伺服器放在表單的 `data-msg-*` 上，兩邊說的是同一句話。
+- 檔案欄位用 `fragments/ui/form :: file`（參數 `invalid`、`message`）；錯誤寫在欄位下面的 `{testid}-error`，不出通知。
+- 本機與 E2E 的檔案：`e2e` profile 用 `MockStorageClient`（存在記憶體裡，重啟就沒了）；其他 profile 用 `SupabaseStorageClient`，沒設定金鑰時上傳會回「檔案沒有傳上去」。
 - 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
 
 ### 抽屜有網址

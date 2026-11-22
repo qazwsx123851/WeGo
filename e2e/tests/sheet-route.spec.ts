@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
-import { createTestActivity, createTestTodo, createTestTrip } from '../fixtures/test-setup';
+import { createTestActivity, createTestTodo, createTestTrip, transitionOver } from '../fixtures/test-setup';
 
 /**
  * The sheet whose content has an address (UI refactor 3.0; design.md, Decision 5;
@@ -50,15 +50,6 @@ async function dismissToasts(page: Page): Promise<void> {
   // All at once: a notification that is already leaving cannot be clicked one by one
   await close.evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLElement).click()));
   await expect(page.getByTestId('toast-region').locator('.ui-toast')).toHaveCount(0);
-}
-
-/**
- * Waits until the page transition is over. Only needed without JavaScript: a click that
- * Playwright starts while the browser is still cross-fading two documents never gets
- * through (the transition's layer takes the pointer), although a person's click does.
- */
-async function transitionOver(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
 }
 
 async function markDocument(page: Page): Promise<void> {

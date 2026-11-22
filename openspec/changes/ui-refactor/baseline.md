@@ -903,3 +903,66 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 
 - 刪 `ui-page-bar` 的樣式時多刪了一段（手機上讓助手的浮動按鈕不擋住頁面最後一列的規則）。完整 E2E 在 mobile-chrome 抓到（E2E-SETTLE-007、E2E-OV-003：按鈕被助手或導覽蓋住），還原後通過。只跑 chromium 桌機尺寸的那幾輪看不出來。
 
+### 批 6：文件（2026-11-22）
+
+文件頁換成新介面：依「什麼時候用」分組的清單、抽屜裡的上傳（有進度）、文件的細節抽屜（預覽、刪除）、demo 的文件頁。`tasks.md` 的 3.5.1～3.5.8 完成；沒有任何頁面再載入 Lottie。
+
+| 項目 | 批 5 結束 | 現在 |
+|------|-----------|------|
+| `static/css/styles.css` | 179,923 bytes（gzip 30,013） | 179,756 bytes（gzip 29,922）：兩個舊模板用到的工具 class 不再產生；加了文件頁的樣式（`components/document.css`） |
+| `static/js/dist/app.js` | 157,321 bytes（gzip 53,691） | 161,230 bytes（gzip 54,903）：`pages/documents.js`、`lib/upload.js`、`lib/fragment.js#placeAnswer`；門檻是 gzip 60 KB |
+| `templates/document/` | `list.html` 470 行、`upload.html` 542（都是舊樣式） | `list.html` 36 行、`fragments.html` 183；`upload.html` 刪除。`global-overview.html`（全站文件）是批 8 |
+| 這一頁的腳本 | `document-list.js` 635 行，加上 CDN 的 Lottie 與 `animations/Success.json`（12 KB） | `js/pages/documents.js` 181 行、`lib/upload.js` 58 行（打包在 `app.js` 裡）；舊腳本與 `static/animations/` 刪除 |
+| `templates/demo/` | 3 個複本 | 3 個（文件頁原本沒有 demo 複本；現在 demo 有文件頁，用正式模板） |
+| `location.reload`（`grep -c`，`static/js/*.js`） | 11 行 | 5 行（`member-management.js` 2、`ghost-member.js` 3，都是批 7）；模板裡 2 行（錯誤頁，批 10） |
+| JS 單元測試 | 52 | 61 |
+| `./mvnw test` | 1580 | 1643，全數通過 |
+| E2E（5 個 project） | 935 個：930 通過、5 略過 | 975 個：968 通過、5 略過、2 個在完整的一輪失敗（文件頁的規格在另外三個 project 多了 42 個；舊的 15 個變成 14 個）。失敗的兩個：一個是開首頁等 `load` 超過 30 秒（已知的偶發）；另一個是 `E2E-SETTLE-007`（沒有 JavaScript 的結算），原因是測試等轉場結束的寫法有競爭，已修（見下面）。修完後所有沒有 JavaScript 的測試與抽屜的測試在五個 project 各跑兩次：184 個裡 183 個通過，1 個又是準備步驟開 `/trips` 等 `load` 逾時；原本失敗的三個各再跑三次都通過 |
+| a11y（Chromium，還沒重構的頁面） | 亮 6 條規則／14 個節點、暗 6／12 | 亮 3／9、暗 3／7（文件頁離開這份清單；剩行程清單、成員、我的三頁的對比） |
+| a11y（重構過的頁面，每一種狀態） | 0 | 0。加了十一種狀態：文件（空的、上傳的表單、檔案的錯誤、依站點分組的清單、圖片的細節、刪除前的確認、PDF 的細節）；demo 的文件頁、它的細節、它的登入提示 |
+| 截圖基準（44 張） | 結算頁 4 張重錄 | 文件頁 4 張重錄，其餘 40 張沒有差異 |
+
+`document.spec.ts` 原本有 15 個測試（含 4 個 API 的），多半是「有這個或頁面有內容就算過」（上傳其實一直失敗，見下面），重寫成 E2E-DOC-001～010（加上原本 4 個 API 的，共 14 個），並加入 `CROSS_ENGINE_SPECS`：這是唯一自己送請求（有進度的上傳）、內容又依瀏覽器而定（PDF 能不能在頁面裡顯示）的頁面，五個 project 都跑。`server-messages.spec.ts` 的 E2E-MSG-005 原本檢查「格式不符會出通知」，改成檢查訊息在檔案欄位旁、通知區是空的。`navigation.spec.ts` 的 E2E-NAV-009 原本檢查 demo 的「文件」只跳登入提示，改成它通往 demo 的文件頁。
+
+做法上的決定：
+
+- **分組照「什麼時候用」**，順序是行程的順序：出發前 → 每一天（「第 N 天」那一組在前，接著那一天的站點依路線的順序）。有站點的文件由站點決定它在哪一天；站點被刪掉的文件退回它記的那一天，沒有就放「出發前」。每一組的標題是站名或「第 N 天」，旁邊是日期。
+- **拿掉分類篩選與排序**：分組已經回答「什麼時候要用」，一趟行程的文件通常十幾份，不需要第二種找法。類別還在，表現在每一列的圖示上（票券、訂位、收據、其他）。
+- **上傳的表單四個欄位，只有檔案必填**：檔案、名稱（沒填就用檔名；存在 `description`，表單上限 100 字）、類別（預設「其他」）、什麼時候用（預設「出發前」）。「什麼時候用」是一個下拉選單，每一天一組，第一個選項是「這一天，不指定哪一站」，接著是那一天的站點；選了站點只存 `relatedActivityId`。從 `…/documents/new?activityId=` 開啟時那一站已經選好。
+- **上傳用 `XMLHttpRequest`，其他都跟一般的抽屜表單一樣**。表單仍是 `<form method="post" enctype="multipart/form-data">`，沒有 JavaScript 時照常送出、轉向；腳本攔下送出、帶 `HX-Request` 送到同一個網址，所以 controller 只有一種寫法。回應交給 `lib/fragment.js#placeAnswer`，由它用 `htmx.swap`／`htmx.trigger` 處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob`、`HX-Trigger`。ADR-004「腳本裡呼叫 htmx 的地方只有三個檔案」沒有變。
+- **進度有三句話**：「上傳中 42%」→「已經送出，正在存檔…」（瀏覽器送完了，伺服器還在轉存）→「上傳完成」（勾，停 0.6 秒後抽屜關閉；減少動態效果時不停）。抽屜在上傳中被關掉就中止請求。
+- **能在送出前知道的錯誤，送出前就說**：沒選檔案、超過 10 MB、格式不符。判斷寫在 `lib/upload.js`（純函式，有單元測試），訊息由伺服器放在表單的 `data-msg-*` 上，所以兩邊是同一句話。選了不能傳的檔案當下就顯示，不等按下上傳。伺服器仍然全部再檢查一次（含檔案內容與格式是否相符、行程的 100 MB 上限），每一種原因有自己的一句話，不顯示 service 的訊息。
+- **欄位的錯誤寫在欄位旁，不出通知**：`fragments/ui/form :: file` 多了 `invalid`、`message` 兩個參數與 `{testid}-error`。
+- **文件有細節抽屜**（`…/documents/{id}`，新的網址）：預覽、檔名與大小、類別、什麼時候用、誰在哪一天上傳、「在新分頁開啟」、刪除。原本清單的每一列上有預覽、下載、刪除三個按鈕；現在一列是一個連結。
+- **PDF 只在瀏覽器能顯示時才放進頁面**：`<iframe>` 一開始是空的、藏著，腳本看 `navigator.pdfViewerEnabled` 決定要不要載入；不能時（多數手機瀏覽器、沒有 JavaScript）顯示「這裡沒辦法直接顯示這份 PDF，用下面的按鈕開啟。」。先前直接給 `src` 的做法在沒有檢視器的瀏覽器會是一片白。框有 `tabindex="-1"`，Tab 不會掉進 PDF 檢視器裡。HEIC 沒有頁面內的預覽，寫明並提供檔案。
+- **檔案的網址**：儲存空間給得出 `https://` 的簽名網址就用它；給不出來（本機的假儲存空間）或失敗時走本機的 `/api/trips/{id}/documents/{docId}/preview`。CSP 的 `frame-src` 兩者都涵蓋（`'self'`、`https://*.supabase.co`），沒有改。
+- **刪除只給上傳的人與 Owner**（service 原本的規則）：其他人的細節抽屜裡沒有刪除鈕。
+- **空間用量只有一行字**（「已用 3.6 MB，上限 100 MB」），用到八成以上才多一個「空間快滿了」的標記；原本是一張有進度條的卡片。
+- **總覽「今天要用的文件」連到那份文件**（原本連到文件頁），名稱、種類、圖示與文件頁用同一組方法。
+- **demo**：`/demo/trip/documents` 與 `/demo/trip/documents/{id}`。四份範例文件（機票、訂房確認、兩張門票），檔案是自己做的、放在 `static/images/demo/`（共 80 KB），上面標明是範例；門票掛在範例行程第 2、3 天的站點上，所以 demo 的總覽（固定是第 2 天）也看得到「今天要用的文件」。上傳顯示登入提示；沒有 `/demo/trip/documents/new`。
+- **`e2e` profile 的檔案存在記憶體裡**：`SupabaseStorageClient` 加上 `@Profile("!e2e")`，由 `MockStorageClient` 接手。其他 profile 沒有變。
+- **CSP 變嚴一項**：`connect-src` 拿掉 `https://lottie.host`。
+
+過程中發現並修掉的：
+
+- **在 `e2e` profile 上傳一定失敗**。`application-e2e.yml` 把 `wego.supabase.url` 設成空字串，`@ConditionalOnProperty(name = …)` 對空字串也成立，所以用的是沒設定金鑰的 Supabase 用戶端，`MockStorageClient` 從來沒有上場。舊的 `document.spec.ts` 沒有發現，因為它的斷言是「有文件，或頁面有內容」。
+- 檔案選擇器列出 gif、webp，伺服器不收；選了要等上傳才知道。現在兩邊一致（PDF、JPG、PNG、HEIC）。
+- 舊的上傳頁用自己的通知說「不支援此檔案類型」，伺服器拒絕時則轉向回空白的表單。
+- Thymeleaf 不允許在 `th:attr` 裡用 `T(…)` 讀類別的常數（「access to static classes is forbidden in this context」）；腳本要用的四句訊息改由 controller 放進 model。
+- 這個專案裡，測試類別如果有 `@Nested` 的類別，寫在最外層的 `@Test` 不會被 Surefire 算進去（`DocumentViewHelperTest` 少跑一個才發現）；每個測試都放在巢狀類別裡。
+- Firefox 量 44px 高的按鈕得到 43.99994；E2E 量高度先四捨五入。
+- **沒有 JavaScript 的 E2E 偶爾點不到東西**（這一輪是 `E2E-SETTLE-007`）。六支規格各有一份「等轉場結束」的寫法：量一次 `document.getAnimations()`，是 0 就往下。新文件的內容讀得到的時候轉場可能還沒開始，量到 0 之後才開始，接下來的點擊就被轉場擋到逾時。改成 `fixtures/test-setup.ts` 的 `transitionOver(page)` 一份，隔 150 毫秒連續兩次都是 0 才算結束。
+
+找到但沒有修的：
+
+- **文件上傳之後不能改**：名稱、類別、什麼時候用都只能在上傳時決定（service 沒有更新的方法）。選錯了只能刪掉重傳。
+- **站點的細節抽屜沒有「加文件」的入口**：`…/documents/new?activityId=` 已經會把那一站選好，但路線頁還沒有連到它（花費有「記一筆」）。`tasks.md` 3.5 沒有列，要加的話是路線頁的一個連結。
+- **沒有 JavaScript、檔案又超過 10 MB**：請求在進 controller 之前就被擋下（413），看到的是一般的錯誤頁，不是帶訊息的表單。有 JavaScript 時送出前就會說，伺服器回 413 時也有同一句話。
+- **Safari 的 PDF 預覽沒有實際看過**：Playwright 的 WebKit 說自己有 PDF 檢視器，但截圖裡框是空的（看起來是它不把外掛的內容畫進截圖）；iOS 的 Safari 在框裡可能只顯示第一頁。排在第 5 階段的實機驗證（5.4.1）；「在新分頁開啟」在任何情況都在。
+- HEIC 在 Safari 以外的瀏覽器連在新分頁也多半打不開，會變成下載。伺服器沒有轉檔（`docs/testing-guide.md` 的 F-003 寫「自動轉換為 JPG」，實際上沒有這件事）。
+- Viewer 的畫面只在 `DocumentWebControllerTest` 測，E2E 沒有：測試的 fixture 還沒有「讓第二個帳號以 Viewer 加入」的做法，批 7（成員）會需要，到時一起補。
+- `DocumentApiController` 的上傳、刪除、清單、用量現在沒有頁面呼叫（預覽與全站文件頁的下載還在用）；第 5 階段清理時再決定。
+- `static/js/demo.js` 裡還有 `upload-document` 的登入提示文字，已經沒有東西會觸發；批 11 整支刪除。
+- `README.md` 還寫著「Lottie 動畫」（`tasks.md` 5.3.5）。
+- 全站文件（`document/global-overview.html`）還是舊樣式，批 8。
+- **開頁面等 `load` 超過 30 秒的偶發還在**（每一輪兩三個，每次不同的測試，重跑就過）。這一輪兩次都發生在還沒重構的頁面（首頁、`/trips`）。原因還是沒有確認；每一頁都會向 Google Fonts 要字型、舊頁面還會向 jsDelivr 要 anime.js 與 flatpickr，五個瀏覽器同時跑的時候其中一個請求卡住是可能的解釋，但沒有量過。

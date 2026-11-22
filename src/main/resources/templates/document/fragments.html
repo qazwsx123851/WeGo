@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The parts of the document page that change (document/list.html), and what its sheet
+    shows. DocumentWebController answers an htmx request with one of them; the sample
+    trip's DemoDocumentController uses the same ones.
+*/-->
+
+<!--/*
+    How many documents there are and how much of the trip's space they take.
+    Expects: board (DocumentViewHelper.Board).
+*/-->
+<div th:fragment="summary(oob)" id="document-summary" class="doc-sum" data-testid="document-summary"
+     th:attr="hx-swap-oob=${oob} ? 'true', data-count=${board.count}">
+    <th:block th:if="${board.count > 0}">
+    <p class="doc-sum__count" data-testid="document-count" th:text="|${board.count} 份文件|">5 份文件</p>
+    <p class="doc-sum__space" data-testid="document-space">
+        <span th:if="${board.nearlyFull}" class="ui-tag ui-tag--warn" data-testid="document-space-warning">空間快滿了</span>
+        <span class="ui-num" th:text="${board.space}">已用 3.2 MB，上限 100 MB</span>
+    </p>
+    </th:block>
+</div>
+
+<!--/*
+    The documents, under the stop or the day each is needed at.
+    Expects: board, tripBase, canEdit.
+*/-->
+<section th:fragment="list" id="document-list" class="doc-list" aria-label="文件清單" data-testid="document-list"
+         th:attr="data-count=${board.count}">
+    <section th:each="group : ${board.groups}" class="doc-group" data-testid="document-group" th:attr="data-group=${group.key}">
+        <h2 class="doc-group__head" data-testid="document-group-title">
+            <span th:if="${group.when != null}" class="doc-group__when" th:text="${group.when}">04/10 週五</span>
+            <span th:text="${group.title}">淺草寺</span>
+        </h2>
+        <ul class="ui-rows">
+            <li th:each="row : ${group.rows}">
+                <a th:replace="~{fragments/ui/list :: doc(id=${row.id}, href=${row.href}, title=${row.title}, sub=${row.sub},
+                        icon=${row.icon}, sheet=true, fresh=${row.fresh}, testid='document-row')}"></a>
+            </li>
+        </ul>
+    </section>
+
+    <th:block th:if="${board.count == 0 and canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有文件', '機票、訂房確認、門票放在這裡，選好是哪一站要用的，到了那一天就找得到。', ~{document/fragments :: upload-first})}"></div>
+    </th:block>
+    <th:block th:if="${board.count == 0 and !canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有文件', '行程的編輯者上傳文件之後，會出現在這裡。', null)}"></div>
+    </th:block>
+</section>
+
+<th:block th:fragment="upload-first">
+    <a class="ui-btn ui-btn--accent" th:href="|${tripBase}/documents/new|" data-sheet-link data-testid="document-upload-first">
+        <th:block th:replace="~{fragments/ui/button :: content('上傳第一份', 'upload')}"></th:block>
+    </a>
+</th:block>
+
+<!--/*
+    The answer to a change: the list goes to the request's target (#document-list); the
+    summary carries hx-swap-oob and goes to its own place.
+*/-->
+<th:block th:fragment="update">
+<section th:replace="~{document/fragments :: list}"></section>
+<div th:replace="~{document/fragments :: summary(oob=true)}"></div>
+</th:block>
+
+<!--/*
+    A document's details, in the page's sheet: the file itself when the browser can show
+    it, what it is, where it is needed. An image is shown as it is. A PDF is shown in a
+    frame, which the page's script fills only where the browser has a PDF viewer
+    (navigator.pdfViewerEnabled; a phone's browser often has none, and a frame it cannot
+    fill stays blank or starts a download); everywhere else the sheet says so and offers
+    the file.
+    Expects: doc (DocumentViewHelper.Detail), canDelete, deleteHref.
+*/-->
+<div th:fragment="detail" class="grid gap-4" th:attr="data-sheet-title=${doc.title}" data-testid="document-detail">
+    <figure class="doc-preview" th:attr="data-kind=${doc.preview}" data-testid="document-preview">
+        <img th:if="${doc.preview == 'image'}" th:src="${doc.fileHref}" th:alt="|${doc.title}的內容|" data-testid="document-preview-image">
+        <th:block th:if="${doc.preview != 'image'}">
+        <!--/* Loaded by js/pages/documents.js, and only in a browser that shows PDFs inside a page */-->
+        <iframe th:if="${doc.preview == 'pdf'}" hidden tabindex="-1" data-testid="document-preview-pdf"
+                th:title="|${doc.title}的內容|" th:attr="data-src=${doc.fileHref}"></iframe>
+        <figcaption class="doc-preview__none" data-testid="document-preview-none">
+            <svg th:replace="~{fragments/ui/icon :: icon(${doc.icon}, 24)}"></svg>
+            <span th:text="${doc.preview == 'pdf'} ? '這裡沒辦法直接顯示這份 PDF，用下面的按鈕開啟。' : '這種檔案沒辦法在這裡直接看，用下面的按鈕開啟。'">這種檔案沒辦法在這裡直接看，用下面的按鈕開啟。</span>
+        </figcaption>
+        </th:block>
+    </figure>
+
+    <dl class="ui-facts">
+        <div>
+            <dt>檔案</dt>
+            <dd>
+                <span data-testid="document-detail-file" th:text="${doc.fileName}">eticket.pdf</span>
+                <span class="ui-facts__aside ui-num" data-testid="document-detail-size" th:text="|${doc.kind}　${doc.size}|">PDF　1.2 MB</span>
+            </dd>
+        </div>
+        <div>
+            <dt>類別</dt>
+            <dd data-testid="document-detail-category" th:text="${doc.category}">票券</dd>
+        </div>
+        <div>
+            <dt>什麼時候用</dt>
+            <dd data-testid="document-detail-place" th:text="${doc.place}">淺草寺（04/10 週五）</dd>
+        </div>
+        <div th:if="${doc.uploaded != null}">
+            <dt>上傳</dt>
+            <dd class="ui-num" data-testid="document-detail-uploaded" th:text="${doc.uploaded}">小明，2026/04/01</dd>
+        </div>
+    </dl>
+
+    <a class="ui-btn ui-btn--accent" th:href="${doc.fileHref}" target="_blank" rel="noopener" data-testid="document-open">
+        <th:block th:replace="~{fragments/ui/button :: content('在新分頁開啟', 'file')}"></th:block>
+    </a>
+    <form th:if="${canDelete}" method="post" data-testid="document-delete-form"
+          th:action="${deleteHref}" th:attr="hx-post=${deleteHref}" hx-target="#route-sheet-body" hx-swap="innerHTML"
+          hx-confirm="刪除這份文件？" data-confirm-text="檔案會從行程裡移除，其他成員也看不到了。刪除之後無法復原。" data-confirm-label="刪除" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除這份文件', variant='ghost', type='submit', icon='trash', block=true, testid='document-delete')}"></button>
+    </form>
+</div>
+
+<!--/*
+    Uploading a document, in the page's sheet. js/pages/documents.js sends it and shows how
+    far the upload is (htmx cannot); the answer is what any other form in a sheet gets: the
+    form again with what is wrong, or the list. Without JavaScript it is an ordinary form
+    post.
+
+    The messages the script may have to show before anything is sent are the server's own
+    (data-msg-*), so both say the same thing.
+
+    Expects: places (DocumentViewHelper.PlaceDay list), docCategory, docName, docWhere,
+    formAction, pageHref, sheetTitle, uploadWords (none, large, format, failed); the
+    fields' messages (fileError, descriptionError).
+*/-->
+<div th:fragment="upload-form" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="document-upload-box">
+    <form id="document-upload-form" class="grid gap-3.5" method="post" enctype="multipart/form-data" novalidate
+          data-upload-form data-testid="document-upload-form" th:action="${formAction}"
+          th:attr="data-msg-none=${uploadWords.none}, data-msg-large=${uploadWords.large},
+                   data-msg-format=${uploadWords.format}, data-msg-failed=${uploadWords.failed}">
+        <div th:replace="~{fragments/ui/form :: file(id='document-file', name='file', title='選擇檔案', hint='PDF、JPG、PNG、HEIC，最大 10 MB',
+                accept='.pdf,.jpg,.jpeg,.png,.heic,application/pdf,image/jpeg,image/png,image/heic', required=true,
+                invalid=${fileError}, testid='document-file')}"></div>
+
+        <div th:replace="~{fragments/ui/form :: text(id='document-name', name='description', label='名稱，沒填就用檔名',
+                value=${docName}, maxlength=100, autocomplete='off', invalid=${descriptionError}, testid='document-name')}"></div>
+
+        <th:block th:with="kind=${docCategory ?: 'other'}">
+        <fieldset th:replace="~{fragments/ui/form :: chips(label='類別', items=~{document/fragments :: category-chips}, testid='document-category')}"></fieldset>
+        </th:block>
+
+        <div th:replace="~{fragments/ui/form :: dropdown(id='document-where', name='where', label='什麼時候用',
+                options=~{document/fragments :: where-options}, hint='到了那一天，行程總覽會把它放在最上面。', testid='document-where')}"></div>
+
+        <div class="doc-progress" data-upload-status hidden data-testid="document-progress">
+            <progress class="doc-progress__bar" max="100" value="0" aria-label="上傳進度" data-testid="document-progress-bar"></progress>
+            <p class="doc-progress__text">
+                <svg class="doc-progress__tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                <span data-upload-text data-testid="document-progress-text">上傳中 0%</span>
+            </p>
+        </div>
+
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${pageHref}" data-sheet-close data-testid="document-upload-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label='上傳', variant='accent', type='submit', icon='upload', testid='document-upload')}"></button>
+        </div>
+    </form>
+</div>
+
+<th:block th:fragment="category-chips">
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='tickets', label='票券', icon='ticket', line='fun', checked=${kind == 'tickets'}, testid='document-category-tickets')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='reservations', label='訂位', icon='bed', line='stay', checked=${kind == 'reservations'}, testid='document-category-reservations')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='receipts', label='收據', icon='receipt', line='shop', checked=${kind == 'receipts'}, testid='document-category-receipts')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='other', label='其他', icon='file', line='other', checked=${kind == 'other'}, testid='document-category-other')}"></label>
+</th:block>
+
+<th:block th:fragment="where-options">
+    <option value="" th:selected="${docWhere == null or docWhere == ''}">出發前，不指定哪一天</option>
+    <optgroup th:each="day : ${places}" th:label="${day.label}">
+        <option th:each="place : ${day.places}" th:value="${place.value}" th:selected="${place.value == docWhere}" th:text="${place.label}">10:00　淺草寺</option>
+    </optgroup>
+</th:block>
+</html>

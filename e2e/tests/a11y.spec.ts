@@ -105,7 +105,6 @@ async function runSuite(page: Page, testInfo: TestInfo, theme: Theme): Promise<v
     ['activity-list', `/trips/${tripId}/activities`],
     ['expense-list', `/trips/${tripId}/expenses`],
     ['todo-list', `/trips/${tripId}/todos`],
-    ['document-list', `/trips/${tripId}/documents`],
     ['members', `/trips/${tripId}/members`],
     ['profile', '/profile'],
   ];
@@ -622,6 +621,65 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('personal-add').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('demo personal spending, the sign-in prompt');
+
+      // --- 文件：空的、表單、表單有錯、依站點分組、圖片與 PDF 的細節、刪除前的確認、demo ---
+      const documents = `/trips/${money}/documents`;
+      await addStopThroughForm(page, money, { name: '晴空塔', date: localDay(0).iso, startTime: '10:00' });
+      await page.goto(documents);
+      await ready();
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await check('documents, nothing yet');
+      await page.getByTestId('document-upload-first').click();
+      await expect(page.getByTestId('document-upload-form')).toBeVisible();
+      await check('documents, the upload form in the sheet');
+      await page.getByTestId('document-upload').click();
+      await expect(page.getByTestId('document-file')).toHaveAttribute('aria-invalid', 'true');
+      await check('documents, the form with an error at the file');
+      const picture = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+        'base64'
+      );
+      await page.getByTestId('document-file').setInputFiles({ name: 'ticket.png', mimeType: 'image/png', buffer: picture });
+      await page.getByTestId('document-name').fill('晴空塔門票');
+      await page.getByTestId('document-where').selectOption({ label: '10:00　晴空塔' });
+      await page.getByTestId('document-upload').click();
+      await expect(page.getByTestId('document-row')).toHaveCount(1);
+      await page.getByTestId('document-upload-open').click();
+      await expect(page.getByTestId('document-upload-form')).toBeVisible();
+      await page.getByTestId('document-file').setInputFiles({
+        name: 'eticket.pdf',
+        mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n'),
+      });
+      await page.getByTestId('document-upload').click();
+      await expect(page.getByTestId('document-row')).toHaveCount(2);
+      await expect(page.getByTestId('route-sheet')).not.toHaveAttribute('data-open', /.*/);
+      await check('documents, listed under a stop and before the trip');
+      await page.getByTestId('document-row').filter({ hasText: '晴空塔門票' }).click();
+      await expect(page.getByTestId('document-preview-image')).toBeVisible();
+      await check('documents, an image in the sheet');
+      await page.getByTestId('document-delete').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('documents, the question before deleting');
+      await page.getByTestId('confirm-dialog-cancel').click();
+      await page.getByTestId('route-sheet-close').click();
+      await expect(page.getByTestId('route-sheet')).not.toHaveAttribute('data-open', /.*/);
+      await page.getByTestId('document-row').filter({ hasText: 'eticket.pdf' }).click();
+      await expect(page.getByTestId('document-detail')).toBeVisible();
+      await check('documents, a PDF in the sheet');
+
+      await page.goto('/demo/trip/documents');
+      await ready();
+      await expect(page.getByTestId('document-row')).toHaveCount(4);
+      await check('demo documents');
+      await page.getByTestId('document-row').first().click();
+      await expect(page.getByTestId('document-detail')).toBeVisible();
+      await check('demo documents, a sample document in the sheet');
+      await page.getByTestId('route-sheet-close').click();
+      await expect(page.getByTestId('route-sheet')).not.toHaveAttribute('data-open', /.*/);
+      await page.getByTestId('document-upload-open').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo documents, the sign-in prompt');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });

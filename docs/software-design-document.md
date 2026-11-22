@@ -862,7 +862,7 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - **驗證沒過回 200**，內容是帶錯誤訊息的表單片段（輸入的內容留著）。4xx／5xx 不置換，只會顯示通用的錯誤通知，所以「使用者可以修正的錯誤」不用 4xx 回
 - controller 可以用三個回應標頭：`HX-Retarget` 與 `HX-Reswap`（表單送進抽屜，成功時改成更新頁面上的清單）、`HX-Trigger`（告訴頁面發生了什麼事；值是 JSON，非 ASCII 字元要跳脫，用 `BaseWebController#sheetDone`）。其他 `HX-*` 回應標頭要用先更新這份清單
 - **htmx 的歷史功能是關掉的**（`fragments/head.html` 的 `<meta name="htmx-config">`；htmx 在載入時就讀設定，寫在腳本裡來不及）。不用 `hx-push-url`、`hx-replace-url`：按返回鍵時 htmx 會重新抓整頁。需要網址的地方只有抽屜，由 `lib/sheet-route.js` 自己管 `pushState`／`popstate`
-- 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js`、`lib/sheet-route.js` 與 `lib/fragment.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx。頁面需要「不是點連結也要載入片段」時（路線頁用方向鍵切換日期）呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`
+- 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js`、`lib/sheet-route.js` 與 `lib/fragment.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx。頁面需要「不是點連結也要載入片段」時（路線頁用方向鍵切換日期）呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`。頁面必須自己送請求時（文件的上傳要顯示進度，用 `XMLHttpRequest`）把回應交給同一個檔案的 `placeAnswer({ text, header, target })`：它用 `htmx.swap` 與 `htmx.trigger` 照 htmx 的方式處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob`、`HX-Trigger`，伺服器端因此只有一種回應
 - `hx-trigger="load"` 用在「頁面出來之後再補上」的區塊（路線頁的天氣）：元素本身帶 `hx-get` 與骨架，回應用 `outerHTML` 換掉整個元素，所以只會載入一次
 - **沒有 settle 步驟**（`htmx-setup.js` 設 `htmx.config.defaultSettleDelay = 0`，2026-11-22）。有延遲時，htmx 會在新內容放進頁面後把「`id` 與標籤都跟舊元素一樣」的新元素的屬性先改回舊的、再改回新的，讓 CSS 轉場有起點；這會蓋掉自訂元素在 `connectedCallback` 裡對子元素做的修改（`<wego-amount>` 把 `name` 搬到隱藏欄位，結果驗證沒過之後再送出時金額被送兩次）。專案不靠這個做轉場，所以關掉；需要「置換時的轉場」時用 CSS 的 `@starting-style` 或頁面自己的動畫
 

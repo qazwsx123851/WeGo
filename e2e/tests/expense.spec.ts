@@ -7,6 +7,7 @@ import {
   addStopThroughForm,
   createTripThroughApi,
   localDay,
+  transitionOver,
 } from '../fixtures/test-setup';
 
 /**
@@ -87,11 +88,6 @@ async function markDocument(page: Page): Promise<void> {
 }
 const isSameDocument = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
-
-/** Without JavaScript a click during the cross-fade between two documents never gets through. */
-async function transitionOver(page: Page): Promise<void> {
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
-}
 
 test.describe('Expense page', () => {
   test('E2E-EXPENSE-001: a trip without expenses: the empty state, the first expense, the summary follows', async ({ page }) => {

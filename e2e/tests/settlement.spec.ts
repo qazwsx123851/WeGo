@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
-import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi } from '../fixtures/test-setup';
+import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, transitionOver } from '../fixtures/test-setup';
 
 /**
  * The settling page (UI refactor 3.3.9–3.3.11): who still pays whom, marking a payment as
@@ -261,13 +261,13 @@ test.describe('Settling page', () => {
       const noJs = await plain.newPage();
       await noJs.goto(`/trips/${trip.tripId}/settlement`);
       await expect(heading(noJs)).toHaveText('還有 2 筆要付');
-      await expect.poll(() => noJs.evaluate(() => document.getAnimations().length)).toBe(0);
+      await transitionOver(noJs);
 
       await pay(noJs, '美香').click();
       await noJs.waitForURL(new RegExp(`/trips/${trip.tripId}/settlement$`));
       await expect(heading(noJs)).toHaveText('還有 1 筆要付');
       await expect(paid(noJs)).toHaveCount(1);
-      await expect.poll(() => noJs.evaluate(() => document.getAnimations().length)).toBe(0);
+      await transitionOver(noJs);
 
       await undo(noJs, '美香').click();
       await noJs.waitForURL(new RegExp(`/trips/${trip.tripId}/settlement$`));

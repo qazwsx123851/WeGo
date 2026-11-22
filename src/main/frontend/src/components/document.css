@@ -1,0 +1,226 @@
+/*
+ * The document page (templates/document/list.html and document/fragments.html).
+ *
+ *   .doc-sum       how many documents there are and how much space they take
+ *   .doc-list      the documents; .doc-group the ones needed at one stop or on one day
+ *   .doc-preview   the file itself, at the top of its sheet
+ *   .doc-progress  how far an upload is (data-state: sending, storing, done)
+ *   .ui-file       a file field with the place for its message (fragments/ui/form :: file)
+ *
+ * The rows are .ui-row (list.css); a document that was uploaded just now arrives the way a
+ * new expense does (expense.css, .ui-row[data-fresh]).
+ */
+
+/* ---------- Summary ---------- */
+.doc-sum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding-inline: 4px;
+}
+
+.doc-sum[data-count='0'] {
+  display: none;
+}
+
+.doc-sum > p {
+  margin: 0;
+}
+
+.doc-sum__count {
+  font-size: var(--text-base);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.doc-sum__space {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+/* ---------- List ---------- */
+.doc-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+.doc-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.doc-group__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  padding-inline: 4px;
+  font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.doc-group__when {
+  color: var(--ink-2);
+  font-family: var(--f-cond);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- The file, in the sheet ---------- */
+.doc-preview {
+  display: grid;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--sunken);
+}
+
+.doc-preview > img {
+  display: block;
+  width: 100%;
+  max-height: min(60vh, 520px);
+  object-fit: contain;
+}
+
+.doc-preview > iframe {
+  display: block;
+  width: 100%;
+  height: min(60vh, 520px);
+  border: 0;
+  background: var(--surface);
+}
+
+/* [hidden] has to win over the display set here */
+.doc-preview > [hidden] {
+  display: none;
+}
+
+.doc-preview__none {
+  display: grid;
+  gap: 8px;
+  padding: 24px 16px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  text-align: center;
+  justify-items: center;
+}
+
+/* ---------- The file field ---------- */
+.ui-file {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ui-file[data-invalid] > .ui-drop {
+  border-color: var(--neg);
+  background: var(--neg-soft);
+}
+
+/* ---------- Upload ---------- */
+.doc-progress {
+  display: grid;
+  gap: 8px;
+}
+
+.doc-progress__bar {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: var(--sunken);
+  color: var(--accent);
+  appearance: none;
+}
+
+.doc-progress__bar::-webkit-progress-bar {
+  background: var(--sunken);
+}
+
+.doc-progress__bar::-webkit-progress-value {
+  border-radius: 5px;
+  background: var(--accent);
+  transition: inline-size var(--t2) var(--ease);
+}
+
+.doc-progress__bar::-moz-progress-bar {
+  border-radius: 5px;
+  background: var(--accent);
+}
+
+.doc-progress[data-state='done'] .doc-progress__bar {
+  color: var(--pos);
+}
+
+.doc-progress[data-state='done'] .doc-progress__bar::-webkit-progress-value {
+  background: var(--pos);
+}
+
+.doc-progress[data-state='done'] .doc-progress__bar::-moz-progress-bar {
+  background: var(--pos);
+}
+
+.doc-progress__text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+
+/* The tick is drawn when the upload is done */
+.doc-progress__tick {
+  display: none;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: var(--pos);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 24;
+}
+
+.doc-progress[data-state='done'] .doc-progress__tick {
+  display: block;
+  animation: doc-tick var(--t4) var(--ease-out) backwards;
+}
+
+.doc-progress[data-state='done'] .doc-progress__text {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+@keyframes doc-tick {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .doc-progress__bar::-webkit-progress-value {
+    transition: none;
+  }
+
+  .doc-progress[data-state='done'] .doc-progress__tick {
+    animation: none;
+  }
+}

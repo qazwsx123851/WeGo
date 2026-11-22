@@ -5,7 +5,7 @@
  * and making API calls during E2E tests.
  */
 
-import { Page } from '@playwright/test';
+import { expect, Page } from '@playwright/test';
 import { generateRandomTrip, TestTrip } from './test-data';
 import { authenticateTestUser, AuthenticatedUser } from './auth-helper';
 
@@ -437,3 +437,24 @@ export async function addExpenseThroughApi(
   }
   return result.data.data.id;
 }
+
+/**
+ * Waits until the cross-fade between two documents is over. For pages without JavaScript:
+ * there a click during the transition never gets through (Playwright keeps finding the
+ * page itself in the way until it gives up; a person's click is not held back like this).
+ *
+ * Two quiet readings a moment apart are needed: right after the new document's content can
+ * be read, its transition has not started yet, and one reading of "nothing is moving" would
+ * be taken just before it does.
+ */
+export async function transitionOver(page: Page): Promise<void> {
+  const moving = () => page.evaluate(() => document.getAnimations().length);
+  await expect
+    .poll(async () => {
+      const first = await moving();
+      await page.waitForTimeout(150);
+      return first + (await moving());
+    })
+    .toBe(0);
+}
+

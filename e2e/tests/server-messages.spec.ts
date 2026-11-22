@@ -14,8 +14,8 @@ import { apiDelete, createTestActivity, createTestTrip, getCSRFToken } from '../
  * - E2E-MSG-003: an error message shows on a page of another controller (the trip list)
  * - E2E-MSG-004: saving the profile shows its success message (it was written by a script on
  *                the wrong page and never appeared)
- * - E2E-MSG-005: a page's own script reports through the same region — the upload page, which
- *                used to draw notifications of its own
+ * - E2E-MSG-005: what is wrong with a field is said at the field, not in the region — the upload
+ *                form, which used to draw notifications of its own for a wrong file type
  */
 test.describe('Server messages', () => {
   /** Posts a form the way a browser without scripts does: the answer is a redirect. */
@@ -121,21 +121,24 @@ test.describe('Server messages', () => {
     await expect(message).toContainText('個人檔案已更新');
   });
 
-  test('E2E-MSG-005: the upload page reports a wrong file type as a notification', async ({ page }) => {
+  test('E2E-MSG-005: the upload form says a wrong file type at the file field, not in a notification', async ({ page }) => {
     await authenticateTestUser(page, { email: uniqueEmail('msg-5'), name: 'Msg Five' });
     const tripId = await createTestTrip(page);
     await page.goto(`/trips/${tripId}/documents/new`);
-    await expect(page.locator('[data-testid="document-upload-page"]')).toBeVisible();
+    await expect(page.locator('[data-testid="document-upload-form"]')).toBeVisible();
 
-    await page.locator('[data-testid="document-file-input"]').setInputFiles({
+    await page.locator('[data-testid="document-file"]').setInputFiles({
       name: 'notes.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('not a document type the app accepts'),
     });
 
-    const message = page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
-    await expect(message).toBeVisible();
+    // What is wrong with a field is said at the field (docs/ui-design-guide.md §11); the
+    // region for notifications stays empty
+    const message = page.locator('[data-testid="document-file-error"]');
+    await expect(message).toHaveText('只能上傳 PDF、JPG、PNG、HEIC。');
     await expect(message).toHaveAttribute('role', 'alert');
-    await expect(message).toContainText('不支援此檔案類型');
+    await expect(page.locator('[data-testid="document-file"]')).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator('[data-testid="toast-region"] [data-testid="toast-error"]')).toHaveCount(0);
   });
 });
