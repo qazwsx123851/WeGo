@@ -104,7 +104,6 @@ async function runSuite(page: Page, testInfo: TestInfo, theme: Theme): Promise<v
     ['trip-overview', `/trips/${tripId}`],
     ['activity-list', `/trips/${tripId}/activities`],
     ['expense-list', `/trips/${tripId}/expenses`],
-    ['settlement', `/trips/${tripId}/settlement`],
     ['todo-list', `/trips/${tripId}/todos`],
     ['document-list', `/trips/${tripId}/documents`],
     ['members', `/trips/${tripId}/members`],
@@ -293,7 +292,7 @@ test.describe('Accessibility: component page', () => {
  * in the demo trip. When a page is rebuilt, add it here.
  */
 test.describe('Accessibility: rebuilt pages', () => {
-  test.setTimeout(240000);
+  test.setTimeout(300000);
 
   for (const [id, theme] of [['011', 'light'], ['012', 'dark']] as const) {
     test(`E2E-A11Y-${id}: rebuilt pages in every state, ${theme} theme`, async ({ page }) => {
@@ -527,6 +526,102 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('expense-edit').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('demo expenses, the sign-in prompt');
+
+      // --- 統計（抽屜）與結算：要付的、標記一筆之後（含說明）、沒有帳、demo ---
+      await page.goto(`${expenses}/statistics`);
+      await ready();
+      await expect(page.getByTestId('daily-chart')).toBeVisible();
+      await check('expenses, the statistics in the sheet');
+
+      const settlement = `/trips/${money}/settlement`;
+      await page.goto(settlement);
+      await ready();
+      await expect(page.getByTestId('settle-card').first()).toBeVisible();
+      await check('settlement, payments to make');
+      await page.getByTestId('settle-pay').first().click();
+      await expect(page.getByTestId('settle-card-paid').first()).toBeVisible();
+      await check('settlement, one marked as paid');
+      for (let left = await page.getByTestId('settle-pay').count(); left > 0; left = await page.getByTestId('settle-pay').count()) {
+        const before = await page.getByTestId('settle-card-paid').count();
+        await page.getByTestId('settle-pay').first().click();
+        await expect(page.getByTestId('settle-card-paid')).not.toHaveCount(before);
+      }
+      await expect(page.getByTestId('settle-board')).toHaveAttribute('data-state', 'done');
+      await check('settlement, everything paid');
+
+      await page.goto(`/trips/${tripId}/settlement`);
+      await ready();
+      await expect(page.getByTestId('settle-board')).toHaveAttribute('data-state', 'none');
+      await check('settlement, nothing recorded');
+
+      await page.goto('/demo/trip/settlement');
+      await ready();
+      await check('demo settlement');
+      await page.getByTestId('settle-pay').first().click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo settlement, the sign-in prompt');
+      await page.goto('/demo/trip/expenses/statistics');
+      await ready();
+      await expect(page.getByTestId('daily-chart')).toBeVisible();
+      await check('demo expenses, the statistics in the sheet');
+
+      // --- 個人花費：空的、表單、表單有錯、有內容與圖、預算（表單、快到上限、超出）、編輯、demo ---
+      const personal = `/trips/${tripId}/expenses?tab=personal`;
+      await page.goto(personal);
+      await ready();
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await check('personal spending, nothing yet');
+      await page.getByTestId('personal-add-first').click();
+      await expect(page.getByTestId('personal-form')).toBeVisible();
+      await check('personal spending, the sheet for a new one');
+      await page.getByTestId('personal-save').click();
+      await expect(page.getByTestId('personal-amount')).toHaveAttribute('aria-invalid', 'true');
+      await check('personal spending, the sheet with an error at the amount');
+      await page.getByTestId('personal-amount').fill('4500');
+      await page.getByTestId('personal-description').fill('一蘭拉麵');
+      await page.getByTestId('personal-save').click();
+      await expect(page.getByTestId('personal-row')).toHaveCount(1);
+      await expect(page.getByTestId('route-sheet')).not.toHaveAttribute('data-open', /.*/);
+      await check('personal spending, one recorded, the pictures');
+      await page.getByTestId('personal-budget-edit').click();
+      await expect(page.getByTestId('budget-form')).toBeVisible();
+      await check('personal spending, the budget in the sheet');
+      await page.getByTestId('budget-save').click();
+      await expect(page.getByTestId('budget-amount')).toHaveAttribute('aria-invalid', 'true');
+      await check('personal spending, the budget with an error');
+      await page.getByTestId('budget-amount').fill('50000');
+      await page.getByTestId('budget-save').click();
+      await expect(page.getByTestId('personal-budget')).toHaveAttribute('data-level', 'ok');
+      await check('personal spending, inside the budget');
+      await page.getByTestId('personal-budget-edit').click();
+      await page.getByTestId('budget-amount').fill('5000');
+      await page.getByTestId('budget-save').click();
+      await expect(page.getByTestId('personal-budget')).toHaveAttribute('data-level', 'warn');
+      await check('personal spending, near the budget');
+      await page.getByTestId('personal-budget-edit').click();
+      await page.getByTestId('budget-amount').fill('3000');
+      await page.getByTestId('budget-save').click();
+      await expect(page.getByTestId('personal-budget')).toHaveAttribute('data-level', 'over');
+      await check('personal spending, over the budget');
+      await page.getByTestId('personal-row').first().click();
+      await expect(page.getByTestId('personal-delete')).toBeVisible();
+      await check('personal spending, editing one');
+      await page.getByTestId('personal-delete').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('personal spending, the question before deleting');
+
+      await page.goto(`/trips/${money}/expenses?tab=personal`);
+      await ready();
+      await expect(page.getByTestId('personal-row-shared').first()).toBeVisible();
+      await check('personal spending, parts of shared expenses');
+
+      await page.goto('/demo/trip/personal-expenses');
+      await ready();
+      await expect(page.getByTestId('daily-chart')).toBeVisible();
+      await check('demo personal spending');
+      await page.getByTestId('personal-add').click();
+      await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+      await check('demo personal spending, the sign-in prompt');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });

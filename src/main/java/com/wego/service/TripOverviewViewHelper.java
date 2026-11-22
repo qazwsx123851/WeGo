@@ -164,20 +164,6 @@ public class TripOverviewViewHelper {
     public record Debt(String from, int fromTone, String to, int toTone, String amount) {}
 
     /**
-     * One category's part of the total.
-     *
-     * @param label the category: 「餐飲」
-     * @param icon its icon
-     * @param line its line colour
-     * @param amount 「¥39,100」
-     * @param percent 「23%」; 「&lt;1%」 for a part too small to round to one
-     * @param x where its piece of the bar starts, 0 … 100
-     * @param width how wide the piece is, 0 … 100
-     */
-    public record Share(String label, String icon, String line, String amount, String percent,
-                        double x, double width) {}
-
-    /**
      * After the trip.
      *
      * @param debts the first open debts
@@ -189,7 +175,7 @@ public class TripOverviewViewHelper {
      * @param shares the total by category, largest first
      */
     public record After(List<Debt> debts, int debtCount, boolean hasExpenses, String total, String perPerson,
-                        int people, List<Share> shares) {}
+                        int people, List<ExpenseChartViewHelper.Share> shares) {}
 
     /**
      * The overview. Exactly one of before, during and after is set: the one for the phase.
@@ -492,35 +478,17 @@ public class TripOverviewViewHelper {
     }
 
     /** The pieces of the bar, largest first, laid end to end from 0 to 100. */
-    private List<Share> shares(CategoryBreakdownResponse breakdown, String currency) {
+    private List<ExpenseChartViewHelper.Share> shares(CategoryBreakdownResponse breakdown, String currency) {
         if (breakdown == null || breakdown.getCategories() == null) {
             return List.of();
         }
-        List<CategoryBreakdownResponse.CategoryItem> items = breakdown.getCategories().stream()
-                .filter(item -> item.getAmount() != null && item.getAmount().signum() > 0)
-                .sorted(Comparator.comparing(CategoryBreakdownResponse.CategoryItem::getAmount).reversed())
-                .toList();
-        BigDecimal total = items.stream()
-                .map(CategoryBreakdownResponse.CategoryItem::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (total.signum() <= 0) {
-            return List.of();
+        Map<String, BigDecimal> byCategory = new LinkedHashMap<>();
+        for (CategoryBreakdownResponse.CategoryItem item : breakdown.getCategories()) {
+            if (item.getAmount() != null) {
+                byCategory.merge(item.getCategory() != null ? item.getCategory() : "", item.getAmount(), BigDecimal::add);
+            }
         }
-
-        List<Share> shares = new ArrayList<>();
-        double x = 0;
-        for (CategoryBreakdownResponse.CategoryItem item : items) {
-            CategoryLook look = CategoryLook.ofExpense(item.getCategory());
-            double width = item.getAmount().multiply(BigDecimal.valueOf(100))
-                    .divide(total, 2, RoundingMode.HALF_UP).doubleValue();
-            long percent = Math.round(width);
-            shares.add(new Share(look.label(), look.icon(), look.line(),
-                    MoneyFormat.format(item.getAmount(), currency),
-                    percent < 1 ? "<1%" : percent + "%",
-                    Math.round(x * 100) / 100.0, width));
-            x += width;
-        }
-        return List.copyOf(shares);
+        return ExpenseChartViewHelper.shares(byCategory, currency);
     }
 
     // ========== Shared ==========

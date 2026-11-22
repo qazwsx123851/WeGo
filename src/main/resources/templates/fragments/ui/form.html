@@ -26,6 +26,8 @@
       maxlength     the longest text allowed; the field shows how much is used
       autocomplete  the browser's autofill hint (off, name, email …)
       inputmode     which keyboard a phone shows (numeric, decimal, email …)
+      earliest      for a date or a time: the first value that can be chosen (the `min` attribute)
+      latest        for a date or a time: the last value that can be chosen (the `max` attribute)
       hint          help shown under the field
       invalid       the error message; when set the field is marked invalid and the message
                     is announced. Say how to fix it: 「行程名稱不能空白」.
@@ -36,7 +38,7 @@
     textarea or a select. The placeholder is not used.
 
     The optional parameters are read by name. Do not give a model attribute one of these
-    names (hint, invalid, required, maxlength, inputmode, focus, checked, testid …).
+    names (hint, invalid, required, maxlength, inputmode, earliest, latest, focus, checked, testid …).
 */-->
 
 <!--/* A line of text */-->
@@ -45,6 +47,7 @@
     <input class="ui-field__input" placeholder=" " th:id="${id}" th:name="${name}" th:type="${type} ?: 'text'" th:value="${value}"
            th:required="${required == true}"
            th:attr="maxlength=${maxlength}, autocomplete=${autocomplete}, inputmode=${inputmode}, data-testid=${testid},
+                    min=${earliest}, max=${latest},
                     data-sheet-focus=${focus == true} ? 'true',
                     aria-invalid=${invalid != null} ? 'true',
                     aria-describedby=${invalid != null or hint != null} ? |${id}-msg|">

@@ -34,7 +34,7 @@
  * else to the panel itself so its title is read; it stays inside, and returns to the
  * button that opened the sheet (lib/focus.js). The body scrolls when the content is long.
  */
-import { openLayer, returnTargetFor } from '../lib/focus.js';
+import { focusableIn, openLayer, returnTargetFor } from '../lib/focus.js';
 import { run } from '../lib/motion.js';
 
 const SIDE_PANEL = '(min-width: 1024px)';
@@ -104,7 +104,13 @@ export class WegoSheet extends HTMLElement {
     if (this.open) return;
     this.hidden = false;
     this.setAttribute('data-open', '');
-    this.querySelector('.ui-sheet__body')?.scrollTo(0, 0);
+    const body = this.querySelector('.ui-sheet__body');
+    if (body) {
+      body.scrollTo(0, 0);
+      // Content with nothing to focus (figures, a chart) must still scroll from the keyboard
+      if (focusableIn(body).some((element) => element !== body)) body.removeAttribute('tabindex');
+      else body.tabIndex = 0;
+    }
 
     this.#layer = openLayer(this, {
       returnTo: from,

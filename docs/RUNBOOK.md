@@ -300,9 +300,9 @@ Thymeleaf 模板中透過判斷 `activity.transportSource` 是否非 null 來決
 2. 確認 CSP 允許 `'unsafe-inline'` for script-src (必要)
 3. 清除 localStorage 後重新選擇主題
 
-**症狀**: Chart.js 圖表顏色未隨主題變化
+**症狀**: 圖表顏色未隨主題變化
 
-**修復**: 確認 `expense-statistics.js` 監聯 `themechange` 事件，可在瀏覽器 Console 執行 `window.dispatchEvent(new Event('themechange'))` 手動觸發。
+**修復**: 圖表（花費的統計、個人花費、行程總覽）是伺服器輸出的 SVG，顏色來自 CSS 的 token（`components/expense.css`、`tokens.css`），不需要腳本。顏色不對時檢查 `<html>` 的 `dark` class 與 `styles.css` 是否是最新的建置。
 
 深色模式偏好儲存於 localStorage 的 `theme` 鍵，值為 `light`、`dark` 或 `system`。
 
@@ -439,7 +439,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 - [ ] 檢查 localStorage 中 `theme` 值
 - [ ] 確認 `<html>` 標籤有 `dark` class
 - [ ] 檢查 CSP 是否允許 inline script
-- [ ] 驗證 Chart.js 是否監聽 `themechange` 事件
+- [ ] 圖表是 SVG，顏色跟著 token：確認 `styles.css` 是最新的建置
 
 ### AI 聊天問題
 - [ ] 確認 `GEMINI_API_KEY` 已設定
@@ -574,7 +574,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 |------|------|
 | `app.js` | DarkMode 控制器 |
 | `fragments/head.html` | FOUC 防護腳本 |
-| `expense-statistics.js` | Chart.js 主題響應 |
+| `components/expense.css` | 圖表（SVG）的顏色，跟著主題的 token |
 
 **localStorage 鍵**:
 - `theme`: 使用者偏好 (`light` / `dark` / `system`)

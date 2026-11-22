@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The parts of the page of the viewer's own spending (expense/personal.html) that are
+    also sent on their own: the summary and the list after a change, and the forms that
+    open in the page's sheet.
+
+    Expects: board (PersonalExpenseViewHelper.Board), tripBase, personalBase; the sheet's
+    fragments say what else they need.
+*/-->
+<body>
+
+<!--/*
+    What the viewer spent, against their budget. The way to record an expense is here once
+    there is one; before that the empty state below holds it.
+*/-->
+<section th:fragment="personal-totals(oob)" id="personal-summary" class="ui-card exp-sum" data-ui="v3" aria-label="我的花費摘要"
+         data-testid="personal-summary" th:attr="hx-swap-oob=${oob} ? 'true'">
+    <div class="exp-sum__top">
+        <div class="min-w-0">
+            <p class="exp-sum__label">我在這趟花了</p>
+            <p class="exp-sum__total ui-num" data-testid="personal-total" th:text="${board.total}">¥61,400</p>
+        </div>
+        <a th:if="${board.count > 0}" class="ui-btn ui-btn--signal" th:href="|${personalBase}/create|" data-sheet-link data-testid="personal-add">
+            <th:block th:replace="~{fragments/ui/button :: content('記一筆', 'plus')}"></th:block>
+        </a>
+    </div>
+
+    <div th:if="${!board.failed}" class="exp-budget" data-testid="personal-budget" th:attr="data-level=${board.budget.level}">
+        <div class="exp-budget__top">
+            <p th:if="${board.budget.set()}" class="exp-sum__label">
+                預算 <span class="ui-num exp-budget__amount" data-testid="personal-budget-amount" th:text="${board.budget.amount}">¥80,000</span>
+            </p>
+            <p th:unless="${board.budget.set()}" class="exp-sum__label" data-testid="personal-budget-none">還沒設定預算。設了之後，這裡會顯示用了多少。</p>
+            <a class="ui-btn ui-btn--sm" th:href="|${personalBase}/budget/edit|" data-sheet-link data-testid="personal-budget-edit">
+                <th:block th:replace="~{fragments/ui/button :: content(${board.budget.set()} ? '調整預算' : '設定預算', null)}"></th:block>
+            </a>
+        </div>
+        <th:block th:if="${board.budget.set()}">
+        <div th:replace="~{fragments/ui/list :: budget(label='預算使用', percent=${board.budget.percent}, message=${board.budget.message},
+                level=${board.budget.level}, testid='personal-budget-meter')}"></div>
+        </th:block>
+    </div>
+
+    <p th:if="${board.failed}" class="exp-sum__warn" role="alert" data-testid="personal-failed">
+        <svg th:replace="~{fragments/ui/icon :: icon('alert', 16)}"></svg>
+        <span>現在讀不到你的花費，請稍後重新整理。記過的內容都還在。</span>
+    </p>
+</section>
+
+<!--/*
+    Where the money went, day by day, and the rows. The element is replaced as a whole
+    whenever a personal expense is recorded, edited or deleted, or the budget is set.
+*/-->
+<section th:fragment="personal-list" id="personal-list" class="exp-list" role="tabpanel" aria-labelledby="expense-tab-personal"
+         data-testid="personal-list" th:attr="data-count=${board.count}">
+    <section th:if="${!#lists.isEmpty(board.shares) or board.daily.any()}" class="ui-card exp-charts" data-testid="personal-charts">
+        <div th:if="${!#lists.isEmpty(board.shares)}" class="grid gap-3" data-testid="personal-shares">
+            <h2 class="ui-ov__h">錢花在哪裡</h2>
+            <th:block th:replace="~{expense/fragments :: share-bar(${board.shares}, 'personal-share')}"></th:block>
+        </div>
+        <div th:if="${board.daily.any()}" class="grid gap-3" data-testid="personal-daily">
+            <h2 class="ui-ov__h">每天花多少</h2>
+            <figure th:replace="~{expense/fragments :: daily-chart(${board.daily})}"></figure>
+        </div>
+    </section>
+
+    <section th:each="group : ${board.groups}" class="exp-group" data-testid="personal-group">
+        <div class="exp-group__head">
+            <h2 class="exp-group__date" data-testid="personal-group-date" th:text="${group.date}">04/10 週五</h2>
+            <p class="exp-group__sum">小計 <span class="ui-num" data-testid="personal-group-subtotal" th:text="${group.subtotal}">¥14,100</span></p>
+        </div>
+        <ul class="ui-rows">
+            <li th:each="row : ${group.rows}" th:attr="data-shared=${row.shared} ? 'true'">
+                <a th:replace="~{fragments/ui/list :: expense(id=${row.id}, href=${row.href}, title=${row.title}, sub=${row.sub},
+                        amount=${row.amount}, icon=${row.icon}, line=${row.line}, sheet=${!row.shared}, fresh=${row.fresh},
+                        testid=${row.shared} ? 'personal-row-shared' : 'personal-row')}"></a>
+            </li>
+        </ul>
+    </section>
+
+    <th:block th:if="${board.count == 0 and !board.failed}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有自己的花費', '只算你一個人的花費記在這裡，別人看不到。團隊的花費裡你分攤的部分也會自動算進來。', ~{expense/personal-fragments :: add-first})}"></div>
+    </th:block>
+</section>
+
+<th:block th:fragment="add-first">
+    <a class="ui-btn ui-btn--accent" th:href="|${personalBase}/create|" data-sheet-link data-testid="personal-add-first">
+        <th:block th:replace="~{fragments/ui/button :: content('記第一筆', 'plus')}"></th:block>
+    </a>
+</th:block>
+
+<!--/*
+    The answer to a change: the list goes to the request's target (#personal-list); the
+    summary carries hx-swap-oob and goes to its own place.
+*/-->
+<th:block th:fragment="personal-update">
+<section th:replace="~{expense/personal-fragments :: personal-list}"></section>
+<section th:replace="~{expense/personal-fragments :: personal-totals(oob=true)}"></section>
+</th:block>
+
+<!--/*
+    Record or edit a personal expense, in the page's sheet. Sent with htmx the answer comes
+    back into the sheet (the form again, with what is wrong) or closes it; without
+    JavaScript it is a page of its own and saving redirects.
+
+    Expects: personalForm (PersonalExpenseForm), formView (PersonalExpenseViewHelper.FormView),
+    formAction, pageHref, sheetTitle; deleteHref when editing; the fields' messages
+    (amountError, descriptionError, expenseDateError, notesError).
+*/-->
+<div th:fragment="personal-form" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="personal-form-box">
+    <form id="personal-form" class="grid gap-3.5" method="post" novalidate data-testid="personal-form"
+          th:action="${formAction}" th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <wego-amount th:replace="~{fragments/ui/amount :: amount('personal-amount', 'amount', '金額', ${formView.amount},
+                ${personalForm.currency}, ~{expense/personal-fragments :: personal-currency}, ${amountError})}"></wego-amount>
+
+        <div th:replace="~{fragments/ui/form :: text(id='personal-description', name='description', label='品項，可以之後再補',
+                value=${personalForm.description}, maxlength=200, autocomplete='off', invalid=${descriptionError}, testid='personal-description')}"></div>
+
+        <th:block th:with="kind=${personalForm.category ?: 'OTHER'}">
+        <fieldset th:replace="~{fragments/ui/form :: chips(label='類別', items=~{expense/fragments :: category-chips}, testid='personal-category')}"></fieldset>
+        </th:block>
+
+        <div th:replace="~{fragments/ui/form :: text(id='personal-date', name='expenseDate', label='日期', type='date',
+                value=${personalForm.expenseDate}, earliest=${formView.firstDay}, latest=${formView.lastDay},
+                hint=${formView.period != null} ? |行程期間是 ${formView.period}。|, invalid=${expenseDateError}, testid='personal-date')}"></div>
+
+        <div th:replace="~{fragments/ui/form :: multiline(id='personal-notes', name='notes', label='備註', value=${personalForm.notes},
+                rows=2, maxlength=500, invalid=${notesError}, testid='personal-notes')}"></div>
+
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${pageHref}" data-sheet-close data-testid="personal-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='personal-save')}"></button>
+        </div>
+    </form>
+
+    <form th:if="${deleteHref != null}" method="post" data-testid="personal-delete-form"
+          th:action="${deleteHref}" th:attr="hx-post=${deleteHref}" hx-target="#route-sheet-body" hx-swap="innerHTML"
+          hx-confirm="刪除這筆花費？" data-confirm-text="刪除之後無法復原，你的總額與預算會重新計算。" data-confirm-label="刪除" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除這筆花費', variant='ghost', type='submit', icon='trash', block=true, testid='personal-delete')}"></button>
+    </form>
+</div>
+
+<!--/* The currency of the amount, inside the amount field (wego-amount follows it). */-->
+<th:block th:fragment="personal-currency">
+    <label class="sr-only" for="personal-currency">幣別</label>
+    <span class="ui-select exp-currency">
+        <select id="personal-currency" name="currency" data-testid="personal-currency">
+            <option th:each="code : ${formView.currencies}" th:value="${code}" th:text="${code}"
+                    th:selected="${code == personalForm.currency}">JPY</option>
+        </select>
+        <svg th:replace="~{fragments/ui/icon :: icon('down', 16)}"></svg>
+    </span>
+</th:block>
+
+<!--/*
+    The viewer's budget for the trip, in the page's sheet.
+
+    Expects: trip, budgetValue (what the field holds), budgetError, formAction, pageHref.
+*/-->
+<div th:fragment="budget-form" class="grid gap-4" data-sheet-title="個人預算" data-testid="budget-form-box">
+    <p class="ui-ov__hint">這趟旅程你打算花多少。只有你自己看得到，團隊的花費裡你分攤的部分也算在內。</p>
+    <form id="budget-form" class="grid gap-3.5" method="post" novalidate data-testid="budget-form"
+          th:action="${formAction}" th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <wego-amount th:replace="~{fragments/ui/amount :: amount('budget-amount', 'budget', '預算', ${budgetValue},
+                ${trip.baseCurrency}, null, ${budgetError})}"></wego-amount>
+
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${pageHref}" data-sheet-close data-testid="budget-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='budget-save')}"></button>
+        </div>
+    </form>
+</div>
+
+</body>
+</html>

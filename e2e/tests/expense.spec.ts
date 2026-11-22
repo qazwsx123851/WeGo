@@ -15,8 +15,8 @@ import {
  *
  * How the sheet and its address behave in general is in sheet-route.spec.ts; what each
  * role may do and every message of the form are checked on the server
- * (ExpenseWebControllerTest, ExpenseFormTest). The viewer's own spending, settling and the
- * statistics are still the older pages (personal-expense.spec.ts, and the last tests here).
+ * (ExpenseWebControllerTest, ExpenseFormTest). Settling is settlement.spec.ts; the viewer's
+ * own spending is personal-expense.spec.ts.
  *
  * Test ID mapping:
  * - E2E-EXPENSE-001: a trip without expenses: the empty state, the first expense, the summary follows
@@ -34,8 +34,9 @@ import {
  * - E2E-EXPENSE-013: demo: reading works, a write asks to sign in and sends nothing
  * - E2E-EXPENSE-014: without JavaScript: the form is a page, saving redirects
  * - E2E-EXPENSE-015: a long name and large amounts do not make the page scroll sideways
- * - E2E-EXPENSE-016: the summary leads to settling; the page says who pays whom
- * - E2E-EXPENSE-017: the statistics link is there once something is recorded
+ * - E2E-EXPENSE-016: the statistics open in the sheet at their own address: where the money went, each day, who paid
+ * - E2E-EXPENSE-017: the chart of the days: a bar a day up to today, none for a day without spending, the average
+ * - E2E-EXPENSE-018: demo: the sample trip's statistics
  */
 
 interface Trip {
@@ -525,10 +526,12 @@ test.describe('Expense page', () => {
     await expect(personal).toHaveAttribute('href', `/trips/${tripId}/expenses?tab=personal`);
     await expect(list(page)).toHaveAttribute('aria-labelledby', 'expense-tab-team');
 
-    // The viewer's own spending is still the older page; its tabs lead back
+    // The viewer's own spending is a page of its own; its tabs lead back
     await personal.click();
     await page.waitForURL(/\/expenses\?tab=personal$/);
-    await expect(page.getByTestId('expense-personal-panel')).toBeVisible();
+    await expect(page.getByTestId('personal-list')).toHaveAttribute('aria-labelledby', 'expense-tab-personal');
+    await expect(page.getByTestId('expense-tab-personal')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('expense-tab-team')).toHaveAttribute('aria-selected', 'false');
     await page.getByTestId('expense-tab-team').click();
     await page.waitForURL(new RegExp(`/trips/${tripId}/expenses$`));
     await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
@@ -538,7 +541,13 @@ test.describe('Expense page', () => {
     await page.getByTestId('expense-tab-team').focus();
     await page.keyboard.press('ArrowRight');
     await page.waitForURL(/\/expenses\?tab=personal$/);
-    await expect(page.getByTestId('expense-personal-panel')).toBeVisible();
+    await expect(page.getByTestId('personal-list')).toBeVisible();
+
+    // … and back the same way
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await page.getByTestId('expense-tab-personal').focus();
+    await page.keyboard.press('ArrowLeft');
+    await page.waitForURL(new RegExp(`/trips/${tripId}/expenses$`));
   });
 
   test('E2E-EXPENSE-012: the page loads none of the older libraries and scripts', async ({ page }) => {
@@ -582,10 +591,10 @@ test.describe('Expense page', () => {
     expect(await groups(page).count()).toBeGreaterThan(1);
     await expect(total(page)).toHaveText(/^¥[\d,]+$/);
     await expect(page.getByTestId('expense-balance')).toBeVisible();
-    // The sample trip has no page for settling: the count is there, not a link
+    // Settling and the statistics are the sample trip's own (settlement.spec.ts, E2E-EXPENSE-018)
     await expect(page.getByTestId('expense-open')).toBeVisible();
-    await expect(page.getByTestId('expense-settle')).toHaveCount(0);
-    await expect(page.getByTestId('expense-stats')).toHaveCount(0);
+    await expect(page.getByTestId('expense-settle')).toHaveAttribute('href', '/demo/trip/settlement');
+    await expect(page.getByTestId('expense-stats')).toHaveAttribute('href', '/demo/trip/expenses/statistics');
     await expect(page.getByTestId('expense-tab-personal')).toHaveAttribute('href', '/demo/trip/personal-expenses');
     const before = await titles(page);
 
@@ -690,27 +699,130 @@ test.describe('Expense page', () => {
   });
 });
 
-test.describe('Settling and statistics (still the older pages)', () => {
-  test('E2E-EXPENSE-016: the summary leads to settling; the page says who pays whom', async ({ page }) => {
-    const { tripId, me } = await makeTrip(page);
-    await addExpenseThroughApi(page, tripId, { description: '飯店', amount: 60000, paidBy: me, dayOffset: 0 });
-    await openExpenses(page, tripId);
+test.describe('Statistics', () => {
+  const box = (page: Page) => page.getByTestId('expense-stats-box');
 
-    await page.getByTestId('expense-settle').click();
-    await page.waitForURL(new RegExp(`/trips/${tripId}/settlement$`));
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible();
-    await expect(page.locator('body')).toContainText('美香');
-    await expect(page.locator('body')).toContainText('大輝');
-  });
+  /** Three days of spending in four categories, paid by two people; today has none. */
+  async function spend(page: Page, trip: Trip): Promise<void> {
+    await addExpenseThroughApi(page, trip.tripId, { description: '飯店', amount: 90000, paidBy: trip.mika, dayOffset: -3, category: 'ACCOMMODATION' });
+    await addExpenseThroughApi(page, trip.tripId, { description: '拉麵', amount: 6000, paidBy: trip.me, dayOffset: -2, category: 'FOOD' });
+    await addExpenseThroughApi(page, trip.tripId, { description: '壽司', amount: 12000, paidBy: trip.me, dayOffset: -2, category: 'FOOD' });
+    await addExpenseThroughApi(page, trip.tripId, { description: '地鐵', amount: 2000, paidBy: trip.me, dayOffset: -1, category: 'TRANSPORT' });
+  }
 
-  test('E2E-EXPENSE-017: the statistics link is there once something is recorded', async ({ page }) => {
-    const { tripId, me } = await makeTrip(page);
-    await addExpenseThroughApi(page, tripId, { description: '飯店', amount: 60000, paidBy: me, dayOffset: 0 });
-    await openExpenses(page, tripId);
+  /** Like makeTrip, with the trip three days in and two more to go. */
+  async function makeLongerTrip(page: Page): Promise<Trip> {
+    const user = await authenticateTestUser(page, { email: uniqueEmail('stats'), name: '小明' });
+    await page.goto('/trips');
+    const tripId = await createTripThroughApi(page, { title: '東京六天', startOffset: -3, endOffset: 2, baseCurrency: 'JPY' });
+    const mika = await addPersonWithoutAccount(page, tripId, '美香');
+    const daiki = await addPersonWithoutAccount(page, tripId, '大輝');
+    return { tripId, me: user.userId, mika, daiki };
+  }
+
+  test('E2E-EXPENSE-016: the statistics open in the sheet at their own address: where the money went, each day, who paid', async ({ page }) => {
+    const trip = await makeLongerTrip(page);
+    await spend(page, trip);
+    await openExpenses(page, trip.tripId);
+    await markDocument(page);
 
     await page.getByTestId('expense-stats').click();
-    await page.waitForURL(new RegExp(`/trips/${tripId}/expenses/statistics$`));
-    await expect(page.locator('main, [role="main"]').first()).toBeVisible();
+    await expectOpen(page);
+    await expect(box(page)).toBeVisible();
+    expect(path(page)).toBe(`/trips/${trip.tripId}/expenses/statistics`);
+    await expect(page.locator('#route-sheet-title')).toHaveText('統計');
+
+    // Where the money went: largest first, each piece of the bar also in words and figures
+    const shares = page.getByTestId('stats-share');
+    await expect(shares).toHaveCount(3);
+    await expect(shares.nth(0)).toContainText('住宿');
+    await expect(shares.nth(0)).toContainText('¥90,000');
+    await expect(shares.nth(0)).toContainText('82%');
+    await expect(shares.nth(1)).toContainText('餐飲');
+    await expect(shares.nth(1)).toContainText('¥18,000');
+    await expect(shares.nth(2)).toContainText('交通');
+    await expect(page.getByTestId('stats-shares').locator('svg.ui-stackbar rect')).toHaveCount(3);
+
+    // Who paid up front: only the people who paid, largest first
+    const payers = page.getByTestId('stats-payer');
+    await expect(payers).toHaveCount(2);
+    await expect(payers.nth(0)).toContainText('美香');
+    await expect(payers.nth(0)).toContainText('¥90,000');
+    await expect(payers.nth(0)).toContainText('1 筆');
+    await expect(payers.nth(1)).toContainText('小明');
+    await expect(payers.nth(1)).toContainText('¥20,000');
+    await expect(payers.nth(1)).toContainText('3 筆');
+    await expect(box(page)).not.toContainText('大輝');
+
+    // Drawn on the server: no canvas, no charting library
+    expect(await box(page).locator('canvas').count()).toBe(0);
+    expect(await page.evaluate(() => 'Chart' in window)).toBe(false);
+
+    // Back closes it; the list was never reloaded
+    await page.goBack();
+    await expectClosed(page);
+    expect(path(page)).toBe(`/trips/${trip.tripId}/expenses`);
+    expect(await isSameDocument(page)).toBe(true);
+
+    // Opened directly: the expense page with the sheet open
+    await page.goto(`/trips/${trip.tripId}/expenses/statistics`);
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await expectOpen(page);
+    await expect(box(page)).toBeVisible();
+    await expect(rows(page)).toHaveCount(4);
+    await page.getByTestId('route-sheet-close').click();
+    await expectClosed(page);
+    expect(path(page)).toBe(`/trips/${trip.tripId}/expenses`);
+  });
+
+  test('E2E-EXPENSE-017: the chart of the days: a bar a day up to today, none for a day without spending, the average', async ({ page }) => {
+    const trip = await makeLongerTrip(page);
+    await spend(page, trip);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/trips/${trip.tripId}/expenses/statistics`);
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+
+    const chart = page.getByTestId('daily-chart');
+    await expect(chart).toBeVisible();
+    // The trip started three days ago and goes on for two more: four days so far, three with spending
+    const labels = chart.locator('.ui-bars__days > span');
+    await expect(labels).toHaveCount(4);
+    await expect(labels.nth(0)).toHaveText(localDay(-3).shown.replace(/^0?(\d+)\/0?(\d+).*$/, '$1/$2'));
+    await expect(chart.locator('rect.ui-bars__bar')).toHaveCount(3);
+    await expect(chart.locator('line.ui-bars__avg')).toHaveCount(1);
+    await expect(page.getByTestId('daily-average')).toHaveText('¥27,500');
+    await expect(page.getByTestId('daily-peak')).toHaveText('¥90,000');
+
+    // One sentence for a screen reader; each bar says its day and amount
+    const plot = chart.locator('svg.ui-bars__plot');
+    await expect(plot).toHaveAttribute('role', 'img');
+    await expect(plot).toHaveAttribute('aria-label', /^4 天，平均每天 ¥27,500；花最多的是 .+，¥90,000。$/);
+    await expect(chart.locator('rect.ui-bars__bar title').nth(1)).toHaveText(/ ¥18,000$/);
+
+    // The sheet does not scroll sideways, and nothing in it is styled inline
+    const body = page.locator('#route-sheet-body');
+    expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await box(page).locator('[style]').count()).toBe(0);
+  });
+
+  test("E2E-EXPENSE-018: demo: the sample trip's statistics", async ({ page }) => {
+    await page.goto('/demo/trip/expenses');
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+
+    await page.getByTestId('expense-stats').click();
+    await expectOpen(page);
+    expect(path(page)).toBe('/demo/trip/expenses/statistics');
+    expect(await page.getByTestId('stats-share').count()).toBeGreaterThan(2);
+    expect(await page.getByTestId('stats-payer').count()).toBeGreaterThan(1);
+    // The sample trip has spending on each of its four days (the later ones paid ahead); today is the second
+    const days = page.getByTestId('daily-chart').locator('.ui-bars__days > span');
+    await expect(days).toHaveCount(4);
+    await expect(page.getByTestId('daily-chart').locator('.ui-bars__days > span[data-today]')).toHaveCount(1);
+    await expect(days.nth(1)).toHaveAttribute('data-today', 'true');
+
+    await page.getByTestId('route-sheet-close').click();
+    await expectClosed(page);
+    expect(path(page)).toBe('/demo/trip/expenses');
   });
 });
 

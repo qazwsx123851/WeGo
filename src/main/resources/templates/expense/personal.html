@@ -1,115 +1,34 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title=${trip.title} + ' - 花費', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='trip', navItem='expenses', tripId=${trip.id}, content=~{::content}, scripts=~{::scripts})}">
-<body>
 <!--/*
-    The viewer's own spending on a trip: the older page, kept as it was until it is rebuilt
-    (openspec/changes/ui-refactor/tasks.md, 3.3.7). ExpenseWebController returns it for
-    /trips/{id}/expenses?tab=personal; the trip's shared expenses are the rebuilt page
-    (expense/list.html), one link away.
+    What the viewer spent on the trip themselves — the other side of the expense page (and
+    the sample trip's: DemoPersonalExpenseController returns this template).
+
+    What changes on the page is in expense/personal-fragments.html. The page shares the
+    expense page's script (js/pages/expenses.js: the tabs follow the arrow keys).
+
+    Expects: trip, board (PersonalExpenseViewHelper.Board), tripBase, personalHref,
+    personalBase; isDemo on the demo. With the address of a form opened directly the
+    controller also sets sheetView, and the layout renders the sheet open.
 */-->
-<th:block th:fragment="content" th:with="isPersonalTab=${true}">
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='我的花費', bodyClass='min-h-screen', ui='v3', pageId='expenses',
+                   nav='trip', navItem='expenses', tripId=${trip.id}, demo=${isDemo}, assistant=true,
+                   content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page">
+    <header th:replace="~{fragments/ui/page-header :: page-header('花費', ${trip.title}, ${tripBase}, '返回行程總覽', null)}"></header>
 
-    <!-- Hidden data for JavaScript -->
-    <input type="hidden" id="trip-id" th:value="${trip.id}"/>
+    <main id="main-content" class="ui-page__main" data-testid="personal-page" th:with="tabPersonal=${true}">
+        <section th:replace="~{expense/personal-fragments :: personal-totals(oob=false)}"></section>
 
-    <!-- Header -->
-    <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <a data-testid="nav-back" th:href="@{/trips/{tripId}(tripId=${trip.id})}"
-                   class="p-2 -ml-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
-                   aria-label="返回行程">
-                    <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                    </svg>
-                </a>
-                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">花費</h1>
-            </div>
-            <a data-testid="expense-add" id="header-add-btn"
-               th:href="|/trips/${trip.id}/personal-expenses/create|"
-               class="btn-cta flex items-center gap-2"
-               aria-label="新增支出">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span class="hidden sm:inline">新增</span>
-            </a>
+        <div class="exp-views">
+            <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('expense-tabs', '看誰的花費', ~{expense/fragments :: view-tabs})}"></wego-segmented>
         </div>
-    </header>
 
-    <!-- Tab Switcher -->
-    <div class="max-w-4xl mx-auto px-4 mt-2 mb-0">
-        <div class="relative flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
-            <!-- Indicator: left/width offset by parent p-1 (4px) padding -->
-            <div id="main-tab-indicator"
-                 class="absolute top-1 bottom-1 rounded-lg bg-white dark:bg-gray-700 shadow-xs transition-all duration-300 ease-out"
-                 th:style="${isPersonalTab} ? 'left: calc(50% + 2px); width: calc(50% - 6px);' : 'left: 4px; width: calc(50% - 6px);'"></div>
-            <a data-testid="expense-tab-team" id="tab-team" th:href="|/trips/${trip.id}/expenses|"
-                    th:classappend="${!isPersonalTab} ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
-                    class="relative z-10 flex-1 py-2.5 px-3 rounded-lg text-sm font-medium text-center transition-colors duration-200">團隊</a>
-            <a data-testid="expense-tab-personal" id="tab-personal" aria-current="page" th:href="|/trips/${trip.id}/expenses?tab=personal|"
-                    th:classappend="${isPersonalTab} ? 'text-gray-800 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400'"
-                    class="relative z-10 flex-1 py-2.5 px-3 rounded-lg text-sm font-medium text-center transition-colors duration-200">個人</a>
-        </div>
-    </div>
-
-
-    <!-- Personal Content -->
-    <div data-testid="expense-personal-panel" id="content-personal" th:classappend="${!isPersonalTab} ? 'hidden' : ''">
-        <div th:replace="~{expense/personal-tab :: personalTab}"></div>
-    </div>
-
-</th:block>
-
-<th:block th:fragment="scripts">
-    <script th:src="@{/js/app.js}" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" defer></script>
-    <script th:src="@{/js/personal-expense.js}" defer></script>
-
-    <style>
-        /* Animation for spinner */
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-        .animate-spin {
-            animation: spin 1s linear infinite;
-        }
-
-        /* Border width utility */
-        .border-3 {
-            border-width: 3px;
-        }
-
-        /* Toast animations */
-        @keyframes slide-in {
-            from {
-                transform: translateX(100%);
-                opacity: 0;
-            }
-            to {
-                transform: translateX(0);
-                opacity: 1;
-            }
-        }
-        @keyframes slide-out {
-            from {
-                transform: translateX(0);
-                opacity: 1;
-            }
-            to {
-                transform: translateX(100%);
-                opacity: 0;
-            }
-        }
-        .animate-slide-in {
-            animation: slide-in 300ms ease-out;
-        }
-        .animate-slide-out {
-            animation: slide-out 300ms ease-out;
-        }
-    </style>
+        <section th:replace="~{expense/personal-fragments :: personal-list}"></section>
+    </main>
+</div>
 </th:block>
 </body>
 </html>

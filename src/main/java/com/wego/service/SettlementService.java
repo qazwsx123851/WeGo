@@ -363,6 +363,86 @@ public class SettlementService {
                 splits.size(), reverseSplits.size(), fromUserId, toUserId, tripId);
     }
 
+    /**
+     * What has been marked as paid, between each two people of a trip.
+     *
+     * A payment is not a record of its own: marking one settles the shares the two people
+     * have in each other's expenses. This reads those shares back, so the page can show
+     * what was paid and offer to take it back.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - pre: user has view permission on trip
+     *   - post: one item per two people with settled shares between them: who paid whom and
+     *           how much, in the trip's currency; what each settled for the other is offset
+     *   - post: two people whose settled shares offset exactly are not listed
+     *   - post: largest first
+     *   - calledBy: SettlementWebController
+     *
+     * @param tripId The trip ID
+     * @param userId The ID of the user requesting
+     * @return what was paid, largest first
+     * @throws ForbiddenException if user has no view permission
+     * @throws ResourceNotFoundException if trip not found
+     */
+    @Transactional(readOnly = true)
+    public List<SettlementResponse.SettlementItemResponse> getPaidBetweenMembers(UUID tripId, UUID userId) {
+        if (!permissionChecker.canView(tripId, userId)) {
+            throw new ForbiddenException("No permission to view this trip");
+        }
+        var trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
+        String baseCurrency = trip.getBaseCurrency();
+
+        Map<UUID, Expense> expenses = expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId).stream()
+                .collect(Collectors.toMap(Expense::getId, expense -> expense, (first, second) -> first));
+
+        // For each two people, in a fixed order: what the first paid the second, less what
+        // the second paid the first
+        Map<List<UUID>, BigDecimal> paid = new HashMap<>();
+        Set<String> ignoredWarnings = new HashSet<>();
+        for (ExpenseSplit split : expenseSplitRepository.findByTripId(tripId)) {
+            Expense expense = expenses.get(split.getExpenseId());
+            if (!split.isSettled() || expense == null || split.getUserId().equals(expense.getPaidBy())) {
+                continue;
+            }
+            UUID from = split.getUserId();
+            UUID to = expense.getPaidBy();
+            BigDecimal amount = convertToBaseCurrency(split.getAmount(), expense.getCurrency(), baseCurrency, ignoredWarnings);
+            boolean inOrder = from.compareTo(to) < 0;
+            paid.merge(inOrder ? List.of(from, to) : List.of(to, from), inOrder ? amount : amount.negate(), BigDecimal::add);
+        }
+        paid.values().removeIf(amount -> amount.signum() == 0);
+
+        Set<UUID> people = paid.keySet().stream().flatMap(List::stream).collect(Collectors.toSet());
+        Map<UUID, ParticipantResolver.ParticipantInfo> infos = participantResolver.resolveAll(people);
+
+        return paid.entrySet().stream()
+                .map(entry -> {
+                    boolean inOrder = entry.getValue().signum() > 0;
+                    UUID from = entry.getKey().get(inOrder ? 0 : 1);
+                    UUID to = entry.getKey().get(inOrder ? 1 : 0);
+                    ParticipantResolver.ParticipantInfo fromInfo = infos.get(from);
+                    ParticipantResolver.ParticipantInfo toInfo = infos.get(to);
+                    return SettlementResponse.SettlementItemResponse.builder()
+                            .fromUserId(from)
+                            .fromUserName(fromInfo != null ? fromInfo.nickname() : TripConstants.UNKNOWN_USER_NAME)
+                            .fromUserAvatarUrl(fromInfo != null ? fromInfo.avatarUrl() : null)
+                            .fromIsGhost(fromInfo != null && fromInfo.isGhost())
+                            .toUserId(to)
+                            .toUserName(toInfo != null ? toInfo.nickname() : TripConstants.UNKNOWN_USER_NAME)
+                            .toUserAvatarUrl(toInfo != null ? toInfo.avatarUrl() : null)
+                            .toIsGhost(toInfo != null && toInfo.isGhost())
+                            .amount(entry.getValue().abs())
+                            .build();
+                })
+                .sorted(java.util.Comparator
+                        .comparing(SettlementResponse.SettlementItemResponse::getAmount).reversed()
+                        .thenComparing(item -> item.getFromUserId().toString())
+                        .thenComparing(item -> item.getToUserId().toString()))
+                .collect(Collectors.toList());
+    }
+
     public void evictExpenseCaches(UUID tripId) {
         if (statisticsService != null) {
             statisticsService.evictCaches(tripId);

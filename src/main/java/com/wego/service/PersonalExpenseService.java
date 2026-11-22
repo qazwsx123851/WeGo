@@ -8,6 +8,7 @@ import com.wego.dto.response.PersonalExpenseItemResponse;
 import com.wego.dto.response.PersonalExpenseItemResponse.Source;
 import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.PersonalExpenseSummaryResponse.BudgetStatus;
+import com.wego.entity.GhostMember;
 import com.wego.entity.PersonalExpense;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
@@ -15,6 +16,7 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.ExpenseSplitRepository.AutoSplitProjection;
+import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.PersonalExpenseRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
@@ -67,6 +69,7 @@ public class PersonalExpenseService {
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
+    private final GhostMemberRepository ghostMemberRepository;
     private final PermissionChecker permissionChecker;
 
     /**
@@ -77,6 +80,7 @@ public class PersonalExpenseService {
      *   - pre: user must be a trip member (isMember check)
      *   - post: result sorted by expenseDate ASC, nulls last
      *   - post: AUTO entries have paidByName set, id=null, tripExpenseId set
+     *   - post: paidByName is the payer's nickname, or the display name of a placeholder member
      *   - post: MANUAL entries have id set, paidByName=null, tripExpenseId=null
      *   - calls: ExpenseSplitRepository#findPersonalSplitsByUserIdAndTripId,
      *            UserRepository#findAllById, PersonalExpenseRepository#findByUserIdAndTripId
@@ -455,6 +459,13 @@ public class PersonalExpenseService {
                 .collect(Collectors.toSet());
         Map<UUID, User> payerMap = userRepository.findAllById(payerIds).stream()
                 .collect(Collectors.toMap(User::getId, Function.identity()));
+        // A payer who is not a user is a placeholder member of the trip: their name is the placeholder's
+        Set<UUID> placeholderIds = payerIds.stream()
+                .filter(id -> id != null && !payerMap.containsKey(id))
+                .collect(Collectors.toSet());
+        Map<UUID, String> placeholderNames = placeholderIds.isEmpty() ? Map.of()
+                : ghostMemberRepository.findAllById(placeholderIds).stream()
+                        .collect(Collectors.toMap(GhostMember::getId, GhostMember::getDisplayName));
 
         List<PersonalExpense> manualItems = personalExpenseRepository
                 .findByUserIdAndTripId(userId, tripId);
@@ -464,7 +475,7 @@ public class PersonalExpenseService {
         for (AutoSplitProjection split : autoSplits) {
             String payerName = payerMap.containsKey(split.getPaidBy())
                     ? payerMap.get(split.getPaidBy()).getNickname()
-                    : "Unknown";
+                    : placeholderNames.getOrDefault(split.getPaidBy(), "Unknown");
             BigDecimal baseAmount = toBaseWithFallback(
                     split.getAmount(), split.getExchangeRate(),
                     split.getCurrency(), baseCurrency);

@@ -8,6 +8,7 @@ import com.wego.dto.response.PersonalExpenseItemResponse;
 import com.wego.dto.response.PersonalExpenseItemResponse.Source;
 import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.PersonalExpenseSummaryResponse.BudgetStatus;
+import com.wego.entity.GhostMember;
 import com.wego.entity.PersonalExpense;
 import com.wego.entity.Role;
 import com.wego.entity.Trip;
@@ -18,6 +19,7 @@ import com.wego.exception.ValidationException;
 import com.wego.dto.response.ExchangeRateResponse;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.ExpenseSplitRepository.AutoSplitProjection;
+import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.PersonalExpenseRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
@@ -38,6 +40,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -71,6 +74,9 @@ class PersonalExpenseServiceTest {
     private UserRepository userRepository;
 
     @Mock
+    private GhostMemberRepository ghostMemberRepository;
+
+    @Mock
     private PermissionChecker permissionChecker;
 
     @InjectMocks
@@ -101,6 +107,35 @@ class PersonalExpenseServiceTest {
     @Nested
     @DisplayName("getPersonalExpenses")
     class GetPersonalExpensesTests {
+
+        @Test
+        @DisplayName("a shared expense paid by a placeholder member carries that member's name")
+        void getPersonalExpenses_placeholderPayer_hasTheirName() {
+            when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(mockTrip));
+
+            UUID placeholderId = UUID.randomUUID();
+            AutoSplitProjection autoSplit = mock(AutoSplitProjection.class);
+            when(autoSplit.getAmount()).thenReturn(new BigDecimal("200.00"));
+            when(autoSplit.getTripExpenseId()).thenReturn(UUID.randomUUID());
+            when(autoSplit.getDescription()).thenReturn("Hotel");
+            when(autoSplit.getCurrency()).thenReturn("TWD");
+            when(autoSplit.getExchangeRate()).thenReturn(null);
+            when(autoSplit.getCategory()).thenReturn("ACCOMMODATION");
+            when(autoSplit.getExpenseDate()).thenReturn(LocalDate.of(2024, 3, 15));
+            when(autoSplit.getPaidBy()).thenReturn(placeholderId);
+
+            when(expenseSplitRepository.findPersonalSplitsByUserIdAndTripId(userId, tripId)).thenReturn(List.of(autoSplit));
+            when(personalExpenseRepository.findByUserIdAndTripId(userId, tripId)).thenReturn(List.of());
+            when(userRepository.findAllById(any())).thenReturn(List.of());
+            when(ghostMemberRepository.findAllById(Set.of(placeholderId))).thenReturn(List.of(
+                    GhostMember.builder().id(placeholderId).tripId(tripId).displayName("美香").build()));
+
+            List<PersonalExpenseItemResponse> items = personalExpenseService.getPersonalExpenses(userId, tripId);
+
+            assertThat(items).hasSize(1);
+            assertThat(items.get(0).getPaidByName()).isEqualTo("美香");
+        }
 
         @Test
         @DisplayName("should merge AUTO and MANUAL items, sorted by expenseDate ASC nulls last")

@@ -17,7 +17,7 @@ import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
  * - E2E-NAV-003: the global bar leads to its four pages
  * - E2E-NAV-004: the trip page's back button leads to the trip list; /dashboard leads there too
  * - E2E-NAV-005: a bar floating at the bottom on a phone, a rail on the left on a desktop
- * - E2E-NAV-006: the bar never covers the end of a page or a page's own fixed bar
+ * - E2E-NAV-006: the bar never covers the end of a page or a form's buttons
  * - E2E-NAV-007: the indicator moves to the tapped item before the next page arrives
  * - E2E-NAV-008: on a phone the bar folds to icons while scrolling down and opens on the way up
  * - E2E-NAV-009: pages outside the product have no bar; the demo trip's bar stays in the demo
@@ -195,7 +195,7 @@ test.describe('Navigation', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(DESKTOP.width);
   });
 
-  test('E2E-NAV-006: the bar does not cover the end of a page or a fixed bar', async ({ page }) => {
+  test('E2E-NAV-006: the bar does not cover the end of a page or a form\'s buttons', async ({ page }) => {
     const tripId = await signInWithTrip(page);
     for (let i = 1; i <= 12; i++) {
       await createTestTodo(page, tripId, `待辦 ${i}`);
@@ -210,22 +210,26 @@ test.describe('Navigation', () => {
     const bar = await box(page.getByTestId('nav-trip'));
     expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(bar.y);
 
-    // A form with its own bar fixed at the bottom: the buttons are above the navigation
-    // (one of the pages not rebuilt yet; the rebuilt forms are in a sheet and have no such bar)
+    // A form is in a sheet that lies over the bar: its buttons can be pressed, on a phone …
     await page.goto(`/trips/${tripId}/personal-expenses/create`);
-    const submit = await box(page.getByTestId('personal-expense-form-submit'));
-    const formNav = await box(page.getByTestId('nav-trip'));
-    expect(submit.y + submit.height).toBeLessThanOrEqual(formNav.y);
-    // … and can be clicked there (nothing lies on top of it)
-    await page.getByTestId('personal-expense-form-submit').click({ trial: true });
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await expect(page.locator('#route-sheet')).toHaveAttribute('data-open', '');
+    const save = page.getByTestId('personal-save');
+    await save.scrollIntoViewIfNeeded();
+    const saveBox = await box(save);
+    expect(saveBox.y + saveBox.height).toBeLessThanOrEqual(PHONE.height);
+    await save.click({ trial: true });
+    // … no page has a bar of its own fixed to the bottom edge any more
+    await expect(page.locator('.ui-page-bar')).toHaveCount(0);
 
-    // Desktop: the fixed bar starts after the rail
+    // … and on a desktop, where the sheet is a panel on the other side from the rail
     await page.setViewportSize(DESKTOP);
     await page.goto(`/trips/${tripId}/personal-expenses/create`);
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
     const rail = await box(page.locator('wego-nav'));
-    const pageBar = await box(page.locator('.ui-page-bar'));
-    expect(pageBar.x).toBeGreaterThanOrEqual(rail.x + rail.width);
-    await page.getByTestId('personal-expense-form-submit').click({ trial: true });
+    const panel = await box(page.locator('#route-sheet .ui-sheet__panel'));
+    expect(panel.x).toBeGreaterThanOrEqual(rail.x + rail.width);
+    await page.getByTestId('personal-save').click({ trial: true });
   });
 
   test('E2E-NAV-007: the indicator moves to the tapped item before the next page arrives', async ({ page }) => {

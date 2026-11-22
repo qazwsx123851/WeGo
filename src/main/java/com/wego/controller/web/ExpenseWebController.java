@@ -1,12 +1,8 @@
 package com.wego.controller.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wego.dto.request.ExpenseForm;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
-import com.wego.dto.response.PersonalExpenseItemResponse;
-import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.User;
@@ -17,9 +13,10 @@ import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.CategoryLook;
 import com.wego.service.ExpenseService;
+import com.wego.service.ExpenseChartViewHelper;
 import com.wego.service.ExpenseViewHelper;
-import com.wego.service.PersonalExpenseService;
 import com.wego.service.SettlementService;
+import com.wego.service.StatisticsService;
 import com.wego.util.MoneyFormat;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -37,8 +34,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -54,16 +49,16 @@ import java.util.UUID;
  * list and the summary again (expense/fragments :: list-update) and any other request with
  * a redirect to the list.
  *
- * `?tab=personal` still shows the older page of the viewer's own spending
- * (templates/expense/personal.html) until that page is rebuilt.
+ * The statistics open in the sheet too. The viewer's own spending (`?tab=personal`) is
+ * PersonalExpenseWebController; settling is SettlementWebController.
  *
  * @contract
  *   - pre: the user is signed in (others are redirected to /login)
  *   - invariant: a trip the user cannot see is answered like one that does not exist
  *   - invariant: an expense of another trip is answered like one that does not exist
  *   - invariant: every write needs the right to edit the trip (403 otherwise)
- *   - calls: ExpenseService, SettlementService, ActivityService, PersonalExpenseService,
- *            ExpenseViewHelper
+ *   - calls: ExpenseService, SettlementService, StatisticsService, ActivityService,
+ *            ExpenseViewHelper, ExpenseChartViewHelper
  *   - calledBy: the browser
  */
 @Controller
@@ -73,10 +68,10 @@ import java.util.UUID;
 public class ExpenseWebController extends BaseWebController {
 
     static final String LIST_VIEW = "expense/list";
-    static final String PERSONAL_VIEW = "expense/personal";
     static final String LIST_UPDATE_FRAGMENT = "expense/fragments :: list-update";
     static final String FORM_FRAGMENT = "expense/fragments :: expense-form";
     static final String DETAIL_FRAGMENT = "expense/fragments :: detail";
+    static final String STATS_FRAGMENT = "expense/fragments :: stats";
 
     private static final String NEW_TITLE = "記一筆";
     private static final String EDIT_TITLE = "編輯這筆花費";
@@ -84,9 +79,9 @@ public class ExpenseWebController extends BaseWebController {
     private final ExpenseService expenseService;
     private final ActivityService activityService;
     private final ExpenseViewHelper expenseViewHelper;
+    private final ExpenseChartViewHelper expenseChartViewHelper;
+    private final StatisticsService statisticsService;
     private final SettlementService settlementService;
-    private final PersonalExpenseService personalExpenseService;
-    private final ObjectMapper objectMapper;
     private final ViewerTime viewerTime;
 
     /**
@@ -95,12 +90,12 @@ public class ExpenseWebController extends BaseWebController {
      * @contract
      *   - post: the summary (total, the viewer's balance, how many payments would settle
      *           the trip) and the expenses day by day
-     *   - post: with tab=personal, the older page of the viewer's own spending
+     *   - invariant: …/expenses?tab=personal is the viewer's own spending:
+     *                PersonalExpenseWebController
      *   - calls: ExpenseService#getExpensesByTrip, SettlementService#calculateSettlement
      */
     @GetMapping
     public String showExpenses(@PathVariable UUID tripId,
-                               @RequestParam(required = false) String tab,
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
@@ -111,9 +106,6 @@ public class ExpenseWebController extends BaseWebController {
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
             return tripNotFound();
-        }
-        if ("personal".equals(tab)) {
-            return personal(trip, user, model);
         }
         addBoard(trip, user, null, request, model);
         return LIST_VIEW;
@@ -330,18 +322,19 @@ public class ExpenseWebController extends BaseWebController {
     }
 
     /**
-     * Shows the expense statistics page.
+     * The trip's statistics, in the sheet: where the money went, how much each day, who paid
+     * up front.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - pre: user has view permission on the trip
-     *   - post: Returns statistics page with trip data
-     *   - calls: TripService#getTrip
-     *   - calledBy: Web browser GET /trips/{tripId}/expenses/statistics
+     *   - pre: the user is a member of the trip
+     *   - post: htmx → the fragment; otherwise the expense page with the sheet open
+     *   - post: a part whose figures could not be worked out is left out; the others show
+     *   - calls: StatisticsService#getCategoryBreakdown, #getTrend, #getMemberStatistics
      */
     @GetMapping("/statistics")
     public String showStatistics(@PathVariable UUID tripId,
                                  @CurrentUser UserPrincipal principal,
+                                 HttpServletRequest request,
                                  Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
@@ -351,11 +344,30 @@ public class ExpenseWebController extends BaseWebController {
         if (trip == null) {
             return tripNotFound();
         }
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-        return "expense/statistics";
+        UUID userId = user.getId();
+        model.addAttribute("stats", expenseChartViewHelper.stats(
+                figures("categories", tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
+                figures("trend", tripId, () -> statisticsService.getTrend(tripId, userId)),
+                figures("members", tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
+                trip, viewerTime.today(request)));
+        openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses");
+        if (isHtmx(request)) {
+            return STATS_FRAGMENT;
+        }
+        addBoard(trip, user, null, request, model);
+        return LIST_VIEW;
+    }
+
+    /** One set of figures; null (and a line in the log) when it cannot be worked out. */
+    private <T> T figures(String what, UUID tripId, java.util.function.Supplier<T> source) {
+        try {
+            return source.get();
+        } catch (ForbiddenException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            log.warn("Failed to load the {} statistics of trip {}", what, tripId, e);
+            return null;
+        }
     }
 
     private static String tripBase(UUID tripId) {
@@ -489,66 +501,5 @@ public class ExpenseWebController extends BaseWebController {
         response.setHeader("HX-Reswap", "outerHTML");
         sheetDone(response, message);
         return LIST_UPDATE_FRAGMENT;
-    }
-
-    /**
-     * The older page of the viewer's own spending on the trip, kept as it was until it is
-     * rebuilt.
-     *
-     * @contract
-     *   - post: without the personal figures (the service failed) the page shows none
-     *   - calls: PersonalExpenseService#getPersonalExpenses, #getPersonalSummary
-     */
-    private String personal(TripResponse trip, User user, Model model) {
-        UUID tripId = trip.getId();
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("defaultCurrency", trip.getBaseCurrency());
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-        try {
-            List<PersonalExpenseItemResponse> personalExpenses =
-                    personalExpenseService.getPersonalExpenses(user.getId(), tripId);
-            PersonalExpenseSummaryResponse personalSummary =
-                    personalExpenseService.getPersonalSummary(user.getId(), tripId);
-
-            int budgetPercentageCapped = 0;
-            if (personalSummary.getBudget() != null && personalSummary.getTotalAmount() != null
-                    && personalSummary.getBudget().compareTo(BigDecimal.ZERO) > 0) {
-                budgetPercentageCapped = personalSummary.getTotalAmount()
-                        .multiply(BigDecimal.valueOf(100))
-                        .divide(personalSummary.getBudget(), 0, RoundingMode.HALF_UP)
-                        .min(BigDecimal.valueOf(100))
-                        .intValue();
-            }
-            model.addAttribute("personalExpenses", personalExpenses);
-            model.addAttribute("personalSummary", personalSummary);
-            model.addAttribute("hasBudget", personalSummary.getBudget() != null);
-            model.addAttribute("personalCategoryBreakdownJson", json(personalSummary.getCategoryBreakdown()));
-            model.addAttribute("personalDailyAmountsJson", json(personalSummary.getDailyAmounts()));
-            model.addAttribute("budgetPercentageCapped", budgetPercentageCapped);
-        } catch (RuntimeException e) {
-            log.warn("Failed to load personal expenses for trip {}: {}", tripId, e.getMessage());
-            model.addAttribute("personalExpenses", List.of());
-            model.addAttribute("personalSummary", null);
-            model.addAttribute("hasBudget", false);
-            model.addAttribute("personalCategoryBreakdownJson", "{}");
-            model.addAttribute("personalDailyAmountsJson", "{}");
-            model.addAttribute("budgetPercentageCapped", 0);
-        }
-        return PERSONAL_VIEW;
-    }
-
-    /** Chart data for the older page's script. */
-    private String json(Object value) {
-        if (value == null) {
-            return "{}";
-        }
-        try {
-            return objectMapper.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
-            log.warn("Failed to serialize chart data: {}", e.getMessage());
-            return "{}";
-        }
     }
 }

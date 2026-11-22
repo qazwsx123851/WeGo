@@ -210,29 +210,6 @@ body:is([data-nav='global'], [data-nav='trip']) {
 }
 
 /*
- * The submit bar that some forms not yet rebuilt fix to the bottom edge. It keeps the edge
- * and grows downwards, so the navigation floats inside its lower part instead of on top of
- * the buttons.
- */
-.ui-page-bar {
-  right: 0;
-  left: 0;
-  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-}
-
-body:is([data-nav='global'], [data-nav='trip']) .ui-page-bar {
-  padding-bottom: calc(var(--nav-bar) + env(safe-area-inset-bottom, 0px));
-}
-
-body:has(.ui-page-bar) {
-  padding-bottom: 5rem;
-}
-
-body:is([data-nav='global'], [data-nav='trip']):has(.ui-page-bar) {
-  padding-bottom: calc(var(--nav-bar) + 5rem + env(safe-area-inset-bottom, 0px));
-}
-
-/*
  * Until the assistant moves into the page header (tasks.md 3.8) its button floats over the
  * lower right corner of the page. On a rebuilt page with the bar at the bottom, the button
  * sits just above the bar and the page ends with a strip as tall as the button: the last
@@ -254,15 +231,6 @@ body:is([data-nav='global'], [data-nav='trip']):has(.ui-page-bar) {
   body:is([data-nav='global'], [data-nav='trip']) {
     padding-bottom: 2rem;
     padding-left: var(--nav-rail);
-  }
-
-  body:is([data-nav='global'], [data-nav='trip']) .ui-page-bar {
-    left: var(--nav-rail);
-    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
-  }
-
-  body:is([data-nav='global'], [data-nav='trip']):has(.ui-page-bar) {
-    padding-bottom: 5rem;
   }
 }
 

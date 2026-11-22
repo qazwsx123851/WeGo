@@ -33,6 +33,7 @@
 - 介面重構第 3 階段批 2：新增 `e2e/tests/trip-overview.spec.ts`（E2E-OV-001～012：三個階段各自的內容、每一列通往哪裡、長文字不會撐寬頁面、demo）；`a11y.spec.ts` 的嚴格清單加入總覽的八種狀態；新增 fixture `createTripThroughApi()`（可以建立已經出發或已經結束的行程）、`addStopThroughForm()`、`localDay()`
 - 介面重構第 3 階段批 3：`activity.spec.ts` 重寫成 E2E-ROUTE-001～018（一天一頁的分頁、抽屜的網址、搜尋地點、驗證、複製、刪除、鍵盤與上移下移排序、排序失敗還原、最短順序的預覽與套用、重新計算、天氣、demo、沒有 JavaScript）；`sheet-route.spec.ts` 新增 E2E-SHEET-012；`a11y.spec.ts` 的嚴格清單加入路線頁的十一種狀態；`ActivityWebControllerTest` 重寫（63 個），新增 `RouteViewHelperTest`、`RouteTextTest`、`StopFormTest`。fixture `createTestActivity()`、`addStopThroughForm()` 改成直接送出表單（不開頁面），`setActivityDate()` 移除
 - 介面重構第 3 階段批 4：`expense.spec.ts` 重寫成 E2E-EXPENSE-001～017（空狀態與第一筆、只填金額、依日期分組與各幣別小計、驗證沒過再改正、三種分攤方式的即時說明、抽屜的網址、編輯、刪除、從一站記一筆、分頁、demo、沒有 JavaScript、長文字）；`user-journey.spec.ts` 的「記一筆」改在抽屜裡完成；`a11y.spec.ts` 的嚴格清單加入花費頁的十四種狀態；`ExpenseWebControllerTest`、`ExpenseViewHelperTest` 重寫，新增 `ExpenseFormTest`；新增 fixture `addPersonWithoutAccount()`、`addExpenseThroughApi()`。Java 測試 1425 → 1497、JS 單元測試 39 → 52、E2E 923 → 929（922 通過、7 略過）
+- 介面重構第 3 階段批 5：`personal-expense.spec.ts` 重寫成 E2E-PE-001～010（空狀態與第一筆、驗證沒過、預算的三種程度、分攤的部分、編輯與刪除、伺服器畫的圖、抽屜的網址、沒有 JavaScript、demo、手機寬度）；新增 `settlement.spec.ts`（E2E-SETTLE-001～009，含標記失敗還原）；`expense.spec.ts` 新增 E2E-EXPENSE-016～018（統計）；`a11y.spec.ts` 的嚴格清單加入統計、結算、個人花費共二十二種狀態；新增 `ExpenseChartViewHelperTest`、`SettlementViewHelperTest`、`PersonalExpenseViewHelperTest`、`PersonalExpenseFormTest`、`DemoSettlementControllerTest`，`SettlementWebControllerTest`、`PersonalExpenseWebControllerTest` 重寫
 
 ### Changed - 變更
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
@@ -76,6 +77,12 @@
 - 從路線頁的一站按「記一筆」，花費會記在那一站、日期跟著那一站；花費的細節可以點回那一站
 - demo 的花費頁改用正式頁面（刪除 `templates/demo/expense/list.html`、`detail.html`）：可以看清單與每一筆的細節；記一筆、編輯、刪除會顯示登入提示
 - 花費頁不再載入舊的 `app.js`；刪除 `expense.js`、`expense-list.js`（共 957 行，含 1 處整頁重載）、`expense/detail.html`、`expense/create.html`
+- 個人花費換成新介面（介面重構 3.3.7）：總額與預算的進度、錢花在哪裡、每天花多少、依日期分組的清單；新增、編輯、設定預算都在抽屜裡（網址 `…/personal-expenses/create`、`…/{id}/edit`、`…/budget/edit` 可以直接開啟），存檔後不重載。只填金額就能存。預算快到上限或超出時用一句話說明，不只靠顏色。團隊花費裡自己分攤的部分寫出誰先付，點了到那一筆花費
+- 結算頁換成新介面（3.3.8）：誰付給誰一筆一張卡；標記已付馬上蓋章，伺服器拒絕時還原並說明；付清的可以改回未付；全部付清、沒有人欠誰、還沒有帳各有自己的畫面
+- 統計變成花費頁的一個抽屜（3.3.9，網址仍是 `…/expenses/statistics`）：錢花在哪裡、每天花多少、誰先付了多少。圖表由伺服器輸出 SVG（3.3.10），有文字說明、圖例寫出金額
+- demo 新增結算頁與統計（`/demo/trip/settlement`、`/demo/trip/expenses/statistics`）；demo 的個人花費改用正式頁面（刪除 `templates/demo/expense/personal-tab.html`）
+- 沒有任何頁面再載入 Chart.js；刪除 `personal-expense.js`、`settlement.js`、`expense-statistics.js`（共 1,557 行，含 4 處整頁重載）、`expense/statistics.html`、`personal-tab.html`、`personal-create.html`、`personal-edit.html`
+- 桌機上側邊的抽屜打開時，通知移到抽屜旁邊，不再蓋住抽屜的標題與關閉鈕
 
 ### Fixed - 修正
 - 編輯一筆花費現在可以改分給誰（原本的編輯表單不會送出分攤，改了也沒有用）
@@ -83,6 +90,10 @@
 - 每天的小計不再把不同幣別的金額直接加在一起
 - 記一筆時有欄位沒填對，表單會留著你輸入的內容並在欄位旁說明（原本轉向回空白的表單）
 - 刪除花費之後會看到「已刪除這筆花費」（原本的訊息沒有任何頁面顯示）
+- 個人花費裡，由還沒有帳號的成員先付的花費，付款人顯示成那個人的名字（原本顯示「Unknown」）
+- 結算頁上標記一筆之後，如果剩下要付的被重新計算（那一筆包含替別人轉付的部分），畫面會說明；兩個人之間沒有直接的帳、標不了的時候也會說明（原本什麼都不說）
+- 內容只有文字與圖、沒有按鈕的抽屜（統計）現在可以用鍵盤捲動
+- demo 的個人預算用了 69% 卻顯示成「快到上限」的顏色
 - 日期選擇器選中的日子沒有底色（主色變數原本不是有效的顏色值）
 - 存完個人記帳回到花費頁時停在團隊分頁：`expense/list.html` 判斷 `?tab=personal` 的寫法永遠不成立
 - 手動輸入的地點只有第一筆存得進去：空白的 Google 地點 ID 改存成 null（`PlaceService.findOrCreate`）

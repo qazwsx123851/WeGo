@@ -615,7 +615,8 @@ public class DemoDataProvider {
                 .categoryBreakdown(categoryBreakdown)
                 .dailyAmounts(dailyAmounts)
                 .budget(budget)
-                .budgetStatus(PersonalExpenseSummaryResponse.BudgetStatus.YELLOW)
+                // 55,050 of 80,000 is 69%: under four fifths, as PersonalExpenseService judges it
+                .budgetStatus(PersonalExpenseSummaryResponse.BudgetStatus.GREEN)
                 .budgetOverage(null)
                 .build();
     }

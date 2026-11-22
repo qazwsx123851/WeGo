@@ -974,7 +974,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 |------|----------|--------|------|------|
 | `chat.js` | `/api/trips/{tripId}/chat` | POST | Yes | AI 聊天 |
 | `app.js` (WeatherUI) | `/api/weather/forecast?lat=&lng=` | GET | No | 天氣預報 |
-| `personal-expense.js` | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
+| （頁面不再呼叫；個人花費改用 `/trips/{tripId}/personal-expenses/**` 的表單與片段，匯率由伺服器查） | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
 | （頁面不再呼叫；待辦頁改用 `/trips/{tripId}/todos/**` 的表單與片段） | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |
 | 同上 | `/api/trips/{tripId}/todos` | POST | Yes | 建立 Todo |
 | 同上 | `/api/trips/{tripId}/todos/{todoId}` | GET | No | 取得單一 Todo |
@@ -983,9 +983,9 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `drag-reorder.js` | `/api/trips/{tripId}/activities/reorder` | PUT | Yes | 景點排序 |
 | （頁面不再呼叫；路線頁改用 `/trips/{tripId}/activities/optimize` 的片段與表單） | `/api/trips/{tripId}/activities/optimize?day=` | GET | No | 路線優化建議 |
 | 同上 | `/api/trips/{tripId}/activities/apply-optimization` | POST | Yes | 套用路線優化 |
-| `expense-statistics.js` | `/api/trips/{tripId}/statistics/category` | GET | No | 分類統計 |
-| `expense-statistics.js` | `/api/trips/{tripId}/statistics/trend` | GET | No | 趨勢統計 |
-| `expense-statistics.js` | `/api/trips/{tripId}/statistics/members` | GET | No | 成員統計 |
+| （頁面不再呼叫；統計由伺服器畫成 SVG，在 `/trips/{tripId}/expenses/statistics` 的抽屜裡） | `/api/trips/{tripId}/statistics/category` | GET | No | 分類統計 |
+| 同上 | `/api/trips/{tripId}/statistics/trend` | GET | No | 趨勢統計 |
+| 同上 | `/api/trips/{tripId}/statistics/members` | GET | No | 成員統計 |
 
 #### Thymeleaf 模板 inline API 呼叫
 
@@ -997,7 +997,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `members.html` | `/api/trips/{tripId}/members/{currentUserId}` | DELETE | Yes | 離開行程 |
 | （頁面不再呼叫；花費頁改用 `/trips/{tripId}/expenses/**` 的表單與片段） | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
 | 同上 | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
-| `settlement.html` | `/api/trips/{tripId}/settlement/settle` | PUT | Yes | 結清債務 |
+| （頁面不再呼叫；結算頁改用 `/trips/{tripId}/settlement/settle`、`/unsettle` 的表單與片段） | `/api/trips/{tripId}/settlement/settle` | PUT | Yes | 結清債務 |
 | `document/list.html` + `upload.html` | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
 | `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
 | `document/list.html` | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |

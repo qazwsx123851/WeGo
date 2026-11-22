@@ -246,19 +246,7 @@
                         明細<span class="sr-only">：全部花費</span><svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
                     </a>
                 </div>
-                <!--/* The bar is a picture of the list under it, which says the same in words and figures */-->
-                <svg class="ui-stackbar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-                    <rect th:each="share : ${after.shares}" y="0" height="4"
-                          th:attr="x=${share.x}, width=${share.width}, data-line=${share.line}"></rect>
-                </svg>
-                <ul class="ui-shares">
-                    <li th:each="share : ${after.shares}" th:attr="data-line=${share.line}" data-testid="overview-share">
-                        <span class="ui-shares__key" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${share.icon}, 16)}"></svg></span>
-                        <span class="ui-shares__label" th:text="${share.label}">餐飲</span>
-                        <span class="ui-num ui-shares__amount" th:text="${share.amount}">¥39,100</span>
-                        <span class="ui-num ui-shares__pct" th:text="${share.percent}">23%</span>
-                    </li>
-                </ul>
+                <th:block th:replace="~{expense/fragments :: share-bar(${after.shares}, 'overview-share')}"></th:block>
             </section>
         </th:block>
     </main>

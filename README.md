@@ -21,7 +21,7 @@
 - **多幣別支援** - 即時匯率轉換，支援 TWD、USD、JPY、EUR 等 8 種貨幣
 - **多種分帳方式** - 均分（EQUAL）、百分比（PERCENTAGE）、自訂金額（CUSTOM）、按比例（SHARES）
 - **債務簡化** - Greedy 配對演算法，自動計算最少轉帳次數
-- **統計圖表** - 類別分析、趨勢圖、成員消費統計（Chart.js）
+- **統計圖表** - 類別分析、每日花費、成員消費統計（伺服器輸出的 SVG）
 - **結算管理** - 逐筆或批次標記結清
 - **個人記帳** - 個人支出追蹤（手動新增 + 自動同步分帳份額）、7 類別分布圓餅圖、每日花費長條圖、預算設定與三色進度條
 
@@ -49,7 +49,7 @@
 | 層級 | 技術 |
 |------|------|
 | 後端 | Spring Boot 3.x（Java 17+） |
-| 前端 | Thymeleaf + Tailwind CSS + Chart.js |
+| 前端 | Thymeleaf + Tailwind CSS + htmx（圖表由伺服器輸出 SVG） |
 | 資料庫 | Supabase（PostgreSQL 15+） |
 | 檔案儲存 | Supabase Storage |
 | 部署 | Railway |

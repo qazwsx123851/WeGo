@@ -6,10 +6,14 @@ import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.ExpenseSplitResponse;
-import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.PlaceResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
+import com.wego.service.StatisticsService;
+import com.wego.service.ExpenseChartViewHelper;
+import com.wego.dto.response.TrendResponse;
+import com.wego.dto.response.MemberStatisticsResponse;
+import com.wego.dto.response.CategoryBreakdownResponse;
 import com.wego.entity.Role;
 import com.wego.entity.SplitType;
 import com.wego.entity.User;
@@ -19,7 +23,6 @@ import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.ExpenseService;
 import com.wego.service.ExpenseViewHelper;
-import com.wego.service.PersonalExpenseService;
 import com.wego.service.SettlementService;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
@@ -75,7 +78,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * @contract
  *   - The expense page: the summary and the expenses day by day, what an editor and a
- *     viewer get, the older page for ?tab=personal
+ *     viewer get
  *   - The sheet's addresses (an expense, the form that records one, the form that edits
  *     one): a fragment for htmx, the whole page with the sheet open when opened directly
  *   - Recording, editing, deleting: the answer to htmx and to a plain form post; a form
@@ -83,7 +86,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   - 200 / 403 / 404 for every address
  */
 @WebMvcTest(ExpenseWebController.class)
-@Import({ExpenseViewHelper.class, ViewerTime.class})
+@Import({ExpenseViewHelper.class, ExpenseChartViewHelper.class, ViewerTime.class})
 @ActiveProfiles("test")
 class ExpenseWebControllerTest {
 
@@ -108,7 +111,7 @@ class ExpenseWebControllerTest {
     private SettlementService settlementService;
 
     @MockBean
-    private PersonalExpenseService personalExpenseService;
+    private StatisticsService statisticsService;
 
     private UUID userId;
     private UUID mika;
@@ -369,47 +372,6 @@ class ExpenseWebControllerTest {
                             .flashAttr("error", SAMPLE_ERROR))
                     .andExpect(status().isOk())
                     .andExpect(showsServerMessages());
-        }
-
-        @Test
-        @DisplayName("?tab=personal - the older page of the viewer's own spending, with a link back to the team view")
-        void list_personal() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(personalExpenseService.getPersonalExpenses(userId, tripId)).thenReturn(List.of());
-            when(personalExpenseService.getPersonalSummary(userId, tripId)).thenReturn(PersonalExpenseSummaryResponse.builder()
-                    .totalAmount(new BigDecimal("1200"))
-                    .dailyAverage(new BigDecimal("300"))
-                    .categoryBreakdown(Map.of("FOOD", new BigDecimal("1200")))
-                    .dailyAmounts(Map.of(day, new BigDecimal("1200")))
-                    .build());
-
-            String page = body(mockMvc.perform(get(base() + "/expenses").param("tab", "personal").with(oidcLogin()))
-                    .andExpect(status().isOk())
-                    .andExpect(view().name("expense/personal"))
-                    .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
-                    .andExpect(model().attributeExists("trip", "personalExpenses", "personalSummary",
-                            "personalCategoryBreakdownJson", "personalDailyAmountsJson", "defaultCurrency"))
-                    .andExpect(model().attribute("hasBudget", false)));
-
-            assertThat(page)
-                    .contains("data-testid=\"expense-personal-panel\"")
-                    .containsPattern("data-testid=\"expense-tab-team\"[^>]*href=\"" + base() + "/expenses\"")
-                    // the team view's parts are gone from this page
-                    .doesNotContain("expense-list.js", "id=\"content-team\"", "expense-detail-modal");
-            verify(expenseService, never()).getExpensesByTrip(any(), any());
-        }
-
-        @Test
-        @DisplayName("?tab=personal when the personal figures cannot be loaded - the page, without them")
-        void list_personal_serviceFails() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-            when(personalExpenseService.getPersonalExpenses(userId, tripId)).thenThrow(new IllegalStateException("db"));
-
-            mockMvc.perform(get(base() + "/expenses").param("tab", "personal").with(oidcLogin()))
-                    .andExpect(status().isOk())
-                    .andExpect(view().name("expense/personal"))
-                    .andExpect(model().attribute("personalExpenses", List.of()))
-                    .andExpect(model().attribute("personalCategoryBreakdownJson", "{}"));
         }
 
         @Test
@@ -1307,16 +1269,94 @@ class ExpenseWebControllerTest {
     @DisplayName("GET /expenses/statistics")
     class StatisticsTests {
 
-        @Test
-        @DisplayName("the statistics page (still the older one)")
-        void statistics_shouldReturnView() throws Exception {
-            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+        private void figures() {
+            when(statisticsService.getCategoryBreakdown(tripId, userId)).thenReturn(CategoryBreakdownResponse.builder()
+                    .categories(List.of(
+                            CategoryBreakdownResponse.CategoryItem.builder().category("ACCOMMODATION").amount(new BigDecimal("9000")).build(),
+                            CategoryBreakdownResponse.CategoryItem.builder().category("FOOD").amount(new BigDecimal("3000")).build()))
+                    .build());
+            when(statisticsService.getTrend(tripId, userId)).thenReturn(TrendResponse.builder()
+                    .dataPoints(List.of(
+                            TrendResponse.TrendItem.builder().date(day.minusDays(1)).amount(new BigDecimal("9000")).build(),
+                            TrendResponse.TrendItem.builder().date(day).amount(new BigDecimal("3000")).build()))
+                    .build());
+            when(statisticsService.getMemberStatistics(tripId, userId)).thenReturn(MemberStatisticsResponse.builder()
+                    .members(List.of(
+                            MemberStatisticsResponse.MemberItem.builder().userId(userId).nickname("小明")
+                                    .totalPaid(new BigDecimal("9000")).expenseCount(1).build(),
+                            MemberStatisticsResponse.MemberItem.builder().userId(daiki).nickname("大輝").isGhost(true)
+                                    .totalPaid(new BigDecimal("3000")).expenseCount(2).build(),
+                            MemberStatisticsResponse.MemberItem.builder().userId(mika).nickname("美香")
+                                    .totalPaid(BigDecimal.ZERO).expenseCount(0).build()))
+                    .build());
+        }
 
-            mockMvc.perform(get(base() + "/expenses/statistics").with(oidcLogin()))
+        @Test
+        @DisplayName("htmx - the three pictures as a fragment, every figure also in words")
+        void statistics_fragment() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            figures();
+
+            ResultActions result = mockMvc.perform(htmx(get(base() + "/expenses/statistics")))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("expense/statistics"))
+                    .andExpect(view().name("expense/fragments :: stats"));
+            String fragment = body(result);
+
+            ExpenseChartViewHelper.Stats stats =
+                    (ExpenseChartViewHelper.Stats) result.andReturn().getModelAndView().getModel().get("stats");
+            assertThat(stats.shares()).hasSize(2);
+            assertThat(stats.daily().days()).hasSize(2);
+            assertThat(stats.payers()).hasSize(2);
+            assertThat(fragment)
+                    .startsWith("<div class=\"grid gap-6\" data-sheet-title=\"統計\"")
+                    .contains("錢花在哪裡", "住宿", "¥9,000", "75%", "餐飲", "¥3,000", "25%")
+                    .contains("每天花多少", "data-testid=\"daily-chart\"", "role=\"img\"", "viewBox=\"0 0 20.0 100\"")
+                    .contains("aria-label=\"2 天，平均每天 ¥6,000；花最多的是", "data-testid=\"daily-average\">¥6,000<")
+                    .contains("誰先付了多少", "小明", "大輝", "1 筆", "2 筆")
+                    .doesNotContain("<html", "<canvas", "chart.js", "style=\"", "美香", "data-testid=\"stats-none\"");
+        }
+
+        @Test
+        @DisplayName("opened directly - the expense page with the sheet open")
+        void statistics_page() throws Exception {
+            tripWithExpenses(expense("一蘭拉麵", "3000", day));
+            figures();
+
+            String page = body(mockMvc.perform(get(base() + "/expenses/statistics").with(oidcLogin()))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("expense/list"))
                     .andExpect(usesPageLayout(NAV_TRIP, "expenses"))
-                    .andExpect(model().attributeExists("trip", "tripId", "name", "picture"));
+                    .andExpect(model().attribute("sheetCloseHref", base() + "/expenses")));
+
+            assertThat(page).contains("open=\"open\"", "data-close-href=\"" + base() + "/expenses\"", "id=\"expense-list\"",
+                    "data-testid=\"expense-stats-box\"", "錢花在哪裡");
+        }
+
+        @Test
+        @DisplayName("figures that cannot be worked out leave their part out; nothing at all says so")
+        void statistics_missing() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            figures();
+            when(statisticsService.getTrend(tripId, userId)).thenThrow(new IllegalStateException("db is down"));
+
+            assertThat(body(mockMvc.perform(htmx(get(base() + "/expenses/statistics"))).andExpect(status().isOk())))
+                    .contains("錢花在哪裡", "誰先付了多少")
+                    .doesNotContain("每天花多少", "db is down");
+
+            when(statisticsService.getCategoryBreakdown(tripId, userId)).thenReturn(null);
+            when(statisticsService.getMemberStatistics(tripId, userId)).thenReturn(null);
+            assertThat(body(mockMvc.perform(htmx(get(base() + "/expenses/statistics"))).andExpect(status().isOk())))
+                    .contains("data-testid=\"stats-none\"", "還沒有花費可以統計")
+                    .doesNotContain("錢花在哪裡");
+        }
+
+        @Test
+        @DisplayName("not a member - 403")
+        void statistics_forbidden() throws Exception {
+            when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
+            when(statisticsService.getCategoryBreakdown(tripId, userId)).thenThrow(new ForbiddenException("No permission"));
+
+            mockMvc.perform(htmx(get(base() + "/expenses/statistics"))).andExpect(status().isForbidden());
         }
 
         @Test

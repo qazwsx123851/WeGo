@@ -5,6 +5,7 @@ import com.wego.config.SecurityConfig;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.security.CustomOAuth2UserService;
 import com.wego.service.DemoDataProvider;
+import com.wego.service.ExpenseChartViewHelper;
 import com.wego.service.ExpenseViewHelper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * templates, rendered for a visitor who is not signed in.
  */
 @WebMvcTest(DemoExpenseController.class)
-@Import({DemoDataProvider.class, SecurityConfig.class, DemoWriteFilter.class, ExpenseViewHelper.class, ViewerTime.class})
+@Import({DemoDataProvider.class, SecurityConfig.class, DemoWriteFilter.class, ExpenseViewHelper.class,
+        ExpenseChartViewHelper.class, ViewerTime.class})
 @ActiveProfiles("test")
 @DisplayName("DemoExpenseController")
 class DemoExpenseControllerTest {
@@ -83,9 +85,32 @@ class DemoExpenseControllerTest {
                 .contains("href=\"/demo/trip/expenses/" + first.getId() + "\"", "href=\"/demo/trip/expenses/create\"",
                         "href=\"/demo/trip/personal-expenses\"")
                 .doesNotContain("/trips/")
-                // the sample trip has no settlement or statistics page: the count is there, the links are not
-                .contains("data-testid=\"expense-open\"")
-                .doesNotContain("data-testid=\"expense-settle\"", "data-testid=\"expense-stats\"", "/settlement", "/statistics");
+                // settling and the statistics are the sample trip's own
+                .contains("data-testid=\"expense-open\"", "href=\"/demo/trip/settlement\"", "href=\"/demo/trip/expenses/statistics\"");
+    }
+
+    @Test
+    @DisplayName("GET /demo/trip/expenses/statistics - the statistics in the sheet, from the sample trip's expenses")
+    void statistics() throws Exception {
+        ResultActions result = mockMvc.perform(get("/demo/trip/expenses/statistics").header("HX-Request", "true"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("expense/fragments :: stats"));
+        String fragment = body(result);
+
+        ExpenseChartViewHelper.Stats stats =
+                (ExpenseChartViewHelper.Stats) result.andReturn().getModelAndView().getModel().get("stats");
+        assertThat(stats.shares()).isNotEmpty();
+        assertThat(stats.daily().any()).isTrue();
+        assertThat(stats.payers()).isNotEmpty();
+        assertThat(fragment)
+                .contains("data-testid=\"expense-stats-box\"", "錢花在哪裡", "每天花多少", "誰先付了多少", "data-testid=\"daily-chart\"")
+                .doesNotContain("<html", "/trips/", "<canvas");
+
+        String page = body(mockMvc.perform(get("/demo/trip/expenses/statistics"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("expense/list"))
+                .andExpect(usesPageLayout(NAV_TRIP, "expenses")));
+        assertThat(page).contains("open=\"open\"", "data-close-href=\"/demo/trip/expenses\"", "data-testid=\"expense-stats-box\"");
     }
 
     @Test

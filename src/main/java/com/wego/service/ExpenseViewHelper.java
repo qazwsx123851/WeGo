@@ -47,9 +47,9 @@ public class ExpenseViewHelper {
     private static final String WEEKDAYS = "一二三四五六日";
 
     /** The currencies the form offers after the trip's own. */
-    private static final List<String> CURRENCIES = List.of("TWD", "JPY", "USD", "EUR", "KRW", "CNY", "HKD", "GBP", "THB");
+    static final List<String> CURRENCIES = List.of("TWD", "JPY", "USD", "EUR", "KRW", "CNY", "HKD", "GBP", "THB");
 
-    private static final String NO_DATE = "沒有日期";
+    static final String NO_DATE = "沒有日期";
     private static final String SOMEONE = "已離開的成員";
 
     /**
@@ -379,7 +379,7 @@ public class ExpenseViewHelper {
     }
 
     /** 「04/10 週五」; with the year when it is not this year. */
-    private static String dated(LocalDate day, LocalDate today) {
+    static String dated(LocalDate day, LocalDate today) {
         DateTimeFormatter format = today != null && day.getYear() != today.getYear() ? FULL_DAY : DAY;
         return format.format(day) + " " + weekday(day);
     }

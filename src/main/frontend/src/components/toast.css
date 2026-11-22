@@ -31,6 +31,14 @@ wego-toast-region {
   }
 }
 
+/* A panel open at the side (components/sheet.css, from 1024px): the notifications stand
+   beside it, clear of its title and its close button */
+@media (min-width: 1024px) {
+  body:has(wego-sheet[data-open]) wego-toast-region {
+    right: calc(min(440px, 100vw) + 16px);
+  }
+}
+
 .ui-toast {
   position: absolute;
   top: 0;

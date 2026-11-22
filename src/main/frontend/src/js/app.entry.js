@@ -32,6 +32,7 @@ import * as motion from './lib/motion.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
 import { rememberTimeZone } from './lib/timezone.js';
 import { setupExpensesPage } from './pages/expenses.js';
+import { setupSettlementPage } from './pages/settlement.js';
 import { setupRoutePage } from './pages/route.js';
 import { setupTodosPage } from './pages/todos.js';
 
@@ -64,4 +65,5 @@ setupSheetRoute();
 setupTodosPage();
 setupRoutePage();
 setupExpensesPage();
+setupSettlementPage();
 markReady();

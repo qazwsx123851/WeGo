@@ -7,7 +7,7 @@
     own (the form's way of sharing) is js/pages/expenses.js.
 
     Expects: trip, board (ExpenseViewHelper.Board), canEdit, tripBase, personalHref;
-    settleHref and statsHref on the real page; isDemo on the demo. With the address of an
+    settleHref, statsHref; isDemo on the demo. With the address of an
     expense or of the form opened directly the controller also sets sheetView, and the
     layout renders the sheet open.
 */-->
@@ -25,7 +25,7 @@
 
         <div class="exp-views">
             <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('expense-tabs', '看誰的花費', ~{expense/fragments :: view-tabs})}"></wego-segmented>
-            <a th:if="${statsHref != null and board.count > 0}" class="ui-ov__more" th:href="${statsHref}" data-testid="expense-stats">
+            <a th:if="${statsHref != null and board.count > 0}" class="ui-ov__more" th:href="${statsHref}" data-sheet-link data-testid="expense-stats">
                 統計<svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
             </a>
         </div>

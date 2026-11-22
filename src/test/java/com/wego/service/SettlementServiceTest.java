@@ -834,6 +834,131 @@ class SettlementServiceTest {
     }
 
     @Nested
+    @DisplayName("getPaidBetweenMembers")
+    class PaidBetweenMembersTests {
+
+        private Expense paidBy(UUID payer, String currency) {
+            return Expense.builder().id(UUID.randomUUID()).tripId(tripId).paidBy(payer).currency(currency)
+                    .amount(new BigDecimal("999")).build();
+        }
+
+        private ExpenseSplit share(Expense expense, UUID person, String amount, boolean settled) {
+            return ExpenseSplit.builder().id(UUID.randomUUID()).expenseId(expense.getId()).userId(person)
+                    .amount(new BigDecimal(amount)).isSettled(settled).build();
+        }
+
+        private void people() {
+            when(participantResolver.resolveAll(any())).thenReturn(Map.of(
+                    userId, new ParticipantInfo(userId, "小明", null, false),
+                    user2Id, new ParticipantInfo(user2Id, "美香", null, true),
+                    user3Id, new ParticipantInfo(user3Id, "大輝", null, false)));
+        }
+
+        private void trip(List<Expense> expenses, List<ExpenseSplit> splits) {
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(expenses);
+            when(expenseSplitRepository.findByTripId(tripId)).thenReturn(splits);
+        }
+
+        @Test
+        @DisplayName("settled shares add up per two people; open shares and the payer's own share do not count")
+        void paid_addsUpSettledShares() {
+            Expense hotel = paidBy(userId, "TWD");
+            Expense dinner = paidBy(userId, "TWD");
+            trip(List.of(hotel, dinner), List.of(
+                    share(hotel, userId, "1000", true),
+                    share(hotel, user2Id, "1000", true),
+                    share(hotel, user3Id, "1000", false),
+                    share(dinner, user2Id, "500", true)));
+            people();
+
+            List<SettlementResponse.SettlementItemResponse> paid = settlementService.getPaidBetweenMembers(tripId, userId);
+
+            assertThat(paid).hasSize(1);
+            assertThat(paid.get(0).getFromUserId()).isEqualTo(user2Id);
+            assertThat(paid.get(0).getFromUserName()).isEqualTo("美香");
+            assertThat(paid.get(0).isFromIsGhost()).isTrue();
+            assertThat(paid.get(0).getToUserId()).isEqualTo(userId);
+            assertThat(paid.get(0).getToUserName()).isEqualTo("小明");
+            assertThat(paid.get(0).getAmount()).isEqualByComparingTo("1500");
+        }
+
+        @Test
+        @DisplayName("what two people settled for each other is offset; the larger side is the one who paid")
+        void paid_offsetsBothDirections() {
+            Expense hotel = paidBy(userId, "TWD");
+            Expense taxi = paidBy(user2Id, "TWD");
+            trip(List.of(hotel, taxi), List.of(
+                    share(hotel, user2Id, "1000", true),
+                    share(taxi, userId, "300", true)));
+            people();
+
+            List<SettlementResponse.SettlementItemResponse> paid = settlementService.getPaidBetweenMembers(tripId, userId);
+
+            assertThat(paid).hasSize(1);
+            assertThat(paid.get(0).getFromUserId()).isEqualTo(user2Id);
+            assertThat(paid.get(0).getToUserId()).isEqualTo(userId);
+            assertThat(paid.get(0).getAmount()).isEqualByComparingTo("700");
+        }
+
+        @Test
+        @DisplayName("two people whose settled shares offset exactly are not listed; the rest is largest first")
+        void paid_leavesOutWhatOffsets_largestFirst() {
+            Expense hotel = paidBy(userId, "TWD");
+            Expense taxi = paidBy(user2Id, "TWD");
+            Expense tickets = paidBy(user3Id, "TWD");
+            trip(List.of(hotel, taxi, tickets), List.of(
+                    share(hotel, user2Id, "400", true),
+                    share(taxi, userId, "400", true),
+                    share(hotel, user3Id, "200", true),
+                    share(tickets, user2Id, "900", true)));
+            people();
+
+            List<SettlementResponse.SettlementItemResponse> paid = settlementService.getPaidBetweenMembers(tripId, userId);
+
+            assertThat(paid).extracting(SettlementResponse.SettlementItemResponse::getAmount)
+                    .usingElementComparator(BigDecimal::compareTo)
+                    .containsExactly(new BigDecimal("900"), new BigDecimal("200"));
+            assertThat(paid.get(0).getFromUserId()).isEqualTo(user2Id);
+            assertThat(paid.get(0).getToUserId()).isEqualTo(user3Id);
+        }
+
+        @Test
+        @DisplayName("an expense in another currency counts in the trip's currency")
+        void paid_inTheTripsCurrency() {
+            Expense shopping = paidBy(userId, "USD");
+            trip(List.of(shopping), List.of(share(shopping, user2Id, "10", true)));
+            when(exchangeRateService.convert(new BigDecimal("10"), "USD", "TWD")).thenReturn(new BigDecimal("320"));
+            people();
+
+            List<SettlementResponse.SettlementItemResponse> paid = settlementService.getPaidBetweenMembers(tripId, userId);
+
+            assertThat(paid).hasSize(1);
+            assertThat(paid.get(0).getAmount()).isEqualByComparingTo("320");
+        }
+
+        @Test
+        @DisplayName("nothing settled - an empty list")
+        void paid_nothing() {
+            Expense hotel = paidBy(userId, "TWD");
+            trip(List.of(hotel), List.of(share(hotel, user2Id, "1000", false)));
+            when(participantResolver.resolveAll(any())).thenReturn(Map.of());
+
+            assertThat(settlementService.getPaidBetweenMembers(tripId, userId)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("someone who may not see the trip - refused")
+        void paid_withoutPermission() {
+            when(permissionChecker.canView(tripId, userId)).thenReturn(false);
+
+            assertThatThrownBy(() -> settlementService.getPaidBetweenMembers(tripId, userId))
+                    .isInstanceOf(ForbiddenException.class);
+        }
+    }
+
+    @Nested
     @DisplayName("getUserBalance")
     class GetUserBalanceTests {
 

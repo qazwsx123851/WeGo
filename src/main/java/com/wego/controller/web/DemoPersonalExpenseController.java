@@ -1,74 +1,53 @@
 package com.wego.controller.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wego.dto.response.PersonalExpenseItemResponse;
-import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.service.DemoDataProvider;
+import com.wego.service.PersonalExpenseViewHelper;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
-import java.util.List;
+import java.time.LocalDate;
 
 /**
- * Web controller for demo personal expenses page (unauthenticated).
+ * What the sample trip's first member spent themselves, for visitors who are not signed in.
  *
- * <p>Mirrors the personal-tab portion of {@link ExpenseWebController}'s list endpoint
- * but as a standalone page route for demo. All write actions are intercepted by
- * {@code data-demo-cta} on the client side.
+ * The same template and view helper as {@link PersonalExpenseWebController}; only where
+ * the figures come from differs. There is nothing to write to: the forms' addresses do not
+ * exist here, and the page answers a tap on one with the sign-in prompt (js/lib/demo.js).
  *
  * @contract
- *   - pre: No authentication required
- *   - post: Renders demo personal expense view with synthetic data + chart JSON
- *   - calls: DemoDataProvider, ObjectMapper
+ *   - pre: none (no sign-in)
+ *   - calls: DemoDataProvider, PersonalExpenseViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/personal-expenses")
 @RequiredArgsConstructor
-public class DemoPersonalExpenseController {
+public class DemoPersonalExpenseController extends DemoWebController {
 
     private final DemoDataProvider demoDataProvider;
-    private final ObjectMapper objectMapper;
+    private final PersonalExpenseViewHelper personalExpenseViewHelper;
+    private final ViewerTime viewerTime;
 
+    /**
+     * The sample trip's page of personal spending.
+     *
+     * @contract
+     *   - post: the product's page, with every link inside the demo
+     */
     @GetMapping
-    public String showDemoPersonalExpenses(Model model) throws JsonProcessingException {
-        TripResponse trip = demoDataProvider.getDemoTrip();
-        List<PersonalExpenseItemResponse> personalExpenses = demoDataProvider.getDemoPersonalExpenses();
-        PersonalExpenseSummaryResponse personalSummary = demoDataProvider.getDemoPersonalSummary();
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", trip.getId());
-        model.addAttribute("defaultCurrency", trip.getBaseCurrency() != null ? trip.getBaseCurrency() : "JPY");
-
-        // Personal data
-        model.addAttribute("personalExpenses", personalExpenses);
-        model.addAttribute("personalSummary", personalSummary);
-        model.addAttribute("hasBudget", personalSummary != null && personalSummary.getBudget() != null);
-
-        // Chart JSON (consumed by Chart.js in template)
-        if (personalSummary != null) {
-            model.addAttribute("personalCategoryBreakdownJson",
-                    objectMapper.writeValueAsString(personalSummary.getCategoryBreakdown()));
-            model.addAttribute("personalDailyAmountsJson",
-                    objectMapper.writeValueAsString(personalSummary.getDailyAmounts()));
-        } else {
-            model.addAttribute("personalCategoryBreakdownJson", "{}");
-            model.addAttribute("personalDailyAmountsJson", "{}");
-        }
-        model.addAttribute("budgetPercentageCapped", 75);
-
-        // Demo-specific
-        model.addAttribute("canEdit", true);
-        model.addAttribute("isOwner", true);
-        model.addAttribute("isDemo", true);
-        model.addAttribute("name", "Demo User");
-        model.addAttribute("picture", null);
-        model.addAttribute("currentPath", "/demo/trip/personal-expenses");
-
-        return "demo/expense/personal-tab";
+    public String showDemoPersonalExpenses(HttpServletRequest request, Model model) {
+        LocalDate today = viewerTime.today(request);
+        DemoDataProvider demo = demoDataProvider.on(today);
+        TripResponse trip = demo.getDemoTrip();
+        addDemoTrip(model, trip);
+        model.addAttribute("board", personalExpenseViewHelper.board(trip, demo.getDemoPersonalExpenses(),
+                demo.getDemoPersonalSummary(), TRIP_BASE, null, today));
+        model.addAttribute("personalHref", TRIP_BASE + "/personal-expenses");
+        model.addAttribute("personalBase", TRIP_BASE + "/personal-expenses");
+        return PersonalExpenseWebController.VIEW;
     }
 }

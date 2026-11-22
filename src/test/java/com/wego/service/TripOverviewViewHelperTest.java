@@ -632,8 +632,8 @@ class TripOverviewViewHelperTest {
                     item("FOOD", "3000"), item("ACCOMMODATION", "6000"), item("SHOPPING", "0"),
                     item("TRANSPORT", "1000"))).build()).shares();
 
-            assertThat(shares).extracting(TripOverviewViewHelper.Share::label).containsExactly("住宿", "餐飲", "交通");
-            assertThat(shares).extracting(TripOverviewViewHelper.Share::percent).containsExactly("60%", "30%", "10%");
+            assertThat(shares).extracting(ExpenseChartViewHelper.Share::label).containsExactly("住宿", "餐飲", "交通");
+            assertThat(shares).extracting(ExpenseChartViewHelper.Share::percent).containsExactly("60%", "30%", "10%");
             assertThat(shares.get(0).amount()).isEqualTo("¥6,000");
             assertThat(shares.get(0).line()).isEqualTo("stay");
             assertThat(shares.get(0).x()).isZero();

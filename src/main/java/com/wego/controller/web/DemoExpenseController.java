@@ -5,6 +5,7 @@ import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.service.DemoDataProvider;
+import com.wego.service.ExpenseChartViewHelper;
 import com.wego.service.ExpenseViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +37,7 @@ public class DemoExpenseController extends DemoWebController {
 
     private final DemoDataProvider demoDataProvider;
     private final ExpenseViewHelper expenseViewHelper;
+    private final ExpenseChartViewHelper expenseChartViewHelper;
     private final ViewerTime viewerTime;
 
     /**
@@ -79,6 +81,30 @@ public class DemoExpenseController extends DemoWebController {
         return ExpenseWebController.LIST_VIEW;
     }
 
+    /**
+     * The sample trip's statistics, in the sheet.
+     *
+     * @contract
+     *   - post: htmx → the fragment; otherwise the expense page with the sheet open
+     *   - calls: ExpenseChartViewHelper#statsOf
+     */
+    @GetMapping("/statistics")
+    public String showDemoStatistics(HttpServletRequest request, Model model) {
+        LocalDate today = viewerTime.today(request);
+        DemoDataProvider demo = demoDataProvider.on(today);
+        TripResponse trip = demo.getDemoTrip();
+        addDemoTrip(model, trip);
+        model.addAttribute("stats", expenseChartViewHelper.statsOf(demo.getDemoExpenses(), trip, today));
+        model.addAttribute("sheetView", ExpenseWebController.STATS_FRAGMENT);
+        model.addAttribute("sheetTitle", "統計");
+        model.addAttribute("sheetCloseHref", TRIP_BASE + "/expenses");
+        if (isHtmx(request)) {
+            return ExpenseWebController.STATS_FRAGMENT;
+        }
+        addBoard(demo, request, model);
+        return ExpenseWebController.LIST_VIEW;
+    }
+
     private void addBoard(DemoDataProvider demo, HttpServletRequest request, Model model) {
         TripResponse trip = demo.getDemoTrip();
         LocalDate today = viewerTime.today(request);
@@ -86,6 +112,8 @@ public class DemoExpenseController extends DemoWebController {
         model.addAttribute("board", expenseViewHelper.board(trip, demo.getDemoExpenses(), demo.getDemoSettlement(),
                 viewerOf(trip), TRIP_BASE, null, today, viewerTime.zone(request)));
         model.addAttribute("personalHref", TRIP_BASE + "/personal-expenses");
+        model.addAttribute("settleHref", TRIP_BASE + "/settlement");
+        model.addAttribute("statsHref", TRIP_BASE + "/expenses/statistics");
     }
 
     /** The visitor sees the sample trip as its first member does. */

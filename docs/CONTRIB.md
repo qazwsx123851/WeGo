@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-22: 介面重構第 3 階段批 5 — 個人花費、結算、統計換成新介面：`ExpenseChartViewHelper`（SVG 圖表的座標）、`SettlementViewHelper`、`PersonalExpenseViewHelper`、`PersonalExpenseForm`、`DemoSettlementController`、`js/pages/settlement.js`；刪除 `personal-expense.js`、`settlement.js`、`expense-statistics.js`，沒有頁面再載入 Chart.js；`ui-page-bar` 移除
 > - 2026-11-22: 介面重構第 3 階段批 4 — 花費頁（團隊）換成新介面：`ExpenseViewHelper`（重寫）、`ExpenseForm`、`js/pages/expenses.js`、`.ui-facts`；刪除 `expense.js`、`expense-list.js`；htmx 的 settle 步驟關掉
 > - 2026-11-22: 介面重構第 3 階段批 3 — 路線頁換成新介面：`RouteViewHelper`、`RouteText`、`StopForm`、`js/pages/route.js`、`lib/fragment.js`；刪除 `sortable-reorder.js` 等四支舊腳本與 `ActivityViewHelper`
 > - 2026-11-18: 介面重構第 0 階段（設計定案）完成 — 新增提案頁、OpenSpec change `ui-refactor`、UI 設計指南 v3；`demo-full-session` 封存，規格併入 `openspec/specs/demo-session/`
@@ -357,7 +358,7 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 
 - `navItem` 對應的項目會帶 `aria-current="page"`。子頁面填它所屬的項目：結算、統計、個人花費是 `expenses`；成員、編輯行程是 `overview`；新增或編輯的表單填它新增到的那個清單。
 - 1024px 以下是底部的浮動列（往下捲時收成圖示），1024px 以上是左側直欄。內容區的留白由版面依 `<body data-nav>` 處理：手機在底部留出浮動列的高度（含安全區域），桌機在左邊留出直欄的寬度。
-- 頁面底部有自己的固定列時（表單的送出列），在那一列加上 `ui-page-bar`：它會避開直欄，並在手機上把按鈕留在導覽上方。
+- 頁面底部不放固定的送出列：新增與編輯都在抽屜裡，按鈕在抽屜內（`ui-page-bar` 在最後三個舊表單換掉之後已移除）。
 - 登入後的首頁是 `/trips`。`/dashboard` 只剩轉向，不要再連過去。
 - 新頁面要在 controller 測試加上 `usesPageLayout(NAV_TRIP, "expenses")`（見 `docs/testing-guide.md`），導覽種類或目前項目填錯會讓測試失敗。
 
@@ -442,7 +443,7 @@ src/
 │   │   └── security/               # OAuth2 相關
 │   ├── resources/
 │   │   ├── templates/              # Thymeleaf 模板 (34 個)
-│   │   ├── static/js/              # JS 模組 (15 個，含 personal-expense.js)
+│   │   ├── static/js/              # 還沒搬進打包檔的舊腳本（逐頁刪除中）
 │   │   └── application.yml
 │   └── frontend/                   # Tailwind CSS 原始碼
 └── test/
@@ -703,7 +704,7 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 - Navbar 右上角切換按鈕 (太陽/月亮圖示)
 - 自動偵測系統偏好設定
 - FOUC (Flash of Unstyled Content) 防護
-- Chart.js 圖表主題自動響應
+- 圖表是伺服器輸出的 SVG，顏色跟著主題的 token
 - localStorage 記住使用者偏好
 
 **技術實作**:
