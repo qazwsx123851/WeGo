@@ -102,23 +102,17 @@ test.describe('User Journey: Complete Happy Path', () => {
     await page.goto('/profile');
     await page.waitForLoadState('networkidle');
     await expect(page).not.toHaveURL(/login/);
-    const profileContent = page.locator('main, [role="main"]').first();
-    await expect(profileContent).toBeVisible();
+    await expect(page.getByTestId('profile-page')).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
-    // === Step 13: Edit Nickname ===
-    await page.goto('/profile/edit');
-    await page.waitForLoadState('networkidle');
-
-    const nicknameInput = page.locator('input[name="nickname"], #nickname').first();
-    if (await nicknameInput.count() > 0) {
-      const newNickname = `旅程測試者 ${Date.now()}`;
-      await nicknameInput.fill(newNickname);
-      await page.click('button[type="submit"], button:has-text("儲存"), button:has-text("更新")');
-
-      // Should redirect to the profile page. `/profile/edit` must not match, and the wait
-      // ends at DOM ready: the page's third-party scripts and fonts can be slow to finish.
-      await page.waitForURL(/\/profile(\?.*)?$/, { timeout: 10000, waitUntil: 'domcontentloaded' });
-    }
+    // === Step 13: Change the name, in the page's sheet ===
+    const newNickname = `旅程測試者 ${Date.now()}`;
+    await page.getByTestId('profile-edit').click();
+    await expect(page).toHaveURL(/\/profile\/edit$/);
+    await page.getByTestId('profile-nickname-input').fill(newNickname);
+    await page.getByTestId('profile-form-submit').click();
+    await expect(page.getByTestId('profile-name')).toHaveText(newNickname);
+    await expect(page).toHaveURL(/\/profile$/);
 
     // === Final: Verify we can still open the trip list ===
     await page.goto('/trips');

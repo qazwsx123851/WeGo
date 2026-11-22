@@ -185,6 +185,8 @@ public class GlobalDocumentService {
                             .id(doc.getId())
                             .fileName(doc.getFileName())
                             .originalFileName(doc.getOriginalFileName())
+                            .description(doc.getDescription())
+                            .category(doc.getCategory())
                             .fileUrl(doc.getFileUrl())
                             .fileSize(doc.getFileSize())
                             .mimeType(doc.getMimeType())
@@ -192,7 +194,7 @@ public class GlobalDocumentService {
                             .isPdf(doc.isPdf())
                             .tripId(doc.getTripId())
                             .tripTitle(trip != null ? trip.getTitle() : "Unknown")
-                            .uploadedByName(uploader != null ? uploader.getNickname() : "Unknown")
+                            .uploadedByName(uploader != null ? uploader.getNickname() : null)
                             .uploadedByAvatarUrl(uploader != null ? uploader.getAvatarUrl() : null)
                             .createdAt(doc.getCreatedAt())
                             .build();

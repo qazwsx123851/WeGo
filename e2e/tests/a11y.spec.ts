@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, isTestAuthAvailable, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi, addPersonWithoutAccount, addStopThroughForm, apiPost, createTestActivity, createTestTrip,
-  createTripThroughApi, joinTrip, localDay, setTripDates,
+  createTripThroughApi, getCSRFToken, joinTrip, localDay, setTripDates,
 } from '../fixtures/test-setup';
 
 /**
@@ -106,6 +106,8 @@ async function runSuite(page: Page, testInfo: TestInfo, theme: Theme): Promise<v
     ['expense-list', `/trips/${tripId}/expenses`],
     ['todo-list', `/trips/${tripId}/todos`],
     ['members', `/trips/${tripId}/members`],
+    ['all-expenses', '/expenses'],
+    ['all-documents', '/documents'],
     ['profile', '/profile'],
   ];
   if (activityId) {
@@ -285,6 +287,39 @@ test.describe('Accessibility: component page', () => {
 });
 
 /**
+ * Colours are scanned at rest. A fixed wait is not enough when the machine is busy (a full
+ * run of five projects): a sheet that is still fading in is measured with half its colour.
+ * So: the usual wait, then until nothing that ends is still moving.
+ */
+async function atRest(page: Page): Promise<void> {
+  await page.waitForTimeout(700);
+  await page
+    .waitForFunction(
+      () =>
+        document.getAnimations().every((animation) => {
+          const timing = animation.effect?.getComputedTiming();
+          return animation.playState !== 'running' || timing?.iterations === Infinity;
+        }),
+      null,
+      { timeout: 5000 }
+    )
+    .catch(() => undefined);
+}
+
+/** Which elements a violation is about, and for a contrast the colours that were measured. */
+function where(violation: { nodes: { html: string; any: { data?: unknown }[] }[] }): string {
+  return violation.nodes
+    .map((node) => {
+      const data = node.any.map((one) => one.data).find((one) => one && typeof one === 'object') as
+        | { fgColor?: string; bgColor?: string; contrastRatio?: number }
+        | undefined;
+      const colours = data?.contrastRatio ? ` [${data.fgColor} on ${data.bgColor}, ${data.contrastRatio}]` : '';
+      return `\n      ${node.html.slice(0, 160)}${colours}`;
+    })
+    .join('');
+}
+
+/**
  * A page that has been rebuilt (phase 3) is held to the final standard from then on: any
  * violation fails, whatever A11Y_STRICT says. Each page is scanned in the states a person
  * meets: with content, empty, with its sheet open, with an error at a field, and its copy
@@ -298,9 +333,9 @@ test.describe('Accessibility: rebuilt pages', () => {
       await setTheme(page, theme);
       const found: string[] = [];
       const check = async (state: string, target: Page = page) => {
-        await target.waitForTimeout(700); // transitions: colours are scanned at rest
+        await atRest(target);
         const results = await new AxeBuilder({ page: target }).withTags(WCAG_TAGS).analyze();
-        found.push(...results.violations.map((v) => `${state}: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}`));
+        found.push(...results.violations.map((v) => `${state}: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}${where(v)}`));
       };
       const ready = () => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
@@ -779,6 +814,69 @@ test.describe('Accessibility: rebuilt pages', () => {
       await page.getByTestId('trip-delete').click();
       await expect(page.getByTestId('confirm-dialog')).toBeVisible();
       await check('trip settings, the question before deleting the trip');
+
+      // --- 全站花費、全站文件、我的：有資料、搜尋有結果與沒有結果、修改暱稱的抽屜與有錯、
+      //     另一個還沒有任何東西的人看到的空狀態 ---
+      const reader = await authenticateTestUser(page, { email: uniqueEmail('a11y-all'), name: '小明' });
+      await page.goto('/trips');
+      for (const [title, currency, paidByReader] of [['東京四天', 'JPY', true], ['台南兩天', 'TWD', false], ['宜蘭一天', 'TWD', null]] as const) {
+        const trip = await createTripThroughApi(page, { title, startOffset: -1, endOffset: 2, baseCurrency: currency });
+        const other = await addPersonWithoutAccount(page, trip, '美香');
+        if (paidByReader === null) {
+          // Each paid the same: nothing either way
+          await addExpenseThroughApi(page, trip, { description: '午餐', amount: 800, paidBy: reader.userId, currency });
+          await addExpenseThroughApi(page, trip, { description: '門票', amount: 800, paidBy: other, currency });
+        } else {
+          await addExpenseThroughApi(page, trip, { description: '住宿', amount: 9000, paidBy: paidByReader ? reader.userId : other, currency });
+        }
+        const sent = await page.request.post(`/trips/${trip}/documents`, {
+          multipart: {
+            file: { name: 'ticket.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') },
+            description: `${title}的車票`, category: 'tickets', where: '', _csrf: await getCSRFToken(page),
+          },
+          headers: { 'HX-Request': 'true' },
+          maxRedirects: 0,
+        });
+        expect(sent.status()).toBe(200);
+      }
+      await page.goto('/expenses');
+      await ready();
+      await expect(page.getByTestId('expense-overview-figure')).toHaveCount(2);
+      await expect(page.getByTestId('expense-overview-trip')).toHaveCount(3);
+      await check('expenses across trips: to get back, to pay, and neither');
+      await page.goto('/documents');
+      await ready();
+      await expect(page.getByTestId('document-overview-row').first()).toBeVisible();
+      await check('documents across trips');
+      await page.getByTestId('document-search-input').fill('車票');
+      await page.getByTestId('document-search-submit').click();
+      await expect(page.getByTestId('document-overview-found')).toBeVisible();
+      await check('documents across trips, a search with results');
+      await page.goto(`/documents?search=${encodeURIComponent('沒有這份文件')}`);
+      await ready();
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await check('documents across trips, a search without results');
+
+      await page.goto('/profile');
+      await ready();
+      await check('profile');
+      await page.getByTestId('profile-edit').click();
+      await expect(page.getByTestId('profile-form')).toBeVisible();
+      await check('profile, the sheet that changes the name');
+      await page.getByTestId('profile-nickname-input').fill('');
+      await page.getByTestId('profile-form-submit').click();
+      await expect(page.getByTestId('profile-nickname-input')).toHaveAttribute('aria-invalid', 'true');
+      await check('profile, the sheet with an error at the name');
+
+      await authenticateTestUser(page, { email: uniqueEmail('a11y-new'), name: '新來的人' });
+      await page.goto('/expenses');
+      await ready();
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await check('expenses across trips, nothing yet');
+      await page.goto('/documents');
+      await ready();
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await check('documents across trips, nothing yet');
 
       expect(found, 'WCAG 2.2 AA violations on rebuilt pages').toEqual([]);
     });

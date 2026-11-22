@@ -1,167 +1,70 @@
 <!DOCTYPE html>
+<!--/*
+    「我的」 (/profile): who is signed in, how the product looks on this device, signing out.
+
+    The name is changed in the page's sheet (/profile/edit; the form is in
+    profile/fragments.html). With that address opened directly the controller also sets
+    sheetView, and the layout renders the sheet open. After saving, the answer replaces
+    <main> (the `profile` fragment below).
+
+    The look (light, dark, as the device) is kept in this browser only: js/lib/theme.js.
+    Without the script there is nothing to choose with, so the choice is not shown.
+
+    Expects: profile (UserProfileResponse).
+*/-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
-      th:replace="~{fragments/layout :: page(title='個人檔案', bodyClass='min-h-screen bg-gray-50 dark:bg-gray-900', nav='global', navItem='profile', content=~{::content}, scripts=~{::scripts})}">
+      th:replace="~{fragments/layout :: page(title='我的', bodyClass='min-h-screen', ui='v3', pageId='profile',
+                   nav='global', navItem='profile', content=~{::content})}">
 <body>
 <th:block th:fragment="content">
-    <!-- Header -->
-    <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
-                   border-b border-gray-100 dark:border-gray-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <!-- Logo -->
-                <a th:href="@{/trips}" class="flex items-center gap-2">
-                    <span class="text-h4 text-primary-600 dark:text-primary-400 font-heading font-bold">WeGo</span>
-                </a>
+<div class="ui-page">
+    <header th:replace="~{fragments/ui/page-header :: page-header('我的', null, null, null, null)}"></header>
 
-                <!-- Actions -->
-                <div class="flex items-center gap-3">
-                    <a data-testid="profile-edit" th:href="@{/profile/edit}"
-                       class="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white
-                              rounded-lg font-medium text-body-sm
-                              transition-colors duration-200 cursor-pointer">
-                        編輯
-                    </a>
-                </div>
+    <main th:fragment="profile" id="main-content" class="ui-page__main" data-testid="profile-page">
+        <section class="ui-card me-card" aria-label="個人資料">
+            <span class="ui-avatar ui-avatar--56" aria-hidden="true">
+                <img th:if="${profile.avatarUrl != null}" th:src="${profile.avatarUrl}" alt="" width="56" height="56"
+                     referrerpolicy="no-referrer" decoding="async">
+                <th:block th:if="${profile.avatarUrl == null}"
+                          th:text="${profile.nickname != null and #strings.length(profile.nickname) > 0 ? #strings.substring(profile.nickname, 0, 1) : '?'}">小</th:block>
+            </span>
+            <div class="me-card__text">
+                <h2 class="me-card__name" th:text="${profile.nickname}" data-testid="profile-name">小明</h2>
+                <p class="me-card__mail" th:text="${profile.email}" data-testid="profile-email">ming@example.com</p>
+                <p class="me-card__meta">
+                    <span th:text="|用 ${profile.providerDisplayName} 登入|">用 Google 登入</span>
+                    <span th:if="${profile.accountAgeDays > 0}" th:text="|　加入 ${profile.accountAgeDays} 天|">　加入 120 天</span>
+                    <span th:if="${profile.accountAgeDays == 0}">　今天加入</span>
+                </p>
             </div>
-        </div>
-    </header>
-
-    <!-- Main Content -->
-    <main data-testid="profile-page" id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <!-- Profile Card -->
-        <section class="glass-card p-6 mb-6 animate-fade-in">
-            <div class="flex flex-col sm:flex-row items-center gap-6">
-                <!-- Avatar -->
-                <div class="w-24 h-24 rounded-full bg-primary-100 dark:bg-primary-900/30
-                            flex items-center justify-center
-                            text-primary-600 dark:text-primary-400 text-h2 font-bold
-                            overflow-hidden ring-4 ring-white dark:ring-gray-800 shadow-lg">
-                    <img th:if="${profile.avatarUrl}" th:src="${profile.avatarUrl}" alt="Profile" class="w-full h-full object-cover">
-                    <span th:unless="${profile.avatarUrl}"
-                          th:text="${profile.nickname != null ? #strings.substring(profile.nickname, 0, 1) : 'U'}">U</span>
-                </div>
-
-                <!-- Info -->
-                <div class="text-center sm:text-left">
-                    <h1 class="text-h3 text-gray-800 dark:text-gray-100 font-heading font-bold"
-                        th:text="${profile.nickname}">使用者名稱</h1>
-                    <p class="text-body text-gray-500 dark:text-gray-400 mt-1"
-                       th:text="${profile.email}">email@example.com</p>
-                    <div class="flex items-center justify-center sm:justify-start gap-2 mt-2">
-                        <span class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 dark:bg-gray-800 rounded-sm text-caption text-gray-600 dark:text-gray-300">
-                            <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24" th:if="${profile.provider == 'google'}">
-                                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                            </svg>
-                            <span th:text="${profile.providerDisplayName}">Google</span>
-                        </span>
-                        <span class="text-caption text-gray-400 dark:text-gray-500"
-                              th:text="'加入 ' + ${profile.accountAgeDays} + ' 天'">加入 0 天</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- Statistics -->
-        <section class="grid gap-4 sm:grid-cols-3 mb-6">
-            <!-- Trips -->
-            <div class="glass-card p-4 text-center">
-                <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                    </svg>
-                </div>
-                <p class="text-h3 font-bold text-gray-800 dark:text-gray-100" th:text="${profile.tripCount}">0</p>
-                <p class="text-body-sm text-gray-500 dark:text-gray-400">參與行程</p>
-            </div>
-
-            <!-- Documents -->
-            <div class="glass-card p-4 text-center">
-                <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-adventure-100 dark:bg-adventure-900/30 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-adventure-600 dark:text-adventure-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                    </svg>
-                </div>
-                <p class="text-h3 font-bold text-gray-800 dark:text-gray-100" th:text="${profile.documentsUploaded}">0</p>
-                <p class="text-body-sm text-gray-500 dark:text-gray-400">上傳檔案</p>
-            </div>
-
-            <!-- Expenses -->
-            <div class="glass-card p-4 text-center">
-                <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                    </svg>
-                </div>
-                <p class="text-h3 font-bold text-gray-800 dark:text-gray-100" th:text="${profile.expensesCreated}">0</p>
-                <p class="text-body-sm text-gray-500 dark:text-gray-400">記錄支出</p>
-            </div>
-        </section>
-
-        <!-- Quick Actions -->
-        <section class="space-y-3">
-            <h2 class="text-h5 text-gray-800 dark:text-gray-100 font-heading">快速操作</h2>
-
-            <a data-testid="profile-trips-link" th:href="@{/trips}" class="glass-card p-4 flex items-center justify-between hover:shadow-card-hover transition-all duration-200 cursor-pointer group">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                        <svg class="w-5 h-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-                        </svg>
-                    </div>
-                    <span class="text-body font-medium text-gray-800 dark:text-gray-100 group-hover:text-primary-600 transition-colors">查看行程</span>
-                </div>
-                <svg class="w-5 h-5 text-gray-400 group-hover:text-primary-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                </svg>
+            <a class="ui-btn me-card__edit" th:href="@{/profile/edit}" data-sheet-link data-testid="profile-edit">
+                <th:block th:replace="~{fragments/ui/button :: content('修改暱稱', 'pencil')}"></th:block>
             </a>
-
-            <a data-testid="profile-expenses-link" th:href="@{/expenses}" class="glass-card p-4 flex items-center justify-between hover:shadow-card-hover transition-all duration-200 cursor-pointer group">
-                <div class="flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-                        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                        </svg>
-                    </div>
-                    <span class="text-body font-medium text-gray-800 dark:text-gray-100 group-hover:text-primary-600 transition-colors">分帳總覽</span>
-                </div>
-                <svg class="w-5 h-5 text-gray-400 group-hover:text-primary-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                </svg>
-            </a>
-
-            <form data-testid="auth-logout-form" th:action="@{/logout}" method="post" class="w-full">
-                <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
-                <button data-testid="auth-logout" type="submit" class="w-full glass-card p-4 flex items-center justify-between hover:shadow-card-hover transition-all duration-200 cursor-pointer group">
-                    <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center">
-                            <svg class="w-5 h-5 text-rose-600 dark:text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                      d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
-                            </svg>
-                        </div>
-                        <span class="text-body font-medium text-rose-600 dark:text-rose-400">登出</span>
-                    </div>
-                    <svg class="w-5 h-5 text-gray-400 group-hover:text-rose-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
-                    </svg>
-                </button>
-            </form>
         </section>
+
+        <dl class="me-stats" data-testid="profile-stats">
+            <div><dt>參加的行程</dt><dd class="ui-num" th:text="${profile.tripCount}" data-testid="profile-trip-count">3</dd></div>
+            <div><dt>上傳的文件</dt><dd class="ui-num" th:text="${profile.documentsUploaded}" data-testid="profile-document-count">8</dd></div>
+            <div><dt>記的花費</dt><dd class="ui-num" th:text="${profile.expensesCreated}" data-testid="profile-expense-count">24</dd></div>
+        </dl>
+
+        <section class="me-look" aria-labelledby="me-look-h" data-testid="profile-look">
+            <h2 id="me-look-h" class="me-block__title">外觀</h2>
+            <wego-segmented th:replace="~{fragments/ui/segmented :: choice('theme-choice', '外觀', 'theme', 'system', ~{::theme-items})}"></wego-segmented>
+            <p class="me-block__hint">只記在這台裝置的這個瀏覽器裡。</p>
+        </section>
+
+        <form class="me-out" method="post" th:action="@{/logout}" data-testid="auth-logout-form">
+            <button th:replace="~{fragments/ui/button :: btn(label='登出', type='submit', block=true, testid='auth-logout')}"></button>
+        </form>
     </main>
+</div>
 </th:block>
 
-<th:block th:fragment="scripts">
-    <!-- Scripts -->
-    <script th:src="@{/js/app.js}" defer></script>
+<th:block th:fragment="theme-items">
+    <button type="button" role="radio" data-value="system">跟著裝置</button>
+    <button type="button" role="radio" data-value="light">淺色</button>
+    <button type="button" role="radio" data-value="dark">深色</button>
 </th:block>
 </body>
 </html>

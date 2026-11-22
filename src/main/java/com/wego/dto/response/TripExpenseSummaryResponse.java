@@ -6,16 +6,19 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Response DTO for per-trip expense summary in global view.
+ * Where one trip's shared expenses stand for one of its members.
  *
  * @contract
- *   - tripId: the trip ID
- *   - tripTitle: trip name for display
- *   - coverImageUrl: trip cover image (nullable)
- *   - userBalance: positive = owed to user, negative = user owes
+ *   - invariant: tripId is never null
+ *   - invariant: totalExpenses and userBalance are in baseCurrency
+ *   - invariant: userBalance is positive when the others owe the member, negative when the
+ *                member owes the others, zero when neither; the same figure as on the
+ *                trip's own expense page
+ *   - calledBy: GlobalExpenseService#getTripSummaries
  */
 @Data
 @Builder
@@ -25,24 +28,9 @@ public class TripExpenseSummaryResponse {
 
     private UUID tripId;
     private String tripTitle;
-    private String coverImageUrl;
+    private LocalDate startDate;
+    private String baseCurrency;
+    private BigDecimal totalExpenses;
+    private int expenseCount;
     private BigDecimal userBalance;
-
-    /**
-     * Checks if user owes money in this trip.
-     *
-     * @return true if user owes money
-     */
-    public boolean isInDebt() {
-        return userBalance != null && userBalance.compareTo(BigDecimal.ZERO) < 0;
-    }
-
-    /**
-     * Gets absolute balance amount for display.
-     *
-     * @return absolute value of balance
-     */
-    public BigDecimal getAbsoluteBalance() {
-        return userBalance != null ? userBalance.abs() : BigDecimal.ZERO;
-    }
 }

@@ -134,7 +134,7 @@ test.describe('Visual baseline', () => {
                 page.getByTestId('trip-stat-lead'),
                 page.getByTestId('trip-weather'),
                 page.getByTestId('route-weather'),
-                page.locator('#dark-mode-toggle'),
+                page.getByTestId('profile-email'),
               ],
               // Two runs of the same build differ by up to ~0.05% of the pixels on a few
               // pages (antialiasing). A real change moves far more.

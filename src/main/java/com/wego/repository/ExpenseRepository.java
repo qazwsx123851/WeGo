@@ -113,23 +113,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     // ========== Global Expense Methods ==========
 
     /**
-     * Sums total amount paid by user across multiple trips.
-     *
-     * @contract
-     *   - pre: userId != null, tripIds not empty
-     *   - post: Returns sum of amounts, 0 if none found
-     *   - calledBy: GlobalExpenseService#getOverview
-     *
-     * @param userId The user ID
-     * @param tripIds List of trip IDs
-     * @return Total amount paid
-     */
-    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e " +
-           "WHERE e.paidBy = :userId AND e.tripId IN :tripIds")
-    BigDecimal sumAmountPaidByUser(@Param("userId") UUID userId,
-                                    @Param("tripIds") List<UUID> tripIds);
-
-    /**
      * Counts expenses created by a user.
      *
      * @contract

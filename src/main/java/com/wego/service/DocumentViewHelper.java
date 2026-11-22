@@ -2,7 +2,9 @@ package com.wego.service;
 
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.DocumentResponse;
+import com.wego.dto.response.DocumentWithTripResponse;
 import com.wego.dto.response.TripResponse;
+import com.wego.dto.response.TripSummary;
 import com.wego.entity.Document;
 import org.springframework.stereotype.Component;
 
@@ -31,9 +33,13 @@ import java.util.stream.Collectors;
  * documents come from differs. The overview's 「今天要用的文件」 names a document the same
  * way ({@link #titleOf}, {@link #kindOf}).
  *
+ * The document page across trips (templates/document/global-overview.html) lists the same
+ * rows trip by trip ({@link #library}).
+ *
  * @contract
  *   - invariant: no method reads the clock, the request or a repository
- *   - calledBy: DocumentWebController, DemoDocumentController, TripOverviewViewHelper
+ *   - calledBy: DocumentWebController, DemoDocumentController, GlobalDocumentController,
+ *               TripOverviewViewHelper
  */
 @Component
 public class DocumentViewHelper {
@@ -43,6 +49,9 @@ public class DocumentViewHelper {
 
     /** From this share of the trip's space on, the page says that it is running out. */
     static final int NEARLY_FULL_PERCENT = 80;
+
+    /** How many documents of a trip the page across trips shows before it links to the rest. */
+    static final int SHELF_SIZE = 5;
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter UPLOADED = DateTimeFormatter.ofPattern("yyyy/MM/dd");
@@ -96,6 +105,30 @@ public class DocumentViewHelper {
 
     /** The choices of one day: the day itself and its stops. */
     public record PlaceDay(String label, List<Place> places) { }
+
+    /**
+     * One trip's documents on the page across trips.
+     *
+     * @param tripId the trip
+     * @param title the trip's name
+     * @param href the trip's document page
+     * @param count 「12 份」: how many the trip has; 「3 份符合」 while searching
+     * @param rows the latest few, newest first; while searching, the ones that match
+     * @param more 「看全部 12 份」 when the trip has more than the rows show, else null
+     */
+    public record Shelf(UUID tripId, String title, String href, String count, List<Row> rows, String more) { }
+
+    /**
+     * The document page across trips.
+     *
+     * @param total how many documents the reader's trips hold
+     * @param summary 「23 份文件，共 12.4 MB」
+     * @param query what is being searched for, or null
+     * @param found how many documents match the search; the total without one
+     * @param shelves the trips that have documents (while searching: that have a match),
+     *                the one with the newest document first
+     */
+    public record Library(long total, String summary, String query, int found, List<Shelf> shelves) { }
 
     /** Where the upload form says a document is needed. */
     public record Where(Integer day, UUID stopId) {
@@ -159,6 +192,68 @@ public class DocumentViewHelper {
         }
         String space = "已用 " + sizeOf(used) + "，上限 " + sizeOf(Document.MAX_TRIP_STORAGE);
         return new Board(all.size(), space, percent, percent >= NEARLY_FULL_PERCENT, sorted);
+    }
+
+    /**
+     * The documents of all the reader's trips, trip by trip.
+     *
+     * @contract
+     *   - pre: documents are newest first; documents and trips may be null (taken as none)
+     *   - post: without a query a shelf shows at most {@link #SHELF_SIZE} rows and says
+     *           how many the trip has; a trip of `trips` none of whose documents were
+     *           given still gets its shelf, with the link to all of them
+     *   - post: with a query only trips with a match are listed, with every match
+     *   - post: a row leads to the document on its trip's document page
+     *
+     * @param documents the documents to show (the matches, when searching)
+     * @param trips the reader's trips that have documents, with how many each has
+     * @param total how many documents the reader's trips hold
+     * @param bytes how much space they take
+     * @param query what is being searched for; blank counts as none
+     */
+    public Library library(List<DocumentWithTripResponse> documents, List<TripSummary> trips, long total, long bytes,
+                           String query) {
+        List<DocumentWithTripResponse> all = documents != null ? documents : List.of();
+        String asked = query != null && !query.isBlank() ? query.strip() : null;
+
+        Map<UUID, Long> held = new LinkedHashMap<>();
+        Map<UUID, String> names = new LinkedHashMap<>();
+        for (TripSummary trip : trips != null ? trips : List.<TripSummary>of()) {
+            held.put(trip.getId(), trip.getDocumentCount());
+            names.put(trip.getId(), trip.getTitle());
+        }
+
+        Map<UUID, List<Row>> rows = new LinkedHashMap<>();
+        for (DocumentWithTripResponse doc : all) {
+            names.putIfAbsent(doc.getTripId(), doc.getTripTitle());
+            rows.computeIfAbsent(doc.getTripId(), id -> new ArrayList<>()).add(new Row(
+                    doc.getId(),
+                    titleOf(doc.getDescription(), doc.getOriginalFileName()),
+                    subOf(doc.getMimeType(), doc.getFileSize(), doc.getUploadedByName()),
+                    iconOf(doc.getCategory()),
+                    "/trips/" + doc.getTripId() + "/documents/" + doc.getId(),
+                    false));
+        }
+        if (asked == null) {
+            held.keySet().forEach(id -> rows.computeIfAbsent(id, missing -> new ArrayList<>()));
+        }
+
+        List<Shelf> shelves = new ArrayList<>();
+        rows.forEach((tripId, found) -> {
+            long count = Math.max(held.getOrDefault(tripId, 0L), found.size());
+            String href = "/trips/" + tripId + "/documents";
+            if (asked != null) {
+                shelves.add(new Shelf(tripId, names.get(tripId), href, found.size() + " 份符合", found, null));
+                return;
+            }
+            List<Row> shown = found.size() > SHELF_SIZE ? List.copyOf(found.subList(0, SHELF_SIZE)) : found;
+            shelves.add(new Shelf(tripId, names.get(tripId), href, count + " 份", shown,
+                    count > shown.size() ? "看全部 " + count + " 份" : null));
+        });
+
+        String summary = total + " 份文件，共 " + sizeOf(bytes);
+        return new Library(total, summary, asked, asked != null ? all.size() : (int) Math.min(total, Integer.MAX_VALUE),
+                shelves);
     }
 
     /**
@@ -252,18 +347,33 @@ public class DocumentViewHelper {
 
     /** What a document is called: the name it was given, otherwise the file's name. */
     public static String titleOf(DocumentResponse doc) {
-        String given = doc.getDescription();
+        return titleOf(doc.getDescription(), doc.getOriginalFileName());
+    }
+
+    private static String titleOf(String given, String file) {
         if (given != null && !given.isBlank()) {
             return given.strip();
         }
-        String file = doc.getOriginalFileName();
         return file != null && !file.isBlank() ? file : "沒有名稱的檔案";
     }
 
     /** 「PDF」「圖片」「檔案」. */
     public static String kindOf(DocumentResponse doc) {
-        String mime = doc.getMimeType() != null ? doc.getMimeType().toLowerCase() : "";
+        return kindOf(doc.getMimeType());
+    }
+
+    private static String kindOf(String mimeType) {
+        String mime = mimeType != null ? mimeType.toLowerCase() : "";
         return "application/pdf".equals(mime) ? "PDF" : mime.startsWith("image/") ? "圖片" : "檔案";
+    }
+
+    /** 「PDF　1.2 MB　小美上傳」 */
+    private static String subOf(String mimeType, long bytes, String uploader) {
+        StringBuilder sub = new StringBuilder(kindOf(mimeType)).append("　").append(sizeOf(bytes));
+        if (uploader != null && !uploader.isBlank()) {
+            sub.append("　").append(uploader).append("上傳");
+        }
+        return sub.toString();
     }
 
     /** The icon of a document's category: tickets, receipts, reservations; anything else is a file. */
@@ -304,11 +414,8 @@ public class DocumentViewHelper {
     }
 
     private Row row(DocumentResponse doc, String tripBase, UUID fresh) {
-        StringBuilder sub = new StringBuilder(kindOf(doc)).append("　").append(sizeOf(doc.getFileSize()));
-        if (doc.getUploadedByName() != null && !doc.getUploadedByName().isBlank()) {
-            sub.append("　").append(doc.getUploadedByName()).append("上傳");
-        }
-        return new Row(doc.getId(), titleOf(doc), sub.toString(), iconOf(doc.getCategory()),
+        return new Row(doc.getId(), titleOf(doc), subOf(doc.getMimeType(), doc.getFileSize(), doc.getUploadedByName()),
+                iconOf(doc.getCategory()),
                 tripBase + "/documents/" + doc.getId(), doc.getId() != null && doc.getId().equals(fresh));
     }
 

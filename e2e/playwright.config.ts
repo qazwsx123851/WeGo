@@ -21,7 +21,11 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   '**/member.spec.ts',
   // A form sent by htmx with a file in it, a calendar element, a <title> in the answer,
   // and a rule that only holds without scripting (@media (scripting: none))
-  '**/trip.spec.ts'];
+  '**/trip.spec.ts',
+  // The theme: storage read before the first paint, the device's preference changing
+  // under an open page; and a sheet whose answer replaces the page's content
+  '**/dark-mode.spec.ts',
+  '**/profile.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

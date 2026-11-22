@@ -118,7 +118,7 @@ test.describe('Server messages', () => {
 
     const message = page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
     await expect(message).toBeVisible();
-    await expect(message).toContainText('個人檔案已更新');
+    await expect(message).toContainText('已更新暱稱');
   });
 
   test('E2E-MSG-005: the upload form says a wrong file type at the file field, not in a notification', async ({ page }) => {

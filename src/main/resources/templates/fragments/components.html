@@ -1,136 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
 <!--/*
-    What is left of the first component library. Three fragments are still in use by pages
-    that have not been rebuilt; everything else moved to fragments/ui/ (see /dev/ui) during
-    the UI refactor, phase 2. Do not add to this file: new fragments go in fragments/ui/.
+    What is left of the first component library: one fragment. Everything else moved to
+    fragments/ui/ (see /dev/ui) during the UI refactor. Do not add to this file: new
+    fragments go in fragments/ui/.
 
-      dark-mode-toggle   trip/list.html (goes with that page in phase 3)
       toast-container    fragments/layout.html: the notification region of every page
-      empty-state-cta    trip/list.html (replaced by fragments/ui/state :: empty in phase 3)
 */-->
 
-<!-- Dark Mode Toggle Switch (Animated Sun/Moon SVG) -->
-<th:block th:fragment="dark-mode-toggle">
-    <input data-testid="theme-toggle" type="checkbox" id="theme-switch" class="theme-toggle-checkbox" role="switch" aria-label="切換深色模式">
-    <label for="theme-switch" id="dark-mode-toggle" class="theme-toggle-label">
-        <svg class="theme-toggle-svg" viewBox="0 0 220 110" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-            <defs>
-                <!-- Sun gradient -->
-                <linearGradient id="sun-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#FFEA70" />
-                    <stop offset="100%" stop-color="#FF9E00" />
-                </linearGradient>
-                <!-- Moon gradient -->
-                <linearGradient id="moon-grad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stop-color="#FFFFFF" />
-                    <stop offset="100%" stop-color="#C4CDD8" />
-                </linearGradient>
-                <!-- Knob shadow -->
-                <filter id="toggle-shadow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#000000" flood-opacity="0.25" />
-                </filter>
-                <!-- Reusable cloud shape -->
-                <g id="toggle-cloud">
-                    <g transform="translate(0, 4)" fill="#44A5D6" opacity="0.3">
-                        <circle cx="20" cy="20" r="15" />
-                        <circle cx="45" cy="15" r="20" />
-                        <circle cx="70" cy="20" r="15" />
-                        <rect x="20" y="15" width="50" height="20" rx="5" />
-                    </g>
-                    <g fill="#FFFFFF">
-                        <circle cx="20" cy="20" r="15" />
-                        <circle cx="45" cy="15" r="20" />
-                        <circle cx="70" cy="20" r="15" />
-                        <rect x="20" y="15" width="50" height="20" rx="5" />
-                    </g>
-                </g>
-                <!-- Reusable star shape -->
-                <polygon id="toggle-star-shape" points="0,-8 2,-2 8,0 2,2 0,8 -2,2 -8,0 -2,-2" fill="#FFFFFF" />
-            </defs>
-
-            <!-- 1. Background track -->
-            <rect class="theme-toggle-bg" x="0" y="0" width="220" height="110" rx="55" />
-
-            <!-- 2. Day: clouds -->
-            <g class="theme-toggle-clouds">
-                <g class="theme-toggle-cloud-1" transform="translate(15, 25) scale(0.8)">
-                    <use href="#toggle-cloud" />
-                </g>
-                <g class="theme-toggle-cloud-2" transform="translate(95, 45) scale(0.55)">
-                    <use href="#toggle-cloud" />
-                </g>
-            </g>
-
-            <!-- 3. Night: stars -->
-            <g class="theme-toggle-stars">
-                <g class="theme-toggle-star" transform="translate(60, 30) scale(1)">
-                    <use href="#toggle-star-shape" />
-                </g>
-                <g class="theme-toggle-star" transform="translate(100, 65) scale(0.6)">
-                    <use href="#toggle-star-shape" />
-                </g>
-                <g class="theme-toggle-star" transform="translate(135, 25) scale(1.2)">
-                    <use href="#toggle-star-shape" />
-                </g>
-                <circle cx="35" cy="65" r="1.5" fill="#FFF" opacity="0.6" />
-                <circle cx="170" cy="70" r="1" fill="#FFF" opacity="0.4" />
-                <circle cx="110" cy="15" r="1.5" fill="#FFF" opacity="0.8" />
-            </g>
-
-            <!-- 4. Sliding knob -->
-            <g class="theme-toggle-knob">
-                <!-- Sun aura -->
-                <circle class="theme-toggle-sun theme-toggle-aura" cx="55" cy="55" r="48" fill="#FFD200"
-                    opacity="0.2" />
-
-                <g filter="url(#toggle-shadow)">
-                    <!-- Sun layer -->
-                    <g class="theme-toggle-sun">
-                        <circle cx="55" cy="55" r="38" fill="url(#sun-grad)" />
-                        <g fill="#FFD700">
-                            <circle cx="55" cy="6" r="3" />
-                            <circle cx="55" cy="104" r="3" />
-                            <circle cx="6" cy="55" r="3" />
-                            <circle cx="104" cy="55" r="3" />
-                            <circle cx="19" cy="19" r="2.5" />
-                            <circle cx="91" cy="91" r="2.5" />
-                            <circle cx="19" cy="91" r="2.5" />
-                            <circle cx="91" cy="19" r="2.5" />
-                        </g>
-                    </g>
-
-                    <!-- Moon layer -->
-                    <g class="theme-toggle-moon">
-                        <circle cx="55" cy="55" r="38" fill="url(#moon-grad)" />
-                        <g fill="#8B9BB4" opacity="0.4">
-                            <circle cx="40" cy="45" r="8" />
-                            <circle cx="39" cy="44" r="6" fill="#000" opacity="0.1" />
-                            <circle cx="70" cy="40" r="5" />
-                            <circle cx="69" cy="39" r="3" fill="#000" opacity="0.1" />
-                            <circle cx="55" cy="73" r="10" />
-                            <circle cx="54" cy="72" r="8" fill="#000" opacity="0.1" />
-                        </g>
-                    </g>
-                </g>
-            </g>
-        </svg>
-    </label>
-</th:block>
-
-<!--/*
-    Skip link and the notification region. The layout includes this once per page.
-
-    <wego-toast-region> (src/main/frontend/src/js/elements/wego-toast-region.js) is the one
-    place notifications appear. What a controller sets as `success` / `error` before a
-    redirect (flash) or before rendering is written here by the server; the element takes
-    those over when the page loads, and scripts add theirs with Toast.success('…') or
-    WeGo.ui.toast({…}). A page that shows the message in its own place passes
-    serverMessages=false to the layout.
-
-    The element carries data-ui="v3": it looks the same on pages that have not been rebuilt.
-    data-layer-keep: stays usable while a sheet or dialog makes the rest of the page inert.
-*/-->
 <th:block th:fragment="toast-container">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-9999
           focus:px-4 focus:py-2 focus:bg-primary-600 focus:text-white focus:rounded-lg
@@ -161,23 +38,5 @@
         </th:block>
     </wego-toast-region>
 </th:block>
-
-<!-- Empty state with CTA button -->
-<div data-testid="empty-state" th:fragment="empty-state-cta(title, description, ctaText, ctaHref)"
-    class="glass-card p-8 text-center animate-fade-in">
-    <div class="w-24 h-24 mx-auto mb-4 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center">
-        <svg class="w-12 h-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-        </svg>
-    </div>
-    <h3 class="text-h4 text-gray-700 dark:text-gray-200 mb-2 font-heading" th:text="${title}">
-        沒有資料
-    </h3>
-    <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-6" th:text="${description}">
-        描述文字
-    </p>
-    <a data-testid="empty-state-action" th:href="${ctaHref}" class="btn-primary" th:text="${ctaText}">動作</a>
-</div>
 
 </html>

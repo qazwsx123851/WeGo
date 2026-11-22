@@ -1,16 +1,13 @@
 package com.wego.service;
 
-import com.wego.dto.response.GlobalExpenseOverviewResponse;
+import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripExpenseSummaryResponse;
 import com.wego.entity.Trip;
 import com.wego.entity.TripMember;
-import com.wego.repository.ExpenseRepository;
-import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -18,30 +15,27 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * Tests for GlobalExpenseService.
  *
  * @contract
- *   - Tests global expense overview across all trips
- *   - Tests unsettled trips listing
- *   - Verifies null safety for aggregate queries
+ *   - a trip's figure is the one SettlementService gives for that trip
+ *   - trips without shared expenses are left out
+ *   - the trip that starts latest comes first
  */
 @ExtendWith(MockitoExtension.class)
 class GlobalExpenseServiceTest {
-
-    @Mock
-    private ExpenseRepository expenseRepository;
-
-    @Mock
-    private ExpenseSplitRepository expenseSplitRepository;
 
     @Mock
     private TripMemberRepository tripMemberRepository;
@@ -49,143 +43,103 @@ class GlobalExpenseServiceTest {
     @Mock
     private TripRepository tripRepository;
 
+    @Mock
+    private SettlementService settlementService;
+
     @InjectMocks
     private GlobalExpenseService globalExpenseService;
 
     private UUID userId;
-    private UUID tripId1;
-    private UUID tripId2;
 
     @BeforeEach
     void setUp() {
         userId = UUID.randomUUID();
-        tripId1 = UUID.randomUUID();
-        tripId2 = UUID.randomUUID();
     }
 
-    private TripMember createMember(UUID tripId) {
-        return TripMember.builder()
-                .userId(userId)
-                .tripId(tripId)
-                .build();
+    private Trip trip(String title, LocalDate start) {
+        return Trip.builder().id(UUID.randomUUID()).title(title).startDate(start).endDate(start.plusDays(3))
+                .baseCurrency("TWD").build();
     }
 
-    @Nested
-    @DisplayName("getOverview")
-    class GetOverviewTests {
-
-        @Test
-        @DisplayName("should return empty overview when user has no trips")
-        void getOverview_noTrips_shouldReturnEmpty() {
-            when(tripMemberRepository.findByUserId(userId)).thenReturn(List.of());
-
-            GlobalExpenseOverviewResponse result = globalExpenseService.getOverview(userId);
-
-            assertThat(result).isNotNull();
-            assertThat(result.getTripCount()).isEqualTo(0);
-        }
-
-        @Test
-        @DisplayName("should return correct overview with expense data")
-        void getOverview_withExpenses_shouldReturnAggregates() {
-            List<UUID> tripIds = List.of(tripId1, tripId2);
-            when(tripMemberRepository.findByUserId(userId))
-                    .thenReturn(List.of(createMember(tripId1), createMember(tripId2)));
-            when(expenseRepository.sumAmountPaidByUser(eq(userId), any()))
-                    .thenReturn(new BigDecimal("5000"));
-            when(expenseSplitRepository.sumUnsettledAmountByUserIdAndTripIds(eq(userId), any()))
-                    .thenReturn(new BigDecimal("1200"));
-            when(expenseSplitRepository.sumUnsettledAmountOwedToUser(eq(userId), any()))
-                    .thenReturn(new BigDecimal("800"));
-
-            GlobalExpenseOverviewResponse result = globalExpenseService.getOverview(userId);
-
-            assertThat(result.getTotalPaid()).isEqualByComparingTo("5000");
-            assertThat(result.getTotalOwed()).isEqualByComparingTo("1200");
-            assertThat(result.getTotalOwedToUser()).isEqualByComparingTo("800");
-            assertThat(result.getNetBalance()).isEqualByComparingTo("-400");
-            assertThat(result.getTripCount()).isEqualTo(2);
-        }
-
-        @Test
-        @DisplayName("should handle null aggregate results gracefully")
-        void getOverview_nullAggregates_shouldDefaultToZero() {
-            when(tripMemberRepository.findByUserId(userId))
-                    .thenReturn(List.of(createMember(tripId1)));
-            when(expenseRepository.sumAmountPaidByUser(eq(userId), any())).thenReturn(null);
-            when(expenseSplitRepository.sumUnsettledAmountByUserIdAndTripIds(eq(userId), any())).thenReturn(null);
-            when(expenseSplitRepository.sumUnsettledAmountOwedToUser(eq(userId), any())).thenReturn(null);
-
-            GlobalExpenseOverviewResponse result = globalExpenseService.getOverview(userId);
-
-            assertThat(result.getTotalPaid()).isEqualByComparingTo("0");
-            assertThat(result.getTotalOwed()).isEqualByComparingTo("0");
-            assertThat(result.getTotalOwedToUser()).isEqualByComparingTo("0");
-            assertThat(result.getNetBalance()).isEqualByComparingTo("0");
-        }
+    private void member(Trip... trips) {
+        when(tripMemberRepository.findByUserId(userId)).thenReturn(List.of(trips).stream()
+                .map(trip -> TripMember.builder().userId(userId).tripId(trip.getId()).build()).toList());
+        when(tripRepository.findAllById(any())).thenReturn(List.of(trips));
     }
 
-    @Nested
-    @DisplayName("getUnsettledTrips")
-    class GetUnsettledTripsTests {
+    private void settled(Trip trip, String currency, String total, int count, String balance) {
+        when(settlementService.calculateSettlement(trip.getId(), userId)).thenReturn(SettlementResponse.builder()
+                .settlements(List.of())
+                .baseCurrency(currency)
+                .totalExpenses(new BigDecimal(total))
+                .expenseCount(count)
+                .userBalances(balance != null ? Map.of(userId, new BigDecimal(balance)) : Map.of())
+                .build());
+    }
 
-        @Test
-        @DisplayName("should return empty list when no unsettled trips")
-        void getUnsettledTrips_none_shouldReturnEmpty() {
-            when(expenseSplitRepository.findUnsettledTripIdsByUserId(userId))
-                    .thenReturn(List.of());
+    @Test
+    @DisplayName("no trips: nothing, and nothing is settled")
+    void getTripSummaries_noTrips() {
+        when(tripMemberRepository.findByUserId(userId)).thenReturn(List.of());
 
-            List<TripExpenseSummaryResponse> result = globalExpenseService.getUnsettledTrips(userId);
+        assertThat(globalExpenseService.getTripSummaries(userId)).isEmpty();
+        verify(settlementService, never()).calculateSettlement(any(), any());
+    }
 
-            assertThat(result).isEmpty();
-        }
+    @Test
+    @DisplayName("a trip's figures are the settlement's: its currency, total, count and the user's balance")
+    void getTripSummaries_takesTheSettlementsFigures() {
+        Trip tokyo = trip("東京四天", LocalDate.of(2026, 4, 10));
+        member(tokyo);
+        settled(tokyo, "JPY", "149400", 12, "-3200");
 
-        @Test
-        @DisplayName("should return unsettled trips sorted by absolute balance")
-        void getUnsettledTrips_withData_shouldReturnSortedByAbsBalance() {
-            Trip trip1 = Trip.builder().id(tripId1).title("Trip A").build();
-            Trip trip2 = Trip.builder().id(tripId2).title("Trip B").build();
+        List<TripExpenseSummaryResponse> result = globalExpenseService.getTripSummaries(userId);
 
-            when(expenseSplitRepository.findUnsettledTripIdsByUserId(userId))
-                    .thenReturn(List.of(tripId1, tripId2));
-            when(tripRepository.findAllById(List.of(tripId1, tripId2)))
-                    .thenReturn(List.of(trip1, trip2));
+        assertThat(result).hasSize(1);
+        TripExpenseSummaryResponse summary = result.get(0);
+        assertThat(summary.getTripId()).isEqualTo(tokyo.getId());
+        assertThat(summary.getTripTitle()).isEqualTo("東京四天");
+        assertThat(summary.getBaseCurrency()).isEqualTo("JPY");
+        assertThat(summary.getTotalExpenses()).isEqualByComparingTo("149400");
+        assertThat(summary.getExpenseCount()).isEqualTo(12);
+        assertThat(summary.getUserBalance()).isEqualByComparingTo("-3200");
+    }
 
-            // Batch query: Trip 1 owedToUser=500, owedByUser=200 -> balance=300
-            //              Trip 2 owedToUser=100, owedByUser=1000 -> balance=-900
-            when(expenseSplitRepository.sumBalancesByUserAndTripIds(userId, List.of(tripId1, tripId2)))
-                    .thenReturn(List.of(
-                            new Object[]{tripId1, new BigDecimal("500"), new BigDecimal("200")},
-                            new Object[]{tripId2, new BigDecimal("100"), new BigDecimal("1000")}
-                    ));
+    @Test
+    @DisplayName("a trip without shared expenses is left out")
+    void getTripSummaries_leavesOutTripsWithoutExpenses() {
+        Trip tokyo = trip("東京四天", LocalDate.of(2026, 4, 10));
+        Trip empty = trip("還沒記帳", LocalDate.of(2026, 8, 1));
+        member(tokyo, empty);
+        settled(tokyo, "TWD", "9000", 3, "1500");
+        settled(empty, "TWD", "0", 0, null);
 
-            List<TripExpenseSummaryResponse> result = globalExpenseService.getUnsettledTrips(userId);
+        assertThat(globalExpenseService.getTripSummaries(userId))
+                .extracting(TripExpenseSummaryResponse::getTripTitle).containsExactly("東京四天");
+    }
 
-            assertThat(result).hasSize(2);
-            // Trip B has |balance| = 900 > Trip A |balance| = 300, so Trip B first
-            assertThat(result.get(0).getTripTitle()).isEqualTo("Trip B");
-            assertThat(result.get(0).getUserBalance()).isEqualByComparingTo("-900");
-            assertThat(result.get(1).getTripTitle()).isEqualTo("Trip A");
-            assertThat(result.get(1).getUserBalance()).isEqualByComparingTo("300");
-        }
+    @Test
+    @DisplayName("a member with no balance in a trip has zero, not null")
+    void getTripSummaries_noBalanceIsZero() {
+        Trip tokyo = trip("東京四天", LocalDate.of(2026, 4, 10));
+        member(tokyo);
+        settled(tokyo, "TWD", "9000", 3, null);
 
-        @Test
-        @DisplayName("should handle trips missing from batch query gracefully")
-        void getUnsettledTrips_missingFromBatch_shouldDefaultToZero() {
-            Trip trip = Trip.builder().id(tripId1).title("Trip A").build();
+        assertThat(globalExpenseService.getTripSummaries(userId).get(0).getUserBalance()).isEqualByComparingTo("0");
+    }
 
-            when(expenseSplitRepository.findUnsettledTripIdsByUserId(userId))
-                    .thenReturn(List.of(tripId1));
-            when(tripRepository.findAllById(List.of(tripId1)))
-                    .thenReturn(List.of(trip));
-            // Batch query returns empty (no matching rows)
-            when(expenseSplitRepository.sumBalancesByUserAndTripIds(userId, List.of(tripId1)))
-                    .thenReturn(List.of());
+    @Test
+    @DisplayName("the trip that starts latest comes first")
+    void getTripSummaries_latestFirst() {
+        Trip spring = trip("春天", LocalDate.of(2026, 4, 10));
+        Trip winter = trip("冬天", LocalDate.of(2026, 12, 20));
+        Trip summer = trip("夏天", LocalDate.of(2026, 7, 1));
+        member(spring, winter, summer);
+        settled(spring, "TWD", "100", 1, "0");
+        settled(winter, "TWD", "100", 1, "0");
+        settled(summer, "TWD", "100", 1, "0");
 
-            List<TripExpenseSummaryResponse> result = globalExpenseService.getUnsettledTrips(userId);
-
-            assertThat(result).hasSize(1);
-            assertThat(result.get(0).getUserBalance()).isEqualByComparingTo("0");
-        }
+        assertThat(globalExpenseService.getTripSummaries(userId))
+                .extracting(TripExpenseSummaryResponse::getTripTitle).containsExactly("冬天", "夏天", "春天");
     }
 }

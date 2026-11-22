@@ -716,8 +716,8 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 ### 深色模式
 
 支援深色模式切換：
-- Navbar 右上角切換按鈕 (太陽/月亮圖示)
-- 自動偵測系統偏好設定
+- 在「我的」選擇：跟著裝置、淺色、深色（`js/lib/theme.js`；選擇只記在這個瀏覽器）
+- 沒有選過時跟著裝置的偏好設定，裝置切換時頁面跟著變
 - FOUC (Flash of Unstyled Content) 防護
 - 圖表是伺服器輸出的 SVG，顏色跟著主題的 token
 - localStorage 記住使用者偏好
@@ -725,7 +725,6 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 **技術實作**:
 - Tailwind CSS 的 `dark:` 變體跟著 `<html>` 的 `.dark` class（`input.css` 的 `@custom-variant dark`）
 - `head` 內嵌同步腳本避免閃爍
-- `themechange` 自訂事件通知圖表重繪
 
 ### 安全強化 (Phase 4)
 

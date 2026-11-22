@@ -102,11 +102,13 @@ export class WegoSegmented extends HTMLElement {
    * @param {object} [options]
    * @param {boolean} [options.notify] also fire `wego-segmented:change`. Default false:
    *        the script that asked knows already.
+   * @param {boolean} [options.animate] slide the indicator there. Default true; false when
+   *        the page is only being shown the way it should have been rendered.
    */
-  select(which, { notify = false } = {}) {
+  select(which, { notify = false, animate = true } = {}) {
     const item = typeof which === 'number' ? this.#items[which] : this.#items.find((other) => other.dataset.value === which);
     if (!item || item === this.#selected()) return;
-    this.#apply(item, { animate: true });
+    this.#apply(item, { animate });
     if (notify) this.#notify(item);
   }
 

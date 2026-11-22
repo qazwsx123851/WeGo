@@ -1,346 +1,170 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
-import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
+import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 
 /**
- * Dark Mode E2E Tests
+ * Light, dark, or as the device: the choice on 「我的」 (js/lib/theme.js), and the theme on
+ * every page.
  *
- * Test ID mapping:
- * - E2E-DARK-001: Toggle dark mode
- * - E2E-DARK-002: Dark mode persistence
- * - E2E-DARK-003: System preference respect
- * - E2E-DARK-004: FOUC prevention
+ * The choice is kept in this browser (localStorage `theme`; nothing stored means "as the
+ * device"). An inline script in the head reads it before the first paint; the theme is
+ * the class `dark` on <html>.
+ *
+ * - E2E-DARK-001: the choice changes the page at once and is kept; the keyboard works it
+ * - E2E-DARK-002: the choice holds on other pages and after a reload, and the control says so
+ * - E2E-DARK-003: nothing chosen: the page follows the device, also when the device changes its mind
+ * - E2E-DARK-004: a choice wins over the device
+ * - E2E-DARK-005: the theme is set by the head, before the bundle runs
+ * - E2E-DARK-006: pages without a signed-in user follow the stored choice too
  */
 
-test.describe('Dark Mode', () => {
-  test.describe('E2E-DARK-001: Toggle Dark Mode', () => {
-    test('dark mode toggle button is visible', async ({ page }) => {
-      await page.goto('/login');
+const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+const isDark = (page: Page) => page.evaluate(() => document.documentElement.classList.contains('dark'));
+const stored = (page: Page) => page.evaluate(() => localStorage.getItem('theme'));
+const option = (page: Page, value: 'system' | 'light' | 'dark') => page.locator(`#theme-choice [data-value="${value}"]`);
+const pageColour = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
-      // Wait for page to load
-      await page.waitForLoadState('networkidle');
+async function openProfile(page: Page): Promise<void> {
+  await authenticateTestUser(page, { email: uniqueEmail('theme'), name: '小明' });
+  await page.goto('/profile');
+  await ready(page);
+}
 
-      // Look for dark mode toggle button
-      const toggleButton = page.locator('#dark-mode-toggle, [aria-label*="深色"], [aria-label*="dark"]');
+test.describe('Theme', () => {
+  test('E2E-DARK-001: the choice changes the page at once and is kept; the keyboard works it', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openProfile(page);
 
-      // Toggle button should exist (may be in navbar or header)
-      const count = await toggleButton.count();
-      expect(count).toBeGreaterThanOrEqual(0); // May not be on login page
-    });
+    await expect(option(page, 'system')).toHaveAttribute('aria-checked', 'true');
+    expect(await isDark(page)).toBe(false);
+    const light = await pageColour(page);
 
-    test('can toggle dark mode on the trip list', async ({ page }) => {
-      const isAvailable = await isTestAuthAvailable(page);
-      if (!isAvailable) {
-        test.skip(true, 'Test auth endpoint not available');
-      }
-      await authenticateTestUser(page);
+    await option(page, 'dark').click();
+    await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
+    expect(await isDark(page)).toBe(true);
+    expect(await stored(page)).toBe('dark');
+    expect(await pageColour(page)).not.toBe(light);
 
-      await page.goto('/trips');
-      await page.waitForLoadState('networkidle');
+    await option(page, 'light').click();
+    expect(await isDark(page)).toBe(false);
+    expect(await stored(page)).toBe('light');
+    expect(await pageColour(page)).toBe(light);
 
-      // Look for dark mode toggle
-      // The switch itself is a visually hidden checkbox; people click its label
-      const toggleButton = page.locator('#dark-mode-toggle');
+    // "As the device" stores nothing
+    await option(page, 'system').click();
+    expect(await isDark(page)).toBe(false);
+    expect(await stored(page)).toBeNull();
 
-      if (await toggleButton.count() > 0) {
-        // Get initial state
-        const initialDark = await page.evaluate(() =>
-          document.documentElement.classList.contains('dark')
-        );
-
-        // Click toggle
-        await toggleButton.click();
-
-        // Wait for class change
-        await page.waitForTimeout(100);
-
-        // Check state changed
-        const afterDark = await page.evaluate(() =>
-          document.documentElement.classList.contains('dark')
-        );
-
-        expect(afterDark).toBe(!initialDark);
-      }
-    });
-
-    test('toggle checkbox syncs with dark mode state', async ({ page }) => {
-      const isAvailable = await isTestAuthAvailable(page);
-      if (!isAvailable) {
-        test.skip(true, 'Test auth endpoint not available');
-      }
-      await authenticateTestUser(page);
-
-      await page.goto('/trips');
-      await page.waitForLoadState('networkidle');
-
-      const themeSwitch = page.locator('#theme-switch');
-
-      if (await themeSwitch.count() > 0) {
-        // Get initial dark mode state
-        const isDark = await page.evaluate(() =>
-          document.documentElement.classList.contains('dark')
-        );
-
-        // Checkbox should match current dark state
-        if (isDark) {
-          await expect(themeSwitch).toBeChecked();
-        } else {
-          await expect(themeSwitch).not.toBeChecked();
-        }
-
-        // Click the toggle label to switch
-        await page.locator('#dark-mode-toggle').click();
-
-        // Checkbox state should flip (Playwright auto-retries assertions)
-        if (isDark) {
-          await expect(themeSwitch).not.toBeChecked();
-        } else {
-          await expect(themeSwitch).toBeChecked();
-        }
-      }
-    });
+    // A group of radio buttons: the arrows move the choice
+    await option(page, 'system').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(option(page, 'light')).toBeFocused();
+    expect(await stored(page)).toBe('light');
+    await page.keyboard.press('ArrowRight');
+    await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
+    expect(await isDark(page)).toBe(true);
+    await page.keyboard.press('ArrowRight');
+    await expect(option(page, 'system')).toHaveAttribute('aria-checked', 'true');
+    expect(await stored(page)).toBeNull();
   });
 
-  test.describe('E2E-DARK-002: Dark Mode Persistence', () => {
-    test('dark mode setting persists across page navigation', async ({ page }) => {
-      const isAvailable = await isTestAuthAvailable(page);
-      if (!isAvailable) {
-        test.skip(true, 'Test auth endpoint not available');
-      }
-      await authenticateTestUser(page);
+  test('E2E-DARK-002: the choice holds on other pages and after a reload', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openProfile(page);
+    await option(page, 'dark').click();
+    expect(await isDark(page)).toBe(true);
 
-      await page.goto('/trips');
-      await page.waitForLoadState('networkidle');
+    for (const address of ['/trips', '/expenses', '/documents']) {
+      await page.goto(address);
+      expect(await isDark(page), address).toBe(true);
+    }
 
-      // Set dark mode via localStorage
-      await page.evaluate(() => {
-        localStorage.setItem('theme', 'dark');
-        document.documentElement.classList.add('dark');
-      });
+    await page.goto('/profile');
+    await ready(page);
+    await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await ready(page);
+    expect(await isDark(page)).toBe(true);
+    await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
 
-      // Navigate to another page
-      await page.goto('/trips/create');
-      await page.waitForLoadState('networkidle');
-
-      // Check dark mode is still active
-      const isDark = await page.evaluate(() =>
-        document.documentElement.classList.contains('dark')
-      );
-
-      expect(isDark).toBe(true);
-    });
-
-    test('dark mode setting persists after page refresh', async ({ page }) => {
-      const isAvailable = await isTestAuthAvailable(page);
-      if (!isAvailable) {
-        test.skip(true, 'Test auth endpoint not available');
-      }
-      await authenticateTestUser(page);
-
-      await page.goto('/trips');
-      await page.waitForLoadState('networkidle');
-
-      // Set dark mode
-      await page.evaluate(() => {
-        localStorage.setItem('theme', 'dark');
-        document.documentElement.classList.add('dark');
-      });
-
-      // Refresh page
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-
-      // Check dark mode is still active
-      const isDark = await page.evaluate(() =>
-        document.documentElement.classList.contains('dark')
-      );
-
-      expect(isDark).toBe(true);
-    });
-
-    test('light mode setting persists', async ({ page }) => {
-      const isAvailable = await isTestAuthAvailable(page);
-      if (!isAvailable) {
-        test.skip(true, 'Test auth endpoint not available');
-      }
-      await authenticateTestUser(page);
-
-      await page.goto('/trips');
-      await page.waitForLoadState('networkidle');
-
-      // Set light mode
-      await page.evaluate(() => {
-        localStorage.setItem('theme', 'light');
-        document.documentElement.classList.remove('dark');
-      });
-
-      // Refresh page
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-
-      // Check light mode is active
-      const isDark = await page.evaluate(() =>
-        document.documentElement.classList.contains('dark')
-      );
-
-      expect(isDark).toBe(false);
-    });
+    // After the name is saved the page's content is replaced: the control still says dark
+    await page.getByTestId('profile-edit').click();
+    await page.getByTestId('profile-nickname-input').fill('阿明');
+    await page.getByTestId('profile-form-submit').click();
+    await expect(page.getByTestId('profile-name')).toHaveText('阿明');
+    await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
+    expect(await isDark(page)).toBe(true);
   });
 
-  test.describe('E2E-DARK-003: System Preference', () => {
-    test('respects system dark mode preference when no saved preference', async ({ page }) => {
-      // Emulate dark color scheme
-      await page.emulateMedia({ colorScheme: 'dark' });
+  test('E2E-DARK-003: nothing chosen: the page follows the device, also when it changes', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openProfile(page);
 
-      // Clear any saved theme
-      await page.goto('/login');
-      await page.evaluate(() => localStorage.removeItem('theme'));
+    expect(await stored(page)).toBeNull();
+    expect(await isDark(page)).toBe(true);
+    await expect(option(page, 'system')).toHaveAttribute('aria-checked', 'true');
 
-      // Reload to apply
-      await page.reload();
-      await page.waitForLoadState('networkidle');
+    // The device changes its mind while the page is open
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(() => isDark(page)).toBe(false);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(() => isDark(page)).toBe(true);
 
-      // Check dark mode is active
-      const isDark = await page.evaluate(() =>
-        document.documentElement.classList.contains('dark')
-      );
-
-      expect(isDark).toBe(true);
-    });
-
-    test('respects system light mode preference when no saved preference', async ({ page }) => {
-      // Emulate light color scheme
-      await page.emulateMedia({ colorScheme: 'light' });
-
-      // Clear any saved theme
-      await page.goto('/login');
-      await page.evaluate(() => localStorage.removeItem('theme'));
-
-      // Reload to apply
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-
-      // Check light mode is active
-      const isDark = await page.evaluate(() =>
-        document.documentElement.classList.contains('dark')
-      );
-
-      expect(isDark).toBe(false);
-    });
-
-    test('saved preference overrides system preference', async ({ page }) => {
-      // Emulate dark color scheme
-      await page.emulateMedia({ colorScheme: 'dark' });
-
-      // Set light mode in localStorage
-      await page.goto('/login');
-      await page.evaluate(() => localStorage.setItem('theme', 'light'));
-
-      // Reload to apply
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-
-      // Check light mode is active despite system preference
-      const isDark = await page.evaluate(() =>
-        document.documentElement.classList.contains('dark')
-      );
-
-      expect(isDark).toBe(false);
-    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/trips');
+    expect(await isDark(page)).toBe(false);
   });
 
-  test.describe('E2E-DARK-004: Visual Consistency', () => {
-    test('dark mode applies correct background colors', async ({ page }) => {
-      await page.goto('/login');
-      await page.evaluate(() => {
-        localStorage.setItem('theme', 'dark');
-        document.documentElement.classList.add('dark');
-      });
-      await page.reload();
-      await page.waitForLoadState('networkidle');
+  test('E2E-DARK-004: a choice wins over the device', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openProfile(page);
+    await option(page, 'light').click();
+    expect(await isDark(page)).toBe(false);
 
-      // Check body has dark background
-      const bgColor = await page.evaluate(() => {
-        const body = document.body;
-        return window.getComputedStyle(body).backgroundColor;
-      });
+    await page.reload();
+    await ready(page);
+    expect(await isDark(page)).toBe(false);
+    await expect(option(page, 'light')).toHaveAttribute('aria-checked', 'true');
 
-      // Dark mode should have dark background (not white)
-      expect(bgColor).not.toBe('rgb(255, 255, 255)');
-    });
+    // The device changing does not move a page that was told what to be
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    expect(await isDark(page)).toBe(false);
 
-    test('light mode applies correct background colors', async ({ page }) => {
-      await page.goto('/login');
-      await page.evaluate(() => {
-        localStorage.setItem('theme', 'light');
-        document.documentElement.classList.remove('dark');
-      });
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-
-      // Check body has light background
-      const bgColor = await page.evaluate(() => {
-        const body = document.body;
-        return window.getComputedStyle(body).backgroundColor;
-      });
-
-      // Light mode should not have very dark background
-      // Parse RGB values
-      const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)\)/);
-      if (match) {
-        const [, r, g, b] = match.map(Number);
-        // At least one channel should be > 200 for light mode
-        expect(r > 200 || g > 200 || b > 200).toBe(true);
-      }
-    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await option(page, 'dark').click();
+    await page.goto('/trips');
+    expect(await isDark(page)).toBe(true);
   });
-});
 
-test.describe('Dark Mode on Public Pages', () => {
-  test('login page supports dark mode', async ({ page }) => {
+  test('E2E-DARK-005: the theme is set by the head, before the bundle runs', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openProfile(page);
+    await option(page, 'dark').click();
+
+    // Without the bundle the page is dark all the same: no flash of the other theme
+    // The bundle's address carries a hash of its content
+    await page.route(/\/js\/dist\/app[^/]*\.js/, (route) => route.abort());
+    await page.goto('/trips');
+    await expect(page.getByTestId('trip-list-page')).toBeVisible();
+    expect(await page.locator('html').getAttribute('data-app-js')).not.toBe('ready');
+    expect(await isDark(page)).toBe(true);
+  });
+
+  test('E2E-DARK-006: pages without a signed-in user follow the stored choice too', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/login');
-    await page.evaluate(() => {
-      localStorage.setItem('theme', 'dark');
-      document.documentElement.classList.add('dark');
-    });
-    await page.reload();
-    await page.waitForLoadState('networkidle');
+    expect(await isDark(page)).toBe(false);
+    await page.evaluate(() => localStorage.setItem('theme', 'dark'));
 
-    const isDark = await page.evaluate(() =>
-      document.documentElement.classList.contains('dark')
-    );
+    for (const address of ['/login', '/', '/no-such-page']) {
+      await page.goto(address);
+      expect(await isDark(page), address).toBe(true);
+    }
 
-    expect(isDark).toBe(true);
-  });
-
-  test('home page supports dark mode', async ({ page }) => {
-    await page.goto('/');
-    await page.evaluate(() => {
-      localStorage.setItem('theme', 'dark');
-      document.documentElement.classList.add('dark');
-    });
-    await page.reload();
-    await page.waitForLoadState('networkidle');
-
-    const isDark = await page.evaluate(() =>
-      document.documentElement.classList.contains('dark')
-    );
-
-    expect(isDark).toBe(true);
-  });
-
-  test('error pages support dark mode', async ({ page }) => {
-    // Go to a non-existent page to trigger 404
-    await page.goto('/this-page-does-not-exist-12345');
-    await page.evaluate(() => {
-      localStorage.setItem('theme', 'dark');
-      document.documentElement.classList.add('dark');
-    });
-
-    // Check dark class is present
-    const isDark = await page.evaluate(() =>
-      document.documentElement.classList.contains('dark')
-    );
-
-    expect(isDark).toBe(true);
+    await page.evaluate(() => localStorage.removeItem('theme'));
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto('/login');
+    expect(await isDark(page)).toBe(true);
   });
 });

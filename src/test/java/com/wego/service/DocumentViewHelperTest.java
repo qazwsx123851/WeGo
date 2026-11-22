@@ -2,8 +2,10 @@ package com.wego.service;
 
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.DocumentResponse;
+import com.wego.dto.response.DocumentWithTripResponse;
 import com.wego.dto.response.PlaceResponse;
 import com.wego.dto.response.TripResponse;
+import com.wego.dto.response.TripSummary;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -13,6 +15,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,6 +62,119 @@ class DocumentViewHelperTest {
 
     private List<ActivityResponse> stops() {
         return List.of(tower, temple, airport);
+    }
+
+    @Nested
+    @DisplayName("library: the documents of all trips")
+    class LibraryTests {
+
+        private final UUID tokyo = UUID.randomUUID();
+        private final UUID tainan = UUID.randomUUID();
+
+        private DocumentWithTripResponse held(UUID trip, String tripTitle, String name) {
+            return DocumentWithTripResponse.builder().id(UUID.randomUUID()).description(name)
+                    .originalFileName("file.pdf").mimeType("application/pdf").fileSize(2 * 1024 * 1024)
+                    .category("tickets").tripId(trip).tripTitle(tripTitle).uploadedByName("小美").build();
+        }
+
+        private TripSummary has(UUID trip, String title, long count) {
+            return TripSummary.builder().id(trip).title(title).documentCount(count).build();
+        }
+
+        @Test
+        @DisplayName("nothing anywhere")
+        void nothing() {
+            DocumentViewHelper.Library library = helper.library(null, null, 0, 0, null);
+
+            assertThat(library.total()).isZero();
+            assertThat(library.shelves()).isEmpty();
+            assertThat(library.query()).isNull();
+        }
+
+        @Test
+        @DisplayName("a shelf per trip, the trip with the newest document first; a row leads to the trip's page")
+        void shelves() {
+            var ticket = held(tainan, "台南兩天", "高鐵票");
+            var hotel = held(tokyo, "東京四天", "訂房確認");
+            var flight = held(tokyo, "東京四天", null);
+
+            DocumentViewHelper.Library library = helper.library(List.of(ticket, hotel, flight),
+                    List.of(has(tokyo, "東京四天", 2), has(tainan, "台南兩天", 1)), 3, 6L * 1024 * 1024, " ");
+
+            assertThat(library.summary()).isEqualTo("3 份文件，共 6 MB");
+            assertThat(library.query()).isNull();
+            assertThat(library.found()).isEqualTo(3);
+            assertThat(library.shelves()).extracting(DocumentViewHelper.Shelf::title).containsExactly("台南兩天", "東京四天");
+
+            DocumentViewHelper.Shelf shelf = library.shelves().get(1);
+            assertThat(shelf.href()).isEqualTo("/trips/" + tokyo + "/documents");
+            assertThat(shelf.count()).isEqualTo("2 份");
+            assertThat(shelf.more()).isNull();
+            assertThat(shelf.rows()).extracting(DocumentViewHelper.Row::title).containsExactly("訂房確認", "file.pdf");
+            DocumentViewHelper.Row row = shelf.rows().get(0);
+            assertThat(row.href()).isEqualTo("/trips/" + tokyo + "/documents/" + hotel.getId());
+            assertThat(row.sub()).isEqualTo("PDF　2 MB　小美上傳");
+            assertThat(row.icon()).isEqualTo("ticket");
+        }
+
+        @Test
+        @DisplayName("a trip shows its latest few and says how to see the rest")
+        void more() {
+            List<DocumentWithTripResponse> many = new ArrayList<>();
+            for (int i = 1; i <= 7; i++) {
+                many.add(held(tokyo, "東京四天", "文件 " + i));
+            }
+
+            DocumentViewHelper.Shelf shelf = helper.library(many, List.of(has(tokyo, "東京四天", 7)), 7, 0, null)
+                    .shelves().get(0);
+
+            assertThat(shelf.rows()).hasSize(DocumentViewHelper.SHELF_SIZE);
+            assertThat(shelf.rows().get(0).title()).isEqualTo("文件 1");
+            assertThat(shelf.count()).isEqualTo("7 份");
+            assertThat(shelf.more()).isEqualTo("看全部 7 份");
+        }
+
+        @Test
+        @DisplayName("a trip whose documents were not read still has its shelf, with the link")
+        void notRead() {
+            DocumentViewHelper.Library library = helper.library(List.of(held(tokyo, "東京四天", "機票")),
+                    List.of(has(tokyo, "東京四天", 1), has(tainan, "台南兩天", 4)), 5, 0, null);
+
+            DocumentViewHelper.Shelf shelf = library.shelves().get(1);
+            assertThat(shelf.title()).isEqualTo("台南兩天");
+            assertThat(shelf.rows()).isEmpty();
+            assertThat(shelf.more()).isEqualTo("看全部 4 份");
+        }
+
+        @Test
+        @DisplayName("searching: every match, only the trips that have one, and how many matched")
+        void searching() {
+            List<DocumentWithTripResponse> matches = new ArrayList<>();
+            for (int i = 1; i <= 7; i++) {
+                matches.add(held(tokyo, "東京四天", "機票 " + i));
+            }
+
+            DocumentViewHelper.Library library = helper.library(matches,
+                    List.of(has(tokyo, "東京四天", 20), has(tainan, "台南兩天", 4)), 24, 0, " 機票 ");
+
+            assertThat(library.query()).isEqualTo("機票");
+            assertThat(library.found()).isEqualTo(7);
+            assertThat(library.shelves()).hasSize(1);
+            DocumentViewHelper.Shelf shelf = library.shelves().get(0);
+            assertThat(shelf.rows()).hasSize(7);
+            assertThat(shelf.count()).isEqualTo("7 份符合");
+            assertThat(shelf.more()).isNull();
+        }
+
+        @Test
+        @DisplayName("a document without an uploader's name does not say who uploaded it")
+        void noUploader() {
+            var doc = held(tokyo, "東京四天", "機票");
+            doc.setUploadedByName(null);
+
+            assertThat(helper.library(List.of(doc), List.of(has(tokyo, "東京四天", 1)), 1, 0, null)
+                    .shelves().get(0).rows().get(0).sub()).isEqualTo("PDF　2 MB");
+        }
     }
 
     @Nested

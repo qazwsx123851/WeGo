@@ -31,6 +31,7 @@ import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
 import * as motion from './lib/motion.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
+import { setupTheme } from './lib/theme.js';
 import { rememberTimeZone } from './lib/timezone.js';
 import { setupDocumentsPage } from './pages/documents.js';
 import { setupExpensesPage } from './pages/expenses.js';
@@ -64,6 +65,8 @@ setupHtmx();
 setupDemo();
 setupCopy({ toast, setButtonState });
 setupSheetRoute();
+// After the elements are defined: the choice on 「我的」 is a <wego-segmented>
+setupTheme();
 // The pages' own behaviour; each one runs on its page only (<html data-page>)
 setupTodosPage();
 setupRoutePage();
