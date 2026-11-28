@@ -2,6 +2,19 @@ spring:
   application:
     name: wego
 
+  # JSON: Jackson 3 (Spring Boot 4) with the defaults Spring Boot used for Jackson 2, so that
+  # the API reads and writes what it did before the upgrade. Among others: a request that
+  # leaves out a boolean field (ChatRequest.searchGrounding, UpdateActivityRequest.clear*)
+  # is read as false - Jackson 3 would refuse it.
+  jackson:
+    use-jackson2-defaults: true
+
+  # What the default error answer may say (it was server.error.* before Spring Boot 4)
+  web:
+    error:
+      include-message: never
+      include-binding-errors: never
+
   # Database Configuration (Supabase PostgreSQL)
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/wego}
@@ -67,9 +80,6 @@ spring:
 # Server Configuration
 server:
   port: ${PORT:8080}
-  error:
-    include-message: never
-    include-binding-errors: never
   servlet:
     # Sessions are kept in memory (there is no Spring Session, so spring.session.*
     # would do nothing). This is how long a visitor's session lasts; a signed-in

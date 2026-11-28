@@ -420,7 +420,7 @@ CSP 不需要為地圖放寬：圖磚走既有的 `img-src https:`，腳本與�
 
 | 症狀 | 原因與處理 |
 |------|------------|
-| 啟動失敗，log 有 `Schema-validation: missing table [payments]` | 還沒建表。在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（見下方「上線前要建的資料表」）再重新部署 |
+| 啟動失敗，log 有 `Schema validation: missing table [payments]` | 還沒建表。在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（見下方「上線前要建的資料表」）再重新部署 |
 | 按「標記已付」後出現「這一筆已經不在要付的清單裡」 | 預期中：頁面載入之後花費被改過，或同一筆剛被別人標過。頁面上已經是最新的結果，再按一次即可 |
 | 之前標過已付的帳，升級後顯示成還沒付 | 那個行程的轉換還沒完成。看啟動時的 log：`Payment backfill: trip … waits for a rate JPY -> TWD` 表示當時查不到匯率，下一次啟動會再試（重啟即可）；`could not be converted` 後面有例外的原因 |
 | 結清的行程又出現小額要付的 | 有外幣花費沒有固定的匯率（記帳當下查不到），正在用當天的匯率換算；結算頁會有一句「有外幣現在查不到匯率／金額可能不準」。下一次啟動時會補上匯率 |
@@ -436,6 +436,35 @@ Payment backfill: 3 rates fixed, 2 trips converted into 5 payments, 0 trips left
 要關掉：`WEGO_PAYMENTS_BACKFILL=false`。它失敗不會讓應用程式啟動不了（log 有 `Payment backfill failed; it runs again at the next start`）。
 
 上線後確認一次：找一個上線前標過「已付」的行程，結算頁「已經付清的」有對應的紀錄、「要付的」和上線前相同；`select count(*) from expense_splits where is_settled = true` 應該是 0（有行程在等匯率時例外）。
+
+### 24. Spring Boot 4 升級後第一次上線
+
+2026-11-28 從 3.2.2 升到 4.1.3（Spring Framework 7、Spring Security 7.1、Hibernate 7.4、Jackson 3、Tomcat 11）。決策與驗證方式在 `openspec/changes/spring-boot-upgrade/design.md`。升級是分支上最後兩個提交，可以單獨退回。
+
+第一次部署時看這幾件事：
+
+| 看什麼 | 正常的樣子 | 不正常時 |
+|--------|------------|----------|
+| 容器有沒有起來 | 有啟動 log | 一啟動就結束、log 是 `Unable to access jarfile` 或 `ClassNotFoundException: …JarLauncher`：Railway 的設定裡填了舊的 Start Command，清掉（見「JVM 參數」） |
+| 啟動 log 的版本 | `:: Spring Boot ::  (v4.1.3)` | 還是 3.x：部署到的不是這個版本 |
+| 啟動 log 有沒有 `Schema validation:`（Hibernate 7 的寫法，沒有連字號；Hibernate 6 是 `Schema-validation:`） | 沒有 | 應用程式起不來。訊息會指出哪一張表的哪一個欄位。**先退回上一個部署**（Railway 的 Rollback），再處理 |
+| `Started WegoApplication in … seconds` | 和升級前差不多（本機 2.5 秒左右；Railway 上以升級前的數字為準） | 明顯變慢或記憶體不夠被重啟：調 `JAVA_OPTS` 的 `MaxRAMPercentage`，或退回 |
+| 首頁的回應標頭（`curl -sI -H 'Accept-Encoding: gzip' https://<網域>/js/dist/app-….js`） | `Content-Encoding: gzip`、`Content-Type: text/javascript` | 沒有壓縮：看 `application-prod.yml` 的 `server.compression.mime-types` 有沒有 `text/javascript` |
+| 沒登入開 `/trips` | 轉到 `https://<網域>/login`（是 https、是對外的網域） | 變成 http 或內部的主機名：`server.forward-headers-strategy: native` 沒有生效，或代理沒有送 `X-Forwarded-*` |
+| 用 Google 登入 | 回到 `/trips` | 看第 3 項（OAuth） |
+| 助手回覆 | 一段一段出現 | 看第 19 項 |
+
+`Schema validation` 的幾種訊息：
+
+| 訊息 | 意思 | 處理 |
+|------|------|------|
+| `missing table [payments]` | 還沒建表 | 第 23 項 |
+| `missing column [x] in table [y]` | 資料庫少一個欄位 | 這次升級沒有加欄位；正式資料庫和程式本來就對不上，升級前只是沒被用到。補上那個欄位（照 entity 的定義） |
+| `wrong column type encountered in column [x] in table [y]; found [a], but expecting [b]` | Hibernate 7 對這個欄位期待的型別和資料庫不同 | **不要改資料庫**。在 entity 的 `@Column` 上寫明定義，讓程式去配合資料庫（`Activity.startTime` 的 `secondPrecision = 6` 就是這樣來的），重新部署 |
+
+本機已經做過的：用升級前的程式產生的 13 張表（PostgreSQL 17），讓 4.1.3 以 `prod` 設定檔啟動，`validate` 通過；少一個欄位時會被擋下來。沒做到的：正式資料庫的實際定義（它是更早的版本陸續建出來的）。
+
+之後升 4.2.x 是小版本：改 `pom.xml` 的 parent，跑完整驗證，照上表看一次。
 
 ### 18. Rate Limiting 觸發
 
@@ -491,7 +520,7 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 1. 備份（上面的 `pg_dump`，或 Supabase 的備份）
 2. 執行 SQL
 3. 部署
-4. 看啟動的 log 有沒有 `Schema-validation` 的錯誤，以及 `Payment backfill:` 那一行（第 23 項）
+4. 看啟動的 log 有沒有 `Schema validation` 的錯誤（第 24 項），以及 `Payment backfill:` 那一行（第 23 項；有東西要轉換時才會出現）
 
 退版：舊版本不認得 `payments`，但 `validate` 不在意多出來的表，可以直接退。退版之後，啟動時轉換掉的「已付」標記不會回來——要連資料一起退就從備份還原 `expense_splits`。
 
@@ -501,7 +530,9 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 
 ### JVM 參數 (Railway)
 
-在 Railway 設定 Start Command 為 `java -Xmx512m -Xms256m -jar target/wego-1.0.0-SNAPSHOT.jar`。
+Railway 用專案的 `Dockerfile` 建置（`railway.toml`：`builder = "DOCKERFILE"`），啟動指令是映像檔的 `ENTRYPOINT`：`java $JAVA_OPTS -jar application.jar`。JVM 參數改 `JAVA_OPTS` 這個環境變數（預設值在 `Dockerfile`：`-XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 …`、`-Dspring.profiles.active=prod`）。
+
+**不要在 Railway 的設定裡另外填 Start Command**：它會蓋掉 `ENTRYPOINT`。映像檔裡沒有 `target/`，也沒有舊的 `JarLauncher` 版面（2026-11-28 起解開 jar 的方式換了，見第 24 項），所以 `java -jar target/wego-1.0.0-SNAPSHOT.jar` 或 `java … org.springframework.boot.loader.launch.JarLauncher` 這類舊指令會讓容器起不來。如果現在有填，上線前清掉。
 
 ### 連線池設定
 
@@ -515,7 +546,7 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 
 ### 啟動失敗
 - [ ] `.env` 檔案存在且包含所有必要變數
-- [ ] log 有沒有 `Schema-validation: missing table`：有 schema 變更的版本要先執行 SQL（「資料庫維運」）
+- [ ] log 有沒有 `Schema validation: missing table`／`missing column`／`wrong column type`：有 schema 變更的版本要先執行 SQL（「資料庫維運」）；升級 Spring Boot 之後第一次出現的話看第 24 項
 - [ ] `DATABASE_URL` 格式正確 (`jdbc:postgresql://...`)
 - [ ] `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET` 已設定
 - [ ] Port 8080 未被佔用

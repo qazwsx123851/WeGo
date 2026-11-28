@@ -1,7 +1,8 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.config.GeminiProperties;
 import com.wego.exception.ListenerGoneException;
 import lombok.extern.slf4j.Slf4j;
@@ -203,7 +204,7 @@ public class GeminiClientImpl implements GeminiClient {
             JsonNode root;
             try {
                 root = objectMapper.readTree(json);
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 throw GeminiException.apiError("Failed to parse a piece of the stream");
             }
             throwIfError(root);
@@ -213,7 +214,7 @@ public class GeminiClientImpl implements GeminiClient {
             if (!found.isEmpty()) {
                 sources = found;
             }
-            if ("MAX_TOKENS".equals(candidate.path("finishReason").asText(""))) {
+            if ("MAX_TOKENS".equals(candidate.path("finishReason").asString(""))) {
                 log.warn("Gemini response truncated by MAX_TOKENS limit");
             }
 
@@ -242,7 +243,7 @@ public class GeminiClientImpl implements GeminiClient {
         StringBuilder text = new StringBuilder();
         for (JsonNode part : candidate.path("content").path("parts")) {
             if (!part.path("thought").asBoolean(false)) {
-                text.append(part.path("text").asText(""));
+                text.append(part.path("text").asString(""));
             }
         }
         return text.toString();
@@ -251,10 +252,10 @@ public class GeminiClientImpl implements GeminiClient {
     private static void throwIfError(JsonNode root) {
         JsonNode error = root.path("error");
         if (!error.isMissingNode()) {
-            if (error.path("code").asInt() == 403) {
+            if (error.path("code").asInt(0) == 403) {
                 throw GeminiException.invalidApiKey();
             }
-            throw GeminiException.apiError(error.path("message").asText("Unknown error"));
+            throw GeminiException.apiError(error.path("message").asString("Unknown error"));
         }
     }
 
@@ -340,7 +341,7 @@ public class GeminiClientImpl implements GeminiClient {
             }
 
             JsonNode firstCandidate = candidates.get(0);
-            String finishReason = firstCandidate.path("finishReason").asText("");
+            String finishReason = firstCandidate.path("finishReason").asString("");
             if ("MAX_TOKENS".equals(finishReason)) {
                 log.warn("Gemini response truncated by MAX_TOKENS limit");
             }
@@ -349,7 +350,7 @@ public class GeminiClientImpl implements GeminiClient {
                 throw GeminiException.apiError("No parts in response");
             }
 
-            String reply = parts.get(0).path("text").asText("");
+            String reply = parts.get(0).path("text").asString("");
             if (reply.length() > MAX_REPLY_LENGTH) {
                 log.warn("Gemini response too long ({} chars), truncating to {}", reply.length(), MAX_REPLY_LENGTH);
                 reply = reply.substring(0, MAX_REPLY_LENGTH) + TRUNCATED;
@@ -385,8 +386,8 @@ public class GeminiClientImpl implements GeminiClient {
         for (JsonNode chunk : chunks) {
             JsonNode web = chunk.path("web");
             if (!web.isMissingNode()) {
-                String title = web.path("title").asText("");
-                String uri = web.path("uri").asText("");
+                String title = web.path("title").asString("");
+                String uri = web.path("uri").asString("");
                 if (!uri.isEmpty()) {
                     sources.add(new GeminiChatResult.SearchSource(
                             title.isEmpty() ? uri : title, uri));

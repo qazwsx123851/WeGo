@@ -41,7 +41,7 @@
 
 | 層級 | 技術 | 版本 |
 |------|------|------|
-| 後端 | Spring Boot | 3.5.16 |
+| 後端 | Spring Boot | 4.1.3（Spring Framework 7、Spring Security 7.1、Hibernate 7.4、Jackson 3、Tomcat 11） |
 | Java | OpenJDK | 17 |
 | 前端模板 | Thymeleaf | (Spring Boot managed) |
 | 安全 | Spring Security + OAuth2 | (Spring Boot managed) |
@@ -49,7 +49,7 @@
 | 資料庫 | PostgreSQL (Supabase) | 15+ |
 | 建置工具 | Maven | 3.9.x |
 | Node.js | (Frontend build) | 20.11.0 |
-| 環境變數 | spring-dotenv | 4.0.0 |
+| 環境變數 | spring-dotenv（`springboot4-dotenv`） | 5.1.0 |
 | Rate Limiting | Bucket4j | 8.7.0 |
 | 覆蓋率 | JaCoCo | 0.8.11 |
 | E2E 測試 | Playwright | 1.40+ |
@@ -570,6 +570,27 @@ Commit 類型: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `perf`, `ci`
 ### 測試設定檔
 
 測試使用 H2 記憶體資料庫，設定在 `src/test/resources/application-test.yml`
+
+### Spring Boot 4 的寫法（2026-11-28 起）
+
+升級的來龍去脈在 `openspec/changes/spring-boot-upgrade/design.md`。寫新程式時會碰到的：
+
+| 要做什麼 | 寫法 |
+|----------|------|
+| 測試裡換掉一個 bean | `@MockitoBean`（`org.springframework.test.context.bean.override.mockito`）。`@MockBean` 已經移除 |
+| `@WebMvcTest`、`@AutoConfigureMockMvc` | `org.springframework.boot.webmvc.test.autoconfigure.…` |
+| `@DataJpaTest` | `org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest`；`TestEntityManager` 在 `org.springframework.boot.jpa.test.autoconfigure` |
+| 測試要用到新的技術（例如 WebSocket） | 加那個技術的測試 starter（`spring-boot-starter-<技術>-test`）。沒有「全部都有」的 `spring-boot-starter-test` 了 |
+| `@SpringBootTest` 裡要 `MockMvc` | 另外加 `@AutoConfigureMockMvc`（不會自動有） |
+| 一個請求輔助方法要同時收一般請求與 multipart 請求 | 參數寫成泛型 `<B extends AbstractMockHttpServletRequestBuilder<B>> B`；multipart 的 builder 不再是 `MockHttpServletRequestBuilder` 的子類別 |
+| 讀寫 JSON | Jackson 3：`tools.jackson.databind.{ObjectMapper, JsonNode}`、`tools.jackson.core.JacksonException`（不受檢）。標註仍然是 `com.fasterxml.jackson.annotation.*`。`java.time` 內建，不用註冊模組 |
+| 從 `JsonNode` 取值 | 一律用帶預設值的版本：`asString("")`、`asInt(0)`、`asLong(0)`、`asDouble(0)`、`asBoolean(false)`。不帶預設值的版本在型別不對時會丟例外（Jackson 2 是回 0 或空字串） |
+| 可以是 null 的參數 | `org.jspecify.annotations.Nullable`（`org.springframework.lang.Nullable` 已棄用） |
+| 驗證集合裡的每一個元素 | `List<@Valid Item>`，不是 `@Valid List<Item>` |
+| entity 的 `LocalTime` 欄位 | 寫明 `@Column(secondPrecision = 6)`：Hibernate 7 的預設是 0，和資料庫現有的 `time(6)` 不同 |
+| 加或改 `application*.yml` 的設定 | 先確認那個 key 在這一版還存在——寫錯或已經搬家的 key 不會報錯，只是沒有作用。`application-prod.yml` 沒有測試會啟動它；會影響行為的設定加進 `ProductionSettingsTest` |
+
+API 的 JSON 規則維持 Jackson 2 的預設（`spring.jackson.use-jackson2-defaults: true`）：請求裡沒帶的 `boolean` 欄位是 `false`。不要拿掉這個設定，除非同時檢查過每一個 `@RequestBody`。
 
 ---
 

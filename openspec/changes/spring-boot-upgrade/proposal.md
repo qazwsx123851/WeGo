@@ -22,6 +22,7 @@
 ## Impact
 
 - 程式：`pom.xml`、`Dockerfile`、`application.yml`、`application-test.yml`、`HttpClientConfig`、`SecurityConfig`、`RateLimitConfig`、`ExchangeRateApiClient`、用 Jackson 的五個外部服務 client、36 個測試檔；第二步另有搬家的 import
-- 不改：任何頁面、任何 API、任何資料表、CSP、功能開關
+- 不改：任何頁面、任何資料表、CSP、功能開關。API 只有一處不同：讀不懂的請求內容（不是 JSON、欄位型別不對）原本回 500，現在回 400
+- 第二步另外改到：`Activity.startTime` 寫明秒數精度（Hibernate 7 的預設變了，資料表不動）；`application*.yml` 的 `server.error.*` 改名 `spring.web.error.*`、加 `spring.jackson.use-jackson2-defaults`；`application-prod.yml` 的壓縮清單加 `text/javascript`（3.5.16 起腳本檔沒有被壓縮）
 - 風險最高的是三處這次重構才加、又直接踩在框架上的東西：未登入的 entry point（404 或去登入）、`DispatcherType.ASYNC` 的放行（SSE 與串流的收尾）、`SseEmitter` 的逾時與斷線處理。這三處都有 Java 測試與 E2E，升級後全部重跑
-- 這台機器驗證不了：正式的 PostgreSQL 上的 `validate`、Docker 映像檔的建置（CI 的 `docker` 工作）、Railway 上的啟動時間與記憶體
+- 這台機器驗證不了：正式資料庫上的 `validate`（本機用 PostgreSQL 17 對升級前的 schema 跑過，見 design.md 決策 12；正式資料庫的實際定義仍要上線時看）、Docker 映像檔的建置（CI 的 `docker` 工作）、Railway 上的啟動時間與記憶體

@@ -1,7 +1,7 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.config.SupabaseProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -296,7 +296,7 @@ public class SupabaseStorageClient implements StorageClient {
 
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 JsonNode json = objectMapper.readTree(response.getBody());
-                String signedURL = json.path("signedURL").asText();
+                String signedURL = json.path("signedURL").asString("");
 
                 if (signedURL != null && !signedURL.isEmpty()) {
                     // If the signed URL is relative, prepend the base URL with storage path

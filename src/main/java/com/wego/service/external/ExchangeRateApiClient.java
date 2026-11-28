@@ -1,7 +1,7 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.config.ExchangeRateProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -107,13 +107,13 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
 
-            String result = root.path("result").asText();
+            String result = root.path("result").asString("");
             if (!"success".equals(result)) {
                 handleApiError(root);
             }
 
-            BigDecimal rate = new BigDecimal(root.path("conversion_rate").asText());
-            lastUpdateTime = Instant.ofEpochSecond(root.path("time_last_update_unix").asLong());
+            BigDecimal rate = new BigDecimal(root.path("conversion_rate").asString(""));
+            lastUpdateTime = Instant.ofEpochSecond(root.path("time_last_update_unix").asLong(0));
 
             recordSuccess();
             log.info("Rate {} -> {}: {}", fromCurrency, toCurrency, rate);
@@ -153,7 +153,7 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
 
-            String result = root.path("result").asText();
+            String result = root.path("result").asString("");
             if (!"success".equals(result)) {
                 handleApiError(root);
             }
@@ -162,10 +162,10 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
             JsonNode conversionRates = root.path("conversion_rates");
 
             for (Map.Entry<String, JsonNode> entry : conversionRates.properties()) {
-                rates.put(entry.getKey(), new BigDecimal(entry.getValue().asText()));
+                rates.put(entry.getKey(), new BigDecimal(entry.getValue().asString("")));
             }
 
-            lastUpdateTime = Instant.ofEpochSecond(root.path("time_last_update_unix").asLong());
+            lastUpdateTime = Instant.ofEpochSecond(root.path("time_last_update_unix").asLong(0));
 
             recordSuccess();
             log.info("Retrieved {} rates for base currency {}", rates.size(), baseCurrency);
@@ -199,7 +199,7 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
      * Handles API error responses.
      */
     private void handleApiError(JsonNode root) {
-        String errorType = root.path("error-type").asText("unknown-error");
+        String errorType = root.path("error-type").asString("unknown-error");
         log.error("ExchangeRate API error: {}", errorType);
 
         switch (errorType) {

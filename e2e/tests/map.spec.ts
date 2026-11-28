@@ -143,7 +143,8 @@ test.describe('Route map', () => {
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(pins(page)).toHaveCount(3);
     expect(asked).toHaveLength(1);
-    expect(tiles.length).toBeGreaterThan(0);
+    // The pins are drawn before the box has its size; the tiles are asked for once it has one
+    await expect.poll(() => tiles.length).toBeGreaterThan(0);
     for (const name of ['淺草寺', '晴空塔', '上野公園']) await expect(pinOf(page, name)).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

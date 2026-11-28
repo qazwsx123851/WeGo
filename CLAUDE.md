@@ -1,6 +1,6 @@
 # WeGo - AI 開發指南
 
-> 旅遊規劃協作平台 | Spring Boot 3.x + Thymeleaf + Tailwind CSS + Supabase
+> 旅遊規劃協作平台 | Spring Boot 4.1 + Thymeleaf + Tailwind CSS + Supabase
 
 ## 回覆規則
 **永遠使用繁體中文回覆使用者。** 程式碼、檔名、技術術語可保留英文,但所有對話、說明、註解、commit message 描述等面向使用者的文字皆須使用繁體中文。
@@ -24,7 +24,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 | 層級 | 技術 |
 |------|------|
-| 後端 | Spring Boot 3.x (Java 17+) |
+| 後端 | Spring Boot 4.1 (Java 17+)；JSON 是 Jackson 3（`tools.jackson.*`），測試標註的套件見 `docs/CONTRIB.md`「Spring Boot 4 的寫法」 |
 | 前端 | Thymeleaf + Tailwind CSS 4 + htmx 4；JS 由 esbuild 打包（`src/main/frontend/`） |
 | 資料庫 | Supabase (PostgreSQL 15+) |
 | 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API |

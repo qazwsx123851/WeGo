@@ -1,6 +1,6 @@
 package com.wego.controller.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ActivityResponse;
@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -242,7 +242,7 @@ class ExpenseWebControllerTest {
     private String sheetDoneMessage(MvcResult result) throws Exception {
         String header = result.getResponse().getHeader("HX-Trigger");
         assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asText();
+        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
     }
 
     private ExpenseViewHelper.Board boardOf(MvcResult result) {

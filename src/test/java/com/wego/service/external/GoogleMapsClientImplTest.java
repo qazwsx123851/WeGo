@@ -1,6 +1,6 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.config.GoogleMapsProperties;
 import com.wego.dto.response.DirectionResult;
 import com.wego.dto.response.PlaceDetails;

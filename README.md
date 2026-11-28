@@ -48,7 +48,7 @@
 
 | 層級 | 技術 |
 |------|------|
-| 後端 | Spring Boot 3.x（Java 17+） |
+| 後端 | Spring Boot 4.1（Java 17+） |
 | 前端 | Thymeleaf + Tailwind CSS + htmx（圖表由伺服器輸出 SVG） |
 | 資料庫 | Supabase（PostgreSQL 15+） |
 | 檔案儲存 | Supabase Storage |

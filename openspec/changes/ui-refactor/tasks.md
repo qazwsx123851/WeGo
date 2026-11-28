@@ -434,7 +434,7 @@
 - [x] 3.12.4 登入逾時的設定生效：`application.yml` 把逾時與 cookie 屬性寫在 `spring.session.*`，但專案沒有 Spring Session，實際是預設的 30 分鐘；改到 `server.servlet.session.*` — 在跑起來的伺服器上確認過：cookie 只有 `HttpOnly`，沒有 `SameSite`。改成兩段：訪客的 session 30 分鐘，登入之後 7 天（`SignedInSuccessHandler`、`wego.session.signed-in-timeout`）——session 存在記憶體裡，不替每個沒登入的請求留 7 天。`Secure` 只在 prod。`SessionSettingsTest` 從跑起來的伺服器讀回設定
 - [x] 3.12.5 CI 跑 E2E（Chromium，含 a11y）與 Docker 建置；「建置輸出是不是最新」的檢查看得到沒加進版控的新檔；`npm ci` — `ci.yml` 新增 `e2e`、`docker` 兩個工作。本機用 `CI=1` 模擬過 E2E 那一段（數字在 `baseline.md`）；**runner 上的結果要 push 之後才知道**（6.2.1），這台機器沒有 Docker
 - [x] 3.12.6 結算的「標記已付」照畫面上的金額記錄 — change `openspec/changes/payment-records/`（2026-11-28 完成，項目在那邊的 `tasks.md`）：新增 `payments` 表，結算＝分攤 − 付款；抵銷出來的轉帳也標得了；外幣花費的匯率在記帳時固定；舊的打勾在啟動時轉成付款紀錄；順帶修掉「結算結果的快取命中時跳過權限檢查」。**部署前要先在 Supabase 執行 `payments.sql`**（6.2.2）
-- [ ] 3.12.7 Spring Boot 升級 — 另開 change `openspec/changes/spring-boot-upgrade/`（排在最後，同一次上線）
+- [x] 3.12.7 Spring Boot 升級 — change `openspec/changes/spring-boot-upgrade/`（2026-11-28 完成，項目在那邊的 `tasks.md`）：3.2.2 → 3.5.16 → **4.1.3**（開源支援到 2027-07-31），兩步各一個提交。資料表不變（建表語法比對，加上在本機的 PostgreSQL 上用升級前的資料表實際跑過 `validate`）。順帶發現並修掉：正式環境的腳本檔沒有被壓縮、三個已經搬家的錯誤頁設定、API 讀不懂請求內容時回 500。**上線時要看的在 `docs/RUNBOOK.md` 第 24 項**
 
 ---
 

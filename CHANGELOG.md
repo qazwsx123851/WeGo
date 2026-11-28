@@ -163,8 +163,12 @@
 - **資料庫**：新增資料表 `payments`。正式環境不會自動建表——部署前要先執行 `openspec/changes/payment-records/payments.sql`（`docs/RUNBOOK.md`「上線前要建的資料表」）。升級前標過「已付」的帳在啟動時自動轉成付款紀錄（`PaymentBackfill`，可以用 `WEGO_PAYMENTS_BACKFILL=false` 關掉）
 - **API（不相容）**：移除 `PUT /api/expense-splits/{id}/settle`、`/unsettle`、`PUT /api/trips/{id}/settlement/settle`、`/unsettle`（沒有頁面使用）；花費回應裡每一份分攤的 `isSettled`、`settledAt` 移除
 - Spring Boot 3.2.2 → 3.5.16（2026-11-28，change `spring-boot-upgrade` 的第一步；3.x 的最後一版）：行為不變。測試的 `@MockBean` 換成 `@MockitoBean`；連線逾時搬到連線池的設定；`Dockerfile` 解開 jar 的方式換成 `-Djarmode=tools`（舊的 `layertools` 在 4.1 移除），啟動改成 `java -jar application.jar`；移除沒有作用的 `spring.mvc.throw-exception-if-no-handler-found`。升級前後 Hibernate 產生的 PostgreSQL 建表語法逐字相同
+- Spring Boot 3.5.16 → 4.1.3（2026-11-28，change `spring-boot-upgrade` 的第二步；開源支援到 2027-07-31）：Spring Framework 7、Spring Security 7.1、Hibernate 7.4、Jackson 3、Tomcat 11。頁面與資料表不變。starter 改名（`spring-boot-starter-webmvc`、`-security-oauth2-client`），測試改用每個技術各自的測試 starter；五個外部服務的 client 換到 Jackson 3（`tools.jackson.*`），取值一律帶預設值；API 的 JSON 規則維持 Jackson 2 的預設（`spring.jackson.use-jackson2-defaults`）；`server.error.*` 改名 `spring.web.error.*`；`Activity.startTime` 寫明秒數精度（Hibernate 7 的預設變了）；`spring-dotenv` 換成 `springboot4-dotenv` 5.1.0；移除沒有用到的 `thymeleaf-extras-springsecurity6`。除了 check 條件多一層括號，Hibernate 產生的 PostgreSQL 建表語法和升級前逐字相同；另外在本機的 PostgreSQL 上，用升級前的資料表實際跑過正式環境的 `validate` 與 `prod` 設定檔。寫新程式要注意的在 `docs/CONTRIB.md`「Spring Boot 4 的寫法」，上線要看的在 `docs/RUNBOOK.md` 第 24 項
+- **API**：讀不懂的請求內容（不是 JSON、空的、欄位型別不對）回 400 `VALIDATION_ERROR`，原本是 500 `INTERNAL_ERROR`
 
 ### Fixed - 修正
+- 正式環境的腳本檔沒有被壓縮：壓縮清單寫的是 `application/javascript`，而 Spring Framework 6.2 起 `.js` 的 Content-Type 是 `text/javascript`（從升到 3.5.16 那一步開始；還沒上線過）。清單補上，並加了 `ProductionSettingsTest` 拿設定檔對照伺服器實際給的 Content-Type
+- API 收到讀不懂的內容時記一整段 stack trace 並回 500
 - 被移出行程（或被改角色）的人，在接下來的 5 秒內還能用原本的權限讀取與操作：成員身分的檢查結果會被記住 5 秒，而且變動時沒有清掉。現在加入、改角色、移除之後立刻失效（`PermissionChecker#forget`）
 - 抽屜滑進來的途中聚焦裡面的欄位時，面板會停在偏左（手機是偏上）的位置：外框從 `overflow: hidden` 改成 `overflow: clip`
 - 行程總覽的封面圖在桌機寬的卡片裡沒有填滿

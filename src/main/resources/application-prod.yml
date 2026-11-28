@@ -1,9 +1,5 @@
 # Production profile - secure defaults
 server:
-  error:
-    include-message: never
-    include-binding-errors: never
-    include-stacktrace: never
   forward-headers-strategy: native
   servlet:
     session:
@@ -14,12 +10,20 @@ server:
     mime-types:
       - text/html
       - text/css
+      # Scripts: Spring serves .js as text/javascript since Spring Framework 6.2 (it was
+      # application/javascript). ProductionSettingsTest checks this list against what is served.
+      - text/javascript
       - application/javascript
       - application/json
       - image/svg+xml
     min-response-size: 1024
 
 spring:
+  web:
+    error:
+      include-message: never
+      include-binding-errors: never
+      include-stacktrace: never
   jpa:
     hibernate:
       ddl-auto: validate

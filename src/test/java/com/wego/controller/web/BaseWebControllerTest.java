@@ -1,6 +1,6 @@
 package com.wego.controller.web;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -36,7 +36,7 @@ class BaseWebControllerTest {
 
         String header = response.getHeader("HX-Trigger");
         assertThat(header).matches("[\\x20-\\x7e]+");
-        assertThat(new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asText())
+        assertThat(new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString())
                 .isEqualTo(message);
     }
 
@@ -50,7 +50,7 @@ class BaseWebControllerTest {
 
         String header = response.getHeader("HX-Trigger");
         assertThat(header).matches("[\\x20-\\x7e]+").doesNotContain(BaseWebController.SHEET_DONE_EVENT);
-        assertThat(new ObjectMapper().readTree(header).path(BaseWebController.NOTICE_EVENT).path("message").asText())
+        assertThat(new ObjectMapper().readTree(header).path(BaseWebController.NOTICE_EVENT).path("message").asString())
                 .isEqualTo(message);
     }
 }

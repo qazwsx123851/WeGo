@@ -1852,3 +1852,56 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 前端沒有改，打包檔的大小不變。
 
 **這台機器驗證不了的**：映像檔的建置（沒有 Docker，CI 的 `docker` 工作會建）；正式資料庫上的 `validate`。
+
+### 批 10 之二：Spring Boot 3.5.16 → 4.1.3（change `spring-boot-upgrade`）（2026-11-28）
+
+第二步：到目標版本。Spring Framework 7.0、Spring Security 7.1、Hibernate 7.4、Jackson 3.1、Tomcat 11。沒有被任何相依套件擋住。決策在 `openspec/changes/spring-boot-upgrade/design.md` 的 8～16。
+
+**做了什麼**
+
+- `pom.xml`：parent 4.1.3；`spring-boot-starter-webmvc`、`-security-oauth2-client`；七個技術各自的測試 starter；`springboot4-dotenv` 5.1.0；移除 `thymeleaf-extras-springsecurity6`。
+- 編譯錯誤只有兩類：五個外部服務 client 的 Jackson（換到 `tools.jackson.*`）與錯誤頁 controller 的一個搬家的介面。測試是 56 個檔案的 import，加上兩個測試類別的 multipart 輔助方法。
+- Jackson 3 的 `JsonNode` 在型別不對時改成丟例外。先寫一支探測程式，同一段 JSON 在 2.15 與 3.1 上各跑一次、逐格比對，再決定 client 一律用帶預設值的取值（結果和升級前相同）。
+- 2021 個測試第一次跑有 5 個失敗，兩個原因：請求沒帶的 `boolean` 欄位被 Jackson 3 拒絕（→ `spring.jackson.use-jackson2-defaults`；助手串流的三個測試）；帶去登入的轉向變成相對網址（→ 改斷言；兩個）。
+- 建表語法比對抓到 `activities.start_time` 從 `time(6)` 變成 `time(0)` → entity 上寫明精度。
+
+**這一步才發現的（不是 4.x 造成的，或不是測試會抓到的）**
+
+| 發現 | 怎麼發現的 | 處理 |
+|------|------------|------|
+| 正式環境的腳本檔沒有被壓縮（從 3.5.16 那一步開始）：壓縮清單寫 `application/javascript`，Spring 6.2 起給的是 `text/javascript` | 用 `prod` 設定檔在本機跑起來看回應標頭 | 清單補上；`ProductionSettingsTest` 拿設定檔對照 Spring 實際給的 Content-Type |
+| `server.error.include-*` 三個設定在 4.0 已經移除，寫了也沒有作用 | 把設定檔的 145 個 key 對照 4.1.3 各 jar 的設定清單 | 改成 `spring.web.error.*`（值和預設相同，所以沒有洩漏過） |
+| API 收到讀不懂的內容回 500、記一整段 stack trace | 測 `prod` 的錯誤回應時 | 回 400 `VALIDATION_ERROR`；4 個測試 |
+| 巢狀的 `@Valid`（分攤的每一份）沒有測試 | 處理棄用警告時 | 補一個 |
+| `RUNBOOK` 寫的 Railway Start Command 在現在的映像檔裡跑不起來 | 寫上線步驟時對照 `Dockerfile` 與 `railway.toml` | 更正；列入上線前要使用者確認的事 |
+| `map.spec.ts` 的 E2E-MAP-002 在整套 E2E 的第一輪失敗一次（Firefox，1431 通過、1 失敗）：圖磚的請求數是 0 | 完整驗證 | 測試的時序漏洞，不是升級造成的：站點在地圖的框有尺寸之前就畫好，圖磚要等它有尺寸才會要，而那一句斷言在站點出現後立刻讀數字、不會等。單獨重跑 74 次都通過（重現不了）。斷言改成等待（`expect.poll`）；地圖的 spec 在五個 project 各跑 3 次（135 個）通過，整套再跑一次 |
+| 之前重啟伺服器的腳本會留下不聽 port 的舊行程（devtools 重啟時搶不到 port） | server log 裡出現舊版本的啟動畫面 | 腳本改成連這種行程一起結束。確認過當時每一次完整驗證用的都是新啟動的那一個 |
+
+**正式環境的 `validate`，在本機真的跑了**
+
+原本列在「這台機器驗證不了」。這台機器有 Homebrew 的 PostgreSQL 17：在暫存目錄另開一個叢集（自己的 port，不碰原本那一個，做完刪掉）。
+
+| 做了什麼 | 結果 |
+|----------|------|
+| 用升級前（3.2.2）的建表語法建 13 張表，4.1.3 的程式 `ddl-auto: validate` | 通過 |
+| 同一份 schema 拿掉 `payments.recorded_by` | 被擋下：`Schema validation: missing column [recorded_by] in table [payments]` |
+| `*RepositoryTest` 與 `PaymentBackfillTest` 改指到這個 PostgreSQL | 58 個全過 |
+| Dockerfile 的方式解開 jar，`prod` 設定檔對這個資料庫啟動 | 2.5 秒起來；`/api/health` 200；頁面、樣式、腳本都有 gzip；`X-Forwarded-Proto: https` 時 cookie 帶 `Secure`、有 HSTS、轉向是對外的 https 網址；助手串流一段一段送出 |
+
+限制：這是「升級前的程式會建出來的表」，不是正式資料庫的實際定義；PostgreSQL 的版本也不同。上線後看啟動 log 仍然是最後一道。
+
+**驗證**
+
+| 項目 | 結果 | 上一步（3.5.16） |
+|------|------|------------------|
+| 編譯的棄用警告 | 0 | 0 |
+| Java 測試 | 2033 通過（+12：`ProductionSettingsTest` 7、讀不懂的內容 4、巢狀驗證 1） | 2021 |
+| JS 單元測試 | 155 通過 | 155 |
+| E2E 五個 project | 1437 個：1432 通過、5 略過，沒有失敗（第二輪；第一輪有一個測試本身的時序問題，見上表） | 1437 個：1432 通過、5 略過 |
+| 截圖比對（先重啟伺服器） | 66 張相符 | 66 張相符 |
+| 建表語法（13 張表） | 除了 check 條件多一層括號，和升級前逐字相同 | 逐字相同 |
+| `.env` 的載入（`springboot4-dotenv`） | 暫時的 `.env` 讀得進 Spring 的設定 | — |
+
+前端沒有改，打包檔的大小不變（`app.js` 122,247 bytes、gzip 40,506）。
+
+**還是驗證不了的**：映像檔的建置（沒有 Docker，CI 的 `docker` 工作）；正式資料庫的實際定義；Railway 上的啟動時間與記憶體。

@@ -1,6 +1,6 @@
 package com.wego.controller.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ExpenseResponse;
@@ -17,8 +17,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
@@ -35,6 +37,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
@@ -149,6 +153,47 @@ class ExpenseApiControllerTest {
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.data.id").value(expenseId.toString()))
                     .andExpect(jsonPath("$.data.description").value("Test Expense"));
+        }
+
+        @Test
+        @DisplayName("each share of a custom split is validated too: one without a person is refused, a request that leaves out a boolean is not")
+        void createExpense_withInvalidShare_shouldReturn400() throws Exception {
+            String body = """
+                    {"description":"Dinner","amount":1000,"paidBy":"%s","splitType":"CUSTOM",
+                     "splits":[{"userId":"%s","amount":600},{"amount":400}]}
+                    """.formatted(userId, userId);
+
+            mockMvc.perform(post("/api/trips/{tripId}/expenses", tripId)
+                            .with(oauth2Login().oauth2User(userPrincipal))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+
+            verify(expenseService, never()).createExpense(any(), any(), any());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {
+                "{bad",
+                "",
+                "{\"description\":\"Dinner\",\"amount\":\"a lot\",\"splitType\":\"EQUAL\"}",
+                "{\"description\":\"Dinner\",\"amount\":1000,\"splitType\":\"NO_SUCH_TYPE\"}"})
+        @DisplayName("a body that cannot be read is the sender's mistake: 400, and nothing about the parser is said")
+        void createExpense_withUnreadableBody_shouldReturn400(String body) throws Exception {
+            mockMvc.perform(post("/api/trips/{tripId}/expenses", tripId)
+                            .with(oauth2Login().oauth2User(userPrincipal))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.message").value("The request body could not be read"));
+
+            verify(expenseService, never()).createExpense(any(), any(), any());
         }
 
         @Test

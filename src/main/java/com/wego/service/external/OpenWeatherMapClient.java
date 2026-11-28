@@ -1,7 +1,7 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.config.OpenWeatherMapProperties;
 import com.wego.dto.response.WeatherForecast;
 import lombok.extern.slf4j.Slf4j;
@@ -88,9 +88,9 @@ public class OpenWeatherMapClient implements WeatherClient {
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
 
-            String cod = root.path("cod").asText();
+            String cod = root.path("cod").asString("");
             if (!"200".equals(cod)) {
-                String message = root.path("message").asText("Unknown error");
+                String message = root.path("message").asString("Unknown error");
                 handleApiError(cod, message);
             }
 
@@ -124,7 +124,7 @@ public class OpenWeatherMapClient implements WeatherClient {
         Map<LocalDate, DailyAggregate> dailyData = new HashMap<>();
 
         for (JsonNode item : listNode) {
-            long timestamp = item.path("dt").asLong();
+            long timestamp = item.path("dt").asLong(0);
             LocalDate date = Instant.ofEpochSecond(timestamp)
                     .atZone(ZoneId.systemDefault())
                     .toLocalDate();
@@ -132,10 +132,10 @@ public class OpenWeatherMapClient implements WeatherClient {
             DailyAggregate aggregate = dailyData.computeIfAbsent(date, d -> new DailyAggregate());
 
             JsonNode mainNode = item.path("main");
-            double temp = mainNode.path("temp").asDouble();
-            double tempMin = mainNode.path("temp_min").asDouble();
-            double tempMax = mainNode.path("temp_max").asDouble();
-            int humidity = mainNode.path("humidity").asInt();
+            double temp = mainNode.path("temp").asDouble(0);
+            double tempMin = mainNode.path("temp_min").asDouble(0);
+            double tempMax = mainNode.path("temp_max").asDouble(0);
+            int humidity = mainNode.path("humidity").asInt(0);
 
             aggregate.addTemperature(temp, tempMin, tempMax);
             aggregate.addHumidity(humidity);
@@ -143,9 +143,9 @@ public class OpenWeatherMapClient implements WeatherClient {
             JsonNode weatherArray = item.path("weather");
             if (weatherArray.isArray() && weatherArray.size() > 0) {
                 JsonNode weatherNode = weatherArray.get(0);
-                aggregate.setCondition(weatherNode.path("main").asText());
-                aggregate.setDescription(weatherNode.path("description").asText());
-                aggregate.setIcon(weatherNode.path("icon").asText());
+                aggregate.setCondition(weatherNode.path("main").asString(""));
+                aggregate.setDescription(weatherNode.path("description").asString(""));
+                aggregate.setIcon(weatherNode.path("icon").asString(""));
             }
 
             double pop = item.path("pop").asDouble(0);
@@ -153,7 +153,7 @@ public class OpenWeatherMapClient implements WeatherClient {
 
             JsonNode windNode = item.path("wind");
             if (!windNode.isMissingNode()) {
-                aggregate.addWindSpeed(windNode.path("speed").asDouble());
+                aggregate.addWindSpeed(windNode.path("speed").asDouble(0));
             }
         }
 

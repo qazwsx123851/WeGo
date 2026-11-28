@@ -31,13 +31,14 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
@@ -175,11 +176,11 @@ class TripControllerTest {
         return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
-    private MockHttpServletRequestBuilder htmx(MockHttpServletRequestBuilder request) {
+    private <B extends AbstractMockHttpServletRequestBuilder<B>> B htmx(B request) {
         return request.header("HX-Request", "true").with(oidcLogin()).with(csrf());
     }
 
-    private MockHttpServletRequestBuilder plain(MockHttpServletRequestBuilder request) {
+    private <B extends AbstractMockHttpServletRequestBuilder<B>> B plain(B request) {
         return request.with(oidcLogin()).with(csrf());
     }
 
@@ -596,7 +597,7 @@ class TripControllerTest {
             when(tripService.createTrip(any(CreateTripRequest.class), any(User.class))).thenReturn(testTrip);
         }
 
-        private MockHttpServletRequestBuilder form(String title, String from, String to) {
+        private MockMultipartHttpServletRequestBuilder form(String title, String from, String to) {
             return multipart("/trips/create").param("title", title).param("description", "  夏天去  ")
                     .param("startDate", from).param("endDate", to);
         }
@@ -826,7 +827,7 @@ class TripControllerTest {
         private final String start = LocalDate.now().plusDays(20).toString();
         private final String end = LocalDate.now().plusDays(23).toString();
 
-        private MockHttpServletRequestBuilder form(String title) {
+        private MockMultipartHttpServletRequestBuilder form(String title) {
             return multipart("/trips/{id}/edit", tripId).param("title", title).param("description", "")
                     .param("startDate", start).param("endDate", end);
         }

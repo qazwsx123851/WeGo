@@ -74,7 +74,7 @@ Test-Driven Development (測試驅動開發) 是一種軟體開發方法，遵�
 
 | 依賴 | 說明 |
 |------|------|
-| spring-boot-starter-test | Spring Boot 測試基礎，包含 JUnit 5、Mockito、AssertJ 等 |
+| spring-boot-starter-{webmvc,data-jpa,security,security-oauth2-client,thymeleaf,validation,cache}-test | Spring Boot 4 起每個技術各自的測試 starter（都帶 JUnit 5、Mockito、AssertJ）；`@WebMvcTest`、`@DataJpaTest`、`@WithMockUser`／`oauth2Login()` 分別來自 webmvc、data-jpa、security 這三個 |
 | junit-jupiter | JUnit 5 測試框架 |
 | mockito-core / mockito-junit-jupiter | Mockito 模擬框架與 JUnit 5 整合 |
 | assertj-core | 流暢斷言語法 |
