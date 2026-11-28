@@ -6,41 +6,47 @@
 
 ## 功能特色
 
-### 行程管理
-- **拖拽排序** - 長按景點卡片即可拖動調整順序，支援跨日移動
-- **交通預估** - 自動計算景點間距離與抵達時間，支援 7 種交通方式（步行、開車、大眾運輸、騎車、高鐵、飛機、手動輸入）
-- **智慧排序** - 一鍵優化當日路線（Greedy Nearest Neighbor 演算法）
-- **天氣預報** - 顯示景點未來天氣，支援 5 天預報
+### 路線
+- **一天一頁的路線** - 每一站的時間、停留多久、怎麼去下一站；拖曳、上移下移或方向鍵調整順序
+- **交通預估** - 自動計算站與站之間的距離與時間，支援 7 種交通方式（步行、開車、大眾運輸、騎車、高鐵、飛機、手動輸入）
+- **最短順序** - 一鍵排出當天的最短順序，先看預覽再套用（Greedy Nearest Neighbor）
+- **地圖** - 當天的站點畫在開放街圖上（Leaflet）；桌機固定在右側，手機可以展開
+- **天氣** - 每一站未來的天氣（5 天預報）
 
-### 協作功能
-- **多人共編** - 支援 Owner / Editor / Viewer 三種角色，細粒度權限控制
-- **邀請連結** - 透過連結快速加入行程，可設定角色與有效期限
-- **代辦事項** - 分配任務、指派成員、追蹤完成進度
+### 協作
+- **多人共編** - Owner／Editor／Viewer 三種角色
+- **邀請連結** - 用連結加入行程，可以指定角色與有效期限；還沒有帳號的人也能先被加進分攤
+- **即時更新** - 別人改了路線、花費、待辦、文件，開著的頁面會自己更新（SSE）
+- **待辦** - 指派、到期日、完成進度
 
-### 分帳系統
-- **多幣別支援** - 即時匯率轉換，支援 TWD、USD、JPY、EUR 等 8 種貨幣
-- **多種分帳方式** - 均分（EQUAL）、百分比（PERCENTAGE）、自訂金額（CUSTOM）、按比例（SHARES）
-- **債務簡化** - Greedy 配對演算法，自動計算最少轉帳次數
-- **統計圖表** - 類別分析、每日花費、成員消費統計（伺服器輸出的 SVG）
-- **結算管理** - 逐筆或批次標記結清
-- **個人記帳** - 個人支出追蹤（手動新增 + 自動同步分帳份額）、7 類別分布圓餅圖、每日花費長條圖、預算設定與三色進度條
+### 花費
+- **多幣別** - 外幣花費的匯率在記帳當下固定，之後不會跟著匯率變動
+- **四種分攤方式** - 均分、百分比、自訂金額、按比例
+- **結算** - 互相抵銷之後算出最少的轉帳次數；付了就照畫面上的金額記一筆付款，可以改回未付
+- **統計** - 類別、每天、每個人的花費（伺服器輸出的 SVG 圖表）
+- **個人花費** - 自己的支出加上分攤到的部分，預算與進度
 
-### 檔案管理
-- **憑證上傳** - 支援 PDF、JPG、PNG、HEIC，單檔上限 10MB
-- **快速關聯** - 檔案可綁定至日期或景點
-- **即時預覽** - 檔案預覽含安全沙箱（CSP 隔離）
-- **儲存空間** - 每行程 100MB 額度，使用量即時顯示
+### 文件
+- **上傳** - PDF、JPG、PNG、HEIC，單檔上限 10MB，有進度
+- **依站點與日期整理** - 文件可以掛在某一天或某一站
+- **預覽** - 圖片與 PDF 在頁面裡看
+- **額度** - 每個行程 100MB，用了多少看得到
 
-### AI 旅遊助手
-- **智慧問答** - 基於行程資料的 AI 旅遊建議（Gemini API）
-- **即時推薦** - 餐廳、景點、交通、文化體驗的在地建議
-- **安全防護** - Prompt injection 防護、Circuit breaker、Rate limiting
+### 助手
+- **問行程** - 根據行程內容回答（Gemini API），回覆一段一段出現
+- **防護** - prompt injection 檢查、斷路器、頻率限制
 
-### 使用者體驗
-- **深色模式** - 支援系統偏好設定與手動切換，FOUC 防護
-- **響應式設計** - Mobile-first，適配 375px 至 1440px+
-- **Glassmorphism 風格** - 毛玻璃卡片、底部導覽、Lottie 動畫
-- **無障礙支援** - 觸控目標 44x44px、色彩對比 4.5:1、ARIA 標籤
+### 使用體驗
+- **兩條導覽** - 全站四項（行程、花費、文件、我的）；行程內五項（總覽、路線、花費、文件、待辦）。手機是底部的浮動列，桌機是左側直欄
+- **新增與編輯在抽屜裡** - 不離開清單；每個抽屜有自己的網址，返回鍵、書籤、分享連結都照常運作。桌機 ≥ 1280px 時細節與助手停靠在頁面右側
+- **寫入之後不重新載入整頁** - 只換掉受影響的區塊（htmx）
+- **離線可讀** - 開過的行程頁在沒有網路時仍然看得到（唯讀）
+- **亮暗主題** - 跟隨系統或手動切換
+- **無障礙** - 只用鍵盤走得完、浮動層鎖住焦點、對比符合 WCAG 2.2 AA（每一頁的每種狀態都由 axe 檢查）、尊重「減少動態效果」
+- **沒有 JavaScript 也能用** - 每個頁面與表單在沒有腳本時仍然完整
+- **範例行程** - 不用登入就能看一個完整的行程（`/demo/trip`）
+
+瀏覽器下限：Safari 16.4、Chrome 111、Firefox 128。
 
 ---
 
@@ -49,7 +55,7 @@
 | 層級 | 技術 |
 |------|------|
 | 後端 | Spring Boot 4.1（Java 17+） |
-| 前端 | Thymeleaf + Tailwind CSS + htmx（圖表由伺服器輸出 SVG） |
+| 前端 | Thymeleaf（伺服器渲染）+ Tailwind CSS 4（設計 token）+ htmx 4 + 10 個自訂元素；JS 是 ES module，由 esbuild 打包，沒有 CDN。圖表由伺服器輸出 SVG；地圖用 Leaflet 與開放街圖 |
 | 資料庫 | Supabase（PostgreSQL 15+） |
 | 檔案儲存 | Supabase Storage |
 | 部署 | Railway |
@@ -60,17 +66,20 @@
 
 ### 專案規模
 
+2026-11-28 的數字。
+
 | 指標 | 數量 |
 |------|------|
-| REST API 端點 | 64 個 |
-| Web 頁面端點 | 40 個 |
-| Service 類別 | 22 個（含 ViewHelper） |
-| Entity / Enum | 11 / 6 個 |
-| Repository | 11 個 |
-| HTML 模板 | 34 個 |
-| JS 模組 | 9 個 |
-| 單元測試 | 1138 個（86 個測試檔案） |
-| E2E 測試 | 12 個 Playwright spec |
+| REST API 端點 | 67 個 |
+| Web 端點（頁面與片段） | 87 個 |
+| Service 類別 | 44 個（含 12 個 ViewHelper） |
+| Entity / Enum | 13 / 6 個 |
+| Repository | 13 個 |
+| HTML 模板 | 44 個 |
+| JS 模組 | 61 個（建置輸出 8 個檔案） |
+| Java 測試 | 2033 個（143 個測試檔案） |
+| JS 單元測試 | 155 個 |
+| E2E 測試 | 32 個 Playwright spec；五個瀏覽器設定合計 1437 個 |
 
 ---
 
@@ -80,28 +89,28 @@
 
 - Java 17+
 - Maven 3.8+
-- Node.js 18+（E2E 測試用）
+- Node.js 20+（前端建置與 E2E 測試；只跑後端可以不裝，用 `./mvnw … -Dskip.frontend=true`）
 
 ## 專案結構
 
 ```
 wego/
 ├── src/main/java/com/wego/
-│   ├── config/          # 設定（Security, Cache, OAuth, Rate Limit, HttpClient）
-│   ├── constant/        # 常數（ExpenseCategories, TripConstants）
-│   ├── controller/      # Web Controllers + API Controllers
-│   │   └── api/         # REST API 端點（64 個）
-│   ├── service/         # 業務邏輯（22 個 Service，含 ViewHelper）
-│   ├── domain/          # 領域邏輯（DebtSimplifier, RouteOptimizer, PermissionChecker, ExpenseAggregator）
-│   ├── repository/      # 資料存取（11 個 Repository）
-│   ├── entity/          # JPA Entities（11 個 Entity + 6 個 Enum）
-│   ├── dto/             # Request / Response DTOs
-│   └── external/        # 外部 API 整合（5 組 Interface + Impl + Mock）
+│   ├── config/          # 設定（Security、CSP、Cache、Rate Limit、HttpClient、功能開關）
+│   ├── controller/      # web/（頁面與片段，87 個端點）、api/（REST，67 個端點）
+│   ├── service/         # 業務邏輯（44 個，含 ViewHelper）；external/ 是外部服務的 client
+│   ├── domain/          # 領域邏輯（DebtSimplifier、Balances、RouteOptimizer、PermissionChecker…）
+│   ├── repository/      # 資料存取（13 個）
+│   ├── entity/          # JPA Entities（13 個）
+│   ├── security/        # OAuth2、未登入時的 entry point
+│   └── dto/             # Request / Response DTOs
+├── src/main/frontend/   # 前端原始碼：tokens.css、components/、js/（ES module）；build.mjs
 ├── src/main/resources/
-│   ├── templates/       # Thymeleaf 模板（34 個）
-│   └── static/js/       # JS 模組（9 個）
-├── src/test/            # 單元測試（1138 tests, 86 files）
-├── e2e/                 # E2E 測試（Playwright, 12 specs）
+│   ├── templates/       # Thymeleaf 模板（44 個）；fragments/ui/ 是元件的片段
+│   └── static/          # 建置輸出（css/styles.css、js/dist/），有進版控
+├── src/test/            # Java 測試（2033 個）
+├── e2e/                 # E2E 測試（Playwright，32 支 spec）
+├── openspec/            # 規格與每一次變更的提案、決策、checklist
 └── docs/                # 專案文件
 ```
 
@@ -112,11 +121,11 @@ wego/
 | Phase | 狀態 | 功能 |
 |-------|:----:|------|
 | Phase 1 | 完成 | OAuth 登入、行程 CRUD、景點管理、交通預估、邀請連結、基本分帳 |
-| Phase 2 | 完成 | 權限模型、代辦事項、智慧排序、天氣預報、檔案管理 |
+| Phase 2 | 完成 | 權限模型、待辦、智慧排序、天氣預報、檔案管理 |
 | Phase 3 | 完成 | 多幣別匯率、統計圖表、債務簡化、Caffeine 快取 |
 | Phase 4 | 完成 | 安全強化、深色模式、E2E 測試、無障礙支援、效能優化 |
 | Phase 5 | 完成 | 個人記帳（AUTO+MANUAL 合併、預算追蹤）、7 個費用類別、AI 聊天整合 |
-| UI 重構 | 第 0 階段完成，待開始第 1 階段 | 設計語言、導覽、互動方式重構，共六個階段。進度見 [checklist](openspec/changes/ui-refactor/tasks.md) |
+| UI 重構 | 開發完成（2026-11-28），待實機驗收與上線 | 設計語言「航廈」、兩條導覽、抽屜、htmx 局部更新、助手串流、即時更新、離線可讀、桌機雙欄、地圖；另有付款紀錄與 Spring Boot 4.1 升級。上線前要做的事見 [checklist](openspec/changes/ui-refactor/tasks.md) 第 5.4 與第 6 節 |
 
 ---
 
@@ -137,8 +146,8 @@ wego/
 |------|------|
 | [docs/testing-guide.md](docs/testing-guide.md) | 測試指南（TDD + 測試案例 + API 端點參考） |
 | [docs/setup-guide.md](docs/setup-guide.md) | 環境設定與 API Key 設定指南 |
-| [docs/ui-design-guide.md](docs/ui-design-guide.md) | UI 設計指南 v3（設計語言「航廈」，重構的目標規格） |
-| [docs/design-system/wego-ui-kit.html](docs/design-system/wego-ui-kit.html) | 介面重構提案頁（可操作的原型與設計系統，用瀏覽器開啟） |
+| [docs/ui-design-guide.md](docs/ui-design-guide.md) | UI 設計指南 v3.1（設計語言「航廈」，現行規格） |
+| [docs/design-system/wego-ui-kit.html](docs/design-system/wego-ui-kit.html) | 當初的設計提案頁（可操作的原型，用瀏覽器開啟）；實作以元件頁 `/dev/ui` 為準 |
 | [openspec/changes/ui-refactor/](openspec/changes/ui-refactor/) | 介面重構的提案、設計決策、規格與 [checklist](openspec/changes/ui-refactor/tasks.md) |
 | [docs/ai-coding-guidelines.md](docs/ai-coding-guidelines.md) | AI 輔助開發規範 |
 
@@ -146,8 +155,8 @@ wego/
 
 | 文件 | 說明 |
 |------|------|
-| [docs/RUNBOOK.md](docs/RUNBOOK.md) | 運維手冊 |
-| [docs/quality-review-report.md](docs/quality-review-report.md) | 品質審查報告（綜合評分 8.6/10） |
+| [docs/RUNBOOK.md](docs/RUNBOOK.md) | 運維手冊：部署、功能開關、上線要看什麼、常見問題 |
+| [docs/quality-review-report.md](docs/quality-review-report.md) | 品質審查報告（2026-02 的審查；前端一節是重構前的狀況，已註明） |
 
 ---
 

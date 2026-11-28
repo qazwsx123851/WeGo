@@ -14,7 +14,7 @@
 
 ## 部署架構
 
-部署流程為 GitHub (main branch) 推送觸發 Railway (Java 17) 建置，Railway 連線至 Supabase (PostgreSQL) 資料庫。
+部署流程為 GitHub (main branch) 推送觸發 Railway 建置，Railway 連線至 Supabase (PostgreSQL) 資料庫。Railway 用專案的 `Dockerfile` 建置（`railway.toml`）：映像檔是 Java 17，前端用提交進版控的建置輸出，不在映像檔裡跑 Node；健康檢查是 `/api/health`。資料表不會自動建立或修改（`ddl-auto: validate`）。
 
 ---
 
@@ -35,9 +35,47 @@
 
 ### 手動部署
 
-1. 執行 `./mvnw clean package -DskipTests` 建置 JAR 檔案
-2. 執行 `railway login` 登入 Railway CLI
-3. 執行 `railway up` 部署至 Railway
+1. 執行 `railway login` 登入 Railway CLI
+2. 執行 `railway up` 部署至 Railway
+
+Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml`），本機不用先建 JAR。部署前先確認「這一次上線」的第 2～4 步。
+
+---
+
+## 這一次上線（介面重構＋付款紀錄＋Spring Boot 4.1）
+
+`ui-refactor` 分支從 2026-11-18 到 11-28 的全部提交一次上線：每一頁的新介面、助手串流、即時更新、離線可讀、桌機雙欄、地圖、付款紀錄（新資料表）、Spring Boot 3.2.2 → 4.1.3。照這個順序做，每一步旁邊是它出問題時看哪裡。
+
+| 步驟 | 做什麼 | 出問題時 |
+|------|--------|----------|
+| 1 | push 分支、開 PR。等 GitHub Actions 的四個工作：`build`（Java 與 JS 測試、建置輸出是不是最新）、`e2e`（Chromium 上全部的 spec，含無障礙）、`docker`（`docker build .`）、`lint` | `e2e` 與 `docker` 在開發的機器上沒有跑過（沒有 Docker；E2E 是在本機跑五個引擎，不是在 runner 上）。`e2e` 失敗先下載 `e2e-report`；`docker` 失敗看是哪一行 `RUN` |
+| 2 | 備份正式資料庫（「資料庫維運」） | — |
+| 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行 | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項） |
+| 4 | Railway 的服務設定裡如果填了 Start Command，清掉（「JVM 參數」）。確認 Variables 裡原有的變數都還在；這次**沒有新增必填的變數** | 容器一啟動就結束（第 24 項） |
+| 5 | 合併、部署。照平常的方式：Railway 連著 GitHub 的話，合併到 `main` 就會自動建置；否則用 `railway up`。`.github/workflows/deploy.yml` 是停用的（`if: false`），不會替你部署 | 健康檢查 `/api/health` 300 秒內沒有回應，Railway 會把這次部署標成失敗、留著上一版 |
+| 6 | 看啟動 log（第 24 項的表）：版本是 4.1.3、沒有 `Schema validation`、`Started WegoApplication`。有舊的「已付」標記時會有一行 `Payment backfill: …`（第 23 項） | 第 24 項、第 23 項 |
+| 7 | 用瀏覽器確認（下表） | 各項旁邊 |
+| 8 | 實機驗收：`openspec/changes/ui-refactor/tasks.md` 的「驗收步驟」（iOS Safari、桌機 Safari 與 Firefox、VoiceOver） | 發現的問題記下來，修完補測試 |
+| 9 | 觀察一週 | — |
+
+上線後用瀏覽器確認的（開發時驗證不了的，都是「經過 Railway 的代理之後」的行為）：
+
+| 確認什麼 | 怎麼看 | 不對時 |
+|----------|--------|--------|
+| 登入 | 用 Google 登入後到 `/trips`；隔天再開仍然是登入的（登入的 session 保留 7 天） | 第 3 項；逾時看 `wego.session.signed-in-timeout` |
+| 沒登入時的網址 | `/trips` 被帶去登入、登入後回到 `/trips`；隨便打一個不存在的網址是 404 頁，不是登入頁 | 轉向的網址不是 https 或不是對外的網域：第 24 項 |
+| 助手的回覆一段一段出現 | 在行程裡問一個問題 | 等很久才整段出現＝代理在緩衝，或真的 Gemini 的串流格式和假的不同：第 19 項；可以先關 `WEGO_FEATURE_ASSISTANT_STREAMING` |
+| 即時更新 | 兩個裝置開同一個行程的待辦頁，一邊新增，另一邊幾秒內出現 | 第 21 項；可以先關 `WEGO_FEATURE_LIVE_UPDATES` |
+| 離線可讀 | 手機開過行程的幾頁之後開飛航模式，再開同一頁：看得到，上方寫「離線中」 | 第 22 項；可以先關 `WEGO_FEATURE_OFFLINE` |
+| 地圖 | 路線頁有站點的那一天，地圖有圖磚（開放街圖） | 只有站點與連線、沒有底圖：圖磚被擋或太慢，功能不受影響；第 20 項 |
+| 結算的舊資料 | 找一個上線前標過「已付」的行程：結算頁「已經付清的」有對應的紀錄，「要付的」和上線前相同 | 第 23 項 |
+| 壓縮 | `curl -sI -H 'Accept-Encoding: gzip' https://<網域>/js/dist/app-….js` 有 `Content-Encoding: gzip` | 第 24 項 |
+
+出問題時的三種退路，由小到大：
+
+1. **關掉一個功能**（即時更新、離線、助手串流）：Railway 的 Variables，不用重新部署（「功能開關」）。
+2. **退回上一個部署**：Railway 的 Rollback。`payments` 表留著沒關係（舊版本不認得它，`validate` 不在意多出來的表）；啟動時已經轉換掉的「已付」標記不會自己回來，要連資料一起退就從備份還原 `expense_splits`（第 23 項）。
+3. **只退 Spring Boot 的升級**：升級是分支上獨立的幾個提交（`chore(deps): 重構收尾批 10 之一／之二`），可以單獨 revert；退到「之一」（3.5.16）或升級前（3.2.2）都是通過完整驗證的狀態。只退「之二」時，`application-prod.yml` 壓縮清單裡的 `text/javascript` 要留著（3.5.16 就需要它）。
 
 ---
 

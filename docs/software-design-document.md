@@ -6,7 +6,7 @@
 |------|------|
 | 專案名稱 | WeGo - 旅遊規劃協作平台 |
 | 版本 | 1.0.0 |
-| 最後更新 | 2026-11-18 |
+| 最後更新 | 2026-11-28 |
 | 狀態 | Draft |
 
 ---
@@ -226,6 +226,45 @@ com.wego
     ├── ExpenseCategory.java
     └── TodoStatus.java
 ```
+
+---
+
+### 2.4 前端架構
+
+頁面由伺服器渲染（Thymeleaf），瀏覽器端只做三件事：讓伺服器送來的 HTML 可以操作（自訂元素）、把寫入之後受影響的區塊換掉（htmx）、以及三個可以關掉的加值功能（即時更新、離線可讀、助手串流）。沒有前端框架，沒有前端的資料層。決策在 ADR-004～009。
+
+```
+ src/main/frontend/src/                          src/main/resources/static/        瀏覽器
+┌──────────────────────────────┐   npm run build  ┌───────────────────────┐
+│ tokens.css   設計 token       │ ───────────────▶ │ css/styles.css        │ ◀── 每一頁
+│ components/  每種元件的樣式   │   Tailwind 4      └───────────────────────┘
+│ input.css    進入點           │
+├──────────────────────────────┤   esbuild         ┌───────────────────────┐
+│ js/app.entry.js              │ ───────────────▶ │ js/dist/app.js        │ ◀── 每一頁（ES module）
+│   htmx-setup.js  htmx 4       │                  │ js/dist/first-paint.js│ ◀── 每一頁，同步：主題、換頁方向
+│   elements/      10 個自訂元素│                  ├───────────────────────┤
+│   lib/           共用工具     │                  │ js/dist/sortable.js   │ ◀── 頁面上有 <wego-sortable> 才下載
+│   pages/         頁面的行為   │                  │ js/dist/date-range.js │ ◀── 有 <wego-date-range> 才下載
+│ js/sortable.entry.js   ┐      │                  │ js/dist/map.js        │ ◀── 路線頁的地圖出現在畫面上才下載
+│ js/date-range.entry.js │ 各自 │                  │ js/dist/dev-ui.js     │ ◀── 只有 /dev/ui
+│ js/map.entry.js        │ 一檔 │                  ├───────────────────────┤
+│ js/dev-ui.entry.js     ┘      │                  │ js/dist/sw.js         │ ◀── /sw.js（ServiceWorkerController）
+│ js/sw.entry.js、sw-off.entry.js│                 │ js/dist/sw-off.js     │ ◀── 離線功能關掉時的版本
+└──────────────────────────────┘                  └───────────────────────┘
+        建置輸出進版控；Maven 建置可以不裝 Node（-Dskip.frontend=true），CI 檢查輸出是不是最新
+```
+
+| 部分 | 內容 | 規則 |
+|------|------|------|
+| 樣式 | `tokens.css` 是顏色、字級、圓角、陰影、動效的唯一來源；`components/` 一種元件一個檔案；Tailwind 4 的 `@theme` 引用 token | 模板不寫色碼、不寫 `dark:`；亮暗主題只重新定義 token |
+| 自訂元素（`elements/`） | `wego-sheet`、`wego-dialog`、`wego-menu`、`wego-toast-region`、`wego-nav`、`wego-segmented`、`wego-amount`、`wego-date-range`、`wego-sortable`、`wego-flap`。不使用 Shadow DOM，直接接在伺服器輸出的 HTML 上 | 一種浮動層只有一個實作；htmx 換進來的片段自動啟用 |
+| 共用工具（`lib/`） | 焦點與鍵盤（`focus`）、播報（`announce`）、動效（`motion`、`slide`）、抽屜的網址（`sheet-route`）、停靠的面板（`dock`）、片段的取得（`fragment`）、CSRF、上傳、功能開關（`features`）、即時更新（`live`、`sse`）、離線（`offline*`） | 沒有狀態的模組才可以被「需要時才下載」的進入點匯入，其餘透過 `WeGo.ui` |
+| 頁面的行為（`pages/`） | 路線（排序、地圖）、花費、結算、待辦、文件（有進度的上傳）、助手（串流） | 以頁面的 `pageId` 啟用；頁面沒有 JavaScript 時仍然完整 |
+| 局部更新 | htmx 4：表單與連結上的 `hx-*` 屬性，伺服器回片段（`*-update`） | 不用 `hx-on:*`、`js:`（CSP）；不用 `location.reload()` |
+| 第三方套件 | htmx、Cally（日曆）、SortableJS、Leaflet，全部 npm 安裝、由 esbuild 打包 | 沒有 CDN；CSP 的腳本與連線都只允許本站 |
+| 測試 | JS 單元測試（Node 內建的測試執行器，`npm test`）、E2E（Playwright，五個引擎）、無障礙（`@axe-core/playwright`）、截圖比對 | 見 `docs/testing-guide.md` |
+
+瀏覽器下限：Safari 16.4、Chrome 111、Firefox 128。
 
 ---
 
@@ -806,11 +845,11 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 
 ---
 
-> ADR-004 至 ADR-009 來自介面重構（`openspec/changes/ui-refactor/`），方向已於 2026-11-18 定案，尚未實作。完整的背景與取捨見該目錄的 `design.md`。第 5 階段完成後依實際結果改為「已採納」或修正。
+> ADR-004 至 ADR-009 來自介面重構（`openspec/changes/ui-refactor/`），方向於 2026-11-18 定案，2026-11-28 全部實作完成。完整的背景與取捨見該目錄的 `design.md`，每一批實際做了什麼、和原本的設想差在哪裡見 `baseline.md`。各 ADR 的「實際結果」寫的是和當初決策不同、或當初沒有想到的地方。
 
 ### ADR-004: 保留伺服器渲染，以 htmx 做局部更新
 
-**狀態**: 已採納。htmx 版本於 2026-11-18 在待辦頁驗證後決定（見下方「htmx 版本」）
+**狀態**: 已採納，已實作（2026-11-28）。htmx 版本於 2026-11-18 在待辦頁驗證後決定（見下方「htmx 版本」）。`location.reload()` 從 22 處到 0
 
 **背景**: 前端 JS 有 22 處 `location.reload()`（模板內嵌的腳本另有 2 處）、5 套通知實作、26 則 flash 訊息沒有任何頁面會顯示。需要決定是改寫成前端框架，還是在伺服器渲染的基礎上解決。
 
@@ -875,7 +914,7 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 
 ### ADR-005: 設計 token 為唯一來源，Tailwind 升級到 4
 
-**狀態**: 已定案，實作中（2026-11-18）
+**狀態**: 已採納，已實作（2026-11-28）
 
 **背景**: 顏色散落在 Tailwind 色名、`dark:` 變體、組件類別與行內樣式；按鈕有 136 種 class 寫法；`theme-engine.js` 負責切換主題。
 
@@ -890,11 +929,16 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - 瀏覽器下限提高到 Safari 16.4、Chrome 111、Firefox 128
 - 過渡期間新舊色名並存，第 5 階段移除舊色名
 
+**實際結果**:
+- 舊色名、舊的 `@theme` 與組件類別、`theme-engine.js`、`legacy-palette.css`、頁面上的 `data-ui` 標記都已移除；token 定義在 `:root` 與 `.dark`
+- 主題在第一次繪製前就要決定，所以還是有一小段腳本：`first-paint.js`（同步載入的外部檔案，不是行內腳本）
+- 第三方套件的樣式（Leaflet）包進 `@layer components.vendor`：不在層裡的樣式會贏過專案所有樣式
+
 ---
 
 ### ADR-006: 以自訂元素取代全域 JS 物件
 
-**狀態**: 已定案，實作中（2026-11-18）
+**狀態**: 已採納，已實作（2026-11-28）
 
 **背景**: `static/js/` 有 20 支檔案、9,906 行，靠全域 `WeGo` 物件互相呼叫；通知、對話框、取資料的邏輯在多支檔案裡重複；約 12 個對話框只有 2 個鎖住焦點。
 
@@ -913,11 +957,18 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 - 前端多一個打包步驟（esbuild），整合進 Maven 建置
 - 需要決定 JS 單元測試的做法
 
+**實際結果**:
+- 10 個自訂元素；`static/js/` 只剩建置輸出（`dist/`），舊的 20 支檔案全部移除
+- JS 單元測試用 Node 內建的測試執行器（`npm test`），不引入測試框架；規則寫成純函式來測，元素的行為由 E2E 在元件頁 `/dev/ui` 上測
+- 不開 esbuild 的 `splitting`（會切出共用的小檔、首次載入變成兩層請求）。帶重套件的元素（SortableJS、Cally、Leaflet）各自一個進入點，頁面上出現那個元素才下載；載入失敗時元素維持原生的樣子
+- CSP 最後是 `script-src 'self'`、`connect-src 'self'`：沒有任何 CDN，也沒有行內腳本
+- 架構見 2.4 節
+
 ---
 
 ### ADR-007: 兩條導覽、抽屜保留網址、demo 共用模板
 
-**狀態**: 已定案，實作中（2026-11-18）
+**狀態**: 已採納，已實作（2026-11-28）
 
 **背景**: 全站導覽與行程導覽混掛，行程內 11 個頁面只有 3 個掛行程導覽；9 個新增／編輯頁沒有導覽；demo 是 10 個複製出來的模板。
 
@@ -935,6 +986,12 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 **後果**:
 - `/dashboard` 轉向 `/trips`
 - 進行中的 `demo-full-session`（鏡像複本）需先收尾並封存
+
+**實際結果**:
+- `demo-full-session` 已封存（`openspec/changes/archive/2026-11-18-demo-full-session`）；`templates/demo/` 已刪除，demo 的寫入由 `DemoWriteFilter` 攔下
+- 抽屜的網址由 `lib/sheet-route.js` 管理：開抽屜新增一筆歷史紀錄，返回鍵關抽屜；直接開啟網址時伺服器回整頁並把抽屜的內容放在頁面裡
+- 桌機 ≥ 1280px 時，有網址的抽屜與助手是停靠在右側的面板（不鎖頁面、面板開著時點另一筆是取代而不是新增歷史）；1024～1279px 仍然是蓋住頁面的右側面板。這是實作時加的（當初寫的門檻是 1024px，但導覽加面板之後內容只剩約 448px）
+- 成員、行程設定、結算不在導覽上：成員與設定是行程總覽上的抽屜，結算從花費頁的按鈕進去（自己一頁）
 
 ### ADR-008: 別人修改時用 SSE 通知，頁面自己重新取
 
@@ -1061,23 +1118,25 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 
 ### 9.2 專案統計
 
+2026-11-28 的數字（`grep`／`find` 算出來的；會隨開發改變，這裡只是量級）。
+
 | 項目 | 數量 |
 |------|------|
-| 單元測試 | 1152 個測試方法，86 個測試檔案 |
-| E2E 測試 | 12 個 spec 檔案 |
-| REST API 端點 | 64 個 |
-| Web 端點 | 40 個 |
-| Service 類別 | 22 個 (含 2 個 ViewHelper) |
-| Entity 類別 | 11 個 |
-| Enum 類別 | 6 個 |
-| Repository | 11 個 |
-| HTML 模板 | 34 個 |
-| JS 模組 | 15 個 (含 common.js 共用工具) |
-| Domain 元件 | 5 個 (含 TripConstants) |
-| 外部服務整合 | 4 個 |
+| Java 測試 | 2033 個，143 個測試檔案 |
+| JS 單元測試 | 155 個 |
+| E2E 測試 | 32 個 spec 檔案；五個 project（Chromium、桌機與手機的 WebKit、Firefox、手機 Chromium）合計 1437 個 |
+| REST API 端點（`controller/api`） | 67 個 |
+| Web 端點（`controller/web`，含片段） | 87 個 |
+| Service 類別 | 44 個（其中 12 個 ViewHelper） |
+| Entity 類別 | 13 個 |
+| Repository | 13 個 |
+| HTML 模板 | 44 個 |
+| JS 模組（`src/main/frontend/src/js`） | 61 個，約 7,700 行；建置輸出 8 個檔案 |
+| 自訂元素 | 10 個 |
+| 外部服務整合 | 5 個（Google Maps、OpenWeatherMap、ExchangeRate-API、Gemini、Supabase Storage） |
 
 ### 9.3 參考文件
 
-- [Spring Boot Reference](https://docs.spring.io/spring-boot/docs/current/reference/html/)
+- [Spring Boot Reference](https://docs.spring.io/spring-boot/reference/)
 - [Spring Security OAuth2](https://docs.spring.io/spring-security/reference/servlet/oauth2/index.html)
 - [Google Maps Platform](https://developers.google.com/maps/documentation)

@@ -79,14 +79,13 @@ Test-Driven Development (測試驅動開發) 是一種軟體開發方法，遵�
 | mockito-core / mockito-junit-jupiter | Mockito 模擬框架與 JUnit 5 整合 |
 | assertj-core | 流暢斷言語法 |
 | h2 | 測試用記憶體資料庫 |
-| testcontainers (postgresql / junit-jupiter) | 整合測試用 PostgreSQL 容器 |
 
 Maven 插件配置：
 
 | 插件 | 說明 |
 |------|------|
-| maven-surefire-plugin | 執行單元測試（`*Test.java`），排除 `*IntegrationTest.java` 和 `*E2ETest.java` |
-| maven-failsafe-plugin | 執行整合測試（`*IntegrationTest.java`） |
+| maven-surefire-plugin | 執行全部的 Java 測試（`*Test.java`，含 `@SpringBootTest` 的 `*IntegrationTest.java`）：`./mvnw test` |
+| frontend-maven-plugin | 建置時跑 `npm ci`、`npm run build`；`-Dskip.frontend=true` 跳過（建置輸出有進版控） |
 | jacoco-maven-plugin | 測試覆蓋率報告產生 |
 
 #### 2.2 測試設定檔
@@ -705,7 +704,7 @@ CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 
 
 > 使用 Playwright 執行，模擬真實使用者操作流程。
 
-#### 12.0 選擇器、無障礙檢查與跨引擎（2026-11-18 新增，介面重構第 1 階段）
+#### 12.0 選擇器、無障礙檢查與跨引擎
 
 **選擇器的優先順序**
 
@@ -744,7 +743,7 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 **無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
 
 - 掃描 12 個主要頁面，亮、暗主題各一次，規則為 WCAG 2.2 AA。
-- **有任何違規就失敗**（介面重構第 3 階段結束後的預設）。違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
+- **有任何違規就失敗**。違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
 - 想一次看完全部違規、不要在第一個失敗就停：`A11Y_REPORT_ONLY=1`（只影響 E2E-A11Y-001／002；其他案例一律會失敗）。
 - axe 的 `violations` 是確定的違規；`incomplete` 需要人工判斷。違規數為 0 不代表頁面就是無障礙的。
 
@@ -764,7 +763,7 @@ npx playwright install webkit firefox
 npm run test:engines
 ```
 
-Playwright 的 WebKit 不等於真的 Safari，也測不到螢幕閱讀器；實機驗證排在介面重構的第 5 階段。
+Playwright 的 WebKit 不等於真的 Safari，也測不到螢幕閱讀器、service worker 在 Safari 上的實際行為、手指的拖曳。這些要實機看：步驟在 `openspec/changes/ui-refactor/tasks.md` 的 5.4（iOS Safari、桌機 Safari 與 Firefox、VoiceOver）。實機發現的問題修掉之後，補一個對應的 E2E 或 a11y 案例。
 
 **在本機執行**
 
@@ -811,7 +810,7 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 
 比對輸出的 HTML 時先把空白正規化（`replaceAll("\\s+", " ")`）：模板把屬性寫成多行，直接比對 `name="status" value="…"` 會因為換行而不成立。
 
-**JS 的測試（2026-11-18 新增，介面重構第 2 階段）**
+**JS 的測試**
 
 分兩種，依「需不需要瀏覽器」決定寫在哪裡：
 
@@ -830,6 +829,7 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
   - Safari 用滑鼠按按鈕不會讓按鈕取得焦點；要驗證焦點的測試用鍵盤操作（`focus()` 後按 Enter）。
   - 月曆（Cally）在每次按方向鍵之後過一下才移動焦點；連按之前先等上一次的焦點到位。
   - 值會變化的樣式（顏色、底線）有轉場，用 `expect.poll` 等它到位，不要讀一次就比。
+  - 由事件累積出來的數字（`page.on('request')` 收集的請求）同樣用 `expect.poll`：畫面上的東西出現，不代表它引發的請求已經送出並通知到測試。地圖的站點在框有尺寸之前就畫好，圖磚要等它有尺寸才會要；讀一次就比的寫法在 Firefox 滿載時失敗過一次（E2E-MAP-002，單獨重跑重現不了）。「還沒有發出任何請求」的斷言則先等 `networkidle` 再讀。
 - **測試要自己的帳號時用 `uniqueEmail('前綴')`**（`e2e/fixtures/auth-helper.ts`），不要用 `Date.now()` 自己組。worker 是平行的，常常在同一毫秒開始；兩個測試組出同一個電子郵件就會共用一個帳號，各自看到對方建立的行程，失敗的樣子是「點了第一張行程卡，卻等不到自己那個行程的網址」。
 - 換頁轉場（`page-transitions.spec.ts`）：瀏覽器有沒有跨文件轉場，由測試在執行時問瀏覽器（`'CSSViewTransitionRule' in window`），兩種情況都算對。`pagereveal` 跟著第一幀來，機器忙的時候可能比 `load` 還晚，要讀轉場的資訊先等它。
 - 舊的 `static/js` 腳本與測試可以從 `WeGo.ui` 取用共用工具（`announce`、`openLayer`、`motion`）。
@@ -875,7 +875,48 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | 斷言開關狀態 | `toHaveAttribute('data-state', 'open')`、`aria-expanded` | 不要斷言樣式 class（`scale-100`、`text-red-500`） |
 | 刪除確認 | 點頁面裡的確認按鈕（`*-delete-confirm`） | 專案不用瀏覽器的 `confirm()` |
 
-#### 12.1 使用者登入流程
+#### 12.1 現有的 spec（2026-11-28）
+
+`e2e/tests/` 有 32 支 spec；五個 project 合計 1437 個測試。每個案例的名字以編號開頭，要找某個行為的測試就搜編號的字首。
+
+| spec | 編號 | 測什麼 |
+|------|------|--------|
+| `health.spec.ts` | — | 健康檢查、公開頁面有回應 |
+| `auth.spec.ts` | E2E-AUTH | 登入、登出、沒登入時被帶去登入、登入後回到原本要去的地方 |
+| `public-pages.spec.ts` | E2E-PUB | 首頁、登入頁、錯誤頁；沒登入開不存在的網址是 404 |
+| `navigation.spec.ts` | E2E-NAV | 兩條導覽、目前項目、說明卡 |
+| `page-transitions.spec.ts` | E2E-VT | 換頁轉場的方向、共用元素、減少動態效果 |
+| `sheet-route.spec.ts` | E2E-SHEET | 有網址的抽屜：返回、往前、直接開啟、重新整理、沒有 JavaScript |
+| `dock.spec.ts` | E2E-DOCK | 桌機 ≥ 1280px 停靠的面板 |
+| `trip.spec.ts` | E2E-TRIP | 行程清單、建立、設定、刪除、封面 |
+| `trip-overview.spec.ts` | E2E-OV | 行程總覽的三個階段 |
+| `activity.spec.ts` | E2E-ROUTE | 路線頁：新增、編輯、排序、最短順序、天氣 |
+| `map.spec.ts` | E2E-MAP | 路線頁的地圖（假圖磚，不連外） |
+| `expense.spec.ts` | E2E-EXPENSE | 團隊花費與統計 |
+| `personal-expense.spec.ts` | E2E-PE | 個人花費與預算 |
+| `settlement.spec.ts` | E2E-SETTLE | 結算與付款紀錄 |
+| `document.spec.ts` | E2E-DOC | 文件：上傳、分組、細節、刪除 |
+| `todo.spec.ts`、`todo-htmx.spec.ts` | E2E-TODO、E2E-HTMX | 待辦；htmx 的局部置換、樂觀更新 |
+| `member.spec.ts` | E2E-MEM | 成員、邀請、角色、合併（兩個瀏覽器 context） |
+| `across-trips.spec.ts` | E2E-ALL | 全站花費、全站文件 |
+| `profile.spec.ts` | E2E-PROFILE | 我的 |
+| `chat.spec.ts` | E2E-CHAT | 助手：串流、退回一次送出、錯誤、額度 |
+| `live.spec.ts` | E2E-LIVE | 別人修改時即時更新（兩個瀏覽器） |
+| `offline.spec.ts` | E2E-OFFLINE | 離線可讀（只跑 Chromium；唯一打開 service worker 的 spec） |
+| `demo.spec.ts` | E2E-DEMO | 範例行程：每一頁都看得到、寫入被擋下 |
+| `server-messages.spec.ts` | E2E-MSG | 伺服器訊息只顯示一次 |
+| `dark-mode.spec.ts` | E2E-DARK | 主題切換、第一次繪製前就套用 |
+| `frontend-build.spec.ts` | E2E-BUILD | 打包檔載入、需要時才下載的進入點 |
+| `components.spec.ts`、`components-controls.spec.ts` | E2E-UI | 元件頁 `/dev/ui` 上每個元件的鍵盤、焦點、狀態 |
+| `a11y.spec.ts` | E2E-A11Y | axe（WCAG 2.2 AA）：主要頁面、`/dev/ui`、每一頁的每種狀態 |
+| `user-journey.spec.ts` | — | 一條完整的路：建立行程 → 排路線 → 記一筆 → 上傳文件 → 勾待辦 |
+| `visual-baseline.spec.ts` | — | 截圖比對（`VISUAL_BASELINE=1` 才跑；先重啟伺服器，資料才是乾淨的） |
+
+所有 spec 共用的設定在 `e2e/fixtures/test.ts` 的 `prepareContext`：第三方圖片與地圖圖磚在本機回應、擋掉 service worker、不連事件串流、**頁面上有 CSP 違規就失敗**。
+
+下面 12.2 起的表格是專案初期規劃的案例（E2E-001…），保留作為「要涵蓋哪些流程」的清單；實際的斷言以上表的 spec 為準。
+
+#### 12.2 使用者登入流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -883,7 +924,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-002 | 未登入存取行程頁 | 1. 直接訪問 /trips/xxx | 導向登入頁 |
 | E2E-003 | 登出流程 | 1. 已登入狀態<br>2. 點擊登出 | 導向首頁，Session 已清除 |
 
-#### 12.2 行程建立與編輯流程
+#### 12.3 行程建立與編輯流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -893,7 +934,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-013 | 跨日移動景點 | 1. Day1 有景點 A<br>2. 點擊景點 A 選單<br>3. 選擇「移至 Day2」 | 景點移至 Day2，Day1 清單更新 |
 | E2E-014 | 刪除景點 | 1. 點擊景點卡片<br>2. 在抽屜中點擊刪除<br>3. 確認刪除 | 景點從清單移除 |
 
-#### 12.3 協作邀請流程
+#### 12.4 協作邀請流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -902,7 +943,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-022 | 過期連結無法加入 | 1. 使用過期的邀請連結 | 顯示「連結已過期」錯誤訊息 |
 | E2E-023 | 成員清單顯示 | 1. 行程有 3 位成員<br>2. 進入成員管理頁 | 顯示所有成員與角色 |
 
-#### 12.4 分帳完整流程
+#### 12.5 分帳完整流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -913,7 +954,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-034 | 標記債務結清 | 1. 在結算頁面<br>2. 點擊某筆債務的「標記已結清」 | 該筆標記為已結清，UI 更新 |
 | E2E-035 | 全部結清慶祝動畫 | 1. 所有債務都標記結清 | 顯示撒花動畫 |
 
-#### 12.5 檔案管理流程
+#### 12.6 檔案管理流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -923,7 +964,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-043 | 從景點檢視關聯檔案 | 1. 點擊景點卡片<br>2. 在抽屜中點擊附件 | 開啟檔案預覽 |
 | E2E-044 | 檔案大小超限 | 1. 嘗試上傳 15MB 檔案 | 顯示「檔案過大」錯誤 |
 
-#### 12.6 代辦事項流程
+#### 12.7 代辦事項流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -931,7 +972,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-051 | 標記代辦完成 | 1. 點擊代辦的勾選框 | 狀態變為完成，顯示完成動畫 |
 | E2E-052 | 篩選代辦狀態 | 1. 切換「僅顯示待辦」 | 只顯示未完成項目 |
 
-#### 12.7 路線優化流程
+#### 12.8 路線優化流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -939,7 +980,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-061 | 套用優化建議 | 1. 查看優化建議<br>2. 點擊「套用」 | 景點順序更新，交通時間重算 |
 | E2E-062 | 取消優化建議 | 1. 查看優化建議<br>2. 點擊「取消」 | 維持原順序 |
 
-#### 12.8 響應式設計測試
+#### 12.9 響應式設計測試
 
 | 測試 ID | 測試案例 | 視窗大小 | 預期結果 |
 |---------|----------|----------|----------|
@@ -948,7 +989,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-072 | 桌機版行程主頁 | 1440x900 | 完整雙欄佈局 |
 | E2E-073 | 手機版底部抽屜 | 375x667 | 點擊景點後底部抽屜滑出 |
 
-#### 12.9 錯誤處理測試
+#### 12.10 錯誤處理測試
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -957,7 +998,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | E2E-082 | 權限不足提示 | 1. Viewer 嘗試編輯景點 | 顯示「您沒有編輯權限」 |
 | E2E-083 | 行程不存在 | 1. 訪問不存在的行程 ID | 顯示 404 頁面 |
 
-#### 12.10 效能基準測試
+#### 12.11 效能基準測試
 
 | 測試 ID | 測試案例 | 指標 | 目標值 |
 |---------|----------|------|--------|

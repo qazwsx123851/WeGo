@@ -4,13 +4,18 @@ context: |
   # WeGo - Travel Planning Collaboration Platform
 
   ## Tech Stack
-  - Backend: Spring Boot 3.x (Java 17+)
-  - Frontend: Thymeleaf + Tailwind CSS (server-rendered, no SPA)
+  - Backend: Spring Boot 4.1 (Java 17+): Spring Framework 7, Spring Security 7.1, Hibernate 7.4,
+    Jackson 3 (tools.jackson.*)
+  - Frontend: Thymeleaf (server-rendered, no SPA) + Tailwind CSS 4 (design tokens) + htmx 4 +
+    custom elements; ES modules bundled by esbuild (src/main/frontend/), no CDN
   - Database: Supabase (PostgreSQL 15+)
   - Auth: Google OAuth2 via Spring Security
-  - External APIs: Google Maps, OpenWeatherMap, ExchangeRate-API
-  - Build: Maven (./mvnw), JaCoCo for coverage
-  - E2E: Playwright (in e2e/ directory, H2 in-memory DB)
+  - External APIs: Google Maps, OpenWeatherMap, ExchangeRate-API, Gemini; map tiles from OpenStreetMap
+  - Build: Maven (./mvnw), JaCoCo for coverage; the built CSS/JS is committed
+    (-Dskip.frontend=true builds without Node)
+  - E2E: Playwright (in e2e/ directory, H2 in-memory DB), five browser projects, axe for accessibility
+  - Production: Railway builds the Dockerfile; PostgreSQL with ddl-auto: validate and no migration
+    tool - a schema change needs SQL in the change and an entry in docs/RUNBOOK.md
 
   ## Domain Model
   User -> TripMember -> Trip -> (Activity, Expense, Document, Todo)
@@ -24,19 +29,28 @@ context: |
   - ViewHelpers extract presentation logic from controllers
   - PermissionChecker with Caffeine cache (5s TTL)
   - CSRF: CookieCsrfTokenRepository (cookie XSRF-TOKEN, header X-XSRF-TOKEN)
-  - Shared JS: common.js -> WeGo.escapeHtml(), WeGo.getCsrfToken(), WeGo.fetchWithTimeout()
+  - A service method that changes a trip publishes TripChanged; open pages refetch their own
+    fragment (SSE, ADR-008)
+  - Settlement = shares - payments (table payments); balances only from Balances /
+    SettlementService#calculateSettlement (ADR-010)
+  - Three features can be switched off without a deploy: live updates, offline reading,
+    assistant streaming (FeatureFlags)
+  - Frontend JS: src/main/frontend/src/js (elements/, lib/, pages/); modules import each other;
+    lib/csrf.js for CSRF headers on requests a module sends itself
 
   ## UI/UX
   - All UI/UX work (design, layout, styling, component creation, visual changes) MUST first
     invoke the /ui-ux-pro-max skill for guidance on styles, palettes, font pairings, and patterns
   - This applies to: new pages, component redesigns, color/theme changes, responsive layouts,
     animations, accessibility improvements, and any Thymeleaf template with visual impact
-  - UI refactor in progress (change: ui-refactor). Target spec: docs/ui-design-guide.md (v3,
-    design language "航廈"); interactive reference: docs/design-system/wego-ui-kit.html;
-    checklist: openspec/changes/ui-refactor/tasks.md
-  - During the refactor: no new location.reload(), no new CDN sources, no new usage of
-    Lottie / anime.js / Chart.js / flatpickr, no new copies under templates/demo/,
-    add data-testid to new interactive elements
+  - The UI refactor (change: ui-refactor) was finished on 2026-11-28. The spec in force is
+    docs/ui-design-guide.md (v3.1, design language "航廈"); the implemented components are on
+    /dev/ui (dev and e2e profiles); how to write a page or a component is in docs/CONTRIB.md
+  - Standing rules: no location.reload() (htmx swaps the part that changed), no external
+    sources (CDN) - the CSP only allows this origin and may only get stricter, no <script>,
+    <style> or onclick= in templates, no colour codes in templates or components (tokens only),
+    no second set of demo templates (isDemo), add data-testid to interactive elements,
+    new and edit forms are sheets with their own address
   - UI wording: 路線 (not 景點 as a tab name), 花費 (not 分帳), 待辦 (not 代辦); URLs stay unchanged
 
   ## Conventions
@@ -49,7 +63,8 @@ context: |
   - Service layer must not access HttpServletRequest
 
   ## Testing
-  - 968+ unit tests, 70 test files, 10 E2E spec files (~118 E2E tests)
+  - About 2030 Java tests (143 files), 155 JS unit tests (npm test), 32 E2E spec files
+    (1437 tests over five browser projects)
   - @WebMvcTest + oauth2Login().oauth2User(testPrincipal) for web controller tests
   - TDD workflow: RED -> GREEN -> REFACTOR, 80%+ coverage target
   - E2E auth bypass via TestAuthController (@Profile("e2e"))
@@ -57,7 +72,9 @@ context: |
   ## Key Files
   - SecurityConfig.java: OAuth2, CSRF, CSP configuration
   - TripConstants.java: shared constants (e.g., MAX_MEMBERS_PER_TRIP = 10)
-  - common.js: shared frontend utilities
+  - src/main/frontend/src/tokens.css: design tokens; src/main/frontend/src/js/app.entry.js: the bundle
+  - templates/fragments/layout.html and templates/fragments/ui/: the page layout and the components
+  - docs/ui-design-guide.md, docs/CONTRIB.md, docs/RUNBOOK.md
   - application-e2e.yml: E2E test profile (H2, port 8080)
 
 rules:
@@ -69,8 +86,10 @@ rules:
   tasks:
     - Each task should be independently testable
     - Include test tasks (unit + integration) alongside implementation
-    - Note if migration or schema change is required
+    - Note if migration or schema change is required (then: the SQL file and a RUNBOOK entry)
+    - A UI change builds the frontend (npm run build) and commits the output
   verification:
     - Verify no Thymeleaf SpEL anti-patterns (EL1059E, EL1007E)
     - Confirm CSRF handling for any new endpoints
     - Check permission enforcement for new routes
+    - No CSP violation on any page (the E2E fixture fails on one); a11y spec passes

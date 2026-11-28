@@ -1,8 +1,8 @@
 # WeGo 開發貢獻指南
 
-> 最後更新: 2026-11-18 | 自動生成自 pom.xml 和 .env.example
+> 最後更新: 2026-11-28
 >
-> **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
+> 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.1；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
 > - 2026-11-28: 付款紀錄（change `payment-records`，ADR-010）— 結算＝分攤 − 付款：`Payment`、`PaymentRepository`、`domain/settlement/Balances`、`PaymentBackfill`；`SettlementService#recordPayment`／`removePayment`／`getPayments`；外幣花費的匯率在記帳時固定（`ExchangeRateService#rateToFix`、`Expense#atFixedRate`）；四個標記分攤的 API 移除。**新增資料表 `payments`，部署前要先執行 `openspec/changes/payment-records/payments.sql`**
@@ -52,7 +52,9 @@
 | 環境變數 | spring-dotenv（`springboot4-dotenv`） | 5.1.0 |
 | Rate Limiting | Bucket4j | 8.7.0 |
 | 覆蓋率 | JaCoCo | 0.8.11 |
-| E2E 測試 | Playwright | 1.40+ |
+| E2E 測試 | Playwright（`@axe-core/playwright` 做無障礙檢查） | 1.58 |
+| 前端建置 | esbuild、Tailwind CLI | 0.28、4.3 |
+| 前端套件（都由 esbuild 打包，沒有 CDN） | htmx、Cally、SortableJS、Leaflet | 4.0.1、0.9、1.15、1.9.4 |
 
 ---
 
@@ -148,14 +150,14 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 檔名不帶雜湊：模板用 `@{/css/…}`、`@{/js/…}` 引用時，Spring 會自動在網址加上內容雜湊（`WebConfig`），檔案一變網址就變。
 
-重構期間新寫的 JS 放在 `src/main/frontend/src/js/`，從 `app.entry.js` 匯入；`static/js/` 底下既有的腳本不在打包範圍，第 3 階段逐頁搬過來。
+JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯入；`static/js/` 底下只有建置輸出（`dist/`），不要手改、也不要在那裡放手寫的腳本。
 
 目前打包的模組：
 
 | 模組 | 用途 |
 |------|------|
 | `htmx-setup.js` | htmx 與所有 htmx 請求共用的行為：CSRF 標頭、錯誤通知、登入過期的導向（規則見 ADR-004） |
-| `elements/wego-toast-region.js` | 通知區 `<wego-toast-region>`：伺服器訊息、打包檔裡的 `toast({…})`、舊腳本的 `Toast.*` 都顯示在這裡 |
+| `elements/wego-toast-region.js` | 通知區 `<wego-toast-region>`：伺服器訊息與腳本的 `toast({…})` 都顯示在這裡 |
 | `elements/wego-nav.js` | 導覽 `<wego-nav>`：指示片滑到被點的項目、手機上往下捲時收成圖示 |
 | `elements/wego-sheet.js` | 抽屜 `<wego-sheet>`：手機從底部升起（可往下拖）、1024px 以上是右側面板；新增與編輯用 |
 | `elements/wego-dialog.js` | 確認對話框 `<wego-dialog>`，以及給腳本用的 `confirm({…})`（取代 `window.confirm()`） |
@@ -168,7 +170,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `lib/csrf.js` | `csrfHeaders()`：自己送請求時要帶的 CSRF 標頭（htmx 的請求已經自動帶） |
 | `lib/message.js` | 把一句訊息拆成標題與說明（第一句是標題） |
 | `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
-| `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP，取代 anime.js |
+| `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP |
 | `lib/focus.js` | 浮動層的焦點：背景設為 `inert` 且不捲動、Tab 在層內循環、Esc、關閉後焦點返回；層可以疊（抽屜上面開對話框） |
 | `lib/slide.js` | 滑動的指示片（導覽與分段選擇共用） |
 | `lib/button-state.js` | 按鈕的送出中與完成：表單送出時自動，腳本用 `busy(button, promise)` |
@@ -179,7 +181,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `lib/reduced-motion.js` | 「減少動態效果」的統一判斷 |
 | `lib/icon.js` | 在腳本裡產生圖示（與模板的 `fragments/ui/icon` 用同一份 sprite） |
 
-舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`、`WeGo.ui.confirm({…})`、`WeGo.ui.busy(button, promise)`。
+模組之間直接 `import`。另外打包的進入點（`sortable`、`date-range`、`map`、`dev-ui`）不能匯入有狀態的模組（會變成兩份），需要這些工具時用全域的 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`、`WeGo.ui.confirm({…})`、`WeGo.ui.busy(button, promise)`。
 
 `src/js/dev-ui.entry.js` 另外打包成 `static/js/dist/dev-ui.js`，只有 `/dev/ui` 載入，放那一頁的示範按鈕；它不匯入其他模組，一律透過 `WeGo.ui`。
 
@@ -318,7 +320,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 抽屜與選單的內容寫成頁面裡的 `th:fragment`，放在 `content`／`overlays`／`scripts` 三個區塊**之外**（照 `templates/dev/ui.html` 的寫法），否則會被輸出兩次。
 - 三種都可以疊：抽屜裡開選單、選單裡的「刪除」再開對話框。Esc 一次只關最上面那一層，焦點回到打開它的地方。開著的時候背景不能操作、也不會捲動，通知照常可以用。
 - 對話框的標題寫出要做什麼和對象（「刪除這筆花費？」），確認鍵寫動詞（「刪除」），不寫「確定」。打開時焦點在「取消」。
-- 舊頁面上各自實作的對話框在第 3 階段隨各頁換掉；在那之前不要再新增手寫的對話框或 `window.confirm()`。
+- 不手寫對話框，不用 `window.confirm()`：全站的浮動層只有這三種。
 
 **按鈕、表單、清單的片段怎麼用**（`templates/fragments/ui/`；每一個在 `/dev/ui` 都有範例，參數的完整說明在各片段檔案開頭的註解）：
 
@@ -361,7 +363,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 清單上的卡片與它通往的頁面要共用元素時：卡片的連結加 `data-vt-card`，裡面要共用的部分加 `data-vt-part="cover"` 或 `"title"`（卡片整張都要共用時，`data-vt-part` 可以直接寫在連結上：登機證整張變成行程總覽的看板）；目的頁在頁首加 `th:attr="data-vt-detail=@{/trips}"`（值是清單的網址），對應的部分加同樣的 `data-vt-part`。腳本只替被點的那張卡片命名，離開後把名字拿掉。要多一種共用的部分，在 `page-transition.css` 加 `::view-transition-group(shared-名字)` 的規則。
 - 不要在樣式裡直接寫 `view-transition-name`（導覽列除外）：同一頁有兩個元素同名，整個轉場會被瀏覽器取消。
 
-### 新介面的元件（重構第 2 階段起）
+### 元件放在哪裡、怎麼新增
 
 | 東西 | 位置 |
 |------|------|
@@ -373,9 +375,16 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 - 字級、顏色、焦點樣式是全站的（`components/base.css`、`tokens.css`），頁面與元件不需要任何標記（`ui='v3'`、`data-ui` 在 2026-11-28 移除）。
 - 頁面的排版用 Tailwind 的 token utility（`bg-surface`、`text-ink-2`、`rounded-card`、`border-line`…）；元件內部的樣式寫在元件的 CSS 檔。
-- 新增元件時，在 `/dev/ui` 加一節。`a11y.spec.ts` 掃這一頁，有違規就失敗。
+- 新增一個元件的步驟：
+  1. 先確認現有的片段拼不出來（`/dev/ui` 上都有）。
+  2. 樣式：`components/<名字>.css`，類別以 `ui-` 開頭，值只用 token；在 `components/index.css` 匯入。
+  3. 片段：`templates/fragments/ui/<名字>.html`，開頭的註解寫明參數；片段的名字不能和 HTML 標籤相同。
+  4. 需要行為時才寫自訂元素（`js/elements/wego-<名字>.js`，不用 Shadow DOM，在 `app.entry.js` 匯入）；規則寫成 `lib/` 裡的純函式並加單元測試（`npm test`）。帶重套件的元素另開進入點（「需要時才下載的元素」）。
+  5. 在 `/dev/ui`（`templates/dev/ui.html`）加一節，放每一種狀態；互動元素加 `data-testid`。
+  6. 測試：`components*.spec.ts` 加鍵盤與焦點的案例；`a11y.spec.ts` 掃 `/dev/ui`，有違規就失敗。
+  7. `docs/ui-design-guide.md` 第 6 節的對照表加一列；`npm run build` 的輸出一起提交。
 
-### 重構過的頁面怎麼寫（第 3 階段起）
+### 頁面怎麼寫
 
 範例是待辦頁：`TodoWebController`、`templates/todo/list.html`、`templates/todo/fragments.html`、`js/pages/todos.js`。
 
@@ -614,12 +623,13 @@ src/
 │   │   ├── exception/              # 例外處理
 │   │   └── security/               # OAuth2 相關
 │   ├── resources/
-│   │   ├── templates/              # Thymeleaf 模板 (34 個)
-│   │   ├── static/js/              # 還沒搬進打包檔的舊腳本（逐頁刪除中）
+│   │   ├── templates/              # Thymeleaf 模板 (44 個)
+│   │   ├── static/css/styles.css   # 建置輸出（Tailwind）
+│   │   ├── static/js/dist/         # 建置輸出（esbuild）；沒有手寫的腳本
 │   │   └── application.yml
-│   └── frontend/                   # Tailwind CSS 原始碼
+│   └── frontend/                   # 前端原始碼：src/tokens.css、src/components/、src/js/；build.mjs
 └── test/
-    └── java/com/wego/             # 測試類別 (86 個測試檔案，1152 tests)
+    └── java/com/wego/             # 測試類別 (143 個測試檔案，2033 tests)
 ```
 
 ---

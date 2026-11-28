@@ -31,42 +31,47 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 ---
 
-## UI 重構（進行中）
+## UI 開發規則
 
-介面正在分六個階段重構。第 0 階段（設計定案）、第 1 階段（地基）、第 2 階段（元件與導覽）的實作已完成，只剩「上線」（`tasks.md` 1.9.6、2.7.5，需要部署）；**第 3 階段（逐頁替換）也完成了（2026-11-22，還沒上線）**：待辦頁、行程總覽、路線頁、花費（團隊、個人、結算、統計）、文件頁、成員（總覽上的抽屜）、邀請頁、行程清單與行程表單（新增與行程設定，都是抽屜）、全站花費、全站文件、我的、助手、首頁、登入、錯誤頁已經換成新介面（待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單——有進度的上傳——看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`）；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`）；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`）；沒有導覽、沒有腳本的頁面看首頁、登入、錯誤頁：`components/public.css`、`controller/web/ErrorPage`）。所有頁面都換完了，`templates/demo/` 已刪除。接下來是第 4 階段（體驗升級，各項獨立）與第 5 階段（刪除舊的樣式與腳本、收緊 CSP、實機驗證）。
+介面重構（設計語言「航廈」）在 2026-11-28 完成：每一頁都是新介面，舊的樣式、舊的腳本、`templates/demo/` 都已移除。下面是常態規則，不是過渡期的規則。
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
-| 設計規則（目標規格） | `docs/ui-design-guide.md`（v3，設計語言「航廈」） |
-| 實際長相、動效、原型 | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
-| 進度與待辦 | `openspec/changes/ui-refactor/tasks.md` |
-| 為什麼這樣做 | `openspec/changes/ui-refactor/proposal.md`、`design.md` |
-| 還沒重構的舊頁面的規格 | `docs/archive/ui-design-guide-v2.1.md` |
+| 設計規則 | `docs/ui-design-guide.md`（v3.1；第 11 節「常態規則」是一定要守的） |
+| 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
+| 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
+| 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～010；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
+| 當初的設計提案與 token 數值的來源 | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
 
-**做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md` 第 11 節「過渡期」，確認這一頁該照新規格還是維持舊樣式。
+**做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
 
-**重構期間的規則**（新舊頁面都適用）：
-- ❌ 不新增 `location.reload()`
-- ❌ 不新增 CDN 來源，不新增 Lottie、anime.js、Chart.js、flatpickr 的用法
-- ❌ 不重建 `templates/demo/`（已刪除）：demo 用正式模板，差異用 `isDemo` 判斷
-- ❌ 不在模板或元件裡直接寫色碼（新 UI 一律用 token）
+**範例頁面**：待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單（有進度的上傳）看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`；沒有導覽、沒有腳本的頁面看首頁、登入、錯誤頁（`components/public.css`、`controller/web/ErrorPage`）。
+
+**一定要守的**：
+- ❌ 不用 `location.reload()`：寫入之後用 htmx 換掉受影響的區塊
+- ❌ 不新增外部來源（CDN、第三方腳本與樣式）；套件用 npm 安裝、由 esbuild 打包。不用 Lottie、anime.js、Chart.js、flatpickr
+- ❌ 不建 `templates/demo/`：demo 用正式模板，差異用 `isDemo` 判斷
+- ❌ 不在模板或元件裡直接寫色碼（一律用 token）
+- ❌ CSP 只能收緊、不能放寬（`SecurityConfig.CONTENT_SECURITY_POLICY`）
 - ✅ 新增的互動元素加 `data-testid`
 - ✅ 顯示文字用「路線、花費、待辦」（不用「分帳、代辦」）；URL 與類別命名不改
-- ✅ 完成 checklist 的項目後，在 `tasks.md` 打勾
+- ✅ 改了模板、JS 或 `src/main/frontend/src/` 之後執行 `npm run build`，輸出一起提交
 
-**已定案、不需要再問使用者的事**（細節見 `tasks.md` 的 0.2、0.3）：設計方向、改名、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、Spring Boot 升級另開 change（2026-11-21 決定延到介面重構結束之後）、「今天」用看的人的時區。Safari／iOS 實機與螢幕閱讀器的人工驗證排在第 5 階段，中間不要停下來等。
+**已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
-**第 1 階段留下的做法**（寫新頁面或改舊頁面時照做）：
+**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、push、在 Supabase 建 `payments` 表、部署、上線後確認。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
+
+**做法**（寫新頁面或改頁面時照做）：
 - 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊
-- 導覽只有兩條，用版面的 `nav`（`'global'`／`'trip'`）與 `navItem`（這一頁屬於哪一項）指定；行程內的每一頁（含表單）都掛行程導覽。頁面不自己留底部的空間（不加 `pb-20`）；底部有固定列時加 `ui-page-bar`。細節見 `docs/CONTRIB.md`「導覽」
+- 導覽只有兩條，用版面的 `nav`（`'global'`／`'trip'`）與 `navItem`（這一頁屬於哪一項）指定；行程內的每一頁（含表單）都掛行程導覽。頁面不自己留底部的空間（不加 `pb-20`），也不放固定在底部的送出列（新增與編輯都在抽屜裡）。細節見 `docs/CONTRIB.md`「導覽」
 - 登入後的首頁是 `/trips`（`/dashboard` 只剩轉向）
 - 不新增手寫的對話框與 `window.confirm()`：確認用 `WeGo.ui.confirm({…})` 或 `fragments/ui/dialog`，新增與編輯用 `fragments/ui/sheet`，「更多」用 `fragments/ui/menu`（範例在 `/dev/ui`，寫法見 `docs/CONTRIB.md`）
-- 重構的頁面用 `fragments/ui/` 的片段，不自己拼按鈕、欄位、清單列的 class：按鈕 `button :: btn`、欄位 `form :: text` 等、金額 `amount`、起訖日 `date-range`、幾選一 `segmented`、排序 `<wego-sortable>`、空／載入／錯誤 `state`。片段不能取跟 HTML 標籤一樣的名字，`th:if`／`th:each` 不能跟 `th:replace` 寫在同一個元素上（規則與寫法見 `docs/CONTRIB.md`「按鈕、表單、清單的片段怎麼用」）
+- 頁面用 `fragments/ui/` 的片段，不自己拼按鈕、欄位、清單列的 class：按鈕 `button :: btn`、欄位 `form :: text` 等、金額 `amount`、起訖日 `date-range`、幾選一 `segmented`、排序 `<wego-sortable>`、空／載入／錯誤 `state`。片段不能取跟 HTML 標籤一樣的名字，`th:if`／`th:each` 不能跟 `th:replace` 寫在同一個元素上（規則與寫法見 `docs/CONTRIB.md`「按鈕、表單、清單的片段怎麼用」）
 - 換頁轉場由瀏覽器做，頁面不用寫：`layout :: page` 的 `nav`、`navItem` 給對就有方向；卡片與目的頁要共用元素時用 `data-vt-card`／`data-vt-part`／`data-vt-detail`，不在樣式裡寫 `view-transition-name`（見 `docs/CONTRIB.md`「換頁轉場」）
 - 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
 - 腳本裡要通知使用者用 `toast({ type, title, message })`（從 `elements/wego-toast-region.js` 匯入），頁面不自己畫通知；錯誤通知不會自己消失
 - 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController`）
-- 重構一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「重構過的頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
+- 寫一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
 - 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交。模板裡不寫 `<script>`、`<style>`、`onclick=`：CSP 只允許本站的腳本檔與樣式表（`SecurityConfig.CONTENT_SECURITY_POLICY`），CSP 只能收緊、不能放寬
 - 重的套件不放進 `app.js`：帶套件的元素各自一個進入點，頁面上有那個元素才下載（`lib/lazy-elements.js`；現有 `sortable`、`date-range`）。這種進入點只匯入沒有狀態的模組，其餘透過 `WeGo.ui`；不開 esbuild 的 `splitting`（做法見 `docs/CONTRIB.md`「需要時才下載的元素」）
 - 三個可以關掉的功能（即時更新、離線、助手串流）：後端問 `FeatureFlags`，前端問 `featureOn('…')`；關掉時的行為要有測試（`docs/CONTRIB.md`「功能開關」）
@@ -250,7 +255,7 @@ GEMINI_API_KEY=
 - [ ] 頁面使用 `fragments/layout :: page`
 - [ ] Fragment 無循環引用
 - [ ] 路由使用複數 (`/trips/`)
-- [ ] CSP 允許所需資源
+- [ ] 沒有新增外部來源；console 沒有 CSP 違規
 - [ ] Supabase 使用 service_role key
 
 ---
@@ -264,8 +269,9 @@ GEMINI_API_KEY=
 | `docs/testing-guide.md` | TDD 方法論、測試案例、API 端點清單 |
 | `docs/setup-guide.md` | 外部 API 設定、編碼標準 |
 | `docs/quality-review-report.md` | 品質審查報告（架構/安全/前端/效能/測試）|
-| `docs/ui-design-guide.md` | UI 設計指南 v3（重構的目標規格） |
-| `docs/design-system/wego-ui-kit.html` | 介面重構提案頁（可操作的原型與設計系統） |
-| `openspec/changes/ui-refactor/tasks.md` | 介面重構 checklist |
+| `docs/ui-design-guide.md` | UI 設計指南 v3.1（現行規格） |
+| `docs/design-system/wego-ui-kit.html` | 當初的設計提案頁（可操作的原型；token 數值的來源） |
+| `openspec/changes/ui-refactor/tasks.md` | 介面重構的 checklist（含上線前要使用者做的事） |
+| `docs/RUNBOOK.md` | 部署、功能開關、上線要看什麼、常見問題 |
 | `~/.claude/skills/thymeleaf-spel.md` | Thymeleaf 完整參考 |
 | `~/.claude/rules/` | Agent、Git、測試規範 |

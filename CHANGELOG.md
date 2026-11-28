@@ -7,10 +7,21 @@
 
 ## [Unreleased]
 
-### Planned - 規劃中
-- 介面重構（六個階段）：設計語言換成「航廈」、導覽收斂成全站四項與行程內五項、新增與編輯改成抽屜、以 htmx 局部更新取代 22 處整頁重載、伺服器訊息統一出口、正式版與 demo 共用模板。詳見 `openspec/changes/ui-refactor/`
-- 套件異動（尚未實作）：Tailwind 3.4 → 4；新增 htmx、Cally、esbuild、`@axe-core/playwright`；移除 anime.js、Lottie、Chart.js、flatpickr
-- 瀏覽器下限將提高到 Safari 16.4、Chrome 111、Firefox 128
+### 這一版的重點（介面重構，2026-11-18～28；還沒上線）
+
+整個介面重寫了一次。既有的頁面網址照常能用（`/dashboard` 轉到 `/trips`）；資料庫只多一張 `payments` 表，既有的資料表沒有改；沒有頁面使用的四個結算 API 移除了。細節在下面各節；每一批做了什麼、量到什麼數字在 `openspec/changes/ui-refactor/baseline.md`。
+
+- **新的介面**：設計語言「航廈」。兩條導覽（全站四項：行程、花費、文件、我的；行程內五項：總覽、路線、花費、文件、待辦），手機是底部的浮動列、桌機是左側直欄。顯示文字改成「路線、花費、待辦」
+- **新增與編輯在抽屜裡**，每個抽屜有自己的網址（返回鍵、書籤、分享連結照常）；桌機 ≥ 1280px 時細節與助手停靠在頁面右側
+- **寫入之後不再重新載入整頁**：只換掉受影響的區塊（htmx）；`location.reload()` 從 22 處到 0。伺服器的訊息有唯一的出口
+- **新功能**：助手的回覆一段一段出現；別人修改時開著的頁面自己更新；開過的行程頁離線時也看得到；路線頁的地圖（開放街圖）；結算改成付款紀錄（付多少記多少，抵銷出來的轉帳也標得了）
+- **修正**：登入不再蓋掉自己改的暱稱；登入的 session 真的保留 7 天（原本的設定沒有作用，實際是 30 分鐘）；沒登入開不存在的網址是 404；助手失敗時回錯誤狀態
+- **前端的做法**：設計 token 加 Tailwind 4；10 個自訂元素；JS 是 ES module、由 esbuild 打包；移除 anime.js、Lottie、Chart.js、flatpickr 與所有 CDN。CSP 收緊到腳本與連線都只允許本站，沒有行內腳本
+- **無障礙**：每一頁的每種狀態都過 axe（WCAG 2.2 AA），有違規測試就失敗；浮動層鎖住焦點、Esc 關閉、焦點返回；尊重「減少動態效果」；每一頁沒有 JavaScript 時仍然完整
+- **Spring Boot 3.2.2 → 4.1.3**（開源支援到 2027-07-31）
+- **瀏覽器下限**：Safari 16.4、Chrome 111、Firefox 128
+- **部署時要做的**：先在 Supabase 建 `payments` 表；Railway 不要另外填 Start Command。順序在 `docs/RUNBOOK.md`「這一次上線」
+- 測試：Java 1206 → 2033、JS 單元測試 0 → 155、E2E 130 個通過（另有 180 個原本就失敗）→ 五個瀏覽器設定 1437 個
 
 ### Tests - 測試
 - 介面重構第 1 階段（進行中）：33 個正式模板與 JS 產生的元素加上 `data-testid`（命名規則見 `docs/testing-guide.md` 12.0）；E2E 不再使用樣式 class 當選擇器
@@ -214,6 +225,7 @@
 - 測試用的資料庫建不出 `activities` 表（欄位 `day` 是 H2 的保留字，建表語法被拒絕、只留在 log 裡），所以 `@SpringBootTest` 打不到會讀站點的頁面。`test` 設定檔現在讓 H2 接受這個欄位名
 
 ### Docs - 文件
+- 文件定稿（2026-11-28，重構收尾批 11）：`docs/ui-design-guide.md` 升到 3.1（「過渡期」改成「常態規則」）；`docs/software-design-document.md` 新增 2.4「前端架構」、ADR-004～007 寫上實際結果、統計更新；`docs/CONTRIB.md` 改成現在的做法並加上「新增一個元件的步驟」；`docs/testing-guide.md` 新增現有 32 支 spec 的清單；`README.md` 的功能與數字；`CLAUDE.md` 的「重構期間的規則」改成常態的 UI 開發規則；`openspec/config.yaml`；`docs/quality-review-report.md` 註明前端一章已過期；`docs/RUNBOOK.md` 新增「這一次上線」的順序與退路。實機驗收的步驟寫在 `openspec/changes/ui-refactor/tasks.md`「驗收步驟」
 - 新增 `docs/design-system/wego-ui-kit.html`：可操作的介面重構提案頁（現況、原則、導覽地圖、手機原型、互動對照、設計系統、技術與階段）
 - 新增 `openspec/changes/ui-refactor/`：proposal、design、三份規格（navigation、design-system、interaction-feedback）與詳細 checklist
 - `docs/ui-design-guide.md` 改版為 v3.0.0（目標規格）；上一版移至 `docs/archive/ui-design-guide-v2.1.md`

@@ -5,6 +5,15 @@
 **專案版本:** main branch (commit fb4468f)
 **審查範圍:** 架構、安全、前端、效能、測試
 
+> **2026-11-28 註記：這份報告是 2026-02-21 的審查，之後沒有重新評分。** 介面重構（`openspec/changes/ui-refactor/`，2026-11-18～28）、付款紀錄、Spring Boot 4.1 升級都在它之後：
+>
+> - **第 2 章「前端品質」整章已過期**：它審查的 34 個模板、15 支 `static/js` 腳本、兩份 CSS 都已經重寫或刪除。章首有逐項的對照。
+> - 第 4 章「安全性」扣分的主因（CSP 的 `unsafe-inline`、CDN 來源）已經不存在：現在是 `script-src 'self'`、沒有 CDN、沒有行內腳本，`style-src` 也沒有 `'unsafe-inline'`（只剩 `style-src-attr`，給進度條的 `style` 屬性）。
+> - 第 5 章「測試覆蓋」的數字是當時的：現在是 Java 2033 個、JS 單元測試 155 個、E2E 32 支 spec（五個瀏覽器設定合計 1437 個），每一頁的每種狀態都過 axe。
+> - 第 1、3 章（架構、效能）描述的後端大致仍然成立，但類別與端點的數量已經不同（見 `docs/software-design-document.md` 9.2）。
+>
+> 現況請看 `docs/software-design-document.md`（2.4 前端架構、ADR-004～010）、`docs/ui-design-guide.md`、`docs/testing-guide.md`。要一個新的分數就重新審查，不要引用下面的數字。
+
 ---
 
 ## 總覽評分表
@@ -214,6 +223,20 @@
 ---
 
 # 第 2 章：前端品質（8.4/10）
+
+> **已過期（2026-11-28）。** 這一章審查的前端在介面重構時整個換掉了，下面的問題清單不要拿來排工作。逐項對照：
+>
+> | 當時的問題 | 現在 |
+> |------------|------|
+> | 模板裡的 inline JS／CSS | 模板沒有 `<script>`、`<style>`、`onclick=`；CSP 禁止，E2E 遇到違規就失敗 |
+> | 15 支 `static/js` 腳本、全域 `WeGo` 物件 | 61 個 ES module（`src/main/frontend/src/js`）由 esbuild 打包；`static/js/` 只有建置輸出 |
+> | 標題層級、焦點、ARIA 的問題 | 每一頁經過同一個版面；浮動層只有抽屜、對話框、選單三種實作；`a11y.spec.ts`（axe，WCAG 2.2 AA）對每一頁的每種狀態都跑，有違規就失敗 |
+> | `location.reload()` 與分散的通知 | 0 處 `location.reload()`；通知只有一個出口（`<wego-toast-region>`） |
+> | Google Maps 的前端功能 | 前端不載入 Google Maps；路線頁的地圖是 Leaflet 加開放街圖 |
+> | CDN 上的 anime.js、Lottie、Chart.js、flatpickr | 全部移除；圖表由伺服器輸出 SVG，日曆是 Cally（打包進來） |
+> | CSS：Glassmorphism、兩份樣式表 | 設計 token（`tokens.css`）加一種元件一個檔案；Tailwind 4 |
+>
+> 還沒有人驗證過的：真的 Safari／iOS 與螢幕閱讀器（`openspec/changes/ui-refactor/tasks.md` 5.4）。
 
 > 審查範圍：34 個 Thymeleaf 模板、15 個 JavaScript 模組、2 個 CSS 檔案
 > 審查版本：`6141afd` (main branch)
