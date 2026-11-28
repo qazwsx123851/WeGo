@@ -563,7 +563,6 @@ test.describe('Expense page', () => {
 
     expect(scripts.filter((url) => /animejs|flatpickr|lottie|chart\.js|expense(-list)?\.js|personal-expense|\/js\/app\.js/.test(url))).toEqual([]);
     expect(scripts.filter((url) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
-    await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
     await expect(page.locator('html')).toHaveAttribute('data-page', 'expenses');
     // Nothing the content security policy would have to make an exception for
     // (the tabs' and the choice's thumbs are positioned by their script, which the policy allows)

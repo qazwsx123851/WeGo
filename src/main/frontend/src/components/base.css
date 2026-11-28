@@ -1,37 +1,38 @@
 /*
- * Base of the rebuilt UI. Applies inside `[data-ui="v3"]` only, so pages that have not been
- * rebuilt are untouched.
+ * Base: what every page starts from. The selectors carry `:root` on purpose — it gives
+ * them the weight a component's own rule is written against (a component that draws its
+ * own focus says so with `:root .ui-…:focus-visible`).
  */
 
-[data-ui='v3'] {
+:root {
   font-family: var(--f-ui);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* A rebuilt page: the scope is on <html> */
-html[data-ui='v3'] body {
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+
+html:root body {
   background: var(--paper);
   color: var(--ink);
   font-size: var(--text-base);
   line-height: 1.6;
 }
 
-html[data-ui='v3'] :is(h1, h2) {
+html:root :is(h1, h2) {
   font-weight: 900;
   letter-spacing: 0.01em;
   text-wrap: balance;
 }
 
-/*
- * Focus: one visible outline in the ink of the accent colour. The older base style draws a
- * ring with box-shadow; switch that off here so a component's own shadow stays as it is.
- */
-[data-ui='v3']:focus-visible,
-[data-ui='v3'] :focus-visible {
-  --tw-ring-shadow: 0 0 #0000;
-  --tw-ring-offset-shadow: 0 0 #0000;
+/* Focus: one visible outline in the ink of the accent colour */
+:root:focus-visible,
+:root :focus-visible {
   outline: 2px solid var(--accent-ink);
   outline-offset: 2px;
 }
@@ -61,8 +62,7 @@ html[data-ui='v3'] :is(h1, h2) {
 
 /*
  * A layer is open (lib/focus.js): the page behind it does not scroll. The room of the
- * scrollbar is kept so nothing shifts sideways. Not scoped to the rebuilt UI: layers also
- * open on pages that have not been rebuilt.
+ * scrollbar is kept so nothing shifts sideways.
  */
 html[data-layer-open] {
   overflow: hidden;

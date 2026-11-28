@@ -25,7 +25,7 @@
     <svg th:replace="~{fragments/ui/icon :: icon('spark', 20)}"></svg>
 </button>
 
-<wego-sheet th:fragment="assistant(tripId, demo)" id="assistant" class="ui-assistant" hidden data-ui="v3" data-testid="chat-panel"
+<wego-sheet th:fragment="assistant(tripId, demo)" id="assistant" class="ui-assistant" hidden data-testid="chat-panel"
             th:attr="data-endpoint=${demo} ? @{/api/demo/chat} : @{/api/trips/{id}/chat(id=${tripId})}, data-limit=${demo} ? '3'">
     <div class="ui-sheet__scrim" data-sheet-close></div>
     <div class="ui-sheet__panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="assistant-title">

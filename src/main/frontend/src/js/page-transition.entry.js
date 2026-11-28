@@ -1,8 +1,8 @@
 /**
  * Page transitions: the part that has to run before the first frame of a page.
  *
- * Built into static/js/dist/page-transition.js as a classic script and loaded from
- * fragments/head.html WITHOUT `defer`: `pagereveal` fires when the page is first drawn,
+ * Part of static/js/dist/first-paint.js (first-paint.entry.js), a classic script loaded
+ * from fragments/head.html WITHOUT `defer`: `pagereveal` fires when the page is first drawn,
  * which is before a module or a deferred script has run. It is small on purpose — nothing
  * else belongs in a script that holds up the page.
  *

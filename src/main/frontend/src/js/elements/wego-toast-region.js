@@ -2,12 +2,10 @@
  * <wego-toast-region> — the one place notifications appear (docs/ui-design-guide.md, 6.5).
  *
  * The layout renders the element on every page (fragments/components.html,
- * `toast-container`). Messages come from three sources and all look and behave the same:
+ * `toast-container`). Messages come from two sources and look and behave the same:
  * - the server: `success` / `error` set by a controller are rendered inside the element
  *   and taken over here when the page loads;
- * - bundled code: `toast({ type, title, message })` from this module;
- * - the older scripts in static/js and inline scripts: `Toast.success('…')`
- *   (legacy-toast.js forwards here).
+ * - script: `toast({ type, title, message })` from this module.
  *
  * Behaviour:
  * - success, info and warning close by themselves after 4.5 s; the countdown pauses while
@@ -315,7 +313,6 @@ function region() {
     element = document.createElement('wego-toast-region');
     element.id = 'toast-container';
     element.dataset.testid = 'toast-region';
-    element.dataset.ui = 'v3';
     element.dataset.layerKeep = '';
     element.setAttribute('role', 'status');
     element.setAttribute('aria-live', 'polite');

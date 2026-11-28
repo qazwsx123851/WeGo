@@ -9,7 +9,7 @@
  *   src/main/resources/static/css/styles.css
  *   src/main/resources/static/js/dist/app.js       the bundle every page loads
  *   src/main/resources/static/js/dist/dev-ui.js    the demos on /dev/ui, loaded by that page only
- *   src/main/resources/static/js/dist/page-transition.js   a classic script that runs before
+ *   src/main/resources/static/js/dist/first-paint.js   a classic script that runs before
  *                                                  the first frame (see its entry file)
  *
  * Both files are committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
@@ -51,11 +51,11 @@ const jsOptions = {
   logLevel: 'info',
 };
 
-// The one script that must run before a page is first drawn: a classic script (no `defer`,
-// no module), so it cannot share the module build above
+// The one script that must run before a page is first drawn (the theme, page transitions):
+// a classic script (no `defer`, no module), so it cannot share the module build above
 const headOptions = {
   ...jsOptions,
-  entryPoints: { 'page-transition': path.join(root, 'src/js/page-transition.entry.js') },
+  entryPoints: { 'first-paint': path.join(root, 'src/js/first-paint.entry.js') },
   format: 'iife',
 };
 

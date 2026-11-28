@@ -12,7 +12,7 @@
     the layout, like on every other page.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='行程邀請', bodyClass='min-h-screen', ui='v3', pageId='invite', content=~{::content})}">
+      th:replace="~{fragments/layout :: page(title='行程邀請', bodyClass='min-h-screen', pageId='invite', content=~{::content})}">
 <body>
 <th:block th:fragment="content">
 <div class="ui-page inv">

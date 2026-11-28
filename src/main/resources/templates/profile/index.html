@@ -13,7 +13,7 @@
     Expects: profile (UserProfileResponse).
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='我的', bodyClass='min-h-screen', ui='v3', pageId='profile',
+      th:replace="~{fragments/layout :: page(title='我的', bodyClass='min-h-screen', pageId='profile',
                    nav='global', navItem='profile', content=~{::content})}">
 <body>
 <th:block th:fragment="content">

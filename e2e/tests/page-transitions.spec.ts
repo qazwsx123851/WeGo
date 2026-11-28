@@ -99,7 +99,7 @@ test.describe('Page transitions', () => {
     await page.goto('/login');
     await expect(page.locator('meta[name="view-transition"]')).toHaveCount(0);
     // The script that decides direction is in the head and does not wait for the page
-    const script = page.locator('head script[src*="page-transition"]');
+    const script = page.locator('head script[src*="first-paint"]');
     await expect(script).toHaveCount(1);
     expect(await script.evaluate((element: HTMLScriptElement) => element.defer || element.async || element.type === 'module')).toBe(false);
 

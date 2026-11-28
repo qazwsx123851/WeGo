@@ -10,13 +10,8 @@
  * - Dark theme redefines the same variables under `.dark` on <html>, the class the app already
  *   toggles (fragments/head.html). Components never need a `dark:` variant.
  *
- * Transition (phases 1–4 of openspec/changes/ui-refactor)
- * - Pages that have not been rebuilt keep the old names (primary-*, adventure-*, .glass-card …)
- *   defined in input.css. Those are removed in phase 5.
- * - Tokens that share a name with a Tailwind default but have a different value (the type
- *   scale and the easing curves) only apply inside `[data-ui="v3"]`. Old pages are outside
- *   that scope and keep Tailwind's values, so their look does not change. A rebuilt page puts
- *   `data-ui="v3"` on <html>. In phase 5 that block moves to `:root`.
+ * - The type scale and the easing curves share their names with Tailwind's defaults
+ *   (--text-sm, --ease-out …) and replace them: `text-sm` is 13px here.
  */
 
 :root {
@@ -176,11 +171,12 @@
 }
 
 /*
- * Tokens that share a name with a Tailwind default (see the file comment).
- * Inside this scope `text-sm` is 13px and `ease-out` is the WeGo curve; outside it they are
- * Tailwind's. Sizes are in rem so they follow the reader's font-size setting.
+ * Tokens that share a name with a Tailwind default (see the file comment): `text-sm` is
+ * 13px and `ease-out` is the WeGo curve. Not in a cascade layer, so they win over the
+ * values Tailwind writes in its `theme` layer. Sizes are in rem so they follow the reader's
+ * font-size setting.
  */
-[data-ui="v3"] {
+:root {
   /* Type scale, nine steps: 12 13 14 16 18 20 24 28 34 px */
   --text-xs: 0.75rem;
   --text-sm: 0.8125rem;
@@ -197,11 +193,10 @@
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-in: cubic-bezier(0.5, 0, 0.9, 0.3);
 
-  /* Native controls and scrollbars follow the theme on rebuilt pages */
+  /* Native controls and scrollbars follow the theme */
   color-scheme: light;
 }
 
-.dark[data-ui="v3"],
-.dark [data-ui="v3"] {
+:root.dark {
   color-scheme: dark;
 }

@@ -185,7 +185,6 @@ test.describe('Members sheet', () => {
     const guest = await newPerson(browser, baseURL, '美香');
     try {
       await guest.page.goto(new URL(address).pathname);
-      await expect(guest.page.locator('html')).toHaveAttribute('data-ui', 'v3');
       await expect(guest.page.getByTestId('invite-trip-title')).toHaveText('東京四天');
       await expect(guest.page.getByTestId('invite-members')).toHaveText('1 人');
       await expect(guest.page.getByTestId('invite-dates')).toHaveText(/^\d{4}\/\d\d\/\d\d – \d\d\/\d\d$/);
@@ -568,7 +567,6 @@ test.describe('Invite page', () => {
 
     // A token nobody made
     await page.goto('/invite/there-is-no-such-invite-0123456789');
-    await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
     const problem = page.getByTestId('invite-problem');
     await expect(problem.getByRole('heading', { level: 1 })).toHaveText('邀請連結無效或已過期');
     await expect(problem).toContainText('請邀你的人再給你一個新的連結。');

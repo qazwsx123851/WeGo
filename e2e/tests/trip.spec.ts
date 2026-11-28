@@ -67,7 +67,6 @@ test.describe('Trip list', () => {
     await createTripThroughApi(page, { title: '明天的台南', startOffset: 1, endOffset: 1 });
 
     await page.goto('/trips');
-    await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
     await expect(page.getByTestId('trip-list-greeting')).toContainText('小明');
 
     // Each group says what it is and how many it holds; what matters soonest comes first

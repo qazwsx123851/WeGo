@@ -115,7 +115,7 @@ class InviteControllerTest {
                     .andExpect(usesPageLayout(NAV_NONE))
                     .andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
 
-            assertThat(html).contains("data-ui=\"v3\"").contains("data-page=\"invite\"");
+            assertThat(html).contains("data-page=\"invite\"");
             assertThat(html).contains(">Tokyo Trip</h1>").contains("2026/12/04 – 12/07").contains("3 人");
             assertThat(html).contains("加入後你是編輯者：可以排路線、記花費、上傳文件。");
             assertThat(html).contains("action=\"/invite/valid-token-123/accept\"").contains("data-testid=\"invite-accept\"");

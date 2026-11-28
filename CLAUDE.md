@@ -64,10 +64,10 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - 重構的頁面用 `fragments/ui/` 的片段，不自己拼按鈕、欄位、清單列的 class：按鈕 `button :: btn`、欄位 `form :: text` 等、金額 `amount`、起訖日 `date-range`、幾選一 `segmented`、排序 `<wego-sortable>`、空／載入／錯誤 `state`。片段不能取跟 HTML 標籤一樣的名字，`th:if`／`th:each` 不能跟 `th:replace` 寫在同一個元素上（規則與寫法見 `docs/CONTRIB.md`「按鈕、表單、清單的片段怎麼用」）
 - 換頁轉場由瀏覽器做，頁面不用寫：`layout :: page` 的 `nav`、`navItem` 給對就有方向；卡片與目的頁要共用元素時用 `data-vt-card`／`data-vt-part`／`data-vt-detail`，不在樣式裡寫 `view-transition-name`（見 `docs/CONTRIB.md`「換頁轉場」）
 - 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
-- 腳本裡要通知使用者用 `Toast.success('…')`／`Toast.error('…')`（每頁都有，由打包檔提供），頁面不自己畫通知；錯誤通知不會自己消失
+- 腳本裡要通知使用者用 `toast({ type, title, message })`（從 `elements/wego-toast-region.js` 匯入），頁面不自己畫通知；錯誤通知不會自己消失
 - 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController`）
-- 重構一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「重構過的頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `ui='v3'` 與 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
-- 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交
+- 重構一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「重構過的頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
+- 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交。模板裡不寫 `<script>`、`<style>`、`onclick=`：CSP 只允許本站的腳本檔與樣式表（`SecurityConfig.CONTENT_SECURITY_POLICY`），CSP 只能收緊、不能放寬
 
 ---
 
@@ -224,7 +224,7 @@ GEMINI_API_KEY=
 | **SpEL Null** | `EL1007E: Property cannot be found on null` | 使用 `?.` 或 `?:` |
 | **Controller 類型** | `415 Unsupported Media Type` | Web 用 `@RequestParam`，API 用 `@RequestBody` |
 | **Supabase Key** | 檔案上傳失敗 | 使用 `service_role` key (JWT 格式) |
-| **CSP 阻擋** | Console 顯示 CSP violation | 更新 `SecurityConfig.java` |
+| **CSP 阻擋** | Console 顯示 CSP violation | 改頁面，不放寬 CSP：腳本寫進模組、樣式寫進 `components/`；E2E 有違規就失敗 |
 | **htmx 沒反應** | 點了沒送出請求，或 console 有 CSP 錯誤 | 屬性寫在元素本身；不用 `hx-on:*`／`js:`（見 ADR-004） |
 | **Tailwind 掃不到** | JS 動態組合的 class 無效 | 狀態用 `data-*`／`aria-*`，樣式寫在組件類別；不得已用 `@source inline()` |
 

@@ -2,13 +2,11 @@
  * Entry point of the bundled JavaScript (ES modules, built by esbuild into
  * static/js/dist/app.js and loaded from fragments/head.html with type="module").
  *
- * Code written during the UI refactor goes here as modules. The older scripts in
- * static/js/ are not part of this bundle; they keep loading with `defer` and move over
- * page by page in phase 3 (openspec/changes/ui-refactor/tasks.md).
+ * All of the app's script is here, except what must run before the first paint
+ * (first-paint.entry.js). A page has no script of its own: the Content-Security-Policy
+ * allows scripts from this origin only, so an inline <script> does not run.
  *
- * Loading order: a module script runs after the document is parsed, in document order
- * together with `defer` scripts, and before DOMContentLoaded. The bundle is listed after
- * common.js in the head, so the `WeGo` global is available to everything imported here.
+ * Loading: a module script runs after the document is parsed and before DOMContentLoaded.
  */
 import { markReady } from './boot.js';
 import { defineAmount } from './elements/wego-amount.js';
@@ -22,7 +20,6 @@ import { defineSheet } from './elements/wego-sheet.js';
 import { defineSortable } from './elements/wego-sortable.js';
 import { defineToastRegion, toast } from './elements/wego-toast-region.js';
 import { setupHtmx } from './htmx-setup.js';
-import { installLegacyToast } from './legacy-toast.js';
 import { announce } from './lib/announce.js';
 import { busy, setButtonState, setupButtons } from './lib/button-state.js';
 import { setupCopy } from './lib/copy.js';
@@ -40,8 +37,8 @@ import { setupSettlementPage } from './pages/settlement.js';
 import { setupRoutePage } from './pages/route.js';
 import { setupTodosPage } from './pages/todos.js';
 
-// The shared tools, for the older scripts in static/js (which are not modules and cannot
-// import) and for tests: WeGo.ui.announce(…), WeGo.ui.openLayer(…), WeGo.ui.motion.run(…),
+// The shared tools, for the component page's own bundle (dev-ui.entry.js) and for tests:
+// WeGo.ui.announce(…), WeGo.ui.openLayer(…), WeGo.ui.motion.run(…),
 // WeGo.ui.toast({ type, title, message }), WeGo.ui.confirm({ title, message }) → Promise,
 // WeGo.ui.busy(button, promise)
 (window.WeGo ??= {}).ui = { announce, busy, confirm, openLayer, motion, toast };
@@ -60,7 +57,6 @@ defineSortable();
 defineFlap();
 setupButtons();
 setupFields();
-installLegacyToast();
 setupHtmx();
 // Before the sheet route: in the demo a link to a form is answered with the sign-in prompt
 setupDemo();

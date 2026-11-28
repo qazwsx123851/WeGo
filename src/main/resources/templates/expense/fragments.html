@@ -28,7 +28,7 @@
     The way to record an expense is here once there is one; before that the empty state
     below holds it, so the page has one main action at a time.
 */-->
-<section th:fragment="totals(oob)" id="expense-summary" class="ui-card exp-sum" data-ui="v3" aria-label="花費摘要"
+<section th:fragment="totals(oob)" id="expense-summary" class="ui-card exp-sum" aria-label="花費摘要"
          data-testid="expense-summary" th:attr="hx-swap-oob=${oob} ? 'true'" th:with="sum=${board.summary}">
     <div class="exp-sum__top">
         <div class="min-w-0">
@@ -331,7 +331,7 @@
     last action could not do what was asked; settleFailed when the figures could not be
     worked out.
 */-->
-<div th:fragment="settle-board" id="settle-board" class="settle" data-ui="v3" data-testid="settle-board"
+<div th:fragment="settle-board" id="settle-board" class="settle" data-testid="settle-board"
      th:attr="data-state=${board.state}">
     <section class="ui-card settle-sum" aria-labelledby="settle-h">
         <div class="settle-sum__top">

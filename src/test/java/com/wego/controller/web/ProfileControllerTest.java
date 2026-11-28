@@ -123,7 +123,7 @@ class ProfileControllerTest {
                     .andExpect(usesPageLayout(NAV_GLOBAL, "profile"));
             String page = body(result);
 
-            assertThat(page).contains("data-ui=\"v3\"").contains("data-page=\"profile\"");
+            assertThat(page).contains("data-page=\"profile\"");
             assertThat(page).contains("data-testid=\"profile-name\">Test User<").contains("test@example.com")
                     .contains("用 Google 登入").contains("今天加入");
             assertThat(page).contains("data-testid=\"profile-trip-count\">3<")

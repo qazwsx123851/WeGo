@@ -268,7 +268,7 @@
 }
 
 /* The ring is the form's (above) */
-[data-ui='v3'] .ui-chat__input:focus-visible {
+:root .ui-chat__input:focus-visible {
   outline: 0;
 }
 

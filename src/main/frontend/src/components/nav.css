@@ -209,24 +209,6 @@ body:is([data-nav='global'], [data-nav='trip']) {
   padding-bottom: calc(var(--nav-bar) + env(safe-area-inset-bottom, 0px));
 }
 
-/*
- * Until the assistant moves into the page header (tasks.md 3.8) its button floats over the
- * lower right corner of the page. On a rebuilt page with the bar at the bottom, the button
- * sits just above the bar and the page ends with a strip as tall as the button: the last
- * row can then always be scrolled clear of it. `!important`: the button's place is set
- * with utilities in the widget, which win over component styles.
- */
-@media (max-width: 1023.98px) {
-  html[data-ui='v3'] body:is([data-nav='global'], [data-nav='trip']):has(#chat-toggle-btn, #demo-chat-toggle-btn) {
-    padding-bottom: calc(var(--nav-bar) + 4.5rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  html[data-ui='v3'] body:is([data-nav='global'], [data-nav='trip']) :is(#chat-toggle-btn, #demo-chat-toggle-btn) {
-    right: 1rem !important;
-    bottom: calc(var(--nav-bar) + 0.5rem + env(safe-area-inset-bottom, 0px)) !important;
-  }
-}
-
 @media (min-width: 1024px) {
   body:is([data-nav='global'], [data-nav='trip']) {
     padding-bottom: 2rem;

@@ -15,6 +15,7 @@
  */
 import { notifyError } from '../elements/wego-toast-region.js';
 import { messageForStatus } from '../htmx-setup.js';
+import { csrfHeaders } from '../lib/csrf.js';
 import { replaceWithFragment } from '../lib/fragment.js';
 
 /* global WeGo */
@@ -125,7 +126,7 @@ async function sendOrder(list, order) {
     response = await fetch(list.dataset.reorder, {
       method: 'POST',
       // HX-Request: the controller answers with the day alone, as it does for htmx
-      headers: { 'HX-Request': 'true', [WeGo.getCsrfHeader()]: WeGo.getCsrfToken() },
+      headers: { 'HX-Request': 'true', ...csrfHeaders() },
       body,
     });
   } catch {

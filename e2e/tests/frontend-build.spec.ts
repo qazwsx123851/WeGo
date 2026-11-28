@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/test';
+import { test, expect, refusedSoFar, toolMayBeRefused } from '../fixtures/test';
 
 /**
  * Frontend build output (UI refactor 1.5)
@@ -7,6 +7,7 @@ import { test, expect } from '../fixtures/test';
  * - E2E-BUILD-001: the bundled module loads and runs on a page
  * - E2E-BUILD-002: CSS and JS URLs carry a content hash, so a new build is never served stale
  * - E2E-BUILD-003: loading a page raises no Content-Security-Policy violation
+ * - E2E-BUILD-004: an inline script or style added to a page does not run, and the tests notice
  */
 test.describe('Frontend build', () => {
   test('E2E-BUILD-001: the bundled module runs', async ({ page }) => {
@@ -15,7 +16,7 @@ test.describe('Frontend build', () => {
     // Set by src/main/frontend/src/js/boot.js
     await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
-    // The older deferred scripts still run next to it
+    // The shared tools are reachable for the component page and for tests (WeGo.ui)
     expect(await page.evaluate(() => typeof (window as unknown as { WeGo?: unknown }).WeGo)).toBe('object');
   });
 
@@ -47,5 +48,32 @@ test.describe('Frontend build', () => {
     await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
     expect(violations).toEqual([]);
+  });
+
+  test('E2E-BUILD-004: an inline script or style does not run, and the tests notice', async ({ page }) => {
+    // This test adds them itself; every other test fails when a page does (fixtures/test.ts)
+    toolMayBeRefused(/^(script|style)-src-elem: inline on \/login/);
+    await page.goto('/login');
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    const colour = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+    // From a timer, the way a script of the page would add them
+    await page.evaluate(() => {
+      setTimeout(() => {
+        const script = document.createElement('script');
+        script.textContent = 'window.__inlineRan = true';
+        document.head.appendChild(script);
+        const style = document.createElement('style');
+        style.textContent = 'body { background: rgb(255, 0, 0) !important }';
+        document.head.appendChild(style);
+        document.documentElement.dataset.inlineAdded = 'true';
+      }, 0);
+    });
+    await expect(page.locator('html')).toHaveAttribute('data-inline-added', 'true');
+
+    expect(await page.evaluate(() => '__inlineRan' in window)).toBe(false);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(colour);
+    await expect.poll(() => refusedSoFar().join('\n')).toContain('script-src-elem: inline on /login');
+    await expect.poll(() => refusedSoFar().join('\n')).toContain('style-src-elem: inline on /login');
   });
 });

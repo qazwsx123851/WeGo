@@ -23,7 +23,7 @@
 
     Each item: { key, label, icon, address }.
 */-->
-<wego-nav th:fragment="nav(kind, current, tripId, demo)" data-ui="v3"
+<wego-nav th:fragment="nav(kind, current, tripId, demo)"
           th:with="inDemo=${demo ?: false},
                    base=${(demo ?: false) ? '/demo/trip' : '/trips/' + tripId},
                    items=${kind == 'trip'

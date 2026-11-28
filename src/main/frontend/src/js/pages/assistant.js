@@ -15,6 +15,7 @@
  * - A failure is a message in the log that says what happened, with a way to ask again
  *   where asking again can help. The text is ours; the server's is not shown.
  */
+import { csrfHeaders } from '../lib/csrf.js';
 import { icon } from '../lib/icon.js';
 
 export const MAX_LENGTH = 500;
@@ -324,10 +325,7 @@ export function setupAssistant() {
   };
 
   const request = async (question) => {
-    const headers = { 'Content-Type': 'application/json' };
-    const token = document.querySelector('meta[name="_csrf"]')?.content;
-    const header = document.querySelector('meta[name="_csrf_header"]')?.content;
-    if (token && header) headers[header] = token;
+    const headers = { 'Content-Type': 'application/json', ...csrfHeaders() };
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {

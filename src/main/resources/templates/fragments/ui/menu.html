@@ -26,7 +26,7 @@
     Choosing a button item fires `wego-menu:select` on the element with `detail.value`
     (the item's data-value). A link item navigates.
 */-->
-<wego-menu th:fragment="menu(id, label, align, items)" th:id="${id}" data-ui="v3"
+<wego-menu th:fragment="menu(id, label, align, items)" th:id="${id}"
            th:attr="data-align=${align}, data-testid=${id}">
     <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" aria-haspopup="menu" aria-expanded="false"
             data-menu-button th:attr="aria-label=${label}, aria-controls=|${id}-list|, data-testid=|${id}-button|">

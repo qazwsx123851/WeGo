@@ -30,7 +30,7 @@
     The signs below are the same list as in js/lib/amount.js (`currencySymbol`); the server
     writes the sign so it is there before the script runs. Change both together.
 */-->
-<wego-amount th:fragment="amount(id, name, label, value, currency, aside, invalid)" data-ui="v3" th:attr="currency=${currency}, data-testid=|${id}-field|">
+<wego-amount th:fragment="amount(id, name, label, value, currency, aside, invalid)" th:attr="currency=${currency}, data-testid=|${id}-field|">
     <label class="ui-amount__label" th:for="${id}" th:text="${label}">金額</label>
     <div class="ui-amount" th:attr="data-invalid=${invalid != null} ? 'true'">
         <span class="ui-amount__symbol ui-num" data-amount-symbol aria-hidden="true" th:attr="data-testid=|${id}-symbol|"

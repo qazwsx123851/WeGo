@@ -12,7 +12,7 @@
     also sets sheetView, and the layout renders the sheet open.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='文件', bodyClass='min-h-screen', ui='v3', pageId='documents',
+      th:replace="~{fragments/layout :: page(title='文件', bodyClass='min-h-screen', pageId='documents',
                    nav='trip', navItem='documents', tripId=${trip.id}, demo=${isDemo}, assistant=true,
                    content=~{::content})}">
 <body>

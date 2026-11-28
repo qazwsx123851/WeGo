@@ -67,7 +67,6 @@ class HomeControllerTest {
                 .andExpect(view().name("index"))
                 .andExpect(usesPageLayout(NAV_NONE))
                 .andExpect(model().attribute("signedIn", false))
-                .andExpect(content().string(containsString("data-ui=\"v3\"")))
                 .andExpect(content().string(containsString("data-testid=\"auth-google-login\"")))
                 .andExpect(content().string(containsString("href=\"/oauth2/authorization/google\"")))
                 .andExpect(content().string(containsString("data-testid=\"home-demo-link\"")))

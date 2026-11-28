@@ -37,7 +37,7 @@
     The element fires `wego-segmented:change` with `detail.value` and `detail.index`; the
     hidden field of a choice fires `change`.
 */-->
-<wego-segmented th:fragment="choice(id, label, name, value, items)" th:id="${id}" data-ui="v3" th:attr="data-testid=${id}">
+<wego-segmented th:fragment="choice(id, label, name, value, items)" th:id="${id}" th:attr="data-testid=${id}">
     <div class="ui-seg" role="radiogroup" th:attr="aria-label=${label}">
         <span class="ui-seg__thumb" aria-hidden="true"></span>
         <th:block th:insert="${items}"></th:block>
@@ -45,7 +45,7 @@
     <input type="hidden" th:name="${name}" th:value="${value}">
 </wego-segmented>
 
-<wego-segmented th:fragment="choice-sm(id, label, name, value, items)" th:id="${id}" data-ui="v3" th:attr="data-testid=${id}">
+<wego-segmented th:fragment="choice-sm(id, label, name, value, items)" th:id="${id}" th:attr="data-testid=${id}">
     <div class="ui-seg ui-seg--sm" role="radiogroup" th:attr="aria-label=${label}">
         <span class="ui-seg__thumb" aria-hidden="true"></span>
         <th:block th:insert="${items}"></th:block>
@@ -53,7 +53,7 @@
     <input type="hidden" th:name="${name}" th:value="${value}">
 </wego-segmented>
 
-<wego-segmented th:fragment="tabs(id, label, items)" th:id="${id}" data-ui="v3" th:attr="data-testid=${id}">
+<wego-segmented th:fragment="tabs(id, label, items)" th:id="${id}" th:attr="data-testid=${id}">
     <div class="ui-tabs" role="tablist" th:attr="aria-label=${label}">
         <span class="ui-tabs__thumb" aria-hidden="true"></span>
         <th:block th:insert="${items}"></th:block>

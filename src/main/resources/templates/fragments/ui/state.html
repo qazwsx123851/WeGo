@@ -31,7 +31,7 @@
     The rest of the page stays usable.
 */-->
 
-<div th:fragment="empty(title, text, action)" class="ui-empty" data-ui="v3" data-testid="empty-state">
+<div th:fragment="empty(title, text, action)" class="ui-empty" data-testid="empty-state">
     <svg class="ui-empty__art" viewBox="0 0 200 76" aria-hidden="true" focusable="false">
         <path class="ui-empty__path" d="M12 62 C 50 10, 110 10, 150 44 S 190 60, 188 30"/>
         <circle class="ui-empty__dot" cx="12" cy="62" r="5"/>
@@ -43,11 +43,11 @@
     <th:block th:if="${action != null}"><th:block th:insert="${action}"></th:block></th:block>
 </div>
 
-<div th:fragment="skeleton(count, shape)" class="ui-skeleton" data-ui="v3" aria-hidden="true" data-testid="skeleton">
+<div th:fragment="skeleton(count, shape)" class="ui-skeleton" aria-hidden="true" data-testid="skeleton">
     <i th:each="n : ${#numbers.sequence(1, count)}" th:attr="data-shape=${shape}"></i>
 </div>
 
-<div th:fragment="error(id, title, text, retryHref)" class="ui-error" data-ui="v3" role="group"
+<div th:fragment="error(id, title, text, retryHref)" class="ui-error" role="group"
      th:attr="aria-labelledby=|${id}-title|, data-testid=${id}">
     <svg th:replace="~{fragments/ui/icon :: icon('alert', 24)}"></svg>
     <p class="ui-error__title" th:id="|${id}-title|" th:text="${title}">花費沒有載入</p>

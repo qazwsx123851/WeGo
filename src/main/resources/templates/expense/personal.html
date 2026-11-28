@@ -11,7 +11,7 @@
     controller also sets sheetView, and the layout renders the sheet open.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='我的花費', bodyClass='min-h-screen', ui='v3', pageId='expenses',
+      th:replace="~{fragments/layout :: page(title='我的花費', bodyClass='min-h-screen', pageId='expenses',
                    nav='trip', navItem='expenses', tripId=${trip.id}, demo=${isDemo}, assistant=true,
                    content=~{::content})}">
 <body>

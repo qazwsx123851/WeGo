@@ -24,7 +24,7 @@
 
     Test ids: page-header, page-header-back, page-title; chat-toggle.
 */-->
-<header th:fragment="page-header(title, subtitle, backHref, backLabel, actions)" class="ui-phead" data-ui="v3"
+<header th:fragment="page-header(title, subtitle, backHref, backLabel, actions)" class="ui-phead"
         th:classappend="${backHref == null} ? 'ui-phead--root'" data-testid="page-header">
     <a th:if="${backHref != null}" th:href="${backHref}" class="ui-btn ui-btn--icon ui-btn--ghost"
        th:attr="aria-label=${backLabel}" data-testid="page-header-back">

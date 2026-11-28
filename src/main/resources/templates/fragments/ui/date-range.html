@@ -23,7 +23,7 @@
     Without JavaScript the two native date inputs are the control.
     The element fires `wego-date-range:change` with `detail.start`, `detail.end`, `detail.nights`.
 */-->
-<wego-date-range th:fragment="date-range(id, label, startName, endName, start, end, today, required, message)" th:id="${id}" data-ui="v3"
+<wego-date-range th:fragment="date-range(id, label, startName, endName, start, end, today, required, message)" th:id="${id}"
                  th:attr="today=${today}, data-testid=${id}, data-invalid=${message != null} ? 'true'">
     <fieldset class="ui-dates">
         <legend class="ui-dates__label" th:text="${label}">日期</legend>

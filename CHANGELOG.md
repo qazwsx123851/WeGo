@@ -45,6 +45,7 @@
 - 上線前的修正（2026-11-28）：CI 新增 `e2e` 工作（Chromium 上跑全部 Playwright spec，含無障礙檢查）與 `docker` 工作（建置部署用的映像檔）；「建置輸出是不是最新」的檢查現在看得到沒加進版控的新檔；`npm install` 改成 `npm ci`
 - 新增 `UnknownPageEntryPointTest`、`SessionSettingsTest`（從跑起來的伺服器讀回 session 設定）、`SignedInSuccessHandlerTest`、`DemoChatApiControllerTest`；`ChatServiceTest` 補上範例行程助手的案例、`RateLimitServiceTest` 補上額度的預留與歸還（含同時送出）。`public-pages.spec.ts` 的 E2E-PUB-009 改寫、新增 E2E-PUB-011。Java 測試 1786 → 1816
 - 修正一個偶發失敗的測試：`DocumentWebControllerTest` 斷言頁面上沒有「503」，但頁面帶著隨機的 id，幾百次裡有一次剛好含這三個數字
+- 清理與 CSP（2026-11-28）：E2E 的每個測試現在都監聽 CSP 違規（`e2e/fixtures/test.ts`），任何一頁有東西被擋下，測試就失敗；測試要替頁面加樣式改用 `addStyles()`（`page.addStyleTag` 會被擋）。新增 `ContentSecurityPolicyTest`（逐項斷言 CSP，多一個來源就失敗）、`LayoutAssertions#obeysContentSecurityPolicy`（每個頁面測試順帶檢查沒有行內腳本、事件屬性、`<style>`、CDN）、E2E-BUILD-004（行內腳本與樣式不會執行）、`csrf.test.js`。Java 測試 1816 → 1829、JS 單元測試 76 → 79、E2E 1233 → 1238 通過（5 個 project，0 失敗）
 
 ### Changed - 變更
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
@@ -135,6 +136,11 @@
 - 範例行程的三個問題：助手沒答出來的那一題不算（原本失敗也扣一題）
 - 登入狀態保留 7 天沒有使用才過期（原本設定檔寫 7 天，實際是 30 分鐘——見「修正」）；沒登入的訪客 30 分鐘
 - `Dockerfile` 建置映像檔時不再跑前端建置，直接用提交的 CSS 與 JS
+- 清理（介面重構 5.1，2026-11-28）：刪除舊的 `static/js/app.js`、`common.js`、`theme-engine.js`（共 1,804 行；`static/js/` 只剩打包輸出）、全域的 `Toast`、`legacy-palette.css`；`input.css` 從 1,125 行變成 124 行（舊色名、舊組件類別、flatpickr、time picker 等段落）；`<head>` 不再載入 anime.js、flatpickr 與 `common.js`。`styles.css` 150,799 → 106,680 bytes（gzip 26,435 → 20,491）；每頁的本站 JS 是 `app.js` 170,326 bytes（gzip 57,586）加 `first-paint.js` 2,076 bytes，其他網域的腳本是 0。Tailwind 的預設色票（`gray-*` 等）與 `primary-*`、`adventure-*` 不再存在，顏色只有 token
+- 英文與數字全站改用設計的字型（Sofia Sans）：原本只有導覽、頁首等元件裡是，其餘內容是 Noto Sans TC，同一種清單列在不同頁面還不一樣。中文字不變；部分文字的位置上下差 1～2px
+- 模板上的 `data-ui="v3"` 與版面的 `ui='v3'` 參數移除：新規格是全站的，不需要標記
+- 深色主題改由 `first-paint.js`（`<head>` 裡唯一沒有 `defer` 的腳本，同時負責換頁轉場）在第一次繪製前套用，取代行內腳本
+- 跳到主要內容的連結改用 token 的顏色
 
 ### Fixed - 修正
 - 範例行程裡 `/demo/trip/activities/new`、`/demo/trip/expenses/create`、`/demo/trip/documents/new` 回的是 400「網址的格式不對」，現在和其他不存在的網址一樣回 404
@@ -203,6 +209,7 @@
 - 檔案上傳（PDF、JPG、PNG）
 
 ### Security - 安全性
+- CSP 收緊（介面重構 5.2，2026-11-28）：`script-src 'self'`（沒有行內腳本、沒有 CDN）；`style-src` 只剩本站與 Google Fonts，行內的 `<style>` 不允許，只有 `style` 屬性允許（`style-src-attr`）；`connect-src 'self'`；`frame-src` 拿掉 Google；`font-src` 拿掉 `data:`；新增 `object-src 'none'`、`base-uri 'self'`、`form-action 'self'`、`worker-src 'self'`
 - HTTPS 強制啟用
 - CSRF 防護
 - XSS 防護（Thymeleaf 自動 escape）

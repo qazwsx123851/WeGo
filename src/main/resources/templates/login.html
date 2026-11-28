@@ -10,7 +10,7 @@
     The page has no script of its own.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='登入', bodyClass='min-h-screen', ui='v3', pageId='login', content=~{::content})}">
+      th:replace="~{fragments/layout :: page(title='登入', bodyClass='min-h-screen', pageId='login', content=~{::content})}">
 <body>
 <th:block th:fragment="content">
 <div class="ui-page pub">

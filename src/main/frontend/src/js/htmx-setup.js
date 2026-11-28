@@ -20,6 +20,7 @@ import htmx from 'htmx.org';
 import { confirm } from './elements/wego-dialog.js';
 import { notifyError } from './elements/wego-toast-region.js';
 import { setButtonState } from './lib/button-state.js';
+import { csrfHeaders } from './lib/csrf.js';
 
 /* global WeGo */
 
@@ -49,10 +50,9 @@ export function setupHtmx() {
   // form then sent the amount twice.
   htmx.config.defaultSettleDelay = 0;
 
-  // CSRF: the same token and header name the other scripts use (WeGo.getCsrfToken)
+  // CSRF: the token of this page, on every request htmx makes
   document.addEventListener('htmx:config:request', (event) => {
-    const { headers } = event.detail.ctx.request;
-    headers[WeGo.getCsrfHeader()] = WeGo.getCsrfToken();
+    Object.assign(event.detail.ctx.request.headers, csrfHeaders());
   });
 
   // The server answered with a redirect and the browser followed it, so what came back is a

@@ -8,9 +8,7 @@
  * Before the element has run, the value is plain text in the same face and size, so the
  * row takes about the same room.
  */
-/* Also with the attribute: the scope rule `[data-ui='v3']` sets the page's ink and face */
-wego-flap,
-wego-flap[data-ui] {
+wego-flap {
   display: inline-block;
   color: var(--flap-ink, var(--board-ink));
   font: 700 1.75rem / 1.24 var(--f-cond);
@@ -135,8 +133,7 @@ wego-flap:not([data-ready]) {
   color: var(--board-ink);
 }
 
-[data-ui='v3'] .ui-board :focus-visible,
-.ui-board[data-ui='v3'] :focus-visible {
+:root .ui-board :focus-visible {
   outline-color: var(--board-signal);
 }
 

@@ -795,6 +795,7 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 |------|----------|
 | `usesPageLayout(NAV_TRIP, "expenses")`、`usesPageLayout(NAV_GLOBAL, "trips")` | 頁面經過 `fragments/layout :: page`、有通知區；頁面上只有一條導覽、種類正確、項目齊全，而且只有指定的那一項帶 `aria-current="page"` |
 | `usesPageLayout(NAV_NONE)` | 同上，用在沒有導覽的頁面（首頁、登入、邀請）：頁面上不能出現導覽 |
+| （上面兩個都包含）`obeysContentSecurityPolicy()` | 頁面上沒有 CSP 會擋下的東西：沒有 `src` 不是本站檔案的 `<script>`、沒有 `onclick=` 這類屬性、沒有 `<style>`、沒有 CDN 網址。CSP 本身由 `ContentSecurityPolicyTest` 逐項斷言，多一個來源就失敗 |
 | `showsServerMessages()` | 給 `success`、`error` 屬性時，版面各顯示一次 |
 | `leavesServerMessagesToThePage()` | 傳 `serverMessages=false` 的頁面，版面不重複顯示 |
 
@@ -853,6 +854,9 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 |----------|------|------|
 | 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把行程清單上方的說明卡標成已關閉（cookie `wego_intro`）。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，行程清單的截圖與位置會多一張卡。要測說明卡本身時用 `prepareContext(context, { intro: true })`；context 的登入狀態如果是從別的 context 複製來的（`storageState`），cookie 也一起複製了，要再 `context.clearCookies({ name: 'wego_intro' })` |
 | 自己開的 context | `await prepareContext(context)` | `browser.newContext()` 開的 context 不會自動套用上面的處理 |
+| CSP 違規 | 不用做什麼：頁面上任何東西被 CSP 擋下，這個測試就失敗 | fixture 監聽每一頁的 `securitypolicyviolation`。CSP 沒有例外，被擋下就是模板或腳本的錯，改頁面 |
+| 測試要替頁面加樣式 | `await addStyles(page, 'html { scroll-behavior: auto !important; }')` | 不要用 `page.addStyleTag`：它塞的是行內 `<style>`，會被 CSP 擋下（然後測試因為上一列而失敗）。`addStyles` 用腳本建立樣式表，不經過 CSP |
+| 測試用的工具本身被擋 | `toolMayBeRefused(/^connect-src: https:\/\/fonts\.googleapis\.com\//)` | 只給「不是頁面造成的」用，例如 axe 自己去抓其他網域的樣式表。頁面造成的不能用它蓋掉 |
 | 外部的字型與套件 | 不用做什麼（`prepareContext` 處理） | 每一頁都從 Google Fonts 載入字型，`load` 事件會等它；請求卡住時 `page.goto` 會在一個已經完整的頁面上等到 30 秒逾時。fixture 替 `fonts.googleapis.com`、`fonts.gstatic.com`、`cdn.jsdelivr.net` 的請求加上 8 秒期限並在 worker 裡快取。看到 `page.goto … waiting until "load"` 逾時，先看失敗時的頁面快照：內容完整的話就是外部請求，不是頁面 |
 | 填行程日期 | `setTripDates(page, '2027-03-15', '2027-03-19')` | 行程表單的日期是 `<wego-date-range>`（一個日曆點兩下），兩個欄位由元素寫入。這個方法透過元素設定，等同在日曆上選。要測伺服器怎麼擋「回程日比出發日早」時加 `{ direct: true }`（元素與日曆都選不出這種範圍）。在日曆上實際點選的測試是 E2E-UI-073 與 E2E-TRIP-003 |
 | 需要一個行程 | `createTripThroughApi(page, { title, startOffset, endOffset })`；要走表單時 `createTestTrip(page)` | API 比較快，也能建立進行中或已結束的行程（表單建立後停在新行程的總覽，上面有「已建立行程」的通知） |

@@ -22,13 +22,13 @@
     (data-vt-detail, data-vt-part; docs/CONTRIB.md, 「換頁轉場」).
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen', ui='v3', pageId='overview',
+      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen', pageId='overview',
                    nav='trip', navItem='overview', tripId=${trip.id}, demo=${isDemo}, assistant=true,
                    content=~{::content})}">
 <body>
 <th:block th:fragment="content">
 <div class="ui-page" th:attr="data-vt-detail=${isDemo} ? null : @{/trips}">
-    <header class="ui-phead" data-ui="v3" data-testid="page-header">
+    <header class="ui-phead" data-testid="page-header">
         <a class="ui-btn ui-btn--icon ui-btn--ghost" data-testid="nav-back"
            th:href="${isDemo} ? @{/} : @{/trips}" th:attr="aria-label=${isDemo} ? '返回首頁' : '返回行程列表'">
             <svg th:replace="~{fragments/ui/icon :: icon('left', 20)}"></svg>
@@ -199,7 +199,7 @@
                 </ul>
             </section>
 
-            <a class="ui-row" data-ui="v3" data-line="accent" th:href="|${tripBase}/expenses|" data-testid="overview-spent">
+            <a class="ui-row" data-line="accent" th:href="|${tripBase}/expenses|" data-testid="overview-spent">
                 <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span>
                 <span class="ui-row__text">
                     <span class="ui-row__title">今天的花費</span>

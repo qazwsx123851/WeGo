@@ -50,7 +50,7 @@ class DevUiControllerTest {
                 .andReturn();
 
         String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
-        assertThat(html).contains("data-ui=\"v3\"");
+        assertThat(html).doesNotContain("data-ui=");
         assertThat(html).contains("data-testid=\"dev-ui\"");
         assertThat(html).contains("id=\"live-region\"");
     }

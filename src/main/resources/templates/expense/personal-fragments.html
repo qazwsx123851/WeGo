@@ -14,7 +14,7 @@
     What the viewer spent, against their budget. The way to record an expense is here once
     there is one; before that the empty state below holds it.
 */-->
-<section th:fragment="personal-totals(oob)" id="personal-summary" class="ui-card exp-sum" data-ui="v3" aria-label="我的花費摘要"
+<section th:fragment="personal-totals(oob)" id="personal-summary" class="ui-card exp-sum" aria-label="我的花費摘要"
          data-testid="personal-summary" th:attr="hx-swap-oob=${oob} ? 'true'">
     <div class="exp-sum__top">
         <div class="min-w-0">

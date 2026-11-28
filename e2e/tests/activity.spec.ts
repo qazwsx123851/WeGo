@@ -599,7 +599,6 @@ test.describe('Route page: the rest', () => {
 
     expect(scripts.filter((url) => /animejs|flatpickr|lottie|sortable-reorder|route-optimizer|activity-(list|form)\.js|\/js\/app\.js/.test(url))).toEqual([]);
     expect(scripts.filter((url) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
-    await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
     await expect(page.locator('html')).toHaveAttribute('data-page', 'route');
     // Nothing the content security policy would have to make an exception for
     // (the tabs' thumb is positioned by its script, which the policy allows)

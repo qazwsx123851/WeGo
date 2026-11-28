@@ -1,4 +1,4 @@
-import { test, expect, prepareContext } from '../fixtures/test';
+import { addStyles, expect, prepareContext, test } from '../fixtures/test';
 import type { Page } from '@playwright/test';
 import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
 import { createTestTrip, createTestActivity, createTestTodo } from '../fixtures/test-setup';
@@ -122,7 +122,7 @@ test.describe('Visual baseline', () => {
           await test.step(`${name} ${size.name}px ${theme}`, async () => {
             await page.goto(path);
             await settle(page);
-            if (HIDE_NAV) await page.addStyleTag({ content: HIDE_NAV_CSS });
+            if (HIDE_NAV) await addStyles(page, HIDE_NAV_CSS);
             await expect.soft(page).toHaveScreenshot(`${name}-${size.name}-${theme}.png`, {
               fullPage: true,
               animations: 'disabled',

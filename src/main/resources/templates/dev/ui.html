@@ -11,7 +11,7 @@
     no violations, in both themes.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen', ui='v3',
+      th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen',
                    nav=${devNav}, navItem=${devNav == 'global'} ? 'trips' : 'overview', demo=true, demoNote=false,
                    content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
 <body>
@@ -131,8 +131,8 @@
             <dd>controller 設 <code class="ui-num">success</code> 或 <code class="ui-num">error</code>（轉向用 flash），版面會顯示。</dd>
             <dt class="font-bold text-ink">打包檔裡</dt>
             <dd><code class="ui-num">toast({ type, title, message })</code>，從 <code class="ui-num">elements/wego-toast-region.js</code> 匯入。</dd>
-            <dt class="font-bold text-ink">舊腳本</dt>
-            <dd><code class="ui-num">Toast.success('…')</code>、<code class="ui-num">Toast.error('…')</code>：一個字串，第一句會成為標題。</dd>
+            <dt class="font-bold text-ink">只有一個字串時</dt>
+            <dd><code class="ui-num">toast({ type, ...splitMessage(text) })</code>（<code class="ui-num">lib/message.js</code>）：第一句會成為標題。</dd>
         </dl>
     </section>
 
@@ -458,7 +458,7 @@
             焦點在把手上時按 ↑ ↓。每次移動都會播報新的位置。
         </p>
         <div class="mt-4 max-w-xl">
-            <wego-sortable data-unit="站" data-ui="v3" data-testid="dev-sortable" id="dev-sortable">
+            <wego-sortable data-unit="站" data-testid="dev-sortable" id="dev-sortable">
                 <ol class="ui-route" data-sortable-list aria-label="第 1 天的路線">
                     <th:block th:each="stop : ${ {
                             {'narita', '成田機場抵達', '09:25', '停留 40 分', 'plane', 'move', 'train', '成田 Express 60 分，65 km', false},
@@ -545,7 +545,7 @@
             <code class="ui-num">&lt;wego-flap&gt;</code>：機場看板的翻牌，只給一趟行程最有代表性的幾個值。值本身是頁面上的文字，翻牌是蓋在上面的裝飾。
             一頁最多一個自動播放；開啟「減少動態效果」時直接顯示。
         </p>
-        <div class="ui-board mt-4 max-w-xl" data-ui="v3" data-testid="dev-board">
+        <div class="ui-board mt-4 max-w-xl" data-testid="dev-board">
             <div class="ui-board__top">
                 <span class="ui-board__tag"><svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg>出發前</span>
                 <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" data-dev-flap-replay data-testid="dev-flap-replay">再翻一次</button>

@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect } from '../fixtures/test';
+import { addStyles, expect, test } from '../fixtures/test';
 
 /**
  * Components of the rebuilt UI, on the component page /dev/ui (UI refactor phase 2).
@@ -19,7 +19,7 @@ import { test, expect } from '../fixtures/test';
  * - E2E-UI-022: notifications stack, spread out on focus, and at most four are kept (errors last)
  * - E2E-UI-023: a notification is swiped away sideways; a short drag springs back
  * - E2E-UI-024: notifications sit top centre on a phone and top right on a desktop
- * - E2E-UI-025: the older `Toast` global shows the same notification and splits its text
+ * - E2E-UI-025: a notification made in script shows its text as text and can be dismissed
  * - E2E-UI-026: with reduced motion a notification is removed at once
  * - E2E-UI-027: notifications stay usable while a layer is open; the demo buttons work
  * - E2E-UI-030: a menu opens on its first item; arrows wrap and skip disabled items; Home, End, a typed character
@@ -62,11 +62,6 @@ type Ui = {
 declare global {
   interface Window {
     WeGo: { ui: Ui };
-    Toast: {
-      success: (message: string, duration?: number) => HTMLElement;
-      error: (message: string, duration?: number) => HTMLElement;
-      dismiss: (element: HTMLElement) => void;
-    };
     __layers: Record<string, { close: (options?: { restoreFocus?: boolean }) => void }>;
     __escapes: string[];
   }
@@ -77,7 +72,7 @@ async function openComponentPage(page: Page): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
   // The older base style scrolls the page smoothly. A click or a measurement that follows a
   // scroll must not race that animation (WebKit under load clicks while it still runs).
-  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+  await addStyles(page, 'html { scroll-behavior: auto !important; }');
 }
 
 /** Adds a layer with two buttons to <body> (not opened yet). */
@@ -125,7 +120,6 @@ test.describe('Component page', () => {
 
     await openComponentPage(page);
 
-    await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
     await expect(page.getByTestId('dev-ui')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1, name: '元件頁' })).toBeVisible();
     // No horizontal scrolling at this width
@@ -444,13 +438,12 @@ test.describe('Notifications', () => {
     expect(desktop.top).toBeLessThan(40);
   });
 
-  test('E2E-UI-025: the older Toast global shows the same notification', async ({ page }) => {
+  test('E2E-UI-025: a notification made in script shows text as text and can be dismissed', async ({ page }) => {
     await openComponentPage(page);
     const region = page.getByTestId('toast-region');
 
-    // One string in; the first sentence is the title (without its full stop)
     await page.evaluate(() => {
-      window.Toast.error('收據上傳失敗。檔案超過 10MB，請壓縮後再試一次。');
+      window.WeGo.ui.toast({ type: 'error', title: '收據上傳失敗', message: '檔案超過 10MB，請壓縮後再試一次。' });
     });
     const error = region.getByTestId('toast-error');
     await expect(error).toHaveAttribute('role', 'alert');
@@ -459,16 +452,17 @@ test.describe('Notifications', () => {
 
     // Text is text: markup in a message is shown, not run
     await page.evaluate(() => {
-      window.Toast.success('<img src=x onerror="window.__xss = true">已儲存', 0);
+      window.WeGo.ui.toast({ type: 'success', title: '<img src=x onerror="window.__xss = true">已儲存', duration: 0 });
     });
     const success = region.getByTestId('toast-success');
     await expect(success.getByTestId('toast-title')).toHaveText('<img src=x onerror="window.__xss = true">已儲存');
     expect(await success.locator('img').count()).toBe(0);
+    expect(await page.evaluate(() => '__xss' in window)).toBe(false);
 
-    // Toast.dismiss closes the notification it returned
+    // The region closes the notification it is handed
     await page.evaluate(() => {
-      const element = window.Toast.success('暫時的訊息', 0);
-      window.Toast.dismiss(element);
+      const element = window.WeGo.ui.toast({ type: 'success', title: '暫時的訊息', duration: 0 });
+      (element.closest('wego-toast-region') as HTMLElement & { dismiss: (toast: HTMLElement) => void }).dismiss(element);
     });
     await expect(region.getByTestId('toast-success')).toHaveCount(1);
   });

@@ -50,7 +50,7 @@ wego-amount {
 }
 
 /* The box shows the focus (above); a second outline around the bare input adds nothing */
-[data-ui='v3'] .ui-amount__input:focus-visible,
+:root .ui-amount__input:focus-visible,
 .ui-amount__input:focus {
   outline: 0;
   box-shadow: none;

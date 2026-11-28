@@ -10,12 +10,12 @@
 
 <th:block th:fragment="toast-container">
     <a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-9999
-          focus:px-4 focus:py-2 focus:bg-primary-600 focus:text-white focus:rounded-lg
-          focus:shadow-lg focus:outline-hidden">
+          focus:px-4 focus:py-2 focus:bg-accent focus:text-on-accent focus:font-bold focus:rounded-ctl
+          focus:shadow-e2" data-testid="skip-link">
         跳至主要內容
     </a>
     <wego-toast-region data-testid="toast-region" id="toast-container" role="status" aria-live="polite"
-                       data-ui="v3" data-layer-keep>
+                       data-layer-keep>
         <th:block th:if="${serverMessages ?: true}">
         <!--/* A success closes by itself (the bar is its countdown); an error stays */-->
         <div th:if="${success != null}" class="ui-toast" data-type="pos"

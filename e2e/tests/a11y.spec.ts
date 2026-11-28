@@ -1,4 +1,4 @@
-import { test, expect } from '../fixtures/test';
+import { addStyles, expect, test, toolMayBeRefused } from '../fixtures/test';
 import type { Page, TestInfo } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, isTestAuthAvailable, uniqueEmail } from '../fixtures/auth-helper';
@@ -143,6 +143,13 @@ async function runSuite(page: Page, testInfo: TestInfo, theme: Theme): Promise<v
   }
 }
 
+// axe reads the rules of every stylesheet; for one from another host it fetches the file
+// itself, which `connect-src 'self'` refuses. The check then goes without those rules (it
+// always has). The app itself never fetches a stylesheet.
+test.beforeEach(() => {
+  toolMayBeRefused(/^connect-src: https:\/\/fonts\.googleapis\.com\//);
+});
+
 test.describe('Accessibility', () => {
   // Scans a dozen pages in one test
   test.setTimeout(180000);
@@ -241,7 +248,7 @@ test.describe('Accessibility: component page', () => {
       await setTheme(page, theme);
       await page.goto('/dev/ui');
       await page.waitForLoadState('networkidle');
-      await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+      await addStyles(page, 'html { scroll-behavior: auto !important; }');
       const centre = (testId: string) =>
         page.getByTestId(testId).evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
 

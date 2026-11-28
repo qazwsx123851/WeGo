@@ -255,7 +255,7 @@ class ActivityWebControllerTest {
             assertThat(route.day().day()).isEqualTo(1);
 
             assertThat(page)
-                    .contains("data-ui=\"v3\"", "data-page=\"route\"")
+                    .contains("data-page=\"route\"")
                     .contains("id=\"route-tabs\"", "role=\"tablist\"", "id=\"route-tab-1\"", "id=\"route-tab-4\"")
                     .contains("href=\"" + base() + "/activities?day=2\"")
                     .contains("id=\"route-day\"", "data-day=\"1\"", "aria-labelledby=\"route-tab-1\"")

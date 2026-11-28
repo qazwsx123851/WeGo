@@ -16,8 +16,13 @@
  *   cookie the server sets when a person closes it), so the list starts with the trips.
  *
  * Nothing in the app is changed.
+ *
+ * It also watches every page for something the Content-Security-Policy refused (an inline
+ * script, a stylesheet from another host …). A test during which that happened fails, on
+ * whatever page it happened: the policy has no exceptions, so a refusal is a bug in a
+ * template or a script.
  */
-import { test as base, expect, BrowserContext } from '@playwright/test';
+import { test as base, expect, BrowserContext, Page } from '@playwright/test';
 
 /** 1×1 transparent PNG */
 const TRANSPARENT_PNG = Buffer.from(
@@ -36,6 +41,37 @@ const EXTERNAL_ASSET_TIMEOUT = 8000;
  * differently per browser).
  */
 const keptAssets = new Map<string, { status: number; headers: Record<string, string>; body: Buffer }>();
+
+/**
+ * What the Content-Security-Policy refused during the current test, in every context
+ * prepared here. One worker runs one test at a time, so one list is enough.
+ */
+const refused: string[] = [];
+
+/** Refusals the current test said its own tooling causes (see `toolMayBeRefused`) */
+const toolRefusals: RegExp[] = [];
+
+/**
+ * Refusals that come from the test environment in every spec, not from a page:
+ * - the `e2e` profile has no file storage; its stand-in (MockStorageClient) gives a cover
+ *   the address `mock://storage/…`, which no browser can load, policy or not.
+ */
+const ENVIRONMENT_REFUSALS = [/^img-src: mock(:| on )/];
+
+/**
+ * For a test whose tooling — not the app — asks for something the policy refuses, such as
+ * axe fetching a stylesheet from another host to read its rules. Refusals that match are
+ * not held against the test. Lasts until the test ends. Never use it for something a page
+ * of the app does: fix the page.
+ */
+export function toolMayBeRefused(pattern: RegExp): void {
+  toolRefusals.push(pattern);
+}
+
+/** What has been refused so far in the current test, for a test about the policy itself */
+export function refusedSoFar(): readonly string[] {
+  return refused;
+}
 
 /** The same address as `use.baseURL` in playwright.config.ts */
 const BASE_URL = process.env.BASE_URL || 'http://localhost:8080';
@@ -80,13 +116,66 @@ export async function prepareContext(
   if (!opts?.intro) {
     await context.addCookies([{ name: 'wego_intro', value: 'seen', url: BASE_URL }]);
   }
+
+  // The browser reports a refusal as an event on the document; hand it to the test
+  await context.exposeBinding('__wegoRefused', (_source, text: string) => {
+    refused.push(text);
+  });
+  await context.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      const what = event.blockedURI || 'inline';
+      // WebKit only: Playwright takes a screenshot at the end of every test (kept when the
+      // test fails). To settle animations first it adds an empty <style> from its own
+      // script world and removes it again; the policy refuses it. That one is told apart
+      // by what a style of the page cannot be: it comes from no file, and by the time the
+      // event arrives it is not in the document (the event is on the document itself).
+      if (
+        event.effectiveDirective === 'style-src-elem' &&
+        what === 'inline' &&
+        !event.sourceFile &&
+        event.target === document
+      ) {
+        return;
+      }
+      const where = event.sourceFile ? ` (${event.sourceFile}:${event.lineNumber})` : '';
+      (window as unknown as { __wegoRefused?: (text: string) => void }).__wegoRefused?.(
+        `${event.effectiveDirective}: ${what} on ${location.pathname}${where}`
+      );
+    });
+  });
 }
 
-export const test = base.extend({
+/**
+ * Adds CSS to the page a test is on (to switch off smooth scrolling, to hide something
+ * from a screenshot). Use this instead of `page.addStyleTag`: that makes an inline
+ * <style>, which the Content-Security-Policy refuses. A stylesheet made in script is not
+ * markup, so the policy has nothing to say about it.
+ */
+export async function addStyles(page: Page, css: string): Promise<void> {
+  await page.evaluate((text) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  }, css);
+}
+
+export const test = base.extend<{ contentSecurityPolicy: void }>({
   context: async ({ context }, use) => {
     await prepareContext(context);
     await use(context);
   },
+  // Runs for every test, also one that makes its own contexts with prepareContext()
+  contentSecurityPolicy: [
+    async ({}, use) => {
+      refused.length = 0;
+      toolRefusals.length = 0;
+      await use();
+      const notThePage = [...ENVIRONMENT_REFUSALS, ...toolRefusals];
+      const byTheApp = refused.filter((text) => !notThePage.some((pattern) => pattern.test(text)));
+      expect(byTheApp, 'the Content-Security-Policy refused something a page tried to load or run').toEqual([]);
+    },
+    { auto: true },
+  ],
 });
 
 export { expect };

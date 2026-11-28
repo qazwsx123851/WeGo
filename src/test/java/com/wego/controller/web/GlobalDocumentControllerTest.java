@@ -111,7 +111,7 @@ class GlobalDocumentControllerTest {
                 .andExpect(usesPageLayout(NAV_GLOBAL, "documents"));
         String page = body(result);
 
-        assertThat(page).contains("data-ui=\"v3\"").contains("data-page=\"all-documents\"");
+        assertThat(page).contains("data-page=\"all-documents\"");
         assertThat(page).contains("1 份文件，共 1 MB");
         assertThat(page).contains("href=\"/trips/" + tokyo + "/documents\"");
         assertThat(page).contains("href=\"/trips/" + tokyo + "/documents/" + ticket + "\"");

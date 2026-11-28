@@ -20,7 +20,7 @@
     The answer arrives as the event `wego-dialog:close` on the element, with
     `detail.confirmed`. Scripts without markup call `WeGo.ui.confirm({…})` instead.
 */-->
-<wego-dialog th:fragment="confirm(id, title, text, confirmLabel, danger)" th:id="${id}" hidden data-ui="v3"
+<wego-dialog th:fragment="confirm(id, title, text, confirmLabel, danger)" th:id="${id}" hidden
              th:attr="data-testid=${id}">
     <div class="ui-dialog__scrim" data-dialog-close></div>
     <div class="ui-dialog__card" role="alertdialog" aria-modal="true" tabindex="-1"

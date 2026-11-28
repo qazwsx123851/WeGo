@@ -206,7 +206,7 @@
         </div>
         <ul th:if="${!#lists.isEmpty(stop.expenses)}" class="ui-rows" data-testid="stop-expenses">
             <li th:each="line : ${stop.expenses}">
-                <a class="ui-row" data-ui="v3" th:href="${line.href}" th:attr="data-line=${line.line}" data-testid="stop-expense">
+                <a class="ui-row" th:href="${line.href}" th:attr="data-line=${line.line}" data-testid="stop-expense">
                     <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${line.icon}, 20)}"></svg></span>
                     <span class="ui-row__text"><span class="ui-row__title" th:text="${line.title}">午餐</span></span>
                     <span class="ui-row__end"><span class="ui-row__amount" th:text="${line.amount}">¥4,500</span></span>

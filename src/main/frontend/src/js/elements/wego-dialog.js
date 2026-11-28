@@ -157,7 +157,6 @@ export function confirm({ title, message = '', confirmLabel = '確定', cancelLa
   const id = `wego-confirm-${++sequence}`;
   const dialog = document.createElement('wego-dialog');
   dialog.id = id;
-  dialog.dataset.ui = 'v3';
   dialog.dataset.testid = 'confirm-dialog';
   dialog.hidden = true;
 

@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesRegex;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
@@ -37,16 +38,36 @@ final class LayoutAssertions {
      * @contract
      *   - pre: nav is NAV_NONE
      *   - post: matcher passes when the response body is a page rendered by the shared
-     *           layout, including the notification region, and has no navigation bar
+     *           layout, including the notification region, and has no navigation bar;
+     *           and nothing in it would be refused by the Content-Security-Policy
      */
     static ResultMatcher usesPageLayout(String nav) {
         return content().string(allOf(
                 containsString("<body data-testid=\"app-shell\""),
                 containsString("data-nav=\"" + nav + "\""),
                 containsString("data-nav-kind=\"" + nav + "\""),
-                containsString("<script src=\"/js/dist/page-transition"),
+                containsString("<script src=\"/js/dist/first-paint"),
                 containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\""),
-                not(containsString("<wego-nav"))));
+                not(containsString("<wego-nav")),
+                obeysContentSecurityPolicy()));
+    }
+
+    /**
+     * What the Content-Security-Policy (SecurityConfig) refuses, checked in the markup: a
+     * script that is not a file of this origin, an event-handler attribute, a style
+     * element, a stylesheet or script from a CDN.
+     *
+     * @contract
+     *   - post: matcher passes when every script element has a src that starts with "/",
+     *           and the page has no inline handler, no style element and no CDN address
+     */
+    static org.hamcrest.Matcher<String> obeysContentSecurityPolicy() {
+        return allOf(
+                not(matchesRegex("(?s).*<script(?![^>]*\\ssrc=\"/)[\\s>].*")),
+                not(matchesRegex("(?s).*<[a-z][^>]*\\son[a-z]+=\".*")),
+                not(containsString("<style")),
+                not(containsString("cdn.jsdelivr.net")),
+                not(containsString("unpkg.com")));
     }
 
     /**
@@ -90,11 +111,12 @@ final class LayoutAssertions {
                     containsString("<body data-testid=\"app-shell\""),
                     containsString("data-nav=\"" + nav + "\""),
                     // Where the page is on its bar, for the direction of page transitions
-                    // (js/page-transition.entry.js reads these before the first frame)
+                    // (js/first-paint.entry.js reads these before the first frame)
                     containsString("data-nav-kind=\"" + nav + "\""),
                     containsString("data-nav-item=\"" + item + "\""),
-                    containsString("<script src=\"/js/dist/page-transition"),
-                    containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\"")))
+                    containsString("<script src=\"/js/dist/first-paint"),
+                    containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\""),
+                    obeysContentSecurityPolicy()))
                     .match(result);
             showsNav(nav, item).match(result);
         };

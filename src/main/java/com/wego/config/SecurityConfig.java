@@ -35,6 +35,43 @@ import java.time.Duration;
 public class SecurityConfig {
 
     private final CustomOAuth2UserService customOAuth2UserService;
+    /**
+     * What a page may load, and from where. Everything is this origin unless a line says
+     * otherwise; a line may only ever get stricter.
+     *
+     * <ul>
+     *   <li>script: this origin only. No inline scripts, no event-handler attributes, no
+     *       eval: a page has no script of its own, and htmx's {@code hx-on}/{@code js:}
+     *       are not used (ADR-004).</li>
+     *   <li>style: the built stylesheet and Google Fonts' stylesheet. No inline
+     *       {@code <style>}. {@code style} attributes are allowed ({@code style-src-attr}):
+     *       a progress bar gets its share as a custom property from the template.</li>
+     *   <li>font: Google Fonts' files.</li>
+     *   <li>img: any https origin — trip covers and avatars come from Supabase and Google,
+     *       map tiles from OpenStreetMap; {@code data:} and {@code blob:} for previews of a
+     *       file chosen for upload.</li>
+     *   <li>connect: this origin only (fetch, EventSource).</li>
+     *   <li>frame: a PDF document shown inside the page comes from Supabase's storage.</li>
+     *   <li>object, base, form-action, worker: none / this origin. They do not fall back
+     *       to default-src (base-uri, form-action) or are named so that the intent is on
+     *       record.</li>
+     * </ul>
+     */
+    static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' https://fonts.googleapis.com",
+            "style-src-attr 'unsafe-inline'",
+            "font-src 'self' https://fonts.gstatic.com",
+            "img-src 'self' https: data: blob:",
+            "connect-src 'self'",
+            "frame-src 'self' https://*.supabase.co",
+            "worker-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'self'");
+
     private final ApplicationContext applicationContext;
 
     /**
@@ -63,18 +100,7 @@ public class SecurityConfig {
                 // Prevent clickjacking
                 headers.frameOptions(frame -> frame.sameOrigin());
                 // Content Security Policy
-                headers.contentSecurityPolicy(csp -> csp
-                    .policyDirectives(
-                        "default-src 'self'; " +
-                        "script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; " +
-                        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; " +
-                        "font-src 'self' https://fonts.gstatic.com data:; " +
-                        "img-src 'self' https: data: blob:; " +
-                        "connect-src 'self' https://unpkg.com https://cdn.jsdelivr.net; " +
-                        "frame-src 'self' https://www.google.com https://maps.google.com https://*.supabase.co; " +
-                        "frame-ancestors 'self'"
-                    )
-                );
+                headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY));
                 // Referrer Policy
                 headers.referrerPolicy(referrer -> referrer
                     .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)

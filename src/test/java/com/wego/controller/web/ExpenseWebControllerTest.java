@@ -275,7 +275,7 @@ class ExpenseWebControllerTest {
             assertThat(board.groups().get(0).rows().get(0).title()).isEqualTo("一蘭拉麵");
 
             assertThat(page)
-                    .contains("data-ui=\"v3\"", "data-page=\"expenses\"")
+                    .contains("data-page=\"expenses\"")
                     // the summary
                     .contains("id=\"expense-summary\"", "總支出", ">¥64,500<", "3 個人，每人平均", ">¥21,500<")
                     .contains("你可以收回", ">¥43,000<", "data-tone=\"pos\"")

@@ -74,7 +74,6 @@ test.describe('The sample trip', () => {
         }
         await expect(page).toHaveURL(new RegExp(`${address}(\\?.*)?$`));
         await expect(page.locator('html')).toHaveAttribute('data-page', pageId);
-        await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
         await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
         await expect(page.locator('body')).toHaveAttribute('data-demo', 'true');
         await expect(page.getByTestId('demo-note')).toBeVisible();

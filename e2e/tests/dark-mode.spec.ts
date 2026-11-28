@@ -7,8 +7,8 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
  * every page.
  *
  * The choice is kept in this browser (localStorage `theme`; nothing stored means "as the
- * device"). An inline script in the head reads it before the first paint; the theme is
- * the class `dark` on <html>.
+ * device"). The one script in the head that is not deferred (first-paint.js) reads it
+ * before the first paint; the theme is the class `dark` on <html>.
  *
  * - E2E-DARK-001: the choice changes the page at once and is kept; the keyboard works it
  * - E2E-DARK-002: the choice holds on other pages and after a reload, and the control says so

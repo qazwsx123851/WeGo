@@ -36,11 +36,6 @@
       scripts    script tags placed last
       serverMessages  false when the page shows the server's `success` / `error` message in
                  its own place (a form error next to the field, a full-page error state)
-      ui         'v3' on a page built with the new components (docs/ui-design-guide.md v3):
-                 sets data-ui="v3" on <html>, which switches the page to the new type scale,
-                 colours and focus style. Pages that have not been rebuilt leave it out.
-                 A rebuilt page also gets the sheet whose content has an address
-                 (fragments/ui/sheet :: route-sheet) and does not load anime.js or flatpickr.
       pageId     names the page for its own script: <html data-page="todos"> switches on
                  js/pages/todos.js. Leave it out when the page has no script of its own.
       demoNote   false to leave out the 「這是範例行程」 note on a page that passes demo=true
@@ -62,7 +57,7 @@
     navigation.
 */-->
 <html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:attr="data-ui=${ui}, data-page=${pageId}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
+      th:attr="data-page=${pageId}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
 <body data-testid="app-shell" th:class="${bodyClass}"
       th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}"
@@ -78,7 +73,7 @@
     </th:block>
 
     <!--/* The demo trip says what it is on every page, with the way out of the demo */-->
-    <aside th:if="${isDemo and demoNote != false}" class="ui-demo-note" data-ui="v3" data-testid="demo-note" aria-label="範例行程">
+    <aside th:if="${isDemo and demoNote != false}" class="ui-demo-note" data-testid="demo-note" aria-label="範例行程">
         <p>這是範例行程，可以隨意看，內容不會被更改。</p>
         <a class="ui-btn ui-btn--accent ui-btn--sm" th:href="@{/login}" data-testid="demo-signup">
             <span class="ui-btn__label">免費註冊</span>
@@ -95,9 +90,8 @@
 
     <th:block th:replace="${overlays} ?: ~{}"></th:block>
 
-    <th:block th:if="${ui == 'v3'}">
+    <!--/* The sheet whose content has an address (lib/sheet-route.js) */-->
     <wego-sheet th:replace="~{fragments/ui/sheet :: route-sheet}"></wego-sheet>
-    </th:block>
 
     <th:block th:replace="${scripts} ?: ~{}"></th:block>
 </body>

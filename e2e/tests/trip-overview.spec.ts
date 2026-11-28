@@ -310,7 +310,6 @@ test.describe('Trip overview: the page', () => {
     const tripId = await createTripThroughApi(page, { title: '東京行', startOffset: 12, endOffset: 15 });
 
     await openOverview(page, tripId);
-    await expect(page.locator('html')).toHaveAttribute('data-ui', 'v3');
     await expect(page.getByTestId('nav-trip')).toBeVisible();
     await page.getByTestId('trip-members-link').click();
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/members$`));

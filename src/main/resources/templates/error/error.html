@@ -11,7 +11,7 @@
     failed, so the page needs no script.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title=${errorPage != null ? errorPage.title : '出了問題'}, bodyClass='min-h-screen', ui='v3', pageId='error', content=~{::content})}">
+      th:replace="~{fragments/layout :: page(title=${errorPage != null ? errorPage.title : '出了問題'}, bodyClass='min-h-screen', pageId='error', content=~{::content})}">
 <body>
 <th:block th:fragment="content">
 <div class="ui-page pub">

@@ -97,7 +97,7 @@ class GlobalExpenseControllerTest {
                 .andExpect(usesPageLayout(NAV_GLOBAL, "expenses"));
         String page = body(result);
 
-        assertThat(page).contains("data-ui=\"v3\"").contains("data-page=\"all-expenses\"");
+        assertThat(page).contains("data-page=\"all-expenses\"");
         assertThat(page).contains("你可以收回</dt> <dd>NT$3,200</dd>").contains("你還要付</dt> <dd>NT$1,050</dd>");
         assertThat(page).contains("href=\"/trips/" + tokyo + "/expenses\"")
                 .contains("href=\"/trips/" + tainan + "/expenses\"")

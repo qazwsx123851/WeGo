@@ -228,7 +228,7 @@ class TripControllerTest {
                     .andExpect(view().name(TripController.LIST_VIEW))
                     .andExpect(usesPageLayout(NAV_GLOBAL, "trips")));
 
-            assertThat(html).contains("data-ui=\"v3\"").contains("data-page=\"trips\"");
+            assertThat(html).contains("data-page=\"trips\"");
             assertThat(html).containsSubsequence("data-testid=\"trip-group-ongoing\"", "這幾天的東京",
                     "data-testid=\"trip-group-upcoming\"", "下個月的大阪",
                     "data-testid=\"trip-group-ended\"", "去年的首爾");

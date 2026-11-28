@@ -2,9 +2,9 @@
  * Light, dark, or as the device: the choice on 「我的」 (templates/profile/index.html).
  *
  * The choice is kept in this browser's localStorage under `theme` ('light' or 'dark';
- * nothing stored means "as the device"). The inline script in fragments/head.html reads
- * the same key before the first paint, so a page never shows the other theme first. The
- * theme itself is the class `dark` on <html> (tokens.css).
+ * nothing stored means "as the device"). first-paint.entry.js reads the same key before
+ * the first paint, so a page never shows the other theme first. The theme itself is the
+ * class `dark` on <html> (tokens.css).
  */
 const KEY = 'theme';
 const CONTROL = 'theme-choice';
@@ -30,7 +30,12 @@ export function isDark(choice, deviceIsDark) {
   return choice === 'dark' || (choice !== 'light' && deviceIsDark);
 }
 
-function stored() {
+/**
+ * The choice this browser has kept.
+ *
+ * @returns {'system'|'light'|'dark'} 'system' also when storage cannot be read
+ */
+export function storedChoice() {
   try {
     return choiceOf(window.localStorage.getItem(KEY));
   } catch {
@@ -50,7 +55,7 @@ function keep(choice) {
 
 export function setupTheme() {
   const device = window.matchMedia('(prefers-color-scheme: dark)');
-  let choice = stored();
+  let choice = storedChoice();
   const paint = () => document.documentElement.classList.toggle('dark', isDark(choice, device.matches));
 
   // The control is rendered as "as the device"; show what this browser has kept. It is

@@ -11,7 +11,7 @@
     Expects: ledger (GlobalExpenseViewHelper.Ledger). The page has no script of its own.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='花費', bodyClass='min-h-screen', ui='v3', pageId='all-expenses',
+      th:replace="~{fragments/layout :: page(title='花費', bodyClass='min-h-screen', pageId='all-expenses',
                    nav='global', navItem='expenses', content=~{::content})}">
 <body>
 <th:block th:fragment="content">

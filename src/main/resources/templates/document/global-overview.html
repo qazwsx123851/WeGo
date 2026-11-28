@@ -11,7 +11,7 @@
     search is a form sent with GET.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{fragments/layout :: page(title='文件', bodyClass='min-h-screen', ui='v3', pageId='all-documents',
+      th:replace="~{fragments/layout :: page(title='文件', bodyClass='min-h-screen', pageId='all-documents',
                    nav='global', navItem='documents', content=~{::content})}">
 <body>
 <th:block th:fragment="content">

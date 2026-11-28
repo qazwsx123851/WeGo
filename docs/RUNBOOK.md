@@ -157,15 +157,18 @@
 
 **症狀**: Console 顯示 `violates the following Content Security Policy directive`
 
-**檢查位置**: `src/main/java/com/wego/config/SecurityConfig.java`
+**檢查位置**: `SecurityConfig.CONTENT_SECURITY_POLICY`（每一行為什麼這樣設，寫在它的註解裡；`ContentSecurityPolicyTest` 會擋下任何多出來的來源）
 
-**常見情境**:
+CSP 只能收緊，不能放寬。出現違規時改的是頁面：
 
-| 資源類型 | CSP 指令 | 解決方法 |
-|----------|----------|----------|
-| Inline script | script-src | 移至外部 .js 檔案 |
-| Blob URL (圖片預覽) | img-src | 添加 `blob:` |
-| Google Fonts | font-src, style-src | 添加 `https://fonts.googleapis.com` |
+| 被擋下的東西 | CSP 指令 | 解決方法 |
+|--------------|----------|----------|
+| 模板裡的 `<script>`、`onclick=` | script-src `'self'` | 寫成 `src/main/frontend/src/js/` 的模組 |
+| 模板裡的 `<style>` | style-src | 寫進 `src/main/frontend/src/components/` |
+| 其他網域的腳本或樣式（CDN） | script-src／style-src | 用 npm 安裝後打包；樣式表只允許 Google Fonts |
+| 腳本向其他網域送請求 | connect-src `'self'` | 由後端代為呼叫 |
+
+允許的例外只有：`style` 屬性（進度條用它帶入比例）、任何 https 的圖片、Google Fonts 的樣式表與字型檔、Supabase 的 PDF 預覽（iframe）。E2E 的每個測試都監聽違規（`e2e/fixtures/test.ts`），有就失敗。
 
 ### 8. 圖片上傳失敗
 
@@ -290,14 +293,14 @@ Thymeleaf 模板中透過判斷 `activity.transportSource` 是否非 null 來決
 **症狀**: 切換深色模式後頁面閃爍 (FOUC)
 
 **可能原因**:
-- head 內嵌腳本未載入
+- `/js/dist/first-paint.js` 沒有載入（它在 `<head>` 裡、沒有 `defer`，負責在第一次畫出來之前套用主題）
 - localStorage 被清除
-- CSP 阻擋 inline script
 
 **修復**:
-1. 確認 `fragments/head.html` 包含 FOUC 防護腳本
-2. 確認 CSP 允許 `'unsafe-inline'` for script-src (必要)
-3. 清除 localStorage 後重新選擇主題
+1. 確認 `fragments/head.html` 載入 `first-paint.js`，而且回應是 200
+2. 清除 localStorage 後重新選擇主題
+
+CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這個問題把行內腳本加回來。
 
 **症狀**: 圖表顏色未隨主題變化
 
@@ -437,7 +440,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 ### 深色模式問題
 - [ ] 檢查 localStorage 中 `theme` 值
 - [ ] 確認 `<html>` 標籤有 `dark` class
-- [ ] 檢查 CSP 是否允許 inline script
+- [ ] 確認 `/js/dist/first-paint.js` 有載入（在第一次畫出來之前套用主題）
 - [ ] 圖表是 SVG，顏色跟著 token：確認 `styles.css` 是最新的建置
 
 ### AI 聊天問題

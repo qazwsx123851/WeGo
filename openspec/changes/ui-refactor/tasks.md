@@ -503,24 +503,24 @@
 
 ### 5.1 移除套件與舊檔
 
-- [ ] 5.1.1 `fragments/head.html`：移除 anime.js、flatpickr（CSS 與 2 支 JS）的 CDN 載入
-- [ ] 5.1.2 確認沒有任何模板載入 Lottie、Chart.js、SortableJS 的 CDN：`grep -rn "unpkg.com\|cdn.jsdelivr.net" src/main/resources/templates` 沒有結果
+- [x] 5.1.1 `fragments/head.html`：移除 anime.js、flatpickr（CSS 與 2 支 JS）的 CDN 載入 — 完成（2026-11-28）
+- [x] 5.1.2 確認沒有任何模板載入 Lottie、Chart.js、SortableJS 的 CDN：`grep -rn "unpkg.com\|cdn.jsdelivr.net" src/main/resources/templates` 沒有結果 — 沒有結果（2026-11-28）
 - [x] 5.1.3 刪除 `static/animations/`（`route-loading.json`、`Success.json`） — 第 3 階段已經刪掉（2026-11-23 核對：目錄不存在）
-- [ ] 5.1.4 刪除 `theme-engine.js`、`app.js`、`common.js`；`static/js/` 只剩打包輸出。`common.js` 的 `getCsrfToken`／`getCsrfHeader` 還有三個模組在用，先搬進 `lib/csrf.js`
-- [ ] 5.1.5 `input.css` 移除舊色名對應（舊的 `@theme`）與舊的組件類別（`.glass-card`、`.btn-cta`、`.bottom-nav`…）、flatpickr、time picker、stagger 的段落；刪除 `legacy-palette.css`；把 `tokens.css`、`base.css`、`nav.css` 裡 `[data-ui="v3"]` 的內容移到 `:root`／`.dark`，模板上的 `data-ui` 屬性與 `ui='v3'` 參數一併移除
-- [ ] 5.1.6 `grep -rnE "primary-[0-9]|adventure-[0-9]|glass-card" src/main/resources` 沒有結果
-- [ ] 5.1.7 記錄 CSS 與 JS 的大小與行數，和 1.1.3 比較，寫進 `CHANGELOG.md`
+- [x] 5.1.4 刪除 `theme-engine.js`、`app.js`、`common.js`；`static/js/` 只剩打包輸出。`common.js` 的 `getCsrfToken`／`getCsrfHeader` 還有三個模組在用，先搬進 `lib/csrf.js` — 完成：`lib/csrf.js` 的 `csrfHeaders()`；`static/js/` 只剩 `dist/`。全域的 `Toast`（`legacy-toast.js`）一起移除，已經沒有打包檔以外的腳本會用它
+- [x] 5.1.5 `input.css` 移除舊色名對應（舊的 `@theme`）與舊的組件類別（`.glass-card`、`.btn-cta`、`.bottom-nav`…）、flatpickr、time picker、stagger 的段落；刪除 `legacy-palette.css`；把 `tokens.css`、`base.css`、`nav.css` 裡 `[data-ui="v3"]` 的內容移到 `:root`／`.dark`，模板上的 `data-ui` 屬性與 `ui='v3'` 參數一併移除 — 完成：`input.css` 1,125 行 → 124 行。`data-ui` 的規則搬到 `:root` 時保留原本的權重（`:root :focus-visible`），元件之間誰蓋過誰不變
+- [x] 5.1.6 `grep -rnE "primary-[0-9]|adventure-[0-9]|glass-card" src/main/resources` 沒有結果 — 沒有結果（2026-11-28）
+- [x] 5.1.7 記錄 CSS 與 JS 的大小與行數，和 1.1.3 比較，寫進 `CHANGELOG.md` — 完成，數字在 `baseline.md`「批 2」與 `CHANGELOG.md`
 
 ### 5.2 收緊 CSP
 
-- [ ] 5.2.1 `SecurityConfig.java`：`script-src` 移除 `https://unpkg.com`、`https://cdn.jsdelivr.net`
-- [ ] 5.2.2 `style-src` 移除 `https://cdn.jsdelivr.net`
-- [ ] 5.2.3 `connect-src` 移除 `https://unpkg.com`、`https://lottie.host`、`https://cdn.jsdelivr.net`
-- [ ] 5.2.4 移除 `script-src` 的 `'unsafe-inline'`：模板裡只剩深色模式那一段行內腳本，搬到同步載入的外部檔案
-- [ ] 5.2.5 每個頁面走一次，console 沒有 CSP violation
-- [ ] 5.2.6 補上或更新驗證 CSP 標頭的測試
-- [ ] 5.2.7（新增）`frame-src` 移除沒人用的 Google；加上 `object-src 'none'`、`base-uri 'self'`、`form-action 'self'`、`worker-src 'self'`。`style-src` 的 `'unsafe-inline'` 保留並記錄原因
-- [ ] 5.2.8（新增）E2E 每一頁都監聽 CSP 違規，有就失敗
+- [x] 5.2.1 `SecurityConfig.java`：`script-src` 移除 `https://unpkg.com`、`https://cdn.jsdelivr.net` — 完成
+- [x] 5.2.2 `style-src` 移除 `https://cdn.jsdelivr.net` — 完成
+- [x] 5.2.3 `connect-src` 移除 `https://unpkg.com`、`https://lottie.host`、`https://cdn.jsdelivr.net` — 完成：`connect-src 'self'`
+- [x] 5.2.4 移除 `script-src` 的 `'unsafe-inline'`：模板裡只剩深色模式那一段行內腳本，搬到同步載入的外部檔案 — 完成：`first-paint.js`（深色主題＋換頁轉場），`script-src 'self'`
+- [x] 5.2.5 每個頁面走一次，console 沒有 CSP violation — 由 5.2.8 取代人工走一次：E2E 每個測試都監聽，五個 project 全部通過
+- [x] 5.2.6 補上或更新驗證 CSP 標頭的測試 — `ContentSecurityPolicyTest`（標頭的內容，以及頁面、範例行程、錯誤頁、API、轉向都帶著它）；`LayoutAssertions#obeysContentSecurityPolicy`（每個用共用版面的頁面：沒有行內腳本、事件屬性、`<style>`、CDN）
+- [x] 5.2.7（新增）`frame-src` 移除沒人用的 Google；加上 `object-src 'none'`、`base-uri 'self'`、`form-action 'self'`、`worker-src 'self'`。`style-src` 的 `'unsafe-inline'` 保留並記錄原因 — 完成，而且比原訂的嚴：`style-src` 沒有 `'unsafe-inline'`，行內的 `<style>` 不允許；只有 `style` 屬性允許（`style-src-attr`，進度條帶入比例用）。`font-src` 拿掉 `data:`
+- [x] 5.2.8（新增）E2E 每一頁都監聽 CSP 違規，有就失敗 — `e2e/fixtures/test.ts`：`securitypolicyviolation` 事件；測試要加樣式用 `addStyles()`（`page.addStyleTag` 會被擋）
 
 ### 5.3 文件定稿
 
@@ -591,6 +591,7 @@
 - 搜尋的 `%`／`_` 沒有跳脫
 - 助手的對話不跨頁保留
 - 分享連結的 Open Graph 預覽
+- `<meta name="theme-color">` 還是舊的天藍色（`#0EA5E9`）：瀏覽器工具列的顏色要跟著主題（亮 `--paper`、暗 `--paper`），而且要跟使用者在「我的」選的主題，不只是裝置的設定（2026-11-28 批 2 記下）
 - 登入失敗時不說明原因
 - 錯誤頁的「再試一次」不帶查詢參數
 - 字型改成自己託管（現在是 Google Fonts）

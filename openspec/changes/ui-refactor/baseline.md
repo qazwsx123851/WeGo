@@ -1362,3 +1362,93 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 | 模擬 CI 的 `e2e` 工作（`CI=1 npx playwright test --project=chromium`：Playwright 自己啟動伺服器、1 個 worker、重試 2 次） | 320 通過、1 略過、0 失敗、沒有重試，13.1 分鐘 | — |
 
 這台機器驗證不了的：GitHub Actions 上的 `e2e` 與 `docker` 兩個工作（要 push 之後才知道；runner 比這台慢，`e2e` 的上限設 60 分鐘）、`Secure` cookie（只在 prod 設定檔）。
+
+### 批 2：清理與 CSP（5.1、5.2）（2026-11-28）
+
+順序上提前到第 4 階段之前：新功能一開始就在最後的 CSP 底下開發，也不會在要刪的舊樣式上再疊東西。
+
+**刪掉的**
+
+- `static/js/app.js`（1,404 行）、`common.js`（339 行，每一頁都載入）、`theme-engine.js`（61 行）。`static/js/` 只剩 `dist/`。`common.js` 還有人用的只有取 CSRF token 的兩個函式，搬到 `lib/csrf.js` 的 `csrfHeaders()`（四個模組改用它，有單元測試）；它在載入時掛上的三種行為（防重複送出、字數計數、數字跳動）模板裡已經沒有人用。
+- 全域的 `Toast`（`legacy-toast.js`）：打包檔以外已經沒有腳本，模組直接匯入 `toast()`。`WeGo.ui` 留著，元件頁的打包檔與 E2E 還在用。
+- `input.css` 從 1,125 行變成 124 行：舊的 `@theme`（`primary-*`、`adventure-*`、字級、陰影、動畫）、`@layer components`（`.glass-card`、`.btn-*`、`.bottom-nav` 等 73 個類別）、flatpickr、time picker、stagger、theme toggle 的段落；`legacy-palette.css`（Tailwind 3 的色票，278 行）。Tailwind 的預設色票（`gray-*` 等）現在寫了也不會有樣式。
+- `head.html`：anime.js 與 flatpickr 的 CDN 區塊、`common.js`、行內的深色模式腳本；Google Fonts 少載一個字型（Plus Jakarta Sans，舊字型堆疊裡排第二、實際上從來輪不到它）。
+- `nav.css` 裡替「浮在右下角的助手按鈕」留位置的規則（按鈕在批 9 已經搬進頁首）。
+- `GlobalModelAttributes`（`googleMapsApiKey` 與 `currentPath`，模板都沒有用）與設定 `embed-api-key`。
+- 版面的 `ui` 參數（16 個頁面）與 `data-ui="v3"`（模板 34 處、腳本 2 處）。
+
+**深色主題改由外部腳本套用**。`<head>` 裡原本有一段行內腳本在樣式表之前把 `dark` 加到 `<html>`。它和換頁轉場的腳本併成 `first-paint.js`（`first-paint.entry.js`，一般的 script、沒有 `defer`），判斷用的是 `lib/theme.js` 同一組函式（原本行內腳本自己寫了一份）。有了這個，`script-src` 才能拿掉 `'unsafe-inline'`。
+
+**怎麼確認畫面沒有被動到**（計畫寫的是「44 張截圖沒有差異」；實際分兩步）
+
+第一步，只刪舊樣式、`data-ui` 先不動：
+
+- 比對工具：在 14 個不用登入的網址（首頁、登入、404、元件頁、範例行程的每一頁，含抽屜開著與鍵盤焦點）× 兩種寬度 × 亮暗，記下每個元素（含 `::before`、`::after`、placeholder）55 個樣式屬性的計算值。前後各記一次，124 份、22,964 個元素。
+- 差異只有三種，都在預期內：沒有元素用到的預設框線色（`gray-200` → `--line`，有框線的元素都自己指定了顏色）；開著「減少動態效果」時不再平滑捲動（原本不管設定一律平滑）；焦點元素上值為零的陰影變數不見了。
+- 44 張截圖：沒有差異。
+
+第二步，拿掉 `data-ui`：
+
+- 量到一件原本沒注意到的事：`<body>` 的字型一直是舊的（Noto Sans TC 排第一），只有帶 `data-ui="v3"` 的元件根元素底下才是設計的字型（Sofia Sans 排第一）。同一頁上，導覽與頁首的英數字是 Sofia Sans，沒有包在元件裡的內容是 Noto Sans TC；同一種清單列（`.ui-row`）在不同頁面還不一樣，看模板有沒有剛好寫那個屬性。
+- 拿掉標記之後只有兩條路：全部回到舊字型，或全部用設計的字型。選後者（`docs/ui-design-guide.md` 的字型就是 Sofia Sans）。所以這一步**畫面有變**：英文與數字全部是 Sofia Sans；中文字還是 Noto Sans TC，但行高跟著第一個字型算，有些行上下差 1～2px。
+- 樣式比對：7,324 個元素的 `font-family` 變了，其他屬性（顏色、框線、間距…）沒有任何差異。規則搬到 `:root` 時刻意保留原本的權重（`[data-ui='v3'] :focus-visible` → `:root :focus-visible`，都是 0,2,0；`html[data-ui='v3'] :is(h1, h2)` → `html:root :is(h1, h2)`），所以元件之間誰蓋過誰完全不變。
+- 44 張截圖有 24 張不同，逐張看過差異圖：都是文字位置差 1～2px；行程總覽與成員的 390px 兩張矮了 33px，因為行程名稱「Visual Baseline 東京五日」的英文變窄、不再折成兩行。基準已經重錄。
+
+**CSP**（`SecurityConfig.CONTENT_SECURITY_POLICY`，每一行的理由寫在註解裡）
+
+| 指令 | 原本 | 現在 |
+|------|------|------|
+| `script-src` | `'self' 'unsafe-inline'` unpkg jsdelivr | `'self'` |
+| `style-src` | `'self' 'unsafe-inline'` Google Fonts jsdelivr | `'self'` Google Fonts |
+| `style-src-attr` | — | `'unsafe-inline'` |
+| `font-src` | `'self'` gstatic `data:` | `'self'` gstatic |
+| `img-src` | `'self' https: data: blob:` | 不變 |
+| `connect-src` | `'self'` unpkg jsdelivr | `'self'` |
+| `frame-src` | `'self'` google.com maps.google.com `*.supabase.co` | `'self'` `*.supabase.co` |
+| `worker-src`、`object-src`、`base-uri`、`form-action` | — | `'self'`、`'none'`、`'self'`、`'self'` |
+| `frame-ancestors` | `'self'` | 不變 |
+
+- 比計畫嚴的地方：計畫要保留 `style-src` 的 `'unsafe-inline'`（進度條用 `th:style` 帶入比例）。改用 `style-src-attr 'unsafe-inline'`：只允許 `style` 屬性，行內的 `<style>` 不允許。瀏覽器下限（Safari 16.4、Chrome 111、Firefox 128）都支援這個指令。htmx 的指示器樣式用的是腳本建立的樣式表（`adoptedStyleSheets`），不是 `<style>`，不受影響。
+- `form-action 'self'`：登入是連結不是表單，登出的表單轉回本站，不受影響。
+- 跳到主要內容的連結原本用 `focus:bg-primary-600`，改成 token（`bg-accent`、`text-on-accent`）。
+
+**測試**
+
+- `ContentSecurityPolicyTest`：每一種回應（頁面、範例行程、404、API、轉向）都帶著這份標頭；逐項斷言每個指令的來源，多一個就失敗。
+- `LayoutAssertions#obeysContentSecurityPolicy`：每個用 `usesPageLayout` 的 controller 測試都順帶檢查頁面沒有行內腳本、事件屬性、`<style>`、CDN 網址。
+- E2E：`fixtures/test.ts` 在每個頁面監聽 `securitypolicyviolation`，測試期間任何一頁有違規，這個測試就失敗（自己開 context 的 spec 也算）。頭兩輪抓到四件事，都不是頁面造成的：
+  - 三支 spec 用 `page.addStyleTag` 塞行內樣式 → 改用新的 `addStyles()`（用腳本建立樣式表）。
+  - axe 會自己去抓其他網域的樣式表來讀規則，被 `connect-src 'self'` 擋下。它以前也一直被擋，只是沒人看；`a11y.spec.ts` 用 `toolMayBeRefused()` 明講這一筆是工具造成的。
+  - 第一輪 382 個失敗，其中 376 個在 WebKit（`webkit`、`mobile-safari` 各 188）：Playwright 設成「失敗時截圖」時，其實每個測試結束都會先截一張（失敗才留下），而它在 WebKit 截圖前會塞一個空的 `<style>` 再拿掉，讓動畫定下來。這一筆用它的特徵排除：沒有來源檔案，而且事件到的時候元素已經不在文件裡。頁面自己的 `<style>`（不管是模板裡的還是腳本加的）不會同時符合這兩點，新增的 E2E-BUILD-004 在五個引擎上確認「頁面加的行內腳本與樣式不會執行，而且監聽抓得到」。
+  - `e2e` 設定檔沒有檔案儲存空間，替身（`MockStorageClient`）給封面的位址是 `mock://storage/…`，瀏覽器本來就載不了；列為環境造成的。
+- E2E-UI-025 原本測全域的 `Toast`，改成測 `WeGo.ui.toast` 的文字不會被當成 HTML。
+
+**大小**（5.1.7；「第 1 階段前」是 `baseline.md` 開頭 1.1.3 記的數字）
+
+| | 第 1 階段前 | 批 1 | 現在 |
+|---|---|---|---|
+| `styles.css` | 100,959 bytes（gzip 15,918） | 150,799（gzip 26,435） | 106,680（gzip 20,491） |
+| `input.css` 行數 | — | 1,125 | 124 |
+| 每一頁載入的本站 JS | `common.js` 加各頁的腳本，全站合計 379,419 bytes、9,913 行 | `app.js` 170,723 ＋ `common.js` 12,784 ＋ `page-transition.js` 1,763 | `app.js` 170,326（gzip 57,586）＋ `first-paint.js` 2,076（gzip 986） |
+| 其他網域的腳本與樣式 | anime.js、flatpickr（每頁）；Lottie、Chart.js、SortableJS（部分頁面） | 0 | 0 |
+| 行內腳本 | 每頁 1 段，部分模板另有 1 段 | 每頁 1 段 | 0 |
+
+`styles.css` 比第 1 階段前大 5.7 KB：元件比以前多（抽屜、對話框、選單、翻牌、圖表…），舊的那一套刪掉之後淨增這麼多。`app.js` 的拆分是下一批（4.0）。
+
+**驗證**
+
+| 項目 | 結果 | 上一批 |
+|------|------|--------|
+| Java 測試 | 1829 通過 | 1816 |
+| JS 單元測試 | 79 通過 | 76 |
+| E2E 五個 project | 1238 通過、3 略過、0 失敗（15.0 分鐘；多的 5 個是 E2E-BUILD-004 × 五個引擎） | 1233 通過、3 略過 |
+| `npx tsc --noEmit -p .` | 沒有錯誤 | 沒有錯誤 |
+| 無障礙（在上面那一輪裡） | 0 違規 | 0 |
+| CSP 違規（在上面那一輪裡，每個測試都監聽） | 0 | — |
+| 截圖基準（44 張） | 第一步沒有差異；第二步 24 張因為字型不同，看過後重錄；重錄後在剛重啟的伺服器上再跑一次，44 張相符 | 沒有差異 |
+
+重錄基準時踩到的：基準一定要在剛重啟的伺服器上錄。同一個伺服器跑第二次時，截圖用的帳號已經有上一輪建的行程，行程清單會多一張卡——第一次重錄就是這樣錄壞了四張，驗證時才發現。
+
+**找到但沒有修的**
+
+- `<meta name="theme-color">` 還是舊的天藍色。要跟著使用者選的主題（不只是裝置的設定）才算做對，記在 `tasks.md` 附錄。

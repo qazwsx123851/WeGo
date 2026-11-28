@@ -174,7 +174,7 @@ class TodoWebControllerTest {
                 .andExpect(model().attribute("tripBase", "/trips/" + tripId)));
 
         assertThat(page)
-                .contains("data-ui=\"v3\"", "data-page=\"todos\"")
+                .contains("data-page=\"todos\"")
                 .contains("data-testid=\"empty-state\"", "還沒有待辦")
                 .contains("href=\"" + base() + "/new\"")
                 // the sheet is on the page, closed

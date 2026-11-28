@@ -133,9 +133,9 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 |------|------|
 | `src/main/resources/static/css/styles.css` | `src/main/frontend/src/input.css` |
 | `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包） |
-| `src/main/resources/static/js/dist/page-transition.js` | `src/main/frontend/src/js/page-transition.entry.js`（一般的 script，不是 module；見下面「換頁轉場」） |
+| `src/main/resources/static/js/dist/first-paint.js` | `src/main/frontend/src/js/first-paint.entry.js`（一般的 script，不是 module：頁面第一次畫出來之前要做的事——套用深色主題、換頁轉場） |
 
-這兩個輸出有進版控，所以沒有 Node 的環境可以用 `./mvnw compile -Dskip.frontend=true`。**改了模板、JS 或 `src/main/frontend/src/` 之後要執行 `npm run build`，並把輸出一起提交**；CI 會檢查提交的輸出是不是最新的。
+這些輸出有進版控，所以沒有 Node 的環境可以用 `./mvnw compile -Dskip.frontend=true`。**改了模板、JS 或 `src/main/frontend/src/` 之後要執行 `npm run build`，並把輸出一起提交**；CI 會檢查提交的輸出是不是最新的。
 
 檔名不帶雜湊：模板用 `@{/css/…}`、`@{/js/…}` 引用時，Spring 會自動在網址加上內容雜湊（`WebConfig`），檔案一變網址就變。
 
@@ -156,7 +156,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `elements/wego-date-range.js` | 日期範圍 `<wego-date-range>`：把兩個原生日期欄位換成一張月曆（Cally） |
 | `elements/wego-sortable.js` | 排序 `<wego-sortable>`：拖曳（SortableJS）、上移／下移、方向鍵，每次移動都播報 |
 | `elements/wego-flap.js` | 翻牌 `<wego-flap>`：值是文字，格子是裝飾 |
-| `legacy-toast.js` | 全域的 `Toast`（`Toast.success('…')` 等），每一頁都有；轉呼叫通知區 |
+| `lib/csrf.js` | `csrfHeaders()`：自己送請求時要帶的 CSRF 標頭（htmx 的請求已經自動帶） |
 | `lib/message.js` | 把一句訊息拆成標題與說明（第一句是標題） |
 | `boot.js` | 在 `<html>` 標上 `data-app-js="ready"`，測試用它確認打包檔已執行 |
 | `lib/motion.js` | 彈簧（`spring`、`run`）與 FLIP，取代 anime.js |
@@ -174,13 +174,13 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 `src/js/dev-ui.entry.js` 另外打包成 `static/js/dist/dev-ui.js`，只有 `/dev/ui` 載入，放那一頁的示範按鈕；它不匯入其他模組，一律透過 `WeGo.ui`。
 
-**通知怎麼發**（三種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
+**通知怎麼發**（兩種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
 
 | 在哪裡 | 寫法 |
 |--------|------|
 | controller | 設 `success` 或 `error`（轉向用 flash），版面會顯示 |
 | 打包檔裡的模組 | `import { toast } from './elements/wego-toast-region.js'`，`toast({ type: 'success', title: '已新增「淺草寺」', message: '排在第 2 天的第 3 站。' })` |
-| `static/js` 的腳本、模板裡的 `<script>` | `Toast.success('…')`、`Toast.error('…')`、`Toast.warning('…')`、`Toast.info('…')` |
+| 手上只有一句話時 | `toast({ type: 'success', ...splitMessage(text) })`（`lib/message.js`：第一句是標題） |
 
 成功、提示、警告 4.5 秒後自己關閉；錯誤留到使用者關掉，不要為了讓它消失而改用別的類型。頁面不要自己畫通知。
 
@@ -231,10 +231,10 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | 東西 | 位置 |
 |------|------|
 | 開啟轉場、各種轉場的動畫 | `src/main/frontend/src/page-transition.css`（`@view-transition` 要在樣式表的最外層，所以不放在 `components/` 的 layer 裡） |
-| 方向與共享元素的判斷 | `src/js/lib/page-transition.js`（純函式，`npm test` 測）與 `src/js/page-transition.entry.js` |
+| 方向與共享元素的判斷 | `src/js/lib/page-transition.js`（純函式，`npm test` 測）與 `src/js/page-transition.entry.js`（打包在 `first-paint.js` 裡） |
 | 這一頁在導覽上的位置 | 版面寫在 `<html data-nav-kind="trip" data-nav-item="expenses">`，來源是 `layout :: page` 的 `nav` 與 `navItem` |
 
-- `page-transition.js` 是 `<head>` 裡唯一沒有 `defer` 的腳本：`pagereveal` 在頁面第一次畫出來時觸發，比 module 與 `defer` 的腳本早。它只做轉場的判斷，不要往裡面加別的東西。
+- `first-paint.js` 是 `<head>` 裡唯一沒有 `defer` 的腳本：`pagereveal` 在頁面第一次畫出來時觸發，比 module 與 `defer` 的腳本早；深色主題也要在第一次畫出來之前套上去。它會擋住頁面，所以只放這兩件事，不要往裡面加別的東西。
 - 新頁面只要 `nav`、`navItem` 給對，方向就是對的，不用另外寫。導覽項目的順序在 `lib/page-transition.js` 的 `NAV_ORDER` 有一份，改 `fragments/nav.html` 的順序時要一起改（單元測試會比對兩邊）。
 - 清單上的卡片與它通往的頁面要共用元素時：卡片的連結加 `data-vt-card`，裡面要共用的部分加 `data-vt-part="cover"` 或 `"title"`（卡片整張都要共用時，`data-vt-part` 可以直接寫在連結上：登機證整張變成行程總覽的看板）；目的頁在頁首加 `th:attr="data-vt-detail=@{/trips}"`（值是清單的網址），對應的部分加同樣的 `data-vt-part`。腳本只替被點的那張卡片命名，離開後把名字拿掉。要多一種共用的部分，在 `page-transition.css` 加 `::view-transition-group(shared-名字)` 的規則。
 - 不要在樣式裡直接寫 `view-transition-name`（導覽列除外）：同一頁有兩個元素同名，整個轉場會被瀏覽器取消。
@@ -249,7 +249,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | 圖示 | `static/images/icons.svg`（一份 sprite）；模板用 `~{fragments/ui/icon :: icon('plane', 20)}`，尺寸只有 16、20、24 |
 | 每個元件的每種狀態 | `/dev/ui`（只在 `dev`、`e2e` profile；`DevUiController`、`templates/dev/ui.html`） |
 
-- 用新元件寫的頁面在 `layout :: page` 傳 `ui='v3'`（`<html data-ui="v3">`），字級、顏色、焦點樣式才會切到新規格。放在舊頁面上的新元件（導覽、通知）自己的根元素帶 `data-ui="v3"`。
+- 字級、顏色、焦點樣式是全站的（`components/base.css`、`tokens.css`），頁面與元件不需要任何標記（`ui='v3'`、`data-ui` 在 2026-11-28 移除）。
 - 頁面的排版用 Tailwind 的 token utility（`bg-surface`、`text-ink-2`、`rounded-card`、`border-line`…）；元件內部的樣式寫在元件的 CSS 檔。
 - 新增元件時，在 `/dev/ui` 加一節。`a11y.spec.ts` 掃這一頁，有違規就失敗。
 
@@ -257,7 +257,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 
 範例是待辦頁：`TodoWebController`、`templates/todo/list.html`、`templates/todo/fragments.html`、`js/pages/todos.js`。
 
-- 版面傳 `ui='v3'`。這種頁面不載入 anime.js 與 flatpickr，`scripts` 區塊也不放舊的 `app.js` 與頁面腳本。
+- 頁面沒有自己的 `<script>`：CSP 只允許本站的腳本檔，行內腳本與 `onclick=` 不會執行（`LayoutAssertions#obeysContentSecurityPolicy` 與 E2E 都會擋下）。
 - 頁面自己的行為寫成模組 `src/main/frontend/src/js/pages/*.js`，匯出一個 `setupXxxPage()`，在 `app.entry.js` 呼叫；版面傳 `pageId='todos'`（`<html data-page="todos">`），模組開頭檢查它，不是這一頁就什麼都不做。模板裡不寫 `onclick=` 與內嵌 `<script>`。
 - 頁面要的資料整理成 view record，由 ViewHelper 從 DTO 組出來（`TodoViewHelper#board`），有單元測試。正式與 demo 的 controller 呼叫同一個 helper。
 - 連結與表單的位址從 model 的 `tripBase` 組（正式是 `/trips/{id}`，demo 是 `/demo/trip`），模板不直接寫 `/trips/`。
@@ -387,11 +387,11 @@ Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
 
 | 檔案（`src/main/frontend/src/`） | 內容 |
 |------|------|
-| `input.css` | 入口。要掃描的來源（`@source`）、主題（`@theme`）、舊頁面用的組件類別 |
+| `input.css` | 入口。要掃描的來源（`@source`）、把 token 對應成 utility 的 `@theme inline`；本身不放任何數值 |
 | `tokens.css` | 設計 token 的唯一來源（顏色、字級、圓角、陰影、動效、層級），亮暗兩組 |
-| `legacy-palette.css` | 固定 Tailwind 3 的色票，讓還沒重構的頁面顏色不變。第 5 階段移除 |
+| `components/` | 元件與各頁的樣式，匯入到 `components` layer |
 
-新介面用 token 產生的 class（`bg-paper`、`text-ink`、`rounded-card`、`shadow-e2`…），不用舊色名。字級與動效曲線這幾個與 Tailwind 預設同名的 token，只在 `data-ui="v3"` 的範圍內生效，說明在 `tokens.css` 開頭。
+顏色只有 token 產生的 class（`bg-paper`、`text-ink`、`rounded-card`、`shadow-e2`…）；Tailwind 的預設色票（`gray-*`、`blue-*`…）與舊色名（`primary-*`、`adventure-*`）都不存在了，寫了不會有樣式。字級與動效曲線和 Tailwind 的預設同名但數值不同（`text-sm` 是 13px），說明在 `tokens.css` 開頭。
 
 > **重要**: 在 JavaScript 裡動態組合的 class，建置時掃不到就不會產生。狀態請用 `data-*` 或 `aria-*` 屬性表達，樣式寫在組件類別裡；真的需要時用 `@source inline("…")` 列出。
 
@@ -628,7 +628,7 @@ src/
 
 ### 前端 JavaScript 使用方式
 
-從 Thymeleaf 模板注入的 `<meta>` 標籤取得 CSRF token。共用工具函式位於 `static/js/common.js`，提供 `WeGo.getCsrfToken()` 和 `WeGo.getCsrfHeader()` 取得 CSRF token/header 名稱、`WeGo.fetchWithTimeout()` 附帶 30 秒 timeout 的 fetch 包裝器，以及 `WeGo.preventDoubleSubmit()` 防止表單重複提交（自動套用於 `data-prevent-double-submit` 屬性的表單）。所有 JS 模組已統一委託至 `common.js` 的共用實作。
+CSRF token 由版面寫在 `<meta name="_csrf">`／`<meta name="_csrf_header">`。htmx 的請求由 `htmx-setup.js` 自動帶上；模組自己送請求時用 `lib/csrf.js`：`fetch(url, { method: 'POST', headers: { ...csrfHeaders() } })`。（`static/js/common.js` 與全域的 `WeGo.getCsrfToken()` 在 2026-11-28 移除。）
 
 ### 規則
 
