@@ -17,6 +17,8 @@ import { messageForStatus } from '../htmx-setup.js';
 import { announce } from '../lib/announce.js';
 import { setButtonState } from '../lib/button-state.js';
 import { csrfHeaders } from '../lib/csrf.js';
+import { ownWrite } from '../lib/live.js';
+import { tabHeaders } from '../lib/tab.js';
 import { placeAnswer } from '../lib/fragment.js';
 import { prefersReducedMotion } from '../lib/reduced-motion.js';
 import { canShowPdf, percentOf, problemWith, progressText } from '../lib/upload.js';
@@ -129,7 +131,8 @@ function send(form, button) {
 
   request.open('POST', form.action);
   request.setRequestHeader('HX-Request', 'true');
-  for (const [name, value] of Object.entries(csrfHeaders())) request.setRequestHeader(name, value);
+  for (const [name, value] of Object.entries({ ...csrfHeaders(), ...tabHeaders() })) request.setRequestHeader(name, value);
+  ownWrite();
   request.send(new FormData(form));
 }
 

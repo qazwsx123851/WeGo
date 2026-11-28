@@ -21,6 +21,7 @@ import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -90,6 +91,9 @@ class ExpenseServiceTest {
 
     @Mock
     private SettlementService settlementService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private ExpenseService expenseService;
@@ -215,6 +219,7 @@ class ExpenseServiceTest {
             verify(expenseRepository).save(any(Expense.class));
             verify(expenseSplitRepository).saveAll(any());
             verify(settlementService).evictExpenseCaches(tripId);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test
@@ -234,6 +239,7 @@ class ExpenseServiceTest {
             assertThatThrownBy(() -> expenseService.createExpense(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessageContaining("permission");
+            Announced.nothing(events);
         }
 
         @Test
@@ -445,6 +451,7 @@ class ExpenseServiceTest {
             assertThat(response.getDescription()).isEqualTo("Updated Dinner");
             assertThat(response.getAmount()).isEqualByComparingTo(new BigDecimal("1500"));
             verify(settlementService).evictExpenseCaches(tripId);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test
@@ -477,6 +484,7 @@ class ExpenseServiceTest {
             // When & Then
             assertThatThrownBy(() -> expenseService.updateExpense(expenseId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
 
         @Test
@@ -664,6 +672,7 @@ class ExpenseServiceTest {
             verify(expenseSplitRepository).deleteByExpenseId(expenseId);
             verify(expenseRepository).delete(testExpense);
             verify(settlementService).evictExpenseCaches(tripId);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test

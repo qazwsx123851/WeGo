@@ -95,5 +95,16 @@
     <main th:replace="~{trip/view :: main(false)}"></main>
 </th:block>
 
+<!--/*
+    The overview again, for a page that is open while someone else changed the trip
+    (js/lib/live.js): everything the page shows, the people in its header, its title.
+    Expects: what templates/trip/view.html expects.
+*/-->
+<th:block th:fragment="refresh">
+    <title th:text="|${trip.title} - WeGo|">東京四天 - WeGo</title>
+    <main th:replace="~{trip/view :: main(false)}"></main>
+    <a th:replace="~{trip/view :: members-link(true)}"></a>
+</th:block>
+
 </body>
 </html>

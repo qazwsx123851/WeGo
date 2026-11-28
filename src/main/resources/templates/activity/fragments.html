@@ -44,8 +44,9 @@
     The day the page shows. The element is replaced as a whole whenever the day or its
     stops change.
 */-->
-<section th:fragment="day" id="route-day" class="route-day" role="tabpanel" data-testid="route-day"
-         th:attr="aria-labelledby=|route-tab-${route.day.day}|, data-day=${route.day.day}, data-href=|${tripBase}/activities?day=${route.day.day}|">
+<section th:fragment="day" id="route-day" class="route-day" role="tabpanel" data-testid="route-day" data-live-area="route trip"
+         th:attr="aria-labelledby=|route-tab-${route.day.day}|, data-day=${route.day.day}, data-href=|${tripBase}/activities?day=${route.day.day}|,
+                  data-live-href=|${tripBase}/activities?day=${route.day.day}|">
     <div class="route-day__head">
         <div class="min-w-0">
             <h2 class="route-day__title" data-testid="route-day-title">

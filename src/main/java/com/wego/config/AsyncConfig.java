@@ -20,6 +20,8 @@ import java.util.concurrent.ThreadPoolExecutor;
  *   - post: CallerRunsPolicy ensures tasks execute even when pool is full
  *   - post: "chatStreamExecutor" bean for the assistant's streamed answers; it refuses a
  *           task when all its threads are busy
+ *   - post: "tripEventExecutor" bean for telling open pages about changes; it refuses a
+ *           task when its queue is full
  */
 @Slf4j
 @Configuration
@@ -72,6 +74,36 @@ public class AsyncConfig {
         executor.setAllowCoreThreadTimeOut(true);
         executor.setKeepAliveSeconds(60);
         executor.setThreadNamePrefix("chat-stream-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * Threads that tell open pages a trip was changed, and send them the beat that keeps
+     * their connections open (TripEventHub).
+     *
+     * Two threads: what they do is write a line to each connection, and one slow
+     * connection should not hold up all the others. A queue, because changes come in
+     * bursts (dragging stops into a new order). When the queue is full the task is
+     * refused, never run by the caller: the caller is the request that made the change,
+     * and it must not wait for other people's connections. A page that was not told finds
+     * out when it next connects (its position is behind).
+     *
+     * @contract
+     *   - post: at most 2 tasks run at a time, up to 200 wait
+     *   - post: a task submitted while the queue is full is rejected
+     *           (TaskRejectedException), never run on the caller's thread
+     */
+    @Bean(name = "tripEventExecutor")
+    public Executor tripEventExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(200);
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setKeepAliveSeconds(60);
+        executor.setThreadNamePrefix("trip-events-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
         return executor;

@@ -335,6 +335,21 @@ class TripControllerTest {
     @DisplayName("GET /trips/{id}")
     class ShowTripDetailTests {
 
+        @Test
+        @DisplayName("an open page asking again (X-WeGo-Refresh) gets what the overview shows, its people and its title, not a page")
+        void showTripDetail_refresh() throws Exception {
+            mockMvc.perform(get("/trips/{id}", tripId).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(TripController.REFRESH_FRAGMENT))
+                    .andExpect(content().string(containsString("<title>")))
+                    .andExpect(content().string(containsString("id=\"main-content\"")))
+                    .andExpect(content().string(containsString("data-live-area=\"trip members route expenses todos documents\"")))
+                    .andExpect(content().string(containsString("data-live-href=\"/trips/" + tripId + "\"")))
+                    // the people in the header go to their own place
+                    .andExpect(content().string(containsString("id=\"trip-members\"")))
+                    .andExpect(content().string(not(containsString("<html"))));
+        }
+
         /** The day it is where the controller looks when the browser has not said where it is. */
         private final LocalDate today = LocalDate.now(ZoneId.of("Asia/Taipei"));
 

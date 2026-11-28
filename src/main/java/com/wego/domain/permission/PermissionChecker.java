@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -19,7 +21,8 @@ import java.util.UUID;
  *
  * Uses a short-lived Caffeine cache (5s TTL) to deduplicate repeated
  * permission lookups within the same request. This eliminates 3+ redundant
- * DB queries per page load without stale-data risk.
+ * DB queries per page load. What is remembered is forgotten when a person's
+ * place in a trip changes (#forget).
  *
  * @contract
  *   - All methods return false for non-members
@@ -157,6 +160,47 @@ public class PermissionChecker {
     }
 
     /**
+     * Forgets what is remembered about a person's place in a trip. Called when that place
+     * changes (they join, leave, are taken out, get another role), so the next check asks
+     * the database: without it, someone taken out of a trip could go on reading it for as
+     * long as the answer is kept.
+     *
+     * Forgotten now, and again once the transaction this is called in has committed: a
+     * check made in between would have remembered the old answer.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - post: the next check for this person and trip reads the membership again
+     *   - calledBy: TripService#addMember, #changeMemberRole, #removeMember
+     *
+     * @param tripId The trip ID
+     * @param userId The person whose place changed
+     */
+    public void forget(UUID tripId, UUID userId) {
+        String cacheKey = keyOf(tripId, userId);
+        evict(cacheKey);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    evict(cacheKey);
+                }
+            });
+        }
+    }
+
+    private void evict(String cacheKey) {
+        Cache cache = cacheManager.getCache(CACHE_NAME);
+        if (cache != null) {
+            cache.evict(cacheKey);
+        }
+    }
+
+    private static String keyOf(UUID tripId, UUID userId) {
+        return tripId.toString() + ":" + userId.toString();
+    }
+
+    /**
      * Gets the membership for a user in a trip, with short-lived caching.
      *
      * @param tripId The trip ID
@@ -165,7 +209,7 @@ public class PermissionChecker {
      */
     @SuppressWarnings("unchecked")
     private Optional<TripMember> getMember(UUID tripId, UUID userId) {
-        String cacheKey = tripId.toString() + ":" + userId.toString();
+        String cacheKey = keyOf(tripId, userId);
 
         Cache cache = cacheManager.getCache(CACHE_NAME);
         if (cache != null) {

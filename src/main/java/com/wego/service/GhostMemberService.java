@@ -17,6 +17,7 @@ import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +54,7 @@ public class GhostMemberService {
     private final ExpenseSplitRepository expenseSplitRepository;
     private final PermissionChecker permissionChecker;
     private final CacheManager cacheManager;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new ghost member in a trip.
@@ -107,6 +109,7 @@ public class GhostMemberService {
 
         GhostMember saved = ghostMemberRepository.save(ghost);
         log.info("Created ghost member {} '{}' in trip {}", saved.getId(), sanitizedName, tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
         return saved;
     }
 
@@ -158,6 +161,7 @@ public class GhostMemberService {
 
         ghostMemberRepository.delete(ghost);
         log.info("Removed ghost member {} '{}' from trip {}", ghostId, ghost.getDisplayName(), tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
     }
 
     /**
@@ -223,6 +227,8 @@ public class GhostMemberService {
 
         log.info("Merged ghost {} '{}' to user {} in trip {}. Updated {} expenses, {} splits.",
                 ghostId, ghost.getDisplayName(), targetUserId, tripId, updatedExpenses, updatedSplits);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, ownerId));
     }
 
     /**

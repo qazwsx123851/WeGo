@@ -15,6 +15,7 @@ import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +48,7 @@ public class TodoService {
     private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
     private final PermissionChecker permissionChecker;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new todo for a trip.
@@ -98,6 +100,7 @@ public class TodoService {
         todo = todoRepository.save(todo);
 
         log.info("Created todo {} for trip {}", todo.getId(), tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TODOS, userId));
 
         return buildTodoResponse(todo);
     }
@@ -247,6 +250,7 @@ public class TodoService {
         todo = todoRepository.save(todo);
 
         log.info("Updated todo {}", todoId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TODOS, userId));
 
         return buildTodoResponse(todo);
     }
@@ -284,6 +288,7 @@ public class TodoService {
         todoRepository.delete(todo);
 
         log.info("Deleted todo {}", todoId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TODOS, userId));
     }
 
     /**

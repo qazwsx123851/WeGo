@@ -300,4 +300,33 @@ class PermissionCheckerTest {
             assertFalse(permissionChecker.isMember(tripId, nonMemberId));
         }
     }
+
+    @Nested
+    @DisplayName("forget")
+    class ForgetTests {
+
+        @Test
+        @DisplayName("an answer is remembered; after forget the next check asks again, so someone taken out is refused at once")
+        void forget_shouldReadTheMembershipAgain() {
+            PermissionChecker remembering = new PermissionChecker(tripMemberRepository,
+                    new org.springframework.cache.concurrent.ConcurrentMapCacheManager("permission-check"));
+            UUID memberId = UUID.randomUUID();
+            TripMember member = TripMember.builder().tripId(tripId).userId(memberId).role(Role.EDITOR).build();
+            when(tripMemberRepository.findByTripIdAndUserId(tripId, memberId))
+                    .thenReturn(Optional.of(member), Optional.empty());
+
+            assertTrue(remembering.canView(tripId, memberId));
+            assertTrue(remembering.canView(tripId, memberId), "remembered: the repository now says no");
+
+            remembering.forget(tripId, memberId);
+
+            assertFalse(remembering.canView(tripId, memberId));
+        }
+
+        @Test
+        @DisplayName("forgetting what was never asked, or with no cache at all, does nothing")
+        void forget_withoutAnything() {
+            permissionChecker.forget(tripId, UUID.randomUUID());
+        }
+    }
 }

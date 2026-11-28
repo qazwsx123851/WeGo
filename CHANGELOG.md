@@ -50,12 +50,14 @@
 - 助手回覆串流（2026-11-28）：新增 `sse.test.js`、`ChatStreamServiceTest`、`ChatStreamApiControllerTest`、`ChatStreamApiControllerDisabledTest`、`AssistantStreamIntegrationTest`、`GeminiClientImplTest` 與 `ChatServiceTest` 的串流案例、E2E-CHAT-013～015 與兩個打真端點的案例；`a11y.spec.ts` 加上「回覆到一半中斷」。Java 測試 1837 → 1886、JS 單元測試 91 → 107、E2E 1256 → 1281
 - 桌機面板停靠（2026-11-28）：新增 `e2e/tests/dock.spec.ts`（E2E-DOCK-001～009，五個引擎）與 `dock.test.js`。Playwright 桌機 project 的視窗寬度正好是 1280px，所以桌機上開抽屜的測試現在跑的是停靠的面板；E2E-SHEET-011、E2E-CHAT-002 改成看寬度。E2E-CHAT-006 改成等面板停好再強制點擊（原本靠瀏覽器把抽屜外框捲過去才點得到）。截圖基準加上 1440px（44 → 66 張）。JS 單元測試 107 → 114；E2E 1281 → 1326 個（1323 通過、3 略過）
 - 路線頁的地圖（2026-11-28）：新增 `e2e/tests/map.spec.ts`（E2E-MAP-001～009，五個引擎；底圖在 fixture 裡用假圖磚，不連外）、`route-stops.test.js`、`RouteViewHelperTest` 與 `ActivityWebControllerTest` 的位置案例。截圖基準重錄路線頁的 8 張。JS 單元測試 114 → 121，Java 測試 1886 → 1888
+- 別人修改時即時更新（2026-11-28）：新增 `e2e/tests/live.spec.ts`（E2E-LIVE-001～008，五個引擎，兩個瀏覽器互相看）、`live.test.js`、`TripEventHubTest`、`TripEventsControllerTest`、`TripEventsControllerDisabledTest`、`TripChangeRelayTest`、`LiveUpdatesAdviceTest`、`EmitterListenerTest`、`LiveUpdatesIntegrationTest`；六個 service 的測試斷言寫入之後發了哪一區的通知，六個頁面的 controller 測試加上「只重新取這一區」。E2E 的 fixture 預設不連事件串流，要測的 spec 用 `listenLive(context)`。Java 測試 1888 → 1941、JS 單元測試 121 → 131、E2E 1371 → 1411 個
 
 ### Changed - 變更
 - 三個功能開關（介面重構 4.0）：即時更新、離線可讀、助手回覆串流各有一個環境變數（`WEGO_FEATURE_LIVE_UPDATES`、`WEGO_FEATURE_OFFLINE`、`WEGO_FEATURE_ASSISTANT_STREAMING`，預設開），設成 `false` 後重啟就能單獨關掉，不用退版。這三個功能本身在後面幾批
 - 助手的回覆邊寫邊顯示（介面重構 4.1）：不用等整段寫完。寫到一半斷掉時，已經出現的部分會留著並標示不是完整的回答，可以再問一次。新端點 `POST /api/trips/{id}/chat/stream`、`POST /api/demo/chat/stream`（`text/event-stream`）；原本的端點保留，串流用不了時頁面自己退回去。可以用 `WEGO_FEATURE_ASSISTANT_STREAMING=false` 關掉
 - 桌機的面板停靠在頁面旁邊（介面重構 4.4）：視窗 ≥ 1280px 時，新增、編輯、細節與助手的面板站在頁面右邊，不再蓋住頁面——清單照常能捲、能點，點另一筆就換成那一筆（返回鍵仍然是關掉面板）。細節與助手一次只開一個；表單填了東西還沒存時，換另一筆或開助手會先問。1024～1279px 與手機不變
 - 路線頁的地圖（介面重構 4.5）：當天有位置的站畫在開放街圖上，標記是和清單同一個站號（清單的節點也改成顯示站號），站與站之間是直線、步行是虛線，並註明直線不是實際走的路線。手機是清單上方收合的「地圖」區塊，展開才下載地圖；視窗 ≥ 1280px 固定在右側，細節與助手的面板開在它前面，清單不會因此移動。點標記會捲到清單上的那一站，滑到或聚焦清單的一站會標出地圖上的標記。換天、排序、新增、刪除之後地圖跟著清單更新。沒有位置的站列在地圖下方；地圖或底圖載不到時說明原因，清單照常能用。Leaflet 1.9.4 用 npm 安裝、打包成獨立的 `map.js`（169 KB，gzip 48 KB），只有路線頁、地圖要顯示時才下載；不需要 Google 的金鑰，CSP 不變
+- 別人修改時，開著的頁面自己更新（介面重構 4.2）：行程的總覽、路線、花費、結算、文件、待辦開著時，其他成員的修改一兩秒內出現在頁面上，並通知「小明剛改了待辦」；頁面不重新載入，篩選、開著的那一天、捲動位置都不變。有抽屜或對話框蓋著時等關掉再換；正在排序或打字時不換，改在頁面底部顯示「小明剛改過這一頁。」與「更新」鈕。自己的修改不會觸發。分頁到背景一分鐘後斷線，回來時補抓。用 SSE（`GET /trips/{id}/events`），事件不帶內容，頁面用自己的權限重新取（ADR-008）；只支援一個執行個體。可以用 `WEGO_FEATURE_LIVE_UPDATES=false` 關掉
 - 使用者在助手回覆到一半時關掉面板，伺服器會停止讀取 Gemini 的回覆，而且不算成 Gemini 失敗（斷路器連續三次失敗會讓所有人的助手停用 5 分鐘，不能讓「關掉面板」觸發它）
 - 回應已經開始送出之後才發生的錯誤，不再試著把錯誤頁或錯誤 JSON 寫進同一個回應
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
@@ -154,6 +156,7 @@
 - 每一頁載入的 `app.js` 從 170 KB 降到 102 KB（gzip 57.6 KB → 33.8 KB）：拖曳排序與日曆各自是一個檔案，頁面上有清單可以排序、有行程表單時才下載。檔案載不到時，日期是兩個原生的日期欄位，清單維持原順序
 
 ### Fixed - 修正
+- 被移出行程（或被改角色）的人，在接下來的 5 秒內還能用原本的權限讀取與操作：成員身分的檢查結果會被記住 5 秒，而且變動時沒有清掉。現在加入、改角色、移除之後立刻失效（`PermissionChecker#forget`）
 - 抽屜滑進來的途中聚焦裡面的欄位時，面板會停在偏左（手機是偏上）的位置：外框從 `overflow: hidden` 改成 `overflow: clip`
 - 行程總覽的封面圖在桌機寬的卡片裡沒有填滿
 - 範例行程裡 `/demo/trip/activities/new`、`/demo/trip/expenses/create`、`/demo/trip/documents/new` 回的是 400「網址的格式不對」，現在和其他不存在的網址一樣回 404

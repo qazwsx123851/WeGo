@@ -26,6 +26,7 @@ import java.util.UUID;
  * - findCurrentMember: finds current user's membership in a trip
  * - canEdit/isOwner: permission checks from member summary
  * - isHtmx: tells a partial-update request from a page load
+ * - isRefresh: tells an open page asking for its data again (live updates)
  * - redirectWithError/redirectWithSuccess/tripNotFound: a redirect that carries a message
  *   the next page shows
  * - openSheet/sheetDone: a form or a detail shown in the page's sheet, and closing it
@@ -139,6 +140,28 @@ public abstract class BaseWebController {
      */
     protected static boolean isHtmx(HttpServletRequest request) {
         return "true".equals(request.getHeader("HX-Request"));
+    }
+
+    /** The header an open page sends to get the part of itself that shows the data. */
+    public static final String REFRESH_HEADER = "X-WeGo-Refresh";
+
+    /**
+     * Tells whether an open page asks for its data again, because someone else changed it
+     * (js/lib/live.js). The page's own address answers with the fragment it answers a save
+     * with, so what the page keeps to itself (a filter, the day that is open) stays.
+     *
+     * A header of its own, not HX-Request: on the route page that one already means
+     * "another day". Not a query parameter: the address would be remembered as the page
+     * to come back to after signing in.
+     *
+     * @contract
+     *   - pre: request != null
+     *   - post: true only when the X-WeGo-Refresh header is present
+     *   - invariant: the request is checked like the page it belongs to: someone who may
+     *                not see the page gets the page's own refusal
+     */
+    protected static boolean isRefresh(HttpServletRequest request) {
+        return request.getHeader(REFRESH_HEADER) != null;
     }
 
     /**

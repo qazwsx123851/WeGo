@@ -161,6 +161,31 @@ class TodoWebControllerTest {
     // ---- the list ----
 
     @Test
+    @DisplayName("GET /todos from an open page asking again (X-WeGo-Refresh) - the list and its counters, not a page")
+    void listTodos_refresh_shouldReturnTheBoardAlone() throws Exception {
+        tripWithTodos();
+
+        String part = body(mockMvc.perform(get(base()).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
+                .andExpect(status().isOk())
+                .andExpect(view().name(TodoWebController.BOARD_FRAGMENT)));
+
+        assertThat(part)
+                .contains("id=\"todo-list\"", "data-live-area=\"todos members\"", "data-live-href=\"" + base() + "\"")
+                // the counters go to their own places
+                .contains("hx-swap-oob=\"true\"")
+                .doesNotContain("<html", "id=\"route-sheet\"");
+    }
+
+    @Test
+    @DisplayName("GET /todos asking again for a trip one may not see - the page's own refusal, no fragment")
+    void listTodos_refresh_notAMember() throws Exception {
+        when(tripService.getTrip(tripId, userId)).thenThrow(new ForbiddenException("trip", "view"));
+
+        mockMvc.perform(get(base()).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
+                .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
     @DisplayName("GET /todos - the todo page, rebuilt: board, tabs, and the sheet closed")
     void listTodos_authenticated_shouldReturnListView() throws Exception {
         tripWithTodos();

@@ -21,6 +21,7 @@ import { confirm } from './elements/wego-dialog.js';
 import { notifyError } from './elements/wego-toast-region.js';
 import { setButtonState } from './lib/button-state.js';
 import { csrfHeaders } from './lib/csrf.js';
+import { tabHeaders } from './lib/tab.js';
 
 /* global WeGo */
 
@@ -50,9 +51,10 @@ export function setupHtmx() {
   // form then sent the amount twice.
   htmx.config.defaultSettleDelay = 0;
 
-  // CSRF: the token of this page, on every request htmx makes
+  // On every request htmx makes: the CSRF token of this page, and this tab's name (the
+  // server does not tell a tab about its own changes: lib/tab.js)
   document.addEventListener('htmx:config:request', (event) => {
-    Object.assign(event.detail.ctx.request.headers, csrfHeaders());
+    Object.assign(event.detail.ctx.request.headers, csrfHeaders(), tabHeaders());
   });
 
   // The server answered with a redirect and the browser followed it, so what came back is a

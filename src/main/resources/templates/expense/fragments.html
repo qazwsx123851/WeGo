@@ -76,7 +76,8 @@
     recorded, edited or deleted.
 */-->
 <section th:fragment="list" id="expense-list" class="exp-list" role="tabpanel" aria-labelledby="expense-tab-team"
-         data-testid="expense-list" th:attr="data-count=${board.count}">
+         data-testid="expense-list" data-live-area="expenses members trip"
+         th:attr="data-count=${board.count}, data-live-href=|${tripBase}/expenses|">
     <section th:each="group : ${board.groups}" class="exp-group" data-testid="expense-group">
         <div class="exp-group__head">
             <h2 class="exp-group__date" data-testid="expense-group-date" th:text="${group.date}">04/10 週五</h2>
@@ -331,8 +332,8 @@
     last action could not do what was asked; settleFailed when the figures could not be
     worked out.
 */-->
-<div th:fragment="settle-board" id="settle-board" class="settle" data-testid="settle-board"
-     th:attr="data-state=${board.state}">
+<div th:fragment="settle-board" id="settle-board" class="settle" data-testid="settle-board" data-live-area="expenses members trip"
+     th:attr="data-state=${board.state}, data-live-href=${settleBase}">
     <section class="ui-card settle-sum" aria-labelledby="settle-h">
         <div class="settle-sum__top">
             <span class="settle-sum__mark" aria-hidden="true">

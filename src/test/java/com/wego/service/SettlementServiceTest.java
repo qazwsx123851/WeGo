@@ -26,6 +26,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.support.NoOpCacheManager;
 
@@ -76,6 +77,9 @@ class SettlementServiceTest {
 
     @Mock
     private ExchangeRateService exchangeRateService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     private SettlementService settlementService;
 
@@ -136,7 +140,8 @@ class SettlementServiceTest {
                 debtSimplifier,
                 exchangeRateService,
                 null,
-                new NoOpCacheManager()
+                new NoOpCacheManager(),
+                events
         );
     }
 
@@ -746,6 +751,7 @@ class SettlementServiceTest {
 
             // Then
             verify(expenseSplitRepository).save(any(ExpenseSplit.class));
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test
@@ -783,6 +789,7 @@ class SettlementServiceTest {
             // When & Then
             assertThatThrownBy(() -> settlementService.markAsSettled(splitId, user3Id))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
     }
 

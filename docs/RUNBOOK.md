@@ -378,6 +378,24 @@ CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這�
 
 CSP 不需要為地圖放寬：圖磚走既有的 `img-src https:`，腳本與樣式都是本站的檔案。
 
+### 21. 別人的修改沒有自己出現（即時更新）
+
+行程的頁面開著時會連到 `GET /trips/{id}/events`（SSE，一直開著的回應）。伺服器只說「哪一區被改了」，頁面再用自己的網址加 `X-WeGo-Refresh` 標頭把那一區取回來。只支援一個執行個體（事件在記憶體裡分送，見 ADR-008）。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 完全不會更新，瀏覽器的 Network 裡沒有 `events` 這個請求 | 功能關著（`WEGO_FEATURE_LIVE_UPDATES=false`），或頁面的 `<meta name="wego-live">` 沒有輸出。打開就會連 |
+| 有 `events` 請求，但別人改了之後要等很久、或一次冒出好幾筆 | 代理把回應緩衝住了。回應已經帶 `X-Accel-Buffering: no` 與 `Cache-Control: no-store`；確認 Railway 沒有對 `text/event-stream` 做壓縮或緩衝 |
+| `events` 每隔不到一分鐘就斷線重連 | 代理的閒置逾時比心跳（25 秒）短。調短 `TripEventHub.BEAT_SECONDS` 後部署。正常情況是 10 分鐘結束一次、3～7 秒後自動重連 |
+| `events` 回 204 | 這個人已經有 4 個頁面在聽（上限）。關掉幾個分頁；分頁到背景 60 秒後會自己斷線 |
+| `events` 回 404 | 不是這個行程的成員，或功能關著 |
+| 開了第二個執行個體之後，有些人收不到 | 預期中的限制：事件只送給連在同一個執行個體上的頁面。回到一個執行個體，或依 ADR-008 換成跨執行個體的通知 |
+| 記錄裡出現 `A change of trip … was not passed on: the sender is full` | 送事件的佇列滿了（200）。那一次通知被丟掉，頁面下次連上時會補抓，不影響資料。持續出現代表有連線寫不出去又沒有斷，重啟可以清掉 |
+
+出問題時最快的處理是關掉功能：`WEGO_FEATURE_LIVE_UPDATES=false` 後重啟。頁面變回「載入時的內容」，其他功能不受影響；service 照樣發事件，只是沒有人聽。
+
+上線後確認一次：兩個瀏覽器登入兩個帳號、開同一個行程的待辦頁，一邊新增，另一邊應該在一兩秒內出現並跳出「…剛改了待辦」。
+
 ### 18. Rate Limiting 觸發
 
 **症狀**: API 回傳 `429 Too Many Requests`

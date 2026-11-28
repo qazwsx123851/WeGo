@@ -29,6 +29,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -94,6 +95,9 @@ class DocumentServiceTest {
 
     @Mock
     private SupabaseProperties supabaseProperties;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private DocumentService documentService;
@@ -190,6 +194,7 @@ class DocumentServiceTest {
             assertThat(response.isPdf()).isTrue();
             verify(storageClient).uploadFile(anyString(), anyString(), any(byte[].class), eq("application/pdf"));
             verify(documentRepository).save(any(Document.class));
+            Announced.changed(events, tripId, TripArea.DOCUMENTS);
         }
 
         @Test
@@ -248,6 +253,7 @@ class DocumentServiceTest {
             assertThatThrownBy(() -> documentService.uploadDocument(tripId, userId, file, request))
                     .isInstanceOf(ValidationException.class)
                     .hasMessageContaining("檔案大小超過限制");
+            Announced.nothing(events);
         }
 
         @Test
@@ -314,6 +320,7 @@ class DocumentServiceTest {
             assertThatThrownBy(() -> documentService.uploadDocument(tripId, userId, file, request))
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessageContaining("沒有權限");
+            Announced.nothing(events);
         }
 
         @Test
@@ -720,6 +727,7 @@ class DocumentServiceTest {
             // Then
             verify(storageClient).deleteFile(eq("documents"), anyString());
             verify(documentRepository).delete(testDocument);
+            Announced.changed(events, tripId, TripArea.DOCUMENTS);
         }
 
         @Test
@@ -773,6 +781,7 @@ class DocumentServiceTest {
             assertThatThrownBy(() -> documentService.deleteDocument(tripId, documentId, viewerId))
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessageContaining("沒有權限刪除");
+            Announced.nothing(events);
         }
 
         @Test

@@ -27,6 +27,7 @@ import { setupDemo } from './lib/demo.js';
 import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
 import { setupLazyElements } from './lib/lazy-elements.js';
+import { setupLive } from './lib/live.js';
 import * as motion from './lib/motion.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
 import { setupTheme } from './lib/theme.js';
@@ -71,6 +72,8 @@ setupRoutePage();
 setupExpensesPage();
 setupSettlementPage();
 setupDocumentsPage();
+// After the pages' own scripts: they say when an update must wait (lib/live.js)
+setupLive();
 // Ready means: everything this page shows works. So it waits for the files of the lazy
 // elements that are on the page now (a file that cannot be fetched does not hold it up:
 // the element stays as the server rendered it).

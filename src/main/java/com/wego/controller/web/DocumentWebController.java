@@ -100,7 +100,8 @@ public class DocumentWebController extends BaseWebController {
             return tripNotFound();
         }
         addBoard(trip, user, null, request, model);
-        return VIEW;
+        // An open page asking again (X-WeGo-Refresh): the list and the summary
+        return isRefresh(request) ? UPDATE_FRAGMENT : VIEW;
     }
 
     /**

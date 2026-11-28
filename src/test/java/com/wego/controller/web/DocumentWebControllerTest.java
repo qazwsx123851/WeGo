@@ -192,6 +192,21 @@ class DocumentWebControllerTest {
     class PageTests {
 
         @Test
+        @DisplayName("an open page asking again (X-WeGo-Refresh) gets the list and the summary, not a page")
+        void page_refresh() throws Exception {
+            has(doc("電子機票", "eticket.pdf", "application/pdf", null, null, userId));
+
+            ResultActions result = mockMvc.perform(get(page()).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(DocumentWebController.UPDATE_FRAGMENT));
+
+            assertThat(body(result))
+                    .contains("id=\"document-list\"", "電子機票", "hx-swap-oob=\"true\"")
+                    .contains("data-live-area=\"documents route\"", "data-live-href=\"" + page() + "\"")
+                    .doesNotContain("<html");
+        }
+
+        @Test
         @DisplayName("the documents under the stop or day they are needed at, with the count and the space used")
         void page_listsByPlace() throws Exception {
             DocumentResponse flight = doc("電子機票", "eticket.pdf", "application/pdf", null, null, userId);

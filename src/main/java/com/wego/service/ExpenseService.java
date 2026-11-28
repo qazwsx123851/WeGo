@@ -22,6 +22,7 @@ import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,6 +62,7 @@ public class ExpenseService {
     private final ParticipantResolver participantResolver;
     private final PermissionChecker permissionChecker;
     private final SettlementService settlementService;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new expense for a trip.
@@ -126,6 +128,7 @@ public class ExpenseService {
         expenseSplitRepository.saveAll(splits);
 
         log.info("Created expense {} for trip {}", expense.getId(), tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
 
         settlementService.evictExpenseCaches(tripId);
 
@@ -312,6 +315,7 @@ public class ExpenseService {
         expense = expenseRepository.save(expense);
 
         log.info("Updated expense {}", expenseId);
+        events.publishEvent(new TripChanged(expense.getTripId(), TripArea.EXPENSES, userId));
 
         settlementService.evictExpenseCaches(expense.getTripId());
 
@@ -363,6 +367,7 @@ public class ExpenseService {
         settlementService.evictExpenseCaches(tripId);
 
         log.info("Deleted expense {}", expenseId);
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
     }
 
     /**

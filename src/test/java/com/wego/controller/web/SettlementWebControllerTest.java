@@ -154,6 +154,21 @@ class SettlementWebControllerTest {
     class PageTests {
 
         @Test
+        @DisplayName("an open page asking again (X-WeGo-Refresh) gets the board alone, not a page")
+        void page_refresh() throws Exception {
+            stands(settlement(4, "90000", pays(mika, "美香", userId, "小明", "12400")));
+
+            ResultActions result = mockMvc.perform(get(page()).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(SettlementWebController.BOARD_FRAGMENT));
+
+            assertThat(body(result))
+                    .contains("id=\"settle-board\"", "¥12,400")
+                    .contains("data-live-area=\"expenses members trip\"", "data-live-href=\"" + page() + "\"")
+                    .doesNotContain("<html");
+        }
+
+        @Test
         @DisplayName("payments still to be made and payments already marked, each with its action")
         void page_openAndPaid() throws Exception {
             stands(settlement(4, "90000", pays(mika, "美香", userId, "小明", "12400"), pays(daiki, "大輝", mika, "美香", "8150")),

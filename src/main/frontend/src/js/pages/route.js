@@ -18,6 +18,8 @@
 import { notifyError } from '../elements/wego-toast-region.js';
 import { messageForStatus } from '../htmx-setup.js';
 import { csrfHeaders } from '../lib/csrf.js';
+import { holdUpdatesWhile, ownWrite } from '../lib/live.js';
+import { tabHeaders } from '../lib/tab.js';
 import { replaceWithFragment } from '../lib/fragment.js';
 import { setupRouteMap } from './route-map.js';
 
@@ -125,11 +127,13 @@ function setupDays() {
 async function sendOrder(list, order) {
   const body = new URLSearchParams({ day: list.dataset.day, ids: order.join(',') });
   let response;
+  // What someone else changed must not be put over an order that is on its way (lib/live.js)
+  ownWrite();
   try {
     response = await fetch(list.dataset.reorder, {
       method: 'POST',
       // HX-Request: the controller answers with the day alone, as it does for htmx
-      headers: { 'HX-Request': 'true', ...csrfHeaders() },
+      headers: { 'HX-Request': 'true', ...csrfHeaders(), ...tabHeaders() },
       body,
     });
   } catch {
@@ -165,6 +169,8 @@ function setupOrder() {
   /** The moves the server does not have yet, oldest first. */
   let unsaved = [];
   let sending = false;
+  // Until the server has the order, the list on the page is the only place it exists
+  holdUpdatesWhile(() => sending || unsaved.length > 0);
 
   async function save(list) {
     if (sending) return;

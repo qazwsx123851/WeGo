@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 介面重構 4.2 — 別人修改時，開著的行程頁自己更新（SSE，ADR-008）：`TripChanged`、`TripEventHub`、`TripEventsController`、`TripChangeRelay`、`LiveUpdatesAdvice`、`X-WeGo-Refresh`、`js/lib/live.js`、`live.spec.ts`；成員變動後 `PermissionChecker#forget`。見「別人修改時即時更新」
 > - 2026-11-28: 介面重構 4.5 — 路線頁的地圖（Leaflet 加開放街圖）：`js/map.entry.js`、`js/pages/route-map.js`、`js/lib/route-stops.js`、`components/map.css`、`map.spec.ts`；清單的節點顯示站號。見「路線頁的地圖」
 > - 2026-11-28: 介面重構 4.4 — 桌機（≥ 1280px）細節與助手的面板停靠在頁面旁邊，不鎖頁面：`data-dock`、`js/lib/dock.js`、`wego-sheet.js`、`components/sheet.css`；`dock.spec.ts`；截圖基準加上 1440px。見「抽屜有網址」裡的「停靠」
 > - 2026-11-28: 介面重構 4.1 — 助手的回覆邊寫邊顯示：`POST …/chat/stream`（`ChatStreamApiController`、`ChatStreamService`、`EmitterSink`）、`GeminiClient#streamChat`、`lib/sse.js`；原本的端點保留當退路。見「助手回覆串流」
@@ -241,6 +242,28 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - `GeminiClient#streamChat` 在介面上有預設實作（整段拿到後一次交出），新的實作不必寫串流。
 - 前端：`pages/assistant.js` 的 `request()`。串流的網址回 404／405、或功能名單裡沒有 `assistant-streaming` 時改問原本的端點。事件的解析在 `lib/sse.js`（`takeEvents`，純函式，有單元測試）。
 - E2E 裡回假的串流：`route.fulfill({ contentType: 'text/event-stream', body })`，內容用 `chat.spec.ts` 的 `events(piece(…), whole(…))`。假的回應只能一次給完；要一段一段給（E2E-CHAT-013）得在頁面裡換掉 `fetch`。對串流的網址回一整份 JSON 也可以，頁面照樣收（多數測試這樣做）。
+
+**別人修改時即時更新**（2026-11-28；決策與取捨在 ADR-008）
+
+行程的頁面開著時，別人改了行程，這一頁自己換成新的。事件只說「哪一區被誰改了」，不帶內容；頁面用自己的權限把那一區重新取一次。
+
+| 一段 | 在哪裡 | 做什麼 |
+|------|--------|--------|
+| 發出 | 各 service 的寫入方法最後一行：`events.publishEvent(new TripChanged(tripId, TripArea.X, userId))` | 說「這個行程的這一區改了」。在交易裡發；回滾就不會送出 |
+| 轉交 | `controller/web/TripChangeRelay`（`@TransactionalEventListener`，提交之後） | 讀出這個請求的 `X-WeGo-Tab`，交給 hub。從不丟例外 |
+| 分送 | `service/TripEventHub`（記憶體裡，自己的執行緒 `tripEventExecutor`） | 告訴這個行程開著的每一頁，除了發出修改的那個分頁；每 25 秒送一次心跳；每人最多 4 條連線 |
+| 連線 | `GET /trips/{id}/events`（`TripEventsController`，`text/event-stream`） | 先送 `hello`（行程現在的位置），之後每次修改送 `changed` |
+| 頁面 | `js/lib/live.js`、`lib/live-core.js`（純函式）、`lib/tab.js` | 聽、判斷這一頁有沒有顯示那一區、重新取、放回去 |
+
+- **新增一個會改行程的 service 方法**：最後發一個 `TripChanged`。區域是 `TripArea`（`ROUTE`、`EXPENSES`、`TODOS`、`DOCUMENTS`、`MEMBERS`、`TRIP`）；一個方法動到兩區就發兩個（合併虛擬成員）。測試用 `Announced.changed(events, tripId, TripArea.X)` 與 `Announced.nothing(events)`（`src/test/java/com/wego/service/Announced.java`）。不要從 controller 發：REST 端點與沒有 JavaScript 的表單也要涵蓋。
+- **讓一個頁面跟著更新**：清單那一區的最外層元素加 `data-live-area="route trip"`（這一區顯示哪些資料，空白分隔）與 `data-live-href`（這一頁自己的網址）；controller 的清單 GET 加一行 `return isRefresh(request) ? 更新用的片段 : 整頁;`——片段就是存檔後回的那一個（`*-update`），所以計數、頁籤這些 `hx-swap-oob` 的部分也跟著換，頁面自己的狀態（待辦的篩選、路線開著的那一天）不動。這兩個屬性要寫在片段裡，換過之後才還在。現在有的：待辦、路線、花費、結算、文件、總覽。個人花費只有本人看得到，不需要。
+- **什麼時候不換**：有抽屜、對話框、選單蓋在頁面上，或自己的修改還沒回來 → 等，過了就換，不出聲。正在排序（`wego-sortable` 的 `data-sorting`、`data-moving`）、在那一區打字、或頁面模組說它在忙（`holdUpdatesWhile(() => …)`，路線頁用它擋還沒存到的順序）→ 也等，等超過 1.2 秒就在頁面底部出現「阿哲剛改過這一頁。」加「更新」鈕（`.ui-live-note`）。**停靠在旁邊的面板（≥ 1280px）不算蓋住頁面**：清單照常更新，面板與裡面打的字不動。
+- **自己的修改不會回到自己身上**：頁面發的每個寫入請求都帶 `X-WeGo-Tab`。htmx 的請求在 `htmx-setup.js` 統一加；自己送的請求（路線排序的 `fetch`、文件上傳的 XHR）要自己加 `...tabHeaders()`，並在送出時呼叫 `ownWrite()`（`lib/live.js`）——少了前者，自己會收到自己的事件；少了後者，一個正在路上的更新可能蓋掉剛送出的修改。
+- **補抓**：每次連上，伺服器先說行程現在的位置（`<這次啟動的代號>-<第幾次修改>`）；和頁面知道的不一樣就整區重新取一次。所以頁面產生到連上之間、背景分頁斷線期間、伺服器重啟期間漏掉的修改都補得回來，不需要重播事件。
+- **連線數**：分頁到背景 60 秒後斷線，回到前景再連。超過每人 4 條時回 204（比瀏覽器在 HTTP/1.1 下對一個網站的 6 條少，聽事件的頁面不會把連線佔滿）（瀏覽器的 `EventSource` 收到 204 就不再重連）；沒有權限或功能關掉回 404（同樣不再重連）。
+- **成員變動後權限立刻生效**：`PermissionChecker` 的結果會記 5 秒；`TripService` 在加入、改角色、移除之後呼叫 `permissionChecker.forget(tripId, userId)`。即時更新讓被移除的人在一秒內就重新取頁面，沒有這一步他會拿到一份新的頁面。
+- **功能關掉**（`wego.features.live-updates=false`）：版面不輸出 `<meta name="wego-live">`，頁面不連線；端點回 404。service 照樣發 `TripChanged`，只是沒有人聽。
+- **測試**：E2E 的 fixture 對 `/trips/{id}/events` 一律回 204（開著的連線會讓頁面永遠等不到「網路閒置」，測試自己的修改也會被多取一次）。要測即時更新的 spec 對每個 context 呼叫 `listenLive(context)`，並等 `html[data-live="open"]` 再動手（`live.spec.ts`）。
 
 **通知怎麼發**（兩種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
 

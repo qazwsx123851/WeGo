@@ -13,6 +13,7 @@ import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.TripRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.lang.Nullable;
@@ -56,6 +57,7 @@ public class SettlementService {
     private final ExchangeRateService exchangeRateService;
     private final StatisticsService statisticsService;
     private final CacheManager cacheManager;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a SettlementService with all dependencies.
@@ -73,6 +75,7 @@ public class SettlementService {
      * @param exchangeRateService Exchange rate service (optional, can be null)
      * @param statisticsService Statistics service for cache eviction
      * @param cacheManager Cache manager for settlement cache eviction
+     * @param events Where a change of the trip is announced (TripChanged)
      */
     public SettlementService(
             ExpenseRepository expenseRepository,
@@ -83,7 +86,8 @@ public class SettlementService {
             DebtSimplifier debtSimplifier,
             @Nullable ExchangeRateService exchangeRateService,
             @Nullable StatisticsService statisticsService,
-            CacheManager cacheManager) {
+            CacheManager cacheManager,
+            ApplicationEventPublisher events) {
         this.expenseRepository = expenseRepository;
         this.expenseSplitRepository = expenseSplitRepository;
         this.tripRepository = tripRepository;
@@ -93,6 +97,7 @@ public class SettlementService {
         this.exchangeRateService = exchangeRateService;
         this.statisticsService = statisticsService;
         this.cacheManager = cacheManager;
+        this.events = events;
     }
 
     /**
@@ -253,6 +258,7 @@ public class SettlementService {
         evictExpenseCaches(expense.getTripId());
 
         log.info("Marked split {} as settled", splitId);
+        events.publishEvent(new TripChanged(expense.getTripId(), TripArea.EXPENSES, userId));
     }
 
     /**
@@ -288,6 +294,7 @@ public class SettlementService {
         evictExpenseCaches(expense.getTripId());
 
         log.info("Marked split {} as unsettled", splitId);
+        events.publishEvent(new TripChanged(expense.getTripId(), TripArea.EXPENSES, userId));
     }
 
     /**
@@ -325,6 +332,7 @@ public class SettlementService {
         evictExpenseCaches(tripId);
         log.info("Settled {} + {} reverse splits between users {} <-> {} in trip {}",
                 splits.size(), reverseSplits.size(), fromUserId, toUserId, tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, currentUserId));
     }
 
     /**
@@ -361,6 +369,7 @@ public class SettlementService {
         evictExpenseCaches(tripId);
         log.info("Unsettled {} + {} reverse splits between users {} <-> {} in trip {}",
                 splits.size(), reverseSplits.size(), fromUserId, toUserId, tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, currentUserId));
     }
 
     /**

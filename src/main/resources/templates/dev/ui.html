@@ -126,6 +126,18 @@
                     data-dev-toast='[{"type":"success","title":"已儲存花費"},{"type":"info","title":"阿哲更新了路線"},{"type":"error","title":"收據上傳失敗","message":"檔案超過 10MB，請壓縮後再試一次。"}]'
                     class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">一次三則</button>
         </div>
+        <h3 class="mt-8 text-lg">別人剛改過這一頁</h3>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            行程的頁面開著時，別人的修改會自己出現，並用上面的提示說一聲（「阿哲剛改了路線」）。
+            正在排序、或在這一區打字時不換，等的時間一長就在頁面底部出現這一條，按「更新」才換
+            （<code class="ui-num">js/lib/live.js</code>；在頁面上它固定在內容區的底部，這裡是原地顯示）。
+        </p>
+        <div class="ui-live-note mt-4" data-inline data-testid="dev-live-note">
+            <div class="ui-live-note__box">
+                <p class="ui-live-note__text">阿哲剛改過這一頁。</p>
+                <button type="button" class="ui-btn ui-btn--sm ui-btn--accent">更新</button>
+            </div>
+        </div>
         <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
             <dt class="font-bold text-ink">模板</dt>
             <dd>controller 設 <code class="ui-num">success</code> 或 <code class="ui-num">error</code>（轉向用 flash），版面會顯示。</dd>

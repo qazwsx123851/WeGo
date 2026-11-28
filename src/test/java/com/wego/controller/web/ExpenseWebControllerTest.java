@@ -254,6 +254,22 @@ class ExpenseWebControllerTest {
     class ListTests {
 
         @Test
+        @DisplayName("an open page asking again (X-WeGo-Refresh) gets the list and the totals, not a page")
+        void list_refresh() throws Exception {
+            tripWithExpenses(expense("一蘭拉麵", "4500", day));
+
+            ResultActions result = mockMvc.perform(get(base() + "/expenses").with(oidcLogin())
+                            .header("X-WeGo-Refresh", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(ExpenseWebController.LIST_UPDATE_FRAGMENT));
+
+            assertThat(body(result))
+                    .contains("id=\"expense-list\"", "一蘭拉麵", "hx-swap-oob=\"true\"")
+                    .contains("data-live-area=\"expenses members trip\"", "data-live-href=\"" + base() + "/expenses\"")
+                    .doesNotContain("<html");
+        }
+
+        @Test
         @DisplayName("the expense page, rebuilt: the summary, the days with their subtotals, the sheet closed")
         void list_shouldRenderThePage() throws Exception {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);

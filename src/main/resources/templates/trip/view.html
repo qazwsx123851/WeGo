@@ -53,7 +53,8 @@
     </header>
 
     <main th:fragment="main(oob)" id="main-content" class="ui-page__main" data-testid="trip-overview-page"
-          th:attr="data-phase=${#strings.toLowerCase(overview.phase.name())}, hx-swap-oob=${oob} ? 'true'">
+          data-live-area="trip members route expenses todos documents"
+          th:attr="data-phase=${#strings.toLowerCase(overview.phase.name())}, hx-swap-oob=${oob} ? 'true', data-live-href=${tripBase}">
 
         <!--/* ============ The board: which trip, and where it is in time ============ */-->
         <section class="ui-board ui-tripboard" data-vt-part="cover" data-testid="trip-board" aria-labelledby="trip-title">

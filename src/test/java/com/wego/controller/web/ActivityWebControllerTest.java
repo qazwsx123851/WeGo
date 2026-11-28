@@ -232,6 +232,24 @@ class ActivityWebControllerTest {
     class ListTests {
 
         @Test
+        @DisplayName("an open page asking again (X-WeGo-Refresh) gets the day it shows and the tabs, not a page")
+        void list_refresh() throws Exception {
+            tripWithStops(stop("淺草寺", 1, 0), stop("明治神宮", 2, 0));
+
+            ResultActions result = mockMvc.perform(get(base() + "/activities?day=2").with(oidcLogin())
+                            .header("X-WeGo-Refresh", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(ActivityWebController.DAY_UPDATE_FRAGMENT));
+
+            assertThat(body(result))
+                    .contains("id=\"route-day\"", "data-day=\"2\"", "明治神宮")
+                    .contains("data-live-area=\"route trip\"", "data-live-href=\"" + base() + "/activities?day=2\"")
+                    // the tabs carry the counts of every day
+                    .contains("id=\"route-tabs\"", "hx-swap-oob=\"true\"")
+                    .doesNotContain("<html", "淺草寺");
+        }
+
+        @Test
         @DisplayName("the route page, rebuilt: day tabs with their counts, the first day's stops, the sheet closed")
         void list_shouldRenderTheDay() throws Exception {
             ActivityResponse temple = stop("淺草寺", 1, 0);

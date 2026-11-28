@@ -73,6 +73,7 @@ public class TodoWebController extends BaseWebController {
      * @contract
      *   - pre: user is authenticated and can view the trip
      *   - post: returns todo/list with trip, board, members, canEdit, tripBase
+     *   - post: an open page asking again (X-WeGo-Refresh) gets the list and its counters
      *   - calls: TodoService#getTodosByTrip, TripService#getTrip
      *   - calledBy: GET /trips/{tripId}/todos
      */
@@ -91,7 +92,7 @@ public class TodoWebController extends BaseWebController {
         }
 
         addBoard(trip, user, request, model);
-        return LIST_VIEW;
+        return isRefresh(request) ? BOARD_FRAGMENT : LIST_VIEW;
     }
 
     /**

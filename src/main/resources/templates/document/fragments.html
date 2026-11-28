@@ -26,7 +26,7 @@
     Expects: board, tripBase, canEdit.
 */-->
 <section th:fragment="list" id="document-list" class="doc-list" aria-label="文件清單" data-testid="document-list"
-         th:attr="data-count=${board.count}">
+         data-live-area="documents route" th:attr="data-count=${board.count}, data-live-href=|${tripBase}/documents|">
     <section th:each="group : ${board.groups}" class="doc-group" data-testid="document-group" th:attr="data-group=${group.key}">
         <h2 class="doc-group__head" data-testid="document-group-title">
             <span th:if="${group.when != null}" class="doc-group__when" th:text="${group.when}">04/10 週五</span>

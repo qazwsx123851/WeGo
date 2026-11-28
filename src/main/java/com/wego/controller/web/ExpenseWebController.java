@@ -108,7 +108,8 @@ public class ExpenseWebController extends BaseWebController {
             return tripNotFound();
         }
         addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
+        // An open page asking again (X-WeGo-Refresh): the list and the totals
+        return isRefresh(request) ? LIST_UPDATE_FRAGMENT : LIST_VIEW;
     }
 
     /**

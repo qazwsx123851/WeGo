@@ -27,6 +27,7 @@ import com.wego.repository.UserRepository;
 import com.wego.service.external.StorageClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
@@ -82,6 +83,7 @@ public class TripService {
     private final PermissionChecker permissionChecker;
     private final StorageClient storageClient;
     private final SupabaseProperties supabaseProperties;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new trip and sets the creator as owner.
@@ -281,6 +283,7 @@ public class TripService {
 
         trip = tripRepository.save(trip);
         log.info("Updated trip: {} by user: {}", tripId, userId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
 
         TripResponse response = TripResponse.fromEntity(trip);
         response.setMemberCount((int) tripMemberRepository.countByTripId(tripId));
@@ -360,6 +363,7 @@ public class TripService {
         }
 
         log.info("Deleted trip and all related data: {} by user: {}", tripId, userId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
     }
 
     /**
@@ -440,9 +444,11 @@ public class TripService {
 
         member.setRole(newRole);
         tripMemberRepository.save(member);
+        permissionChecker.forget(tripId, targetUserId);
 
         log.info("Changed role of user: {} to: {} in trip: {} by: {}",
                 targetUserId, newRole, tripId, requesterId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, requesterId));
     }
 
     /**
@@ -481,6 +487,8 @@ public class TripService {
             tripMemberRepository.delete(member);
             log.info("Removed user: {} from trip: {} by: {}", targetUserId, tripId, requesterId);
         }
+        permissionChecker.forget(tripId, targetUserId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, requesterId));
     }
 
     /**
@@ -520,6 +528,8 @@ public class TripService {
         tripMemberRepository.save(member);
 
         log.info("Added user: {} to trip: {} with role: {}", userId, tripId, role);
+        permissionChecker.forget(tripId, userId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, userId));
     }
 
     /**

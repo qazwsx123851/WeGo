@@ -66,6 +66,7 @@ public class SettlementWebController extends BaseWebController {
     @GetMapping
     public String showSettlement(@PathVariable UUID tripId,
                                  @CurrentUser UserPrincipal principal,
+                                 HttpServletRequest request,
                                  Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
@@ -76,7 +77,8 @@ public class SettlementWebController extends BaseWebController {
             return tripNotFound();
         }
         addBoard(trip, user, model);
-        return VIEW;
+        // An open page asking again (X-WeGo-Refresh): the board alone
+        return isRefresh(request) ? BOARD_FRAGMENT : VIEW;
     }
 
     /**

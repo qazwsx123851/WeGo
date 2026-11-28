@@ -26,7 +26,8 @@
     The todos. The element is replaced as a whole after every change, so the empty state
     comes and goes with the first and the last todo.
 */-->
-<div th:fragment="list" id="todo-list" data-testid="todo-list" th:attr="data-total=${board.total}">
+<div th:fragment="list" id="todo-list" data-testid="todo-list" data-live-area="todos members"
+     th:attr="data-total=${board.total}, data-live-href=|${tripBase}/todos|">
     <ul th:if="${board.total > 0}" class="ui-todos" aria-label="待辦">
         <th:block th:each="row : ${board.rows}">
         <li th:replace="~{fragments/ui/list :: todo(id=${row.id}, title=${row.title}, note=${row.note},

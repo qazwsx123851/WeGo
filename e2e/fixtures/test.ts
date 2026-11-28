@@ -15,6 +15,12 @@
  *   and with a time limit. Every page waits for them before its `load` event; when one of
  *   those requests hung, `page.goto` timed out after 30 seconds on a page that was complete.
  *   A request that takes too long is dropped: the page then loads with its fallback fonts.
+ * - A trip's page asks to be told when the trip is changed (live updates: an EventSource on
+ *   /trips/{id}/events). That request is answered "nothing here" (204), which tells the
+ *   browser not to try again: a connection that stays open would keep every page from ever
+ *   being network-idle, and a test's own changes would be fetched a second time behind its
+ *   back. The page is then what it is without live updates. A test about live updates lets
+ *   the request through with `listenLive(context)`.
  * - The card on the trip list that says what the product is for is marked as closed (the
  *   cookie the server sets when a person closes it), so the list starts with the trips.
  *
@@ -25,7 +31,7 @@
  * whatever page it happened: the policy has no exceptions, so a refusal is a bug in a
  * template or a script.
  */
-import { test as base, expect, BrowserContext, Page } from '@playwright/test';
+import { test as base, expect, BrowserContext, Page, Route } from '@playwright/test';
 
 /** 1×1 transparent PNG */
 const TRANSPARENT_PNG = Buffer.from(
@@ -39,6 +45,10 @@ const EXTERNAL_IMAGES = /^https?:\/\/(openweathermap\.org\/img\/|tile\.openstree
 /** What every page loads from other hosts (templates/fragments/head.html) */
 const EXTERNAL_ASSETS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
 const EXTERNAL_ASSET_TIMEOUT = 8000;
+
+/** Where a trip's page listens for other people's changes (TripEventsController) */
+const LIVE_EVENTS = /\/trips\/[0-9a-f-]{36}\/events(\?|$)/;
+const noLiveEvents = (route: Route) => route.fulfill({ status: 204 });
 
 /**
  * Answers already fetched in this worker, by browser and address (Google Fonts answers
@@ -117,6 +127,8 @@ export async function prepareContext(
     }
   });
 
+  await context.route(LIVE_EVENTS, noLiveEvents);
+
   if (!opts?.intro) {
     await context.addCookies([{ name: 'wego_intro', value: 'seen', url: BASE_URL }]);
   }
@@ -147,6 +159,14 @@ export async function prepareContext(
       );
     });
   });
+}
+
+/**
+ * Lets the pages of a prepared context listen for other people's changes (see the file
+ * comment). For pages opened after the call.
+ */
+export async function listenLive(context: BrowserContext): Promise<void> {
+  await context.unroute(LIVE_EVENTS, noLiveEvents);
 }
 
 /**

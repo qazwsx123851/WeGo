@@ -59,6 +59,7 @@ public class TripController extends BaseWebController {
     static final String VIEW = "trip/view";
     static final String FORM_FRAGMENT = "trip/fragments :: settings";
     static final String SAVED_FRAGMENT = "trip/fragments :: saved";
+    static final String REFRESH_FRAGMENT = "trip/fragments :: refresh";
     static final String DELETE_FRAGMENT = "trip/fragments :: delete-check";
 
     static final String NEW_TITLE = "新增行程";
@@ -242,7 +243,8 @@ public class TripController extends BaseWebController {
         }
 
         addOverview(trip, user, request, model);
-        return VIEW;
+        // An open page asking again (X-WeGo-Refresh): what the overview shows, and its title
+        return isRefresh(request) ? REFRESH_FRAGMENT : VIEW;
     }
 
     /**

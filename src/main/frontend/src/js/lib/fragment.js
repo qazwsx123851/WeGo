@@ -25,6 +25,44 @@ export async function replaceWithFragment(address, target) {
   }
 }
 
+/** The header that asks a page's address for the part of the page that shows the data. */
+const REFRESH_HEADER = 'X-WeGo-Refresh';
+
+/**
+ * Fetches a part of the page again and puts it in place, because the data behind it was
+ * changed by someone else (lib/live.js). The page's own address answers this header with
+ * the same fragment it answers a save with, so parts marked hx-swap-oob (counters, tabs)
+ * go to their own places.
+ *
+ * Nobody asked for this request, so it fails quietly: no notification, and the page stays
+ * as it is. The caller decides what to do about it.
+ *
+ * @param {string} address the page's own address (data-live-href)
+ * @param {Element} target the part the answer replaces (outerHTML)
+ * @param {object} [options]
+ * @param {() => boolean} [options.unless] asked once the answer is here: true when the page
+ *        has moved on (a change of the reader's own) and the answer must not be placed
+ * @returns {Promise<'done'|'stale'|'gone'|'failed'>} `gone`: the reader may no longer see
+ *          this (signed out, taken off the trip, the trip was deleted); `failed`: no
+ *          usable answer this time
+ */
+export async function refreshRegion(address, target, { unless = () => false } = {}) {
+  let response;
+  let text;
+  try {
+    response = await fetch(address, { headers: { [REFRESH_HEADER]: '1' }, credentials: 'same-origin' });
+    // A redirect was followed: what came back is another page (sign in, the trip list)
+    if (response.redirected || [401, 403, 404].includes(response.status)) return 'gone';
+    if (!response.ok) return 'failed';
+    text = await response.text();
+  } catch {
+    return 'failed';
+  }
+  if (unless() || !target.isConnected) return 'stale';
+  await htmx.swap({ text, target, swap: 'outerHTML', sourceElement: target });
+  return 'done';
+}
+
 /**
  * Places the answer to a request the page sent itself, the way htmx places the answer to
  * one of its own.

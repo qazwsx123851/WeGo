@@ -42,6 +42,10 @@
     <meta name="wego-module-date-range" th:content="@{/js/dist/date-range.js}">
     <!--/* The route page's map: fetched when the map is first on screen (js/pages/route-map.js) */-->
     <meta name="wego-module-map" th:content="@{/js/dist/map.js}">
+    <!--/* Where an open page hears that its trip was changed, and where the trip stood when
+         this page was made (LiveUpdatesAdvice; js/lib/live.js). Only on a trip's pages, and
+         only while live updates are turned on. */-->
+    <meta name="wego-live" th:if="${liveEvents != null}" th:content="@{${liveEvents}}" th:attr="data-at=${liveAt}">
 
     <!--/* The features that are on (FeatureFlags; read by js/lib/features.js) */-->
     <meta name="wego-features" th:content="${@featureFlags.enabledNames}">

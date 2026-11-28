@@ -104,6 +104,7 @@ public class ActivityWebController extends BaseWebController {
      *   - post: the day asked for, brought into the trip's days; without one, today's day
      *           during the trip, else day 1. A day that is not a number counts as none.
      *   - post: an htmx request (the day tabs) gets the day alone
+     *   - post: an open page asking again (X-WeGo-Refresh) gets the day and the tabs
      *   - calls: ActivityService#getActivitiesByTrip
      */
     @GetMapping("/activities")
@@ -121,6 +122,9 @@ public class ActivityWebController extends BaseWebController {
             return tripNotFound();
         }
         addRoute(trip, user, parseDay(day), request, model);
+        if (isRefresh(request)) {
+            return DAY_UPDATE_FRAGMENT;
+        }
         return isHtmx(request) ? DAY_FRAGMENT : LIST_VIEW;
     }
 
