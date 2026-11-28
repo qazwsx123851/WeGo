@@ -34,6 +34,8 @@
     address is opened directly the controller names what to show (BaseWebController
     #openSheet: sheetView, sheetTitle, sheetCloseHref) and the sheet is rendered open — so
     it also works without JavaScript, where ✕ and 取消 are links back to the page.
+    `data-dock`: from 1280px it stands beside the page instead of over it (js/lib/dock.js);
+    the assistant's sheet is the other one that does.
 */-->
 <wego-sheet th:fragment="sheet(id, title, body)" th:id="${id}" hidden th:attr="data-testid=${id}">
     <div class="ui-sheet__scrim" data-sheet-close></div>
@@ -49,7 +51,7 @@
     </div>
 </wego-sheet>
 
-<wego-sheet th:fragment="route-sheet" id="route-sheet" data-testid="route-sheet"
+<wego-sheet th:fragment="route-sheet" id="route-sheet" data-testid="route-sheet" data-dock
             th:hidden="${sheetView == null}"
             th:attr="open=${sheetView != null} ? 'open', data-close-href=${sheetCloseHref}">
     <div class="ui-sheet__scrim" data-sheet-close></div>

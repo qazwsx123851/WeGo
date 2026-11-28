@@ -343,8 +343,10 @@ test.describe('Sheet with an address', () => {
     await page.keyboard.press('Enter');
     await expectOpen(page);
     await expect(page.getByTestId('todo-title')).toBeFocused();
-    // The page behind cannot be reached
-    expect(await page.getByTestId('todo-page').evaluate((main) => main.closest('[inert]') !== null)).toBe(true);
+    // Over the page, the page behind cannot be reached; beside it (from 1280px, the desktop
+    // projects' width: dock.spec.ts) it stays usable
+    const beside = (page.viewportSize()?.width ?? 0) >= 1280;
+    expect(await page.getByTestId('todo-page').evaluate((main) => main.closest('[inert]') !== null)).toBe(!beside);
 
     await page.keyboard.press('Escape');
     await expectClosed(page);

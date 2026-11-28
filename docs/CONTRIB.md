@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 介面重構 4.4 — 桌機（≥ 1280px）細節與助手的面板停靠在頁面旁邊，不鎖頁面：`data-dock`、`js/lib/dock.js`、`wego-sheet.js`、`components/sheet.css`；`dock.spec.ts`；截圖基準加上 1440px。見「抽屜有網址」裡的「停靠」
 > - 2026-11-28: 介面重構 4.1 — 助手的回覆邊寫邊顯示：`POST …/chat/stream`（`ChatStreamApiController`、`ChatStreamService`、`EmitterSink`）、`GeminiClient#streamChat`、`lib/sse.js`；原本的端點保留當退路。見「助手回覆串流」
 > - 2026-11-28: 上線前的修正 — 重新登入不再蓋掉暱稱；助手失敗回 503／504、問太快回 429（`AssistantUnavailableException`、`RateLimitedException`）；沒登入開不存在的網址回 404（`UnknownPageEntryPoint`）；session 設定搬到 `server.servlet.session.*`，登入後保留 7 天（`SignedInSuccessHandler`）；CI 新增 `e2e`、`docker` 兩個工作；`Dockerfile` 不再跑前端建置
 > - 2026-11-22: 介面重構第 3 階段批 11 — `templates/demo/` 與 `static/js/demo.js` 刪除，demo 完全使用正式模板；a11y 檢查預設有違規就失敗（`npm run test:a11y`，只報告用 `test:a11y:report`）；新增 `demo.spec.ts`。第 3 階段完成
@@ -356,6 +357,14 @@ Controller（`BaseWebController` 的方法）：
 | 做完要離開這一頁（離開行程、行程不見了） | 一樣是 `redirectWithSuccess`／`redirectWithError`。htmx 請求時它回 200 與 `HX-Redirect`，訊息照樣帶到下一頁（回 302 的話 htmx 會在背景跟著轉向，訊息在那裡就被用掉、使用者看不到） |
 
 行為：點連結會把網址推進歷史並打開抽屜；✕、Esc、下拉、取消會回上一筆歷史（清單沒有重新載入，捲動位置不變）；返回鍵等於關閉，往前等於再打開。直接開啟網址時，關閉是把網址換成清單的網址。沒有 JavaScript 時，同一個回應就是「表單疊在清單上」，取消與 ✕ 是連結。
+
+**停靠（≥ 1280px）**：這個抽屜與助手標了 `data-dock`，視窗夠寬時站在頁面旁邊，不蓋住頁面（`js/lib/dock.js`、`elements/wego-sheet.js`）。寫頁面時要知道的：
+
+- 面板開著時頁面是活的：清單可以點、可以捲、htmx 照常換區塊。頁面的腳本不能假設「抽屜開著就沒有人會動清單」。
+- 面板開著時點清單上的另一筆，面板換成那一筆，歷史不新增（返回鍵仍然是關掉面板）。面板裡的表單填了東西還沒存，會先問要不要放棄；這是看欄位和頁面給的值一不一樣（`hasUnsavedInput`），所以**表單的初始值要寫在 HTML 裡**（`value`、`checked`、`selected`），不要用腳本填。
+- 內容區在面板開著時窄 400px（1280px 的視窗剩 704px）。版面用 `@media (min-width: 1024px)` 分欄的頁面，要在 1280px、面板開著時看一次。
+- 要讓別的抽屜也停靠：在 `<wego-sheet>` 加 `data-dock`。一次只會開一個停靠的面板。
+- 測試：桌機 project 的視窗寬度就是 1280px，所以那裡跑到的是停靠的面板；手機 project 是底部抽屜；1024～1279px「蓋住頁面的右側面板」只有 `dock.spec.ts` 會跑到。斷言「頁面被鎖住」「Tab 留在裡面」之前先看寬度（`sheet-route.spec.ts` 的 E2E-SHEET-011 是例子）。
 
 抽屜裡的連結也可以帶 `data-sheet-link`（路線頁：站點細節裡的「編輯」「複製」）。這時抽屜的內容換成那個網址的片段、網址跟著換，但不多一筆歷史：返回一次就關閉抽屜，不會退回上一個內容。
 

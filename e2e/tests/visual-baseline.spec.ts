@@ -4,7 +4,7 @@ import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-help
 import { createTestTrip, createTestActivity, createTestTodo } from '../fixtures/test-setup';
 
 /**
- * Visual baseline — screenshots of the 12 main pages at 390px and 1280px, light and dark.
+ * Visual baseline — screenshots of the 12 main pages at 390px, 1280px and 1440px, light and dark.
  *
  * Used by the UI refactor (openspec/changes/ui-refactor/tasks.md 1.1.2, 1.4.8, 1.9.1) to prove
  * that a build change did not alter how pages look.
@@ -45,6 +45,9 @@ const HIDE_NAV_CSS =
 const WIDTHS = [
   { name: '390', width: 390, height: 844 },
   { name: '1280', width: 1280, height: 800 },
+  // The widest of the widths every page is looked at (docs/ui-design-guide.md); from 1280px
+  // the details and the members stand beside the page (dock.spec.ts)
+  { name: '1440', width: 1440, height: 900 },
 ];
 const THEMES = ['light', 'dark'] as const;
 
@@ -68,7 +71,7 @@ test.describe('Visual baseline', () => {
   test.describe.configure({ mode: 'serial' });
   test.setTimeout(300000);
 
-  test('main pages at 390px and 1280px, light and dark', async ({ browser }, testInfo) => {
+  test('main pages at 390px, 1280px and 1440px, light and dark', async ({ browser }, testInfo) => {
     // The spec sets both widths itself, so another project adds nothing. A first run under a
     // new project would also save its own snapshots and later runs would compare against those.
     test.skip(testInfo.project.name !== 'chromium', 'Runs in the chromium project only');

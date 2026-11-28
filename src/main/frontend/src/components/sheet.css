@@ -5,6 +5,9 @@
  * Below 1024px: rises from the bottom edge, as tall as its content, at most 92% of the
  *               screen; its head can be dragged down.
  * From 1024px:  a panel down the right edge.
+ * From 1280px:  a sheet marked `data-dock` (the one with an address, the assistant) stands
+ *               beside the page: no scrim, the page stays usable and gives the panel's
+ *               width away (js/lib/dock.js).
  *
  * The script moves the panel through two custom properties on the element:
  *   --sheet-offset   px from the open position, along the axis it closes on
@@ -16,7 +19,9 @@ wego-sheet {
   z-index: var(--z-sheet);
   inset: 0;
   display: block;
-  overflow: hidden;
+  /* clip, not hidden: a hidden box can still be scrolled, and focusing a field while the
+     panel is on its way in would scroll it — the panel then rests beside its place */
+  overflow: clip;
 }
 
 wego-sheet[hidden] {
@@ -154,6 +159,34 @@ wego-sheet[open] {
   .ui-sheet__body {
     flex: 1;
     padding-bottom: 32px;
+  }
+}
+
+/*
+ * Docked. The element still spans the window (the panel is placed in it), so it lets
+ * clicks through and only the panel takes them. The page's content ends where the panel
+ * begins; the room a scrollbar keeps while a dialog is open on top (base.css) is added.
+ * [open] is the panel the server rendered open, before the script or without it.
+ */
+@media (min-width: 1280px) {
+  wego-sheet[data-dock] {
+    pointer-events: none;
+  }
+
+  wego-sheet[data-dock] .ui-sheet__scrim {
+    display: none;
+  }
+
+  wego-sheet[data-dock] .ui-sheet__panel {
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    pointer-events: auto;
+  }
+
+  /* 400px: the panel is 440px wide, 40px of which lie past the edge (the overshoot room) */
+  body:has(wego-sheet[data-dock][data-open], wego-sheet[data-dock][open]) {
+    padding-right: calc(400px + var(--scrollbar-gap, 0px));
   }
 }
 

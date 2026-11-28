@@ -27,6 +27,11 @@
  * - A link inside the sheet that leads to another sheet (a stop's details → 編輯) takes its
  *   place: the address changes, the history gets no new entry, so closing still leads back
  *   to the page.
+ * - The same goes for a link on the page while the sheet is open, which can only be
+ *   followed beside a docked panel (from 1280px; lib/dock.js): another row of the list
+ *   takes the panel over, in the same history entry — so "back" still closes the panel
+ *   rather than walking through every row that was looked at. If the panel holds a form
+ *   with something typed into it, the reader is asked first.
  *
  * The history is kept here, with pushState and popstate; htmx's own history handling is
  * off (js/htmx-setup.js).
@@ -84,13 +89,19 @@ export function setupSheetRoute() {
     return true;
   }
 
-  document.addEventListener('click', (event) => {
+  document.addEventListener('click', async (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest?.('a[data-sheet-link][href]');
     if (!link || (link.target && link.target !== '_self')) return;
     event.preventDefault();
-    const inside = sheet.open && body.contains(link);
-    open(link.href, { push: !inside, replace: inside, from: link });
+    // Open already: what is in the sheet gives way, in the same history entry
+    const replace = sheet.open;
+    if (replace && !body.contains(link)) {
+      // From the page, beside a docked panel
+      if (!(await sheet.confirmLeave(link))) return;
+      sheet.returnFocusTo(returnTargetFor(link));
+    }
+    open(link.href, { push: !replace, replace, from: link });
   });
 
   sheet.addEventListener('wego-sheet:close', () => {

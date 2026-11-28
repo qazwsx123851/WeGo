@@ -32,7 +32,10 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   // The landing page's one animation, and the pages that must work with nothing but HTML
   '**/public-pages.spec.ts',
   // The sample trip as a whole, with and without scripts
-  '**/demo.spec.ts'];
+  '**/demo.spec.ts',
+  // The panel beside the page: a media query changing under an open panel, the history,
+  // focus that is not held
+  '**/dock.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

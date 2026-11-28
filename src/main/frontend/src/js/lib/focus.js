@@ -187,7 +187,11 @@ export function openLayer(element, { returnTo = document.activeElement, initialF
   };
 }
 
-function fallbackFocus() {
+/**
+ * Puts focus somewhere sensible when the element it should return to is gone: the layer
+ * underneath if there is one, else the page's content.
+ */
+export function fallbackFocus() {
   // Another layer is still open underneath: stay in it (the page content is inert)
   const below = stack[stack.length - 1];
   if (below) {

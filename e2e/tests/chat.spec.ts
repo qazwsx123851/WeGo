@@ -140,7 +140,9 @@ test.describe('Assistant', () => {
     await openAssistant(page);
     await expect(field(page)).toHaveValue('還沒問完');
 
-    // Focus stays inside while it is open
+    // Over the page, focus stays inside while it is open. From 1280px (the desktop projects'
+    // width) the panel is beside the page and focus is free: dock.spec.ts
+    if ((page.viewportSize()?.width ?? 0) >= 1280) return;
     for (let i = 0; i < 12; i++) {
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement?.closest('#assistant'))).toBe(true);
@@ -262,6 +264,11 @@ test.describe('Assistant', () => {
 
     await field(page).fill('   \n ');
     await expect(send(page)).toHaveAttribute('aria-disabled', 'true');
+    // A forced click does not wait for the panel to stop moving, and everything above takes
+    // less time than the panel takes to come in (the spring ends on exactly 0)
+    await expect
+      .poll(() => page.locator('#assistant').evaluate((sheet: HTMLElement) => sheet.style.getPropertyValue('--sheet-offset')))
+      .toBe('0px');
     await send(page).click({ force: true });
     await field(page).press('Enter');
     await expect(asked(page)).toHaveCount(0);

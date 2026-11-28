@@ -746,7 +746,7 @@ npm run test:a11y:report   # 只報告
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts`、`public-pages.spec.ts` 與 `demo.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts`、`public-pages.spec.ts`、`demo.spec.ts` 與 `dock.spec.ts`（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -770,7 +770,7 @@ E2E 用 `e2e` 設定檔啟動應用程式（H2 記憶體資料庫、測試登入
 
 **截圖比對**
 
-`e2e/tests/visual-baseline.spec.ts` 對 12 個主要頁面在 390px、1280px、亮暗主題各截一張（共 48 張），用來確認建置或樣式的變更沒有改到畫面。平常不執行，要設 `VISUAL_BASELINE=1`：
+`e2e/tests/visual-baseline.spec.ts` 對 12 個主要頁面在 390px、1280px、1440px、亮暗主題各截一張（實際 66 張：11 個有資料的頁面 × 3 個寬度 × 2 個主題；截圖檔不進版控，只和這台機器上一次錄的比）。1280px 起細節與成員的面板是停靠的，用來確認建置或樣式的變更沒有改到畫面。平常不執行，要設 `VISUAL_BASELINE=1`：
 
 ```bash
 # 錄基準（先重啟伺服器，資料庫要是空的）
