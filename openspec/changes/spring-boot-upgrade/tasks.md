@@ -9,7 +9,7 @@
 - [x] 2.1 `pom.xml` 的 parent 改成 3.5.16；不改任何程式就編得過、2018 個測試通過
 - [x] 2.2 `@MockBean` → `@MockitoBean`（100 處、36 個檔案）
 - [x] 2.3 `HttpClientConfig`：連線逾時從 `setConnectTimeout` 搬到連線池的 `ConnectionConfig`
-- [x] 2.4 `SecurityConfig`：`permissionsPolicy` → `permissionsPolicyHeader`（送出的標頭相同，`SecurityHeadersTest` 斷言）
+- [x] 2.4 `SecurityConfig`：`permissionsPolicy` → `permissionsPolicyHeader`（送出的標頭相同。原本沒有測試斷言 CSP 以外的安全標頭，補在 `ContentSecurityPolicyTest#theOtherSecurityHeaders`：`X-Frame-Options`、`X-Content-Type-Options`、`Referrer-Policy`、`Permissions-Policy`、HSTS 的值）
 - [x] 2.5 `RateLimitConfig`：`Bandwidth.classic` + `Refill.greedy` → `Bandwidth.builder()`
 - [x] 2.6 `ExchangeRateApiClient`：`JsonNode#fields()` → `properties()`
 - [x] 2.7 移除 `spring.mvc.throw-exception-if-no-handler-found`（3.2 棄用、4.0 移除；靜態資源的 handler 接住所有路徑，這個設定本來就沒有作用）與和預設值相同的 `spring.web.resources.add-mappings`

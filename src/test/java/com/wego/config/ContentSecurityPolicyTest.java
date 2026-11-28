@@ -7,6 +7,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -21,6 +22,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /**
  * The Content-Security-Policy every response carries, with the real SecurityConfig.
  * The policy may only get stricter: a test here fails when a source is added.
+ * The other security headers are asserted by value too, so that a framework upgrade
+ * cannot change them unnoticed.
  *
  * @contract
  *   - tests: SecurityConfig#CONTENT_SECURITY_POLICY and that it is sent
@@ -43,6 +46,20 @@ class ContentSecurityPolicyTest {
         String policy = mockMvc.perform(get(path)).andReturn().getResponse().getHeader(HEADER);
 
         assertThat(policy).isEqualTo(SecurityConfig.CONTENT_SECURITY_POLICY);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"/", "/api/health", "/trips"})
+    @DisplayName("the other security headers are on every response, with these exact values")
+    void theOtherSecurityHeaders(String path) throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(get(path).secure(true)).andReturn().getResponse();
+
+        assertThat(response.getHeader("X-Frame-Options")).isEqualTo("SAMEORIGIN");
+        assertThat(response.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
+        assertThat(response.getHeader("Referrer-Policy")).isEqualTo("strict-origin-when-cross-origin");
+        assertThat(response.getHeader("Permissions-Policy")).isEqualTo("geolocation=(self), camera=(), microphone=()");
+        // Only sent over https
+        assertThat(response.getHeader("Strict-Transport-Security")).isEqualTo("max-age=31536000 ; includeSubDomains");
     }
 
     @Test
