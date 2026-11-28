@@ -1,5 +1,16 @@
 package com.wego.service.external;
 
+import java.util.List;
+import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
+import org.springframework.web.client.ResponseExtractor;
+import org.springframework.web.client.RequestCallback;
+import org.springframework.mock.http.client.MockClientHttpResponse;
+import org.springframework.mock.http.client.MockClientHttpRequest;
+import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
+import com.wego.exception.ListenerGoneException;
 import com.wego.config.GeminiProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -410,6 +421,165 @@ class GeminiClientImplTest {
                         .isInstanceOf(GeminiException.class)
                         .satisfies(e -> assertThat(((GeminiException) e).getErrorCode()).isEqualTo("NETWORK_ERROR"));
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("streamChat")
+    class StreamChat {
+
+        private static String piece(String text) {
+            return "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"" + text + "\"}],\"role\":\"model\"}}]}\n\n";
+        }
+
+        /** Answers the streamed call with this body, read the way the real client reads it. */
+        private void modelStreams(String body) {
+            when(restTemplate.execute(anyString(), eq(HttpMethod.POST), any(RequestCallback.class), any(ResponseExtractor.class)))
+                    .thenAnswer(call -> {
+                        ResponseExtractor<?> extractor = call.getArgument(3);
+                        return extractor.extractData(new MockClientHttpResponse(body.getBytes(StandardCharsets.UTF_8), HttpStatus.OK));
+                    });
+        }
+
+        @Test
+        @DisplayName("hands over each piece in order and returns them joined")
+        void piecesInOrder() {
+            modelStreams(piece("午餐") + piece("可以去") + piece("一蘭。"));
+            List<String> pieces = new ArrayList<>();
+
+            GeminiClient.GeminiChatResult result = client.streamChat("system", "午餐吃什麼", false, pieces::add);
+
+            assertThat(pieces).containsExactly("午餐", "可以去", "一蘭。");
+            assertThat(result.reply()).isEqualTo("午餐可以去一蘭。");
+            assertThat(result.sources()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("asks the streaming address, for an event stream, with the key in a header")
+        void request() throws Exception {
+            modelStreams(piece("好。"));
+
+            client.streamChat("system", "午餐吃什麼", false, text -> { });
+
+            ArgumentCaptor<String> url = ArgumentCaptor.forClass(String.class);
+            ArgumentCaptor<RequestCallback> callback = ArgumentCaptor.forClass(RequestCallback.class);
+            verify(restTemplate).execute(url.capture(), eq(HttpMethod.POST), callback.capture(), any(ResponseExtractor.class));
+            assertThat(url.getValue())
+                    .isEqualTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse")
+                    .doesNotContain("test-api-key");
+
+            MockClientHttpRequest sent = new MockClientHttpRequest();
+            callback.getValue().doWithRequest(sent);
+            assertThat(sent.getHeaders().getFirst("x-goog-api-key")).isEqualTo("test-api-key");
+            assertThat(sent.getHeaders().getAccept()).containsExactly(MediaType.TEXT_EVENT_STREAM);
+            assertThat(sent.getBodyAsString(StandardCharsets.UTF_8)).contains("午餐吃什麼").contains("system_instruction");
+        }
+
+        @Test
+        @DisplayName("takes the sources from whichever piece carries them, and skips the model's thinking")
+        void sourcesAndThoughts() {
+            modelStreams(
+                    "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"想一下\",\"thought\":true},{\"text\":\"天氣晴。\"}]}}]}\n\n"
+                    + ": a comment\n\n"
+                    + "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"記得防曬。\"}]},\"finishReason\":\"STOP\","
+                    + "\"groundingMetadata\":{\"groundingChunks\":[{\"web\":{\"title\":\"氣象局\",\"uri\":\"https://example.com/weather\"}}]}}]}\n\n"
+                    + "data: {\"candidates\":[{\"content\":{\"parts\":[]}}],\"usageMetadata\":{}}\n\n");
+            List<String> pieces = new ArrayList<>();
+
+            GeminiClient.GeminiChatResult result = client.streamChat("system", "天氣", true, pieces::add);
+
+            assertThat(pieces).containsExactly("天氣晴。", "記得防曬。");
+            assertThat(result.sources()).containsExactly(new GeminiClient.GeminiChatResult.SearchSource("氣象局", "https://example.com/weather"));
+        }
+
+        @Test
+        @DisplayName("an error in the middle of the stream fails the call; what was handed over stays handed over")
+        void errorMidStream() {
+            modelStreams(piece("午餐") + "data: {\"error\":{\"code\":503,\"message\":\"overloaded\"}}\n\n" + piece("不會讀到"));
+            List<String> pieces = new ArrayList<>();
+
+            assertThatThrownBy(() -> client.streamChat("system", "午餐", false, pieces::add))
+                    .isInstanceOf(GeminiException.class)
+                    .hasMessageContaining("overloaded");
+            assertThat(pieces).containsExactly("午餐");
+        }
+
+        @Test
+        @DisplayName("a stream without any text, or with a line that is not JSON, fails the call")
+        void emptyOrBroken() {
+            modelStreams("data: {\"candidates\":[{\"content\":{\"parts\":[]}}]}\n\n");
+            assertThatThrownBy(() -> client.streamChat("system", "午餐", false, text -> { }))
+                    .isInstanceOf(GeminiException.class);
+
+            modelStreams("data: {not json\n\n");
+            assertThatThrownBy(() -> client.streamChat("system", "午餐", false, text -> { }))
+                    .isInstanceOf(GeminiException.class);
+        }
+
+        @Test
+        @DisplayName("a silence longer than the read timeout is a timeout")
+        void readTimeout() {
+            when(restTemplate.execute(anyString(), eq(HttpMethod.POST), any(RequestCallback.class), any(ResponseExtractor.class)))
+                    .thenThrow(new ResourceAccessException("I/O error", new SocketTimeoutException("Read timed out")));
+
+            assertThatThrownBy(() -> client.streamChat("system", "午餐", false, text -> { }))
+                    .isInstanceOf(GeminiException.class)
+                    .satisfies(e -> assertThat(((GeminiException) e).getErrorCode()).isEqualTo("TIMEOUT"));
+        }
+
+        @Test
+        @DisplayName("cuts an answer that is too long, with a note at the cut, and hands over nothing after it")
+        void tooLong() {
+            modelStreams(piece("長".repeat(4000)) + piece("長".repeat(4000)) + piece("更多"));
+            List<String> pieces = new ArrayList<>();
+
+            GeminiClient.GeminiChatResult result = client.streamChat("system", "午餐", false, pieces::add);
+
+            assertThat(pieces).hasSize(2);
+            assertThat(result.reply()).startsWith("長".repeat(5000)).endsWith("…(回覆已截斷)").hasSize(5000 + "…(回覆已截斷)".length());
+            assertThat(String.join("", pieces)).isEqualTo(result.reply());
+        }
+
+        @Test
+        @DisplayName("a listener that went away stops the reading and is not the model's failure: the circuit stays closed")
+        void listenerGoneIsNotAFailure() {
+            properties.setCircuitBreakerFailureThreshold(3);
+            properties.setCircuitBreakerCooldownMinutes(5);
+            modelStreams(piece("午餐") + piece("可以去") + piece("一蘭。"));
+
+            for (int i = 0; i < 5; i++) {
+                List<String> pieces = new ArrayList<>();
+                assertThatThrownBy(() -> client.streamChat("system", "午餐", false, text -> {
+                    pieces.add(text);
+                    throw new ListenerGoneException();
+                })).isInstanceOf(ListenerGoneException.class);
+                assertThat(pieces).containsExactly("午餐");
+            }
+
+            // Five people closed the panel; the next one is still answered
+            List<String> pieces = new ArrayList<>();
+            client.streamChat("system", "午餐", false, pieces::add);
+            assertThat(pieces).hasSize(3);
+        }
+
+        @Test
+        @DisplayName("failed streams do count: after the threshold the circuit opens for both kinds of call")
+        void failuresOpenTheCircuit() {
+            properties.setCircuitBreakerFailureThreshold(3);
+            properties.setCircuitBreakerCooldownMinutes(5);
+            modelStreams("data: {\"error\":{\"code\":500,\"message\":\"down\"}}\n\n");
+
+            for (int i = 0; i < 3; i++) {
+                assertThatThrownBy(() -> client.streamChat("system", "午餐", false, text -> { }))
+                        .isInstanceOf(GeminiException.class);
+            }
+
+            assertThatThrownBy(() -> client.streamChat("system", "午餐", false, text -> { }))
+                    .isInstanceOf(GeminiException.class)
+                    .satisfies(e -> assertThat(((GeminiException) e).getErrorCode()).isEqualTo("CIRCUIT_BREAKER_OPEN"));
+            assertThatThrownBy(() -> client.chat("system", "午餐"))
+                    .isInstanceOf(GeminiException.class)
+                    .satisfies(e -> assertThat(((GeminiException) e).getErrorCode()).isEqualTo("CIRCUIT_BREAKER_OPEN"));
         }
     }
 }

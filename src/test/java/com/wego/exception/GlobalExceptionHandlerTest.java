@@ -7,6 +7,7 @@ import jakarta.validation.Path;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
@@ -134,12 +135,35 @@ class GlobalExceptionHandlerTest {
     void handleGenericException_shouldReturn500() {
         Exception ex = new RuntimeException("Unexpected error");
 
-        ResponseEntity<ApiResponse<Void>> response = handler.handleGenericException(ex);
+        ResponseEntity<ApiResponse<Void>> response = handler.handleGenericException(ex, new MockHttpServletResponse());
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().isSuccess()).isFalse();
         assertThat(response.getBody().getErrorCode()).isEqualTo("INTERNAL_ERROR");
         assertThat(response.getBody().getMessage()).isEqualTo("An unexpected error occurred");
+    }
+
+    @Test
+    @DisplayName("Should write nothing when the response has already started (a stream whose browser went away)")
+    void handleGenericException_shouldLeaveAStartedResponseAlone() {
+        MockHttpServletResponse started = new MockHttpServletResponse();
+        started.setCommitted(true);
+
+        assertThat(handler.handleGenericException(new java.io.IOException("Broken pipe"), started)).isNull();
+    }
+
+    @Test
+    @DisplayName("Should answer 503 when a stream times out before anything was sent, and nothing after")
+    void handleAsyncTimeout() {
+        var timeout = new org.springframework.web.context.request.async.AsyncRequestTimeoutException();
+
+        ResponseEntity<ApiResponse<Void>> response = handler.handleAsyncTimeout(timeout, new MockHttpServletResponse());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getBody().getErrorCode()).isEqualTo("TIMEOUT");
+
+        MockHttpServletResponse started = new MockHttpServletResponse();
+        started.setCommitted(true);
+        assertThat(handler.handleAsyncTimeout(timeout, started)).isNull();
     }
 }

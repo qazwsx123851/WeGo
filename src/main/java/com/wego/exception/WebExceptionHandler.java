@@ -2,6 +2,7 @@ package com.wego.exception;
 
 import com.wego.controller.web.ErrorPage;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -90,9 +91,19 @@ public class WebExceptionHandler {
 
     /**
      * Handles all other unexpected exceptions for web controllers.
+     *
+     * @contract
+     *   - post: the error page with status 500
+     *   - post: when the response has already started (a stream whose browser went away),
+     *           nothing is written: an error page cannot be added to a response that is
+     *           half sent
      */
     @ExceptionHandler(Exception.class)
-    public ModelAndView handleGenericException(Exception ex, HttpServletRequest request) {
+    public ModelAndView handleGenericException(Exception ex, HttpServletRequest request, HttpServletResponse response) {
+        if (response.isCommitted()) {
+            log.debug("A response that had started ended early: {}", ex.toString());
+            return null;
+        }
         log.error("Web unexpected error occurred", ex);
         return createErrorView(HttpStatus.INTERNAL_SERVER_ERROR, request);
     }

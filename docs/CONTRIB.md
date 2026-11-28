@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 介面重構 4.1 — 助手的回覆邊寫邊顯示：`POST …/chat/stream`（`ChatStreamApiController`、`ChatStreamService`、`EmitterSink`）、`GeminiClient#streamChat`、`lib/sse.js`；原本的端點保留當退路。見「助手回覆串流」
 > - 2026-11-28: 上線前的修正 — 重新登入不再蓋掉暱稱；助手失敗回 503／504、問太快回 429（`AssistantUnavailableException`、`RateLimitedException`）；沒登入開不存在的網址回 404（`UnknownPageEntryPoint`）；session 設定搬到 `server.servlet.session.*`，登入後保留 7 天（`SignedInSuccessHandler`）；CI 新增 `e2e`、`docker` 兩個工作；`Dockerfile` 不再跑前端建置
 > - 2026-11-22: 介面重構第 3 階段批 11 — `templates/demo/` 與 `static/js/demo.js` 刪除，demo 完全使用正式模板；a11y 檢查預設有違規就失敗（`npm run test:a11y`，只報告用 `test:a11y:report`）；新增 `demo.spec.ts`。第 3 階段完成
 > - 2026-11-22: 介面重構第 3 階段批 10 — 首頁、登入、錯誤頁換成新介面（`components/public.css`）；錯誤頁的內容集中在 `ErrorPage`，只剩 `error/error.html` 一份模板；刪除 `landing-animation.js`、`error/403.html`、`404.html`、`500.html`。所有頁面都是 v3 了
@@ -199,6 +200,22 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 後端：controller 的建構子拿 `FeatureFlags`（`isLiveUpdates()` 等）。它宣告成 `@ControllerAdvice` 只是為了在 `@WebMvcTest` 裡也存在。
 - 前端：`import { featureOn } from './lib/features.js'`，`featureOn('offline')`。版面把開著的功能列在 `<meta name="wego-features">`。
 - 每個功能關掉時，頁面與端點要各有一個測試（關掉之後的行為是「沒有這個功能」，不是錯誤）。
+
+**助手回覆串流**（2026-11-28）
+
+一個問題先送到 `<端點>/stream`，回應是 `text/event-stream`：
+
+| 事件 | 內容 | 意思 |
+|------|------|------|
+| `delta` | `{"text":"…"}` | 下一段文字 |
+| `done` | `{"reply":"…","sources":[…]}` | 完整的回覆，串流結束 |
+| `error` | `{"status":503}` 或 `504` | 模型沒有寫完，串流結束 |
+
+- 流程：`ChatStreamApiController` 在請求的執行緒上呼叫 `ChatService#prepare`（或 `prepareDemo`）做完所有檢查——這裡丟的例外照舊由 `GlobalExceptionHandler` 回 JSON——再把 `PreparedChat` 交給 `ChatStreamService#start`，它在 `chatStreamExecutor` 上呼叫 `ChatService#answer`。**新的檢查加在 `prepare`，不要加在 `answer`**：串流開始後已經回了 200。
+- `SseEmitter` 不出 controller 這一層；service 只認得 `ChatStreamSink`。寫不出去（對方走了）時 sink 丟 `ListenerGoneException`，一路往上讓 `GeminiClientImpl` 停止讀取；這不算模型失敗，不記進斷路器。
+- `GeminiClient#streamChat` 在介面上有預設實作（整段拿到後一次交出），新的實作不必寫串流。
+- 前端：`pages/assistant.js` 的 `request()`。串流的網址回 404／405、或功能名單裡沒有 `assistant-streaming` 時改問原本的端點。事件的解析在 `lib/sse.js`（`takeEvents`，純函式，有單元測試）。
+- E2E 裡回假的串流：`route.fulfill({ contentType: 'text/event-stream', body })`，內容用 `chat.spec.ts` 的 `events(piece(…), whole(…))`。假的回應只能一次給完；要一段一段給（E2E-CHAT-013）得在頁面裡換掉 `fetch`。對串流的網址回一整份 JSON 也可以，頁面照樣收（多數測試這樣做）。
 
 **通知怎麼發**（兩種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
 

@@ -345,20 +345,25 @@ CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這�
 
 ### 19. AI 聊天回覆失敗
 
-**症狀**: 聊天回覆「AI 助手暫時無法回覆」或無回應
+**症狀**: 助手顯示「助手現在沒辦法回答，等一下再試。」「等太久了，助手沒有回應。」，或回覆寫到一半停住、下面出現「回覆到一半就斷了，上面不是完整的回答。」
 
 **可能原因**:
 - Gemini API Key 未設定或無效
 - API 配額用盡
-- Circuit Breaker 已開啟（連續 3 次失敗）
-- 使用者 Rate Limited（每分鐘 5 次）
+- Circuit Breaker 已開啟（連續 3 次失敗；使用者中途關掉面板不算）
+- 使用者 Rate Limited（每分鐘 5 次，回 429，畫面是「問得太快了」）
+- 同時在串流的回覆到了上限（8 個，範例行程 3 個），多的立刻回 503
 
 **修復**:
 1. 確認 `GEMINI_API_KEY` 已設定且有效
-2. 確認 `GEMINI_ENABLED=true`
+2. 確認 `GEMINI_ENABLED=true`（`false` 時用的是 `MockGeminiClient`，回覆是固定的示範內容）
 3. 透過 `railway logs` 搜尋 `circuit breaker` 確認斷路器狀態
 4. 若斷路器開啟，等待 5 分鐘冷卻後自動恢復
-5. 若 API 配額用盡，系統會 fallback 到 MockGeminiClient
+
+**只有串流有問題時**（整段回覆最後一次出現、或常常寫到一半就斷）:
+1. 用瀏覽器的開發者工具看 `…/chat/stream` 這個請求：回應應該是 `text/event-stream`，內容隨時間一段一段增加。如果等很久之後一次全部出現，是中間的代理把回應緩衝起來了
+2. 把 `WEGO_FEATURE_ASSISTANT_STREAMING` 設成 `false`（見上面的「功能開關」）：頁面改問一次回覆的端點，功能照常，只是回覆等寫完才出現
+3. 一段回覆最長 120 秒；兩段之間 30 秒沒有內容，伺服器就當成 Gemini 逾時
 
 ### 18. Rate Limiting 觸發
 

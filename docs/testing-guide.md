@@ -997,7 +997,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 | 模組 | Endpoint | Method | CSRF | 說明 |
 |------|----------|--------|------|------|
-| `js/pages/assistant.js` | `/api/trips/{tripId}/chat`；範例行程是 `/api/demo/chat` | POST | Yes（demo 的端點不檢查） | 助手 |
+| `js/pages/assistant.js` | `/api/trips/{tripId}/chat/stream`（回覆邊寫邊送，`text/event-stream`）；用不了時 `/api/trips/{tripId}/chat`。範例行程是 `/api/demo/chat/stream`、`/api/demo/chat` | POST | Yes（demo 的端點不檢查） | 助手。E2E 裡攔這個端點要兩個網址都攔：`/\/api\/(trips\/[^/]+\|demo)\/chat(\/stream)?$/` |
 | `app.js` (WeatherUI) | `/api/weather/forecast?lat=&lng=` | GET | No | 天氣預報 |
 | （頁面不再呼叫；個人花費改用 `/trips/{tripId}/personal-expenses/**` 的表單與片段，匯率由伺服器查） | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
 | （頁面不再呼叫；待辦頁改用 `/trips/{tripId}/todos/**` 的表單與片段） | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |

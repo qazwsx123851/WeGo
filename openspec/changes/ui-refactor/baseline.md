@@ -1496,3 +1496,51 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 | 截圖基準（44 張） | 44 張相符（在剛重啟的伺服器上） | 44 張相符 |
 
 那一個失敗沒有找到原因，先當成偶發：這是前幾批的完整執行裡沒出現過的。那一頁沒有要延後載入的元素，和這一批的改動對不上，但也排除不了。下一批的完整執行再看；再出現就要查。
+
+### 批 4：助手回覆串流（4.1）（2026-11-28）
+
+助手的回覆邊寫邊顯示。原本一次回覆的端點沒有動，是串流用不了時的退路。
+
+**做了什麼**
+
+- 端點 `POST /api/trips/{id}/chat/stream`、`POST /api/demo/chat/stream`：回應是 `text/event-stream`，事件 `delta`（下一段）、`done`（完整的回覆與來源）、`error`（503 或 504）。會拒絕問題的檢查都在串流開始前做完，結果是和原本端點一樣的 JSON。
+- `ChatService` 拆成 `prepare`／`prepareDemo` 與 `answer`；`ChatStreamService` 在專用的 executor 上跑（8 條、不排隊；範例行程同時最多 3 個）。`SseEmitter` 只在 controller 這一層（`EmitterSink`）。
+- `GeminiClientImpl#streamChat` 呼叫 `:streamGenerateContent?alt=sse`；介面上的預設實作是整段拿到後一次交出。`MockGeminiClient` 把示範回覆分段、每段停 120 ms。
+- 聽的人離開（`ListenerGoneException`）會停止讀取，不計入斷路器。
+- 兩個例外處理器的 catch-all 在回應已經送出時不再寫入；`SecurityConfig` 的授權規則最前面加 `dispatcherTypeMatchers(ASYNC).permitAll()`。
+- 頁面：`pages/assistant.js` 用 `fetch` 讀串流（`lib/sse.js`），35 秒改成從上一段算起，`aria-busy` 到完成才放掉；中途斷掉時留下的半段有標示，「再問一次」用新的回答取代它；串流的網址回 404／405 或功能關掉時問原本的端點。
+
+**大小**
+
+| 檔案 | 上一批 | 這一批 |
+|---|---|---|
+| `app.js` | 102,382 bytes（gzip 33,804） | 104,971（gzip 34,868） |
+| `styles.css` | 106,680（gzip 20,491） | 106,793（gzip 20,654） |
+
+**和計畫不同的地方**
+
+- 計畫寫事件有 `delta`、`sources`、`done`、`error` 四種。實際是三種：來源放在 `done` 裡，`done` 也帶完整的回覆（頁面最後以它為準）。
+- 計畫寫「`MockGeminiClient` 不用改」。它用預設實作的話，本機與 E2E 永遠看不到分段的回覆，所以讓它分段送。
+- 範例行程的額度多了一條規則：已經送出內容之後訪客離開，這一題算用掉（否則看一半就關掉可以無限問）。一個字都還沒送出就離開、或模型失敗，照舊歸還。
+- Java 完整執行第一次有 1 個錯誤（`AssistantStreamIntegrationTest.demoLimit`，`ConcurrentModificationException`）：MockMvc 預設會列印回應的標頭，串流的執行緒同時在寫標頭。是測試的寫法造成的，這個類別關掉列印之後重跑通過。
+
+**測試**
+
+- JS 單元測試：`sse.test.js`（10 個）、`assistant.test.js` 多 6 個（事件怎麼讀成回覆）。
+- Java：`ChatStreamServiceTest`、`ChatStreamApiControllerTest`（事件的格式、串流開始前的拒絕、結束之後不再寫、時間上限）、`ChatStreamApiControllerDisabledTest`（功能關掉時 404）、`AssistantStreamIntegrationTest`（整條線接起來；範例行程第四題在串流開始前被擋；ASYNC 的規則——拿掉那條規則這個測試會失敗）、`GeminiClientImplTest` 的串流案例（順序、來源、略過思考、中途的錯誤、空的串流、逾時、長度上限、聽的人離開不計入斷路器、失敗會計入）、`MockGeminiClientTest`、`ChatServiceTest`、`GlobalExceptionHandlerTest`。
+- E2E（五個引擎）：E2E-CHAT-013（一段一段到、一段從事件中間斷開、心跳、完成時的來源與 `aria-busy`）、014（中途失敗、連線沒說結束就關掉、再問一次、一個字都沒到的失敗）、015（串流的網址 404 時退回、之後不再試；功能名單裡沒有時不試），兩個打真端點的案例（拒絕是 JSON；回應是事件、帶 `X-Accel-Buffering: no`）。`a11y.spec.ts` 加上「回覆到一半中斷」的狀態。
+
+**驗證**
+
+| 項目 | 結果 | 上一批 |
+|------|------|--------|
+| Java 測試 | 1886 通過（第一次 1885 通過、1 個錯誤，見上；修正後整套重跑） | 1837 |
+| JS 單元測試 | 107 通過 | 91 |
+| E2E 五個 project | 1278 通過、3 略過、0 失敗（15.8 分鐘；多的 25 個是 E2E-CHAT-013～015 與兩個端點的案例 × 五個引擎） | 1252 通過、3 略過、1 失敗（偶發） |
+| `npx tsc --noEmit -p .` | 沒有錯誤 | 沒有錯誤 |
+| 無障礙、CSP 違規（在上面那一輪裡） | 0 | 0 |
+| 截圖基準（44 張） | 44 張相符（在剛重啟的伺服器上） | 44 張相符 |
+
+上一批在 Firefox 上偶發的 E2E-A11Y-012（換頁逾時）這一輪沒有出現。原因仍然不知道；之後每一輪繼續看。
+
+**這台機器驗證不了的**：Railway 的代理會不會緩衝串流、真的 Gemini 送來的格式（測試用的是照文件寫的內容與替身）。上線後要看；有問題時把 `WEGO_FEATURE_ASSISTANT_STREAMING` 設成 `false`。

@@ -47,9 +47,13 @@
 - 修正一個偶發失敗的測試：`DocumentWebControllerTest` 斷言頁面上沒有「503」，但頁面帶著隨機的 id，幾百次裡有一次剛好含這三個數字
 - 清理與 CSP（2026-11-28）：E2E 的每個測試現在都監聽 CSP 違規（`e2e/fixtures/test.ts`），任何一頁有東西被擋下，測試就失敗；測試要替頁面加樣式改用 `addStyles()`（`page.addStyleTag` 會被擋）。新增 `ContentSecurityPolicyTest`（逐項斷言 CSP，多一個來源就失敗）、`LayoutAssertions#obeysContentSecurityPolicy`（每個頁面測試順帶檢查沒有行內腳本、事件屬性、`<style>`、CDN）、E2E-BUILD-004（行內腳本與樣式不會執行）、`csrf.test.js`。Java 測試 1816 → 1829、JS 單元測試 76 → 79、E2E 1233 → 1238 通過（5 個 project，0 失敗）
 - 打包檔與功能開關（2026-11-28）：新增 `lazy-elements.test.js`、`features.test.js`、`FeatureFlagsTest`、E2E-BUILD-005～007（需要時才下載的檔案只在用得到的頁面下載、載不到時頁面照樣能用並且會再試、頁面列出開著的功能）。Java 測試 1829 → 1837、JS 單元測試 79 → 91
+- 助手回覆串流（2026-11-28）：新增 `sse.test.js`、`ChatStreamServiceTest`、`ChatStreamApiControllerTest`、`ChatStreamApiControllerDisabledTest`、`AssistantStreamIntegrationTest`、`GeminiClientImplTest` 與 `ChatServiceTest` 的串流案例、E2E-CHAT-013～015 與兩個打真端點的案例；`a11y.spec.ts` 加上「回覆到一半中斷」。Java 測試 1837 → 1886、JS 單元測試 91 → 107、E2E 1256 → 1281
 
 ### Changed - 變更
 - 三個功能開關（介面重構 4.0）：即時更新、離線可讀、助手回覆串流各有一個環境變數（`WEGO_FEATURE_LIVE_UPDATES`、`WEGO_FEATURE_OFFLINE`、`WEGO_FEATURE_ASSISTANT_STREAMING`，預設開），設成 `false` 後重啟就能單獨關掉，不用退版。這三個功能本身在後面幾批
+- 助手的回覆邊寫邊顯示（介面重構 4.1）：不用等整段寫完。寫到一半斷掉時，已經出現的部分會留著並標示不是完整的回答，可以再問一次。新端點 `POST /api/trips/{id}/chat/stream`、`POST /api/demo/chat/stream`（`text/event-stream`）；原本的端點保留，串流用不了時頁面自己退回去。可以用 `WEGO_FEATURE_ASSISTANT_STREAMING=false` 關掉
+- 使用者在助手回覆到一半時關掉面板，伺服器會停止讀取 Gemini 的回覆，而且不算成 Gemini 失敗（斷路器連續三次失敗會讓所有人的助手停用 5 分鐘，不能讓「關掉面板」觸發它）
+- 回應已經開始送出之後才發生的錯誤，不再試著把錯誤頁或錯誤 JSON 寫進同一個回應
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
 - 「今天」改用看的人的時區（瀏覽器把時區存在 cookie `wego_tz`；沒有時用台北時間）。目前用在待辦的「過期」，之後的行程倒數與「旅途中」也用它
 - demo 的待辦頁改用正式頁面（刪除 `templates/demo/todo/list.html`）。demo 的每一頁最上面說明「這是範例行程」並有註冊按鈕；在 demo 裡勾選、新增、編輯會顯示登入提示，不會送出任何寫入。伺服器另外擋下 `/demo/**` 的所有寫入請求（`DemoWriteFilter`）；沒有 JavaScript 時會到登入頁並說明原因

@@ -10,16 +10,24 @@
  *
  * - While a question is on its way the log is `aria-busy` and shows a waiting message; the
  *   field stays usable, a second question waits for the answer to the first.
- * - A reply is shown at once, not typed out letter by letter: the log is a live region, and
- *   a person should not wait for text that is already there.
+ * - A reply is shown as it arrives: the server sends it while the model writes it
+ *   (`<endpoint>/stream`, server-sent events), and what has arrived is on the page. Nothing
+ *   is typed out letter by letter to look busy. The log stays `aria-busy` until the reply
+ *   is complete, so a screen reader reads it once, whole.
+ * - When the stream cannot be had (the feature is off, the server does not know it, the
+ *   browser cannot read one) the question goes to the endpoint that answers in one piece.
  * - A failure is a message in the log that says what happened, with a way to ask again
- *   where asking again can help. The text is ours; the server's is not shown.
+ *   where asking again can help. The text is ours; the server's is not shown. What had
+ *   arrived of a reply stays on the page.
  */
 import { csrfHeaders } from '../lib/csrf.js';
+import { featureOn } from '../lib/features.js';
 import { icon } from '../lib/icon.js';
+import { eventJson, takeEvents } from '../lib/sse.js';
 
 export const MAX_LENGTH = 500;
-const TIMEOUT_MS = 35000;
+/** The longest wait for the reply to start, and between two pieces of it. */
+const IDLE_MS = 35000;
 const ASKED_KEY = 'wego_demo_asked';
 
 /**
@@ -110,10 +118,12 @@ export function sourceLinks(sources) {
 /**
  * What to say when a question got no reply, and whether asking again can help.
  *
- * @param {number | 'timeout' | 'offline'} status the response's status, or why there was none
+ * @param {number | 'timeout' | 'offline' | 'interrupted'} status the response's status, or
+ *        why there was none; 'interrupted' when a reply stopped half-way
  * @returns {{ text: string, again: boolean }}
  */
 export function problemFor(status) {
+  if (status === 'interrupted') return { text: '回覆到一半就斷了，上面不是完整的回答。', again: true };
   if (status === 'timeout' || status === 504) return { text: '等了很久都沒有回覆。', again: true };
   if (status === 'offline') return { text: '連不上網路，問題沒有送出去。', again: true };
   if (status === 429) return { text: '問得太快了，等一下再問。', again: true };
@@ -184,9 +194,37 @@ function userMessage(text) {
   return item;
 }
 
+/**
+ * What a streamed reply says so far, from the events that have arrived.
+ *
+ * @param {{ text: string }} state the text so far
+ * @param {{ event: string, data: string }[]} events in order
+ * @returns {{ text: string, end: null | { reply: string, sources?: object[] } | { status: number } }}
+ *          the text with the new pieces; `end` once the stream said it is over — with the
+ *          whole reply, or with the status of a failure
+ */
+export function readReply(state, events) {
+  let text = state.text;
+  for (const event of events) {
+    const data = eventJson(event);
+    if (event.event === 'delta' && typeof data?.text === 'string') {
+      text += data.text;
+    } else if (event.event === 'done') {
+      return { text, end: { reply: typeof data?.reply === 'string' && data.reply ? data.reply : text, sources: data?.sources } };
+    } else if (event.event === 'error') {
+      return { text, end: { status: Number(data?.status) || 503 } };
+    }
+  }
+  return { text, end: null };
+}
+
 function replyMessage(text, sources) {
-  const item = message('bot', 'chat-message-bot');
-  item.appendChild(spoken('助手：'));
+  return fillReply(message('bot', 'chat-message-bot'), text, sources);
+}
+
+/** Puts a reply into its message; used again each time more of it has arrived. */
+function fillReply(item, text, sources) {
+  item.replaceChildren(spoken('助手：'));
   for (const block of replyBlocks(text)) {
     if (block.kind === 'heading') {
       const heading = withInline(document.createElement('p'), block.line);
@@ -289,6 +327,8 @@ export function setupAssistant() {
   let asked = limit > 0 ? readAsked() : 0;
   let sending = false;
   let lastQuestion = '';
+  // Set to false for the rest of the page's life once the server says it has no stream
+  let streams = typeof ReadableStream === 'function' && typeof TextDecoder === 'function';
 
   const usedUp = () => limit > 0 && asked >= limit;
 
@@ -324,31 +364,91 @@ export function setupAssistant() {
     return item;
   };
 
-  const request = async (question) => {
-    const headers = { 'Content-Type': 'application/json', ...csrfHeaders() };
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  /** What a response that is not a stream says: a reply, or the status of a failure. */
+  const inOnePiece = async (response) => {
+    let data = null;
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          message: question,
-          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          searchGrounding: latest?.getAttribute('aria-pressed') === 'true',
-        }),
-        signal: controller.signal,
-      });
-      let data = null;
-      try {
-        data = await response.json();
-      } catch {
-        // Not JSON (a sign-in page, a proxy's error): handled as the status says
+      data = await response.json();
+    } catch {
+      // Not JSON (a sign-in page, a proxy's error): handled as the status says
+    }
+    if (response.ok && data?.success && data.data?.reply) {
+      return { reply: data.data.reply, sources: data.data.sources };
+    }
+    return { status: response.ok ? 500 : response.status };
+  };
+
+  /**
+   * Reads a streamed reply to its end.
+   * @returns the reply, or `{ status, partial }` when it stopped before it was complete
+   */
+  const whileItArrives = async (response, onText, alive) => {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let text = '';
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        alive();
+        const taken = takeEvents(buffer + decoder.decode(value, { stream: true }));
+        buffer = taken.rest;
+        const read = readReply({ text }, taken.events);
+        if (read.text !== text) {
+          text = read.text;
+          onText(text);
+        }
+        if (read.end) {
+          reader.cancel().catch(() => {});
+          return read.end.reply ? read.end : { status: read.end.status, partial: text };
+        }
       }
-      if (response.ok && data?.success && data.data?.reply) {
-        return { reply: data.data.reply, sources: data.data.sources };
+    } catch (error) {
+      return { status: error?.name === 'AbortError' ? 'timeout' : 'offline', partial: text };
+    }
+    // The connection closed without the stream saying it was over
+    return { status: 'offline', partial: text };
+  };
+
+  /**
+   * @param {string} question
+   * @param {(text: string) => void} onText called with the reply so far, each time more arrived
+   * @returns {Promise<{ reply: string, sources?: object[] } | { status: number | string, partial?: string }>}
+   */
+  const request = async (question, onText) => {
+    const headers = { 'Content-Type': 'application/json', ...csrfHeaders() };
+    const body = JSON.stringify({
+      message: question,
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      searchGrounding: latest?.getAttribute('aria-pressed') === 'true',
+    });
+    const controller = new AbortController();
+    let timer;
+    // The wait starts again with every piece: an answer may take long, a silence may not
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => controller.abort(), IDLE_MS);
+    };
+    alive();
+    try {
+      if (streams && featureOn('assistant-streaming')) {
+        const response = await fetch(`${endpoint}/stream`, {
+          method: 'POST',
+          headers: { ...headers, Accept: 'text/event-stream, application/json' },
+          body,
+          signal: controller.signal,
+        });
+        const isStream = (response.headers.get('Content-Type') ?? '').includes('text/event-stream');
+        if (response.ok && isStream && response.body) return await whileItArrives(response, onText, alive);
+        // No such address: the server has streaming turned off, or is a version without
+        // it. Anything else is this question's answer (a refusal, or a reply in one piece).
+        if (response.status !== 404 && response.status !== 405) return await inOnePiece(response);
+        streams = false;
+        alive();
       }
-      return { status: response.ok ? 500 : response.status };
+      const response = await fetch(endpoint, { method: 'POST', headers, body, signal: controller.signal });
+      return await inOnePiece(response);
     } catch (error) {
       return { status: error?.name === 'AbortError' ? 'timeout' : 'offline' };
     } finally {
@@ -370,16 +470,36 @@ export function setupAssistant() {
     log.setAttribute('aria-busy', 'true');
     refresh();
 
-    const answer = await request(question);
+    // The reply's message, once the first piece is there. Its top is brought into view
+    // once; after that the page does not move under the person reading.
+    let arriving = null;
+    const answer = await request(question, (soFar) => {
+      if (arriving) {
+        fillReply(arriving, soFar);
+      } else {
+        waiting.remove();
+        arriving = add(replyMessage(soFar), { top: true });
+        arriving.dataset.state = 'arriving';
+      }
+    });
 
     waiting.remove();
     if (answer.reply) {
       if (limit > 0) storeAsked(++asked);
-      add(replyMessage(answer.reply, answer.sources), { top: true });
+      if (arriving) {
+        fillReply(arriving, answer.reply, answer.sources);
+        delete arriving.dataset.state;
+      } else {
+        add(replyMessage(answer.reply, answer.sources), { top: true });
+      }
     } else if (limit > 0 && answer.status === 429) {
       // The server has counted more questions than this page knows of
       asked = limit;
       storeAsked(asked);
+    } else if (arriving) {
+      // What arrived stays, marked as not the whole answer; asking again replaces it
+      arriving.dataset.state = 'partial';
+      add(problemMessage(problemFor('interrupted')));
     } else {
       add(problemMessage(problemFor(answer.status)));
     }
@@ -418,7 +538,11 @@ export function setupAssistant() {
     }
     const again = event.target.closest('[data-chat-again]');
     if (again) {
-      again.closest('.ui-chat__msg')?.remove();
+      const failed = again.closest('.ui-chat__msg');
+      // The half of a reply this message is about goes with it: the new answer takes its place
+      const before = failed?.previousElementSibling;
+      if (before?.dataset.state === 'partial') before.remove();
+      failed?.remove();
       input.focus();
       ask(lastQuestion, { again: true });
     }

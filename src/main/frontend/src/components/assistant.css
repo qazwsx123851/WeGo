@@ -84,6 +84,14 @@
   color: var(--ink);
 }
 
+/* A reply that stopped half-way: what arrived stays, visibly not the whole answer (the
+   message under it says so in words) */
+.ui-chat__msg--bot[data-state='partial'] {
+  outline: 1px dashed var(--line-ctl);
+  outline-offset: -1px;
+  color: var(--ink-2);
+}
+
 .ui-chat__msg--user {
   align-self: flex-end;
   border-bottom-right-radius: 4px;

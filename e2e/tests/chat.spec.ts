@@ -9,8 +9,12 @@ import { apiPost, createTripThroughApi } from '../fixtures/test-setup';
  *
  * The model's replies are not part of what is tested: the endpoint is answered here, except
  * in E2E-CHAT-012 and the two cases of the endpoint itself. How a reply is split into
- * blocks, which sources become links and what each failure says are unit tests
- * (src/main/frontend/test/assistant.test.js).
+ * blocks, which sources become links, what each failure says and how a stream of events
+ * is read are unit tests (src/main/frontend/test/assistant.test.js, sse.test.js).
+ *
+ * A question goes to `<endpoint>/stream` first (the answer while it is written). Most
+ * tests answer that address with a whole reply as JSON, which the page takes as it takes
+ * one from the plain endpoint; E2E-CHAT-013 to 015 are about the stream itself.
  *
  * - E2E-CHAT-001: the way in is in the header of every page of a trip, and nowhere else
  * - E2E-CHAT-002: opening and closing: focus, Esc, the ✕, what the button says
@@ -24,6 +28,9 @@ import { apiPost, createTripThroughApi } from '../fixtures/test-setup';
  * - E2E-CHAT-010: the demo trip: three questions, then the way to sign in
  * - E2E-CHAT-011: on a phone it is a sheet from the bottom; nothing scrolls sideways
  * - E2E-CHAT-012: the real endpoint answers one way or the other, and the field is usable again
+ * - E2E-CHAT-013: a streamed reply is on the page as it arrives, and read out once, when complete
+ * - E2E-CHAT-014: a reply that stops half-way stays, marked; asking again replaces it
+ * - E2E-CHAT-015: without a stream (turned off, or no such address) the plain endpoint answers
  */
 
 const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
@@ -50,10 +57,19 @@ const refusal = (status: number, message = 'INTERNAL: stack trace of the server'
   body: JSON.stringify({ success: false, errorCode: 'X', message }),
 });
 
-/** Answers the assistant's endpoint; returns what the page sent. */
+/** A stream of the assistant's events, as the server writes them. */
+const events = (...parts: string[]) => ({ status: 200, contentType: 'text/event-stream', body: parts.join('') });
+const piece = (text: string) => `event:delta\ndata:${JSON.stringify({ text })}\n\n`;
+const whole = (text: string, sources: { title?: string; url?: string }[] | null = null) =>
+  `event:done\ndata:${JSON.stringify({ reply: text, sources })}\n\n`;
+const failure = (status: number) => `event:error\ndata:${JSON.stringify({ status })}\n\n`;
+
+const ENDPOINT = /\/api\/(trips\/[^/]+|demo)\/chat(\/stream)?$/;
+
+/** Answers the assistant's endpoint (the stream's address or the plain one); returns what the page sent. */
 async function answer(page: Page, respond: (route: Route, sent: Sent, nth: number) => Promise<void> | void): Promise<Sent[]> {
   const seen: Sent[] = [];
-  await page.route(/\/api\/(trips\/[^/]+|demo)\/chat$/, async (route) => {
+  await page.route(ENDPOINT, async (route) => {
     const sent = route.request().postDataJSON() as Sent;
     seen.push(sent);
     await respond(route, sent, seen.length);
@@ -483,6 +499,147 @@ test.describe('Assistant', () => {
     await expect(field(page)).toBeEnabled();
     await expect(field(page)).toHaveValue('');
   });
+
+  test('E2E-CHAT-013: a streamed reply is on the page as it arrives, and read out once, when complete', async ({ page }) => {
+    // The stream is fed from here, piece by piece (a faked route can only answer all at once)
+    await page.addInitScript(() => {
+      const real = window.fetch.bind(window);
+      const state = window as unknown as { __asked: { url: string; accept: string | null }[]; __feed?: ReadableStreamDefaultController<Uint8Array> };
+      state.__asked = [];
+      window.fetch = (input, init) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (!url.endsWith('/chat/stream')) return real(input, init);
+        state.__asked.push({ url, accept: new Headers(init?.headers).get('Accept') });
+        const body = new ReadableStream<Uint8Array>({ start: (controller) => { state.__feed = controller; } });
+        return Promise.resolve(new Response(body, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+      };
+    });
+    const feed = (text: string) =>
+      page.evaluate((part) => (window as unknown as { __feed: ReadableStreamDefaultController<Uint8Array> }).__feed.enqueue(new TextEncoder().encode(part)), text);
+
+    await openTrip(page);
+    await openAssistant(page);
+    await field(page).fill('午餐吃什麼');
+    await field(page).press('Enter');
+    await expect(page.getByTestId('chat-waiting')).toBeVisible();
+    await expect(log(page)).toHaveAttribute('aria-busy', 'true');
+
+    // The first piece: the waiting message gives way to the reply, which is not complete yet
+    await feed(piece('## 午餐\n附近有'));
+    const arriving = replies(page).nth(1);
+    await expect(arriving).toContainText('附近有');
+    await expect(arriving).toHaveAttribute('data-state', 'arriving');
+    await expect(arriving.locator('.ui-chat__heading')).toHaveText('午餐');
+    await expect(page.getByTestId('chat-waiting')).toHaveCount(0);
+    // Still busy: a screen reader is not read every piece
+    await expect(log(page)).toHaveAttribute('aria-busy', 'true');
+    await expect(send(page)).toHaveAttribute('aria-disabled', 'true');
+
+    // A piece of the stream may end anywhere, here in the middle of an event
+    const next = piece('**兩家**：\n- 一蘭拉麵\n');
+    await feed(next.slice(0, 17));
+    await expect(arriving).not.toContainText('兩家');
+    await feed(next.slice(17));
+    await expect(arriving.locator('strong')).toHaveText('兩家');
+    await expect(arriving.locator('ul > li')).toHaveText(['一蘭拉麵']);
+    await expect(replies(page)).toHaveCount(2);
+
+    // A heartbeat changes nothing; the end brings the whole reply and its sources
+    await feed(': keep-alive\n\n');
+    await feed(piece('- 敘敘苑') + whole('## 午餐\n附近有**兩家**：\n- 一蘭拉麵\n- 敘敘苑', [{ title: '一蘭', url: 'https://example.com/ichiran' }]));
+    // The page stops reading at the end it was told of; it does not wait for the connection to close
+    await expect(arriving.locator('ul:not([data-testid="chat-sources"]) > li')).toHaveText(['一蘭拉麵', '敘敘苑']);
+    await expect(arriving.getByTestId('chat-sources').getByRole('link')).toHaveText(/一蘭/);
+    await expect(arriving).not.toHaveAttribute('data-state');
+    await expect(log(page)).toHaveAttribute('aria-busy', 'false');
+    await expect(problem(page)).toHaveCount(0);
+    await expect(replies(page)).toHaveCount(2);
+
+    const sentTo = await page.evaluate(() => (window as unknown as { __asked: { url: string; accept: string | null }[] }).__asked);
+    expect(sentTo).toHaveLength(1);
+    expect(sentTo[0].url).toMatch(/\/api\/trips\/[^/]+\/chat\/stream$/);
+    expect(sentTo[0].accept).toBe('text/event-stream, application/json');
+  });
+
+  test('E2E-CHAT-014: a reply that stops half-way stays, marked; asking again replaces it', async ({ page }) => {
+    await openTrip(page);
+    const outcomes = [
+      // The model failed after two pieces
+      (route: Route) => route.fulfill(events(piece('先去淺草，'), piece('再去'), failure(504))),
+      // The connection closed without the stream saying it was over
+      (route: Route) => route.fulfill(events(piece('先去淺草，'))),
+      (route: Route) => route.fulfill(events(piece('先去淺草，'), piece('再去上野。'), whole('先去淺草，再去上野。'))),
+      // Failed before anything arrived: an ordinary failure, nothing to keep
+      (route: Route) => route.fulfill(events(failure(503))),
+    ];
+    const sent = await answer(page, (route, _sent, nth) => outcomes[nth - 1](route));
+    await openAssistant(page);
+
+    await field(page).fill('第二天怎麼排');
+    await field(page).press('Enter');
+    const half = replies(page).nth(1);
+    await expect(half).toHaveText(/先去淺草，再去$/);
+    await expect(half).toHaveAttribute('data-state', 'partial');
+    await expect(problem(page)).toContainText('回覆到一半就斷了，上面不是完整的回答。');
+    await expect(log(page)).toHaveAttribute('aria-busy', 'false');
+    await expect(field(page)).toBeEnabled();
+
+    // Asking again: the half and the message about it go, the question is not shown twice
+    await page.getByTestId('chat-again').click();
+    await expect(replies(page).nth(1)).toHaveText(/先去淺草，$/);
+    await expect(replies(page).nth(1)).toHaveAttribute('data-state', 'partial');
+    await expect(replies(page)).toHaveCount(2);
+    await expect(problem(page)).toHaveCount(1);
+    await expect(asked(page)).toHaveCount(1);
+
+    await page.getByTestId('chat-again').click();
+    await expect(replies(page).nth(1)).toHaveText(/先去淺草，再去上野。$/);
+    await expect(replies(page).nth(1)).not.toHaveAttribute('data-state');
+    await expect(replies(page)).toHaveCount(2);
+    await expect(problem(page)).toHaveCount(0);
+    await expect(asked(page)).toHaveCount(1);
+    expect(sent.map((one) => one.message)).toEqual(['第二天怎麼排', '第二天怎麼排', '第二天怎麼排']);
+
+    await field(page).fill('再一題');
+    await field(page).press('Enter');
+    await expect(problem(page)).toContainText('助手現在沒辦法回答，等一下再試。');
+    await expect(replies(page)).toHaveCount(2);
+  });
+
+  test('E2E-CHAT-015: without a stream the plain endpoint answers', async ({ page }) => {
+    await openTrip(page);
+    const asks: string[] = [];
+    await page.route(ENDPOINT, async (route) => {
+      const stream = route.request().url().endsWith('/stream');
+      asks.push(stream ? 'stream' : 'plain');
+      // A server that does not know the stream's address (an older version, or turned off there)
+      await route.fulfill(stream ? refusal(404) : reply(`第 ${asks.filter((one) => one === 'plain').length} 個回答`));
+    });
+    await openAssistant(page);
+
+    await field(page).fill('第一題');
+    await field(page).press('Enter');
+    await expect(replies(page).nth(1)).toHaveText(/第 1 個回答/);
+    await expect(problem(page)).toHaveCount(0);
+    expect(asks).toEqual(['stream', 'plain']);
+
+    // Found out once: the rest of the page's questions go straight to the plain endpoint
+    await field(page).fill('第二題');
+    await field(page).press('Enter');
+    await expect(replies(page).nth(2)).toHaveText(/第 2 個回答/);
+    expect(asks).toEqual(['stream', 'plain', 'plain']);
+
+    // Turned off on the server: the page says so in its list of features, and the stream is not tried
+    await page.reload();
+    await ready(page);
+    await page.evaluate(() => document.querySelector('meta[name="wego-features"]')!.setAttribute('content', 'live-updates offline'));
+    asks.length = 0;
+    await openAssistant(page);
+    await field(page).fill('第三題');
+    await field(page).press('Enter');
+    await expect(replies(page).nth(1)).toHaveText(/第 1 個回答/);
+    expect(asks).toEqual(['plain']);
+  });
 });
 
 test.describe('Assistant: the endpoint', () => {
@@ -492,6 +649,46 @@ test.describe('Assistant: the endpoint', () => {
       headers: { 'Content-Type': 'application/json' },
     });
     expect([401, 403]).toContain(response.status());
+  });
+
+  test('the stream\'s address refuses the same way, as JSON and before any stream starts', async ({ page, request }) => {
+    const signedOut = await request.post('/api/trips/00000000-0000-0000-0000-000000000001/chat/stream', {
+      data: { message: 'Hello' },
+      headers: { 'Content-Type': 'application/json' },
+    });
+    expect([401, 403]).toContain(signedOut.status());
+
+    await authenticateTestUser(page, { email: uniqueEmail('chat-stream-api'), name: '小明' });
+    await page.goto('/trips');
+    const tripId = await createTripThroughApi(page, { title: '東京四天', startOffset: 3, endOffset: 6 });
+    const blank = await apiPost(page, `/api/trips/${tripId}/chat/stream`, { message: '' });
+    expect(blank.status).toBe(400);
+  });
+
+  test('the stream\'s address answers in events: pieces, then the whole reply', async ({ page }) => {
+    await authenticateTestUser(page, { email: uniqueEmail('chat-stream-real'), name: '小明' });
+    await page.goto('/trips');
+    const tripId = await createTripThroughApi(page, { title: '東京四天', startOffset: 3, endOffset: 6 });
+    await ready(page);
+
+    const answered = await page.evaluate(async (url) => {
+      const token = document.querySelector('meta[name="_csrf"]')!.getAttribute('content')!;
+      const header = document.querySelector('meta[name="_csrf_header"]')!.getAttribute('content')!;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json', [header]: token },
+        body: JSON.stringify({ message: '午餐吃什麼' }),
+      });
+      return { status: response.status, type: response.headers.get('Content-Type'), buffering: response.headers.get('X-Accel-Buffering'), body: await response.text() };
+    }, `/api/trips/${tripId}/chat/stream`);
+
+    expect(answered.status).toBe(200);
+    expect(answered.type).toContain('text/event-stream');
+    expect(answered.buffering).toBe('no');
+    const names = answered.body.split('\n\n').filter(Boolean).map((one) => one.split('\n')[0]);
+    expect(names.length).toBeGreaterThan(2);
+    expect(names.slice(0, -1).every((name) => name === 'event:delta')).toBe(true);
+    expect(names[names.length - 1]).toBe('event:done');
   });
 
   test('a blank question is refused', async ({ page }) => {

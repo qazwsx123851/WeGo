@@ -1,5 +1,6 @@
 package com.wego.config;
 
+import jakarta.servlet.DispatcherType;
 import com.wego.security.CustomOAuth2UserService;
 import com.wego.security.KnownPages;
 import com.wego.security.SignedInSuccessHandler;
@@ -117,6 +118,11 @@ public class SecurityConfig {
             })
             // Authorization rules
             .authorizeHttpRequests(authorize -> authorize
+                // The second half of a request that answers over time (a stream): the
+                // request was checked when it came in, and this dispatch only ends it. If
+                // it were checked again, a session that expired while the stream was open
+                // would be refused on a response that is already being sent.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 // Public endpoints
                 .requestMatchers(
                     "/",

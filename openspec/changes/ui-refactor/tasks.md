@@ -447,20 +447,32 @@
   - 完成（2026-11-28）：`app.js` 170,326 → 102,382 bytes（gzip 57,586 → 33,804）。「載入失敗時維持原生的樣子」對日期成立（兩個原生欄位照樣能用）；對清單是「維持原順序、不能排序」——上移、下移也是這個元素處理的，沒有不靠腳本的排序方式。失敗後下次頁面有變動時會再試（E2E-BUILD-006）
 - [ ] 4.0.3 功能開關 `wego.features.live-updates`、`offline`、`assistant-streaming`（預設開，可用環境變數關掉）；關掉時頁面與端點的行為各有測試
   - 開關本身完成（2026-11-28）：`FeatureFlags`、`application.yml`、`<meta name="wego-features">`、`lib/features.js`，從環境變數到頁面輸出都有測試（`FeatureFlagsTest`、E2E-BUILD-007）。「關掉時頁面與端點的行為」跟著各功能寫（4.1、4.2、4.3），三個都有了再打勾
+  - `assistant-streaming` 關掉時的行為有了（2026-11-28）：兩個串流端點回 404（`ChatStreamApiControllerDisabledTest`），頁面不試串流、直接問原本的端點（E2E-CHAT-015）
 
 ### 4.1 助手回覆串流
 
-- [ ] 4.1.1 用 Context7 查 Gemini API 的串流回應與 Spring MVC 的串流輸出方式
-- [ ] 4.1.2 `ChatService` 新增串流方法；既有的非串流端點保留為退路
-- [ ] 4.1.3 前端收到多少顯示多少（假打字在第 3 階段批 9 已經移除）；閒置逾時取代固定的 35 秒；對話區在串流期間維持 `aria-busy`，完成時才播報
-- [ ] 4.1.4 中途失敗：保留已收到的內容並提示可重試
-- [ ] 4.1.5 rate limit 與對話上限的行為不變；補單元測試
-- [ ] 4.1.6 CSP 的 `connect-src` 確認
-- [ ] 4.1.7 補 `openspec/specs/ai-chat` 與 `chat-ui` 的 delta spec
-- [ ] 4.1.8（新增）斷路器只計算讀 Gemini 失敗；使用者中途關掉面板不算
-- [ ] 4.1.9（新增）串流逾時與對方斷線有明確的處理，不會把錯誤頁寫進還開著的串流
-- [ ] 4.1.10（新增）串流專用的 executor 與同時數量的上限；demo 另外限制
-- [ ] 4.1.11（新增）`chat.spec.ts` 的假回應涵蓋串流端點；串流、中途失敗、退回原本端點各有 E2E
+- [x] 4.1.1 用 Context7 查 Gemini API 的串流回應與 Spring MVC 的串流輸出方式
+  - 完成（2026-11-28）：Gemini 的 `:streamGenerateContent?alt=sse` 回一串 `data: {json}`，每一段和一次回覆的格式相同；Spring 這邊 `SseEmitter.send` 丟 `IOException` 時不要再呼叫 `complete`，容器會自己收尾。寫在 `design.md`「助手回覆串流的做法」
+- [x] 4.1.2 `ChatService` 新增串流方法；既有的非串流端點保留為退路
+  - 完成：`ChatService` 拆成 `prepare`／`prepareDemo`（檢查、組內容，在請求的執行緒上）與 `answer`（問模型，可以邊寫邊交出）；`ChatStreamService` 在專用的 executor 上跑；端點 `POST /api/trips/{id}/chat/stream`、`POST /api/demo/chat/stream`（`ChatStreamApiController`，`SseEmitter` 只在 controller 這一層：`EmitterSink`）。原本兩個端點沒有動
+- [x] 4.1.3 前端收到多少顯示多少（假打字在第 3 階段批 9 已經移除）；閒置逾時取代固定的 35 秒；對話區在串流期間維持 `aria-busy`，完成時才播報
+  - 完成：`pages/assistant.js` 用 `fetch` 讀串流（`lib/sse.js` 解析，純函式）；35 秒從上一段算起；`aria-busy` 到完成才放掉；回覆的開頭捲進畫面一次，之後不跟著捲
+- [x] 4.1.4 中途失敗：保留已收到的內容並提示可重試
+  - 完成：留下的半段標示 `data-state="partial"`（虛線框、次要文字色），下面是「回覆到一半就斷了，上面不是完整的回答。」與「再問一次」；再問一次用新的回答取代那半段
+- [x] 4.1.5 rate limit 與對話上限的行為不變；補單元測試
+  - 完成：檢查都在串流開始前，結果是和原本端點一樣的 JSON（400／403／429／503）。demo 的額度：模型失敗、或一個字都還沒送出對方就離開 → 歸還；送出過內容之後對方離開 → 算用掉。`ChatServiceTest`、`ChatStreamServiceTest`、`ChatStreamApiControllerTest`、`AssistantStreamIntegrationTest`（第四題在串流開始前就被擋）
+- [x] 4.1.6 CSP 的 `connect-src` 確認
+  - 確認：`connect-src 'self'` 不用改，串流是同一個來源的 `fetch`。E2E 每個測試都監聽 CSP 違規，打真的串流端點的案例沒有違規
+- [x] 4.1.7 補 `openspec/specs/ai-chat` 與 `chat-ui` 的 delta spec
+  - 完成：`specs/ai-chat/spec.md`（新增三項、修改「Gemini API 整合」）、`specs/chat-ui/spec.md`（「等待與回覆」改寫、新增「回覆到一半中斷」「沒有串流時退回一次回覆」）
+- [x] 4.1.8（新增）斷路器只計算讀 Gemini 失敗；使用者中途關掉面板不算
+  - 完成：聽的人離開時 `GeminiClientImpl` 停止讀取、不呼叫 `recordFailure()`（`ListenerGoneException`）。測試：連續五個人中途離開，下一題照常回答
+- [x] 4.1.9（新增）串流逾時與對方斷線有明確的處理，不會把錯誤頁寫進還開著的串流
+  - 完成：`GlobalExceptionHandler`、`WebExceptionHandler` 的 catch-all 在回應已經送出時不再寫任何東西；`AsyncRequestTimeoutException` 另外處理；串流自己的時間上限（120 秒）到了就正常結束。`SecurityConfig` 的授權規則最前面加了 `dispatcherTypeMatchers(ASYNC).permitAll()`（串流收尾的那一次 dispatch 不再檢查一次；有測試，拿掉這條規則測試會失敗）
+- [x] 4.1.10（新增）串流專用的 executor 與同時數量的上限；demo 另外限制
+  - 完成：`chatStreamExecutor` 8 條執行緒、不排隊，滿了立刻回 503；demo 同時最多 3 個（`ChatStreamService.DEMO_STREAMS`），被擋下的 demo 問題不扣額度
+- [x] 4.1.11（新增）`chat.spec.ts` 的假回應涵蓋串流端點；串流、中途失敗、退回原本端點各有 E2E
+  - 完成：`chat.spec.ts` 的假回應攔兩個網址；E2E-CHAT-013（邊收邊顯示）、014（中途失敗與再問一次）、015（退回原本的端點、功能關掉時不試串流），另有兩個打真端點的案例；`a11y.spec.ts` 加上「回覆到一半中斷」的狀態。五個引擎都跑
 
 ### 4.2 別人修改時即時更新
 

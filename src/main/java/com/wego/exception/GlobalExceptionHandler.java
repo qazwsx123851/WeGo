@@ -1,5 +1,6 @@
 package com.wego.exception;
 
+import jakarta.servlet.http.HttpServletResponse;
 import com.wego.dto.ApiResponse;
 import com.wego.service.external.ExchangeRateException;
 import com.wego.service.external.GoogleMapsException;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -254,14 +256,40 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * A stream (the assistant's answer) ran into its time limit.
+     *
+     * @contract
+     *   - post: nothing is written when the stream has started: it just ends
+     *   - post: 503 when nothing was sent yet
+     */
+    @ExceptionHandler(AsyncRequestTimeoutException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAsyncTimeout(AsyncRequestTimeoutException ex,
+                                                                HttpServletResponse response) {
+        if (response.isCommitted()) {
+            return null;
+        }
+        return ResponseEntity
+            .status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(ApiResponse.error("TIMEOUT", "等了很久都沒有結果，等一下再試。"));
+    }
+
+    /**
      * Handles all other unexpected exceptions.
      *
      * @contract
      *   - post: Returns 500 INTERNAL_SERVER_ERROR with generic message
      *   - post: Logs full stack trace for debugging
+     *   - post: when the response has already started (a stream whose browser went away:
+     *           the container reports the failed write here), nothing is written and
+     *           nothing is logged as an error — an error body cannot be added to a
+     *           response that is half sent
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex) {
+    public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex, HttpServletResponse response) {
+        if (response.isCommitted()) {
+            log.debug("A response that had started ended early: {}", ex.toString());
+            return null;
+        }
         log.error("Unexpected error occurred", ex);
         return ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)

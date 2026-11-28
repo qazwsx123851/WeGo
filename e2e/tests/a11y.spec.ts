@@ -823,9 +823,10 @@ test.describe('Accessibility: rebuilt pages', () => {
       await check('trip settings, the question before deleting the trip');
 
       // --- 助手：剛打開（建議問題）、等待回覆、有回覆（標題、清單、來源）與查最新資訊打開、
-      //     回覆失敗、字數到上限；範例行程還有問題可以問、問完了 ---
+      //     回覆失敗、字數到上限、回覆到一半中斷；範例行程還有問題可以問、問完了 ---
+      //     （問題先送到串流的網址；用一整份 JSON 回它，頁面照樣收）
       let chatCalls = 0;
-      await page.route(/\/api\/(trips\/[^/]+|demo)\/chat$/, async (route) => {
+      await page.route(/\/api\/(trips\/[^/]+|demo)\/chat(\/stream)?$/, async (route) => {
         chatCalls += 1;
         const ok = (reply: string, sources?: object[]) =>
           route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, data: { reply, sources } }) });
@@ -836,7 +837,13 @@ test.describe('Accessibility: rebuilt pages', () => {
             { title: '一蘭 淺草店', url: 'https://example.com/ichiran' },
           ]);
         }
-        return route.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false}' });
+        if (chatCalls === 2) return route.fulfill({ status: 500, contentType: 'application/json', body: '{"success":false}' });
+        // A stream that fails after its first piece
+        return route.fulfill({
+          status: 200,
+          contentType: 'text/event-stream',
+          body: `event:delta\ndata:${JSON.stringify({ text: '## 晚餐\n可以去**大黑家**，' })}\n\nevent:error\ndata:{"status":504}\n\n`,
+        });
       });
       await page.goto(`/trips/${mine}/todos`);
       await ready();
@@ -856,6 +863,11 @@ test.describe('Accessibility: rebuilt pages', () => {
       await expect(page.getByTestId('chat-message-error')).toBeVisible();
       await page.getByTestId('chat-input').fill('a'.repeat(470));
       await check('assistant, a failure with the way to ask again, and the count at its limit');
+      await page.getByTestId('chat-input').fill('晚餐吃什麼');
+      await page.getByTestId('chat-input').press('Enter');
+      await expect(page.locator('[data-testid="chat-message-bot"][data-state="partial"]')).toBeVisible();
+      await expect(page.getByTestId('chat-message-error')).toHaveCount(2);
+      await check('assistant, a reply that stopped half-way');
       await page.keyboard.press('Escape');
 
       await page.goto('/demo/trip/todos');
@@ -871,7 +883,7 @@ test.describe('Accessibility: rebuilt pages', () => {
       await expect(page.getByTestId('chat-limit-signin')).toBeVisible();
       await check('assistant in the demo, no questions left');
       await page.evaluate(() => sessionStorage.clear());
-      await page.unroute(/\/api\/(trips\/[^/]+|demo)\/chat$/);
+      await page.unroute(/\/api\/(trips\/[^/]+|demo)\/chat(\/stream)?$/);
 
       // --- 全站花費、全站文件、我的：有資料、搜尋有結果與沒有結果、修改暱稱的抽屜與有錯、
       //     另一個還沒有任何東西的人看到的空狀態 ---
