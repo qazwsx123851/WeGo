@@ -7,7 +7,10 @@
  *
  * - Third-party images are answered locally. The trip overview loads weather icons from
  *   openweathermap.org; when that host is slow or unreachable the page never becomes
- *   network-idle and every test that waits for it times out.
+ *   network-idle and every test that waits for it times out. The route page's map takes
+ *   its tiles from tile.openstreetmap.org: those are answered with an empty picture too,
+ *   so no test depends on that host or adds to its load. (A test about tiles that do not
+ *   arrive routes them itself: a route of the page comes before this one.)
  * - Fonts and libraries from other hosts (Google Fonts, jsDelivr) are fetched once per worker
  *   and with a time limit. Every page waits for them before its `load` event; when one of
  *   those requests hung, `page.goto` timed out after 30 seconds on a page that was complete.
@@ -30,7 +33,8 @@ const TRANSPARENT_PNG = Buffer.from(
   'base64'
 );
 
-const EXTERNAL_IMAGES = /^https?:\/\/openweathermap\.org\/img\//;
+/** Pictures from other hosts: the weather icons, and the tiles of the route page's map */
+const EXTERNAL_IMAGES = /^https?:\/\/(openweathermap\.org\/img\/|tile\.openstreetmap\.org\/)/;
 
 /** What every page loads from other hosts (templates/fragments/head.html) */
 const EXTERNAL_ASSETS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;

@@ -11,6 +11,8 @@
  *   src/main/resources/static/js/dist/sortable.js  <wego-sortable> with SortableJS, and
  *   src/main/resources/static/js/dist/date-range.js  <wego-date-range> with its calendar:
  *                                                  fetched when a page shows the element
+ *   src/main/resources/static/js/dist/map.js       the route page's map with Leaflet: fetched
+ *                                                  when the map is first on screen
  *   src/main/resources/static/js/dist/dev-ui.js    the demos on /dev/ui, loaded by that page only
  *   src/main/resources/static/js/dist/first-paint.js   a classic script that runs before
  *                                                  the first frame (see its entry file)
@@ -45,11 +47,15 @@ const jsOptions = {
     app: path.join(root, 'src/js/app.entry.js'),
     sortable: path.join(root, 'src/js/sortable.entry.js'),
     'date-range': path.join(root, 'src/js/date-range.entry.js'),
+    map: path.join(root, 'src/js/map.entry.js'),
     'dev-ui': path.join(root, 'src/js/dev-ui.entry.js'),
   },
   outdir: path.join(staticDir, 'js/dist'),
   bundle: true,
   format: 'esm',
+  // A stylesheet imported by a script is its text (map.entry.js adopts Leaflet's); the
+  // app's own styles are built by Tailwind below, never imported
+  loader: { '.css': 'text' },
   target: TARGET,
   minify: !dev,
   // Inline source maps only while developing; the committed build has none

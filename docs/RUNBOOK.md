@@ -365,6 +365,19 @@ CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這�
 2. 把 `WEGO_FEATURE_ASSISTANT_STREAMING` 設成 `false`（見上面的「功能開關」）：頁面改問一次回覆的端點，功能照常，只是回覆等寫完才出現
 3. 一段回覆最長 120 秒；兩段之間 30 秒沒有內容，伺服器就當成 Gemini 逾時
 
+### 20. 路線頁的地圖
+
+地圖用 Leaflet 加 OpenStreetMap 的圖磚（`tile.openstreetmap.org`），不用金鑰、不經過我們的伺服器：使用者的瀏覽器直接向 OpenStreetMap 要圖。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 地圖是一片底色，站與線都在，下方寫「底圖載入不了」 | 圖磚要不到：使用者的網路擋了那個網域，或 OpenStreetMap 那邊有狀況或拒絕（它的[使用規範](https://operations.osmfoundation.org/policies/tiles/)不保證可用，流量大會被擋）。站的位置仍然正確，功能不受影響。持續發生就換圖磚來源：改 `src/main/frontend/src/js/map.entry.js` 的 `TILES` 與出處文字，`npm run build` 後部署 |
+| 地圖的位置寫「地圖載入不了」，有「再試一次」 | `/js/dist/map-<雜湊>.js` 下載失敗。確認這個檔案在部署的版本裡（`static/js/dist/map.js`）、回的是 200 |
+| 縮放鈕變回白底的小按鈕 | Leaflet 的樣式沒有進到 `components.vendor` 這一層（`map.entry.js` 的 `adoptStyles`） |
+| 站都擠在同一點、或在海上 | 那些地點的座標是錯的（資料問題），不是地圖的問題。沒有座標的地點（0, 0）不會畫，會列在地圖下方 |
+
+CSP 不需要為地圖放寬：圖磚走既有的 `img-src https:`，腳本與樣式都是本站的檔案。
+
 ### 18. Rate Limiting 觸發
 
 **症狀**: API 回傳 `429 Too Many Requests`

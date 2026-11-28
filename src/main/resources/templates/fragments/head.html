@@ -40,6 +40,8 @@
          the URLs carry a content hash, so they cannot be written in the script */-->
     <meta name="wego-module-sortable" th:content="@{/js/dist/sortable.js}">
     <meta name="wego-module-date-range" th:content="@{/js/dist/date-range.js}">
+    <!--/* The route page's map: fetched when the map is first on screen (js/pages/route-map.js) */-->
+    <meta name="wego-module-map" th:content="@{/js/dist/map.js}">
 
     <!--/* The features that are on (FeatureFlags; read by js/lib/features.js) */-->
     <meta name="wego-features" th:content="${@featureFlags.enabledNames}">

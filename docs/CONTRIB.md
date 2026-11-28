@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 介面重構 4.5 — 路線頁的地圖（Leaflet 加開放街圖）：`js/map.entry.js`、`js/pages/route-map.js`、`js/lib/route-stops.js`、`components/map.css`、`map.spec.ts`；清單的節點顯示站號。見「路線頁的地圖」
 > - 2026-11-28: 介面重構 4.4 — 桌機（≥ 1280px）細節與助手的面板停靠在頁面旁邊，不鎖頁面：`data-dock`、`js/lib/dock.js`、`wego-sheet.js`、`components/sheet.css`；`dock.spec.ts`；截圖基準加上 1440px。見「抽屜有網址」裡的「停靠」
 > - 2026-11-28: 介面重構 4.1 — 助手的回覆邊寫邊顯示：`POST …/chat/stream`（`ChatStreamApiController`、`ChatStreamService`、`EmitterSink`）、`GeminiClient#streamChat`、`lib/sse.js`；原本的端點保留當退路。見「助手回覆串流」
 > - 2026-11-28: 上線前的修正 — 重新登入不再蓋掉暱稱；助手失敗回 503／504、問太快回 429（`AssistantUnavailableException`、`RateLimitedException`）；沒登入開不存在的網址回 404（`UnknownPageEntryPoint`）；session 設定搬到 `server.servlet.session.*`，登入後保留 7 天（`SignedInSuccessHandler`）；CI 新增 `e2e`、`docker` 兩個工作；`Dockerfile` 不再跑前端建置
@@ -136,6 +137,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `src/main/resources/static/css/styles.css` | `src/main/frontend/src/input.css` |
 | `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包）：每一頁都載入 |
 | `src/main/resources/static/js/dist/sortable.js`、`date-range.js` | `src/js/sortable.entry.js`、`date-range.entry.js`：拖曳排序（SortableJS）與日曆（Cally）。頁面上出現 `<wego-sortable>`、`<wego-date-range>` 時才下載，見下面「需要時才下載的元素」 |
+| `src/main/resources/static/js/dist/map.js` | `src/js/map.entry.js`：路線頁的地圖（Leaflet，連同它的樣式）。地圖第一次出現在畫面上時才下載，見「路線頁的地圖」 |
 | `src/main/resources/static/js/dist/first-paint.js` | `src/main/frontend/src/js/first-paint.entry.js`（一般的 script，不是 module：頁面第一次畫出來之前要做的事——套用深色主題、換頁轉場） |
 
 這些輸出有進版控，所以沒有 Node 的環境可以用 `./mvnw compile -Dskip.frontend=true`。**改了模板、JS 或 `src/main/frontend/src/` 之後要執行 `npm run build`，並把輸出一起提交**；CI 會檢查提交的輸出是不是最新的。
@@ -187,6 +189,28 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - 檔案載不到時，元素維持伺服器輸出的樣子：日期是兩個原生的日期欄位，照樣能用；清單維持原順序，不能排序。下次頁面有變動時會再試（換一個網址 `?retry=1`：瀏覽器會記住同一個網址載入失敗，不會真的再去要）。
 - **要再加一個這樣的元素**：寫 `src/js/<名稱>.entry.js`、加進 `build.mjs` 的 `entryPoints` 與 `lib/lazy-elements.js` 的 `LAZY_ELEMENTS`、在 `fragments/head.html` 加一個 `<meta>`。不開 esbuild 的 `splitting`，所以兩個進入點都匯入的模組會各有一份：**這種進入點只能匯入沒有狀態的模組**（`announce`、`motion`、`icon` 這類）；有狀態的（通知、浮動層的堆疊）透過 `WeGo.ui` 取用。
 - 元素要在「還沒定義」時也像樣：伺服器輸出的內容本身要能用，或至少不壞。
+
+**路線頁的地圖**（2026-11-28）
+
+地圖也是自己一個檔案（`map.js`，Leaflet 是全站最重的套件），但不是「頁面上有這個元素就下載」，而是「地圖出現在畫面上才下載」：< 1280px 要按「地圖」展開，≥ 1280px 進路線頁就在右側。
+
+| 檔案 | 做什麼 |
+|------|--------|
+| `templates/activity/list.html` 的 `#route-map` | 地圖的框。放在 `#route-day` 外面：換天時 `#route-day` 整個被換掉，地圖不能跟著重做 |
+| `js/lib/route-stops.js` | 從清單的 DOM 讀出當天的站（`readStops`），算出要畫什麼（`planOf`：站、線、沒有位置的站）。不碰地圖，有單元測試 |
+| `js/pages/route-map.js` | 在 `app.js` 裡：什麼時候下載、展開與收合、清單一變就重畫、清單與地圖互相標示、載不到時說什麼 |
+| `js/map.entry.js` | 只有這裡匯入 Leaflet：建立地圖、畫站與線、縮放鈕、「全部站點」 |
+| `components/map.css` | 框、站、線，以及把 Leaflet 的字體、顏色、按鈕大小換成專案的 |
+
+要知道的事：
+
+- **資料從清單來**。每一列有 `data-lat`、`data-lng`（`RouteViewHelper.StopRow`；沒有地點、或地點是手動輸入而沒有座標時不輸出）。要讓地圖多畫一種東西，先讓清單的 HTML 帶著它，再改 `route-stops.js`。不要另外開一支給地圖用的 API。
+- **清單怎麼變都不用通知地圖**：`route-map.js` 用 `MutationObserver` 看 `<main>`。新的片段只要照樣輸出 `.ui-route > .ui-stop[data-id]` 就會被畫出來。
+- **第三方的樣式要放進 `components.vendor` 這一層**。專案的元件樣式在 `components` 層；不在任何層裡的樣式會贏過所有層，`map.css` 就蓋不掉它。`map.entry.js` 把 Leaflet 的樣式包在 `@layer components.vendor { … }` 裡、用 `adoptedStyleSheets` 掛上去。之後再引入帶樣式的套件，照這個做法。
+- **Leaflet 的層級編到 1000**，所以地圖的框有 `isolation: isolate`，不然縮放鈕會浮在抽屜與通知上面。
+- **站的大小變化要做在裡面那一層**（`.route-map__pin > span`）：Leaflet 用 `transform` 擺站的位置，在同一個元素上加 `scale` 會連位置一起放大。
+- **圖磚**來自 `tile.openstreetmap.org`（`map.entry.js` 的 `TILES`）。要換來源就改那一行與出處文字；CSP 的 `img-src` 已經允許 `https:`。
+- **測試**：E2E 的 fixture 用一張空白圖回答所有圖磚請求，不會連到 OpenStreetMap。要測「圖磚載不到」就在測試裡自己 `page.route(…, route => route.abort())`。等地圖畫好是等站出現（`getByTestId('route-map-pin')`），不是等 `data-app-js="ready"`——地圖不算在 ready 裡。
 
 **功能開關**（2026-11-28）
 

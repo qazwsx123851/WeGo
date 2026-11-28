@@ -12,11 +12,14 @@
  *   the handle a person is using stays where it is;
  * - in the form: places are looked up while the name is typed, and the travel time field
  *   shows only when it has to be filled in.
+ *
+ * The day's map is route-map.js.
  */
 import { notifyError } from '../elements/wego-toast-region.js';
 import { messageForStatus } from '../htmx-setup.js';
 import { csrfHeaders } from '../lib/csrf.js';
 import { replaceWithFragment } from '../lib/fragment.js';
+import { setupRouteMap } from './route-map.js';
 
 /* global WeGo */
 
@@ -368,4 +371,5 @@ export function setupRoutePage() {
   setupDays();
   setupOrder();
   setupForm();
+  setupRouteMap();
 }

@@ -7,6 +7,11 @@
     own (the day tabs, the order of the stops, the place search of the form) is
     js/pages/route.js.
 
+    The map (#route-map; js/pages/route-map.js, components/map.css) is drawn from the list
+    of the day, so it stays outside what the server replaces. Below 1280px it is a block
+    the reader opens; from 1280px it stands at the right of the page, where the panel of a
+    stop's details comes to stand in front of it. Without scripts it is not shown.
+
     Expects: trip, route (RouteViewHelper.Route), canEdit, canSort, tripBase, isDemo (demo
     only). With the address of a stop, of the form or of the shorter order opened directly
     the controller also sets sheetView, and the layout renders the sheet open.
@@ -22,6 +27,33 @@
 
     <main id="main-content" class="ui-page__main" data-testid="route-page">
         <div th:replace="~{activity/fragments :: tabs(oob=false)}"></div>
+
+        <section class="route-map" id="route-map" aria-labelledby="route-map-title" data-testid="route-map">
+            <h2 class="route-map__head">
+                <button type="button" class="route-map__toggle" aria-expanded="false" aria-controls="route-map-body"
+                        data-map-toggle data-testid="route-map-toggle">
+                    <svg th:replace="~{fragments/ui/icon :: icon('pin', 20)}"></svg>
+                    <span id="route-map-title">地圖</span>
+                    <svg th:replace="~{fragments/ui/icon :: icon('down', 20)}"></svg>
+                </button>
+            </h2>
+            <div class="route-map__body" id="route-map-body">
+                <div class="route-map__frame">
+                    <div class="route-map__canvas" data-map-canvas data-testid="route-map-canvas"></div>
+                    <div class="route-map__say">
+                        <p role="status" data-map-state data-testid="route-map-state" hidden></p>
+                        <button type="button" class="ui-btn ui-btn--sm" data-map-retry data-testid="route-map-retry" hidden>再試一次</button>
+                    </div>
+                </div>
+                <p class="route-map__note route-map__note--tiles" data-testid="route-map-tiles-note">底圖載入不了。站點的相對位置仍然是對的。</p>
+                <p class="route-map__note route-map__note--lines" data-testid="route-map-note">連線是站與站之間的直線，不是實際走的路線。</p>
+                <div class="route-map__missing" data-map-missing data-testid="route-map-missing" hidden>
+                    <p>沒有位置、不在地圖上的站：</p>
+                    <ul></ul>
+                </div>
+            </div>
+        </section>
+
         <section th:replace="~{activity/fragments :: day}"></section>
     </main>
 </div>

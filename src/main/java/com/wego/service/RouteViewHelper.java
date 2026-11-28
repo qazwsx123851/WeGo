@@ -74,9 +74,12 @@ public class RouteViewHelper {
      *                when there is nothing to say about it
      * @param legText 「步行 6 分，450 m」
      * @param legEstimated the time to the next stop comes from the straight-line distance
+     * @param lat where the stop is, for the map; null when it has no place or the place
+     *            has no position (a place typed by hand is kept at 0, 0)
+     * @param lng see {@code lat}; the two are null together
      */
     public record StopRow(UUID id, String name, String time, String stay, String icon, String line, String href,
-                          String legMode, String legText, boolean legEstimated) {}
+                          String legMode, String legText, boolean legEstimated, Double lat, Double lng) {}
 
     /**
      * The day the page shows.
@@ -486,11 +489,15 @@ public class RouteViewHelper {
         if (time == null && stay == null) {
             stay = "還沒排時間";
         }
+        boolean placed = stop.getPlace() != null
+                && (stop.getPlace().getLatitude() != 0 || stop.getPlace().getLongitude() != 0);
         return new StopRow(stop.getId(), RouteText.nameOf(stop), time, stay, look.icon(), look.line(),
                 tripBase + "/activities/" + stop.getId(),
                 leg != null ? leg.icon() : null,
                 leg != null ? leg.text() : null,
-                leg != null && leg.estimated());
+                leg != null && leg.estimated(),
+                placed ? stop.getPlace().getLatitude() : null,
+                placed ? stop.getPlace().getLongitude() : null);
     }
 
     private static List<ActivityResponse> stopsOf(List<ActivityResponse> activities, int day) {

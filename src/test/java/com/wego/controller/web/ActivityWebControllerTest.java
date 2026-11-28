@@ -356,6 +356,28 @@ class ActivityWebControllerTest {
         }
 
         @Test
+        @DisplayName("the map: its box outside the day, where its file is, and each stop's position on its row")
+        void list_map() throws Exception {
+            ActivityResponse typed = stop("巷口的麵店", 1, 1);
+            typed.setPlace(place("巷口的麵店", 0, 0, null));
+            tripWithStops(stop("淺草寺", 1, 0), typed);
+
+            String page = body(mockMvc.perform(get(base() + "/activities").with(oidcLogin())));
+
+            assertThat(page)
+                    .contains("<meta name=\"wego-module-map\" content=\"/js/dist/map")
+                    .contains("id=\"route-map\"", "data-map-canvas", "data-testid=\"route-map-toggle\"")
+                    .containsOnlyOnce("data-lat=\"35.7\"")
+                    .containsOnlyOnce("data-lng=\"139.7\"");
+            // Outside what a change of day replaces, so the map is not made again each time
+            assertThat(page.indexOf("id=\"route-map\"")).isLessThan(page.indexOf("id=\"route-day\""));
+
+            String day = body(mockMvc.perform(get(base() + "/activities").param("day", "1")
+                    .header("HX-Request", "true").with(oidcLogin())));
+            assertThat(day).contains("data-lat=\"35.7\"").doesNotContain("id=\"route-map\"");
+        }
+
+        @Test
         @DisplayName("tools: a shorter order from three stops on, recalculating from two stops in the trip")
         void list_tools() throws Exception {
             tripWithStops(stop("淺草寺", 1, 0), stop("晴空塔", 1, 1), stop("上野公園", 1, 2), stop("明治神宮", 2, 0));

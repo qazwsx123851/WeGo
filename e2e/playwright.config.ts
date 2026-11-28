@@ -35,7 +35,10 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   '**/demo.spec.ts',
   // The panel beside the page: a media query changing under an open panel, the history,
   // focus that is not held
-  '**/dock.spec.ts'];
+  '**/dock.spec.ts',
+  // The map: a file fetched on demand, a stylesheet adopted by the document, a size
+  // watched (ResizeObserver), and a rule that only holds without scripting
+  '**/map.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

@@ -68,6 +68,7 @@
             <li th:replace="~{fragments/ui/list :: stop(id=${row.id}, name=${row.name}, time=${row.time}, stay=${row.stay},
                     icon=${row.icon}, line=${row.line}, href=${row.href}, sheet=true,
                     legMode=${row.legMode}, legText=${row.legText}, legEstimated=${row.legEstimated},
+                    lat=${row.lat}, lng=${row.lng},
                     sortable=true, testid='route-stop')}"></li>
             </th:block>
         </ol>
@@ -79,6 +80,7 @@
         <li th:replace="~{fragments/ui/list :: stop(id=${row.id}, name=${row.name}, time=${row.time}, stay=${row.stay},
                 icon=${row.icon}, line=${row.line}, href=${row.href}, sheet=true,
                 legMode=${row.legMode}, legText=${row.legText}, legEstimated=${row.legEstimated},
+                lat=${row.lat}, lng=${row.lng},
                 sortable=false, testid='route-stop')}"></li>
         </th:block>
     </ol>

@@ -135,6 +135,31 @@ class RouteViewHelperTest {
         }
 
         @Test
+        @DisplayName("where each stop is, for the map: nothing for a stop without a place or a place without a position")
+        void positions() {
+            ActivityResponse placed = stop("淺草寺", 1, 0);
+            ActivityResponse typed = stop("巷口的麵店", 1, 1);
+            typed.setPlace(PlaceResponse.builder().name("巷口的麵店").build());
+            ActivityResponse bare = stop("x", 1, 2);
+            bare.setPlace(null);
+            // on the equator or on the prime meridian is a position; both at once is "none"
+            ActivityResponse equator = stop("基多", 1, 3);
+            equator.setPlace(PlaceResponse.builder().name("基多").latitude(0).longitude(-78.5).build());
+
+            List<RouteViewHelper.StopRow> rows = helper.route(trip(2), List.of(placed, typed, bare, equator),
+                    1, START, BASE).day().stops();
+
+            assertThat(rows.get(0).lat()).isEqualTo(35.7);
+            assertThat(rows.get(0).lng()).isEqualTo(139.7);
+            assertThat(rows.get(1).lat()).isNull();
+            assertThat(rows.get(1).lng()).isNull();
+            assertThat(rows.get(2).lat()).isNull();
+            assertThat(rows.get(2).lng()).isNull();
+            assertThat(rows.get(3).lat()).isEqualTo(0.0);
+            assertThat(rows.get(3).lng()).isEqualTo(-78.5);
+        }
+
+        @Test
         @DisplayName("the day's heading, and whether a shorter order is worth asking for")
         void heading() {
             List<ActivityResponse> stops = List.of(stop("a", 1, 0), stop("b", 1, 1), stop("c", 1, 2), stop("d", 2, 0));

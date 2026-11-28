@@ -71,6 +71,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - 重的套件不放進 `app.js`：帶套件的元素各自一個進入點，頁面上有那個元素才下載（`lib/lazy-elements.js`；現有 `sortable`、`date-range`）。這種進入點只匯入沒有狀態的模組，其餘透過 `WeGo.ui`；不開 esbuild 的 `splitting`（做法見 `docs/CONTRIB.md`「需要時才下載的元素」）
 - 三個可以關掉的功能（即時更新、離線、助手串流）：後端問 `FeatureFlags`，前端問 `featureOn('…')`；關掉時的行為要有測試（`docs/CONTRIB.md`「功能開關」）
 - 桌機 ≥ 1280px 時 `#route-sheet` 與助手是停靠的面板（`data-dock`）：頁面不鎖、照常能點；面板開著時點另一筆是取代、不新增歷史；表單的初始值寫在 HTML 裡（判斷「還沒存」靠它）。1024～1279px 仍是蓋住頁面的右側面板。Playwright 桌機 project 的寬度就是 1280px（`docs/CONTRIB.md`「抽屜有網址」的「停靠」）
+- 路線頁的地圖是清單的圖，不是另一份資料：畫什麼從清單的 DOM 讀（`data-lat`、`data-lng`），不另開 API；地圖沒有、載不到、沒有 JavaScript 時頁面都要完整。Leaflet 只在 `js/map.entry.js` 匯入，地圖出現在畫面上才下載。第三方套件的樣式一律包進 `@layer components.vendor`（不在層裡的樣式會贏過專案所有樣式）（`docs/CONTRIB.md`「路線頁的地圖」）
 - 串流的回應（`SseEmitter`）：會拒絕請求的檢查都在回 emitter 之前、在請求的執行緒上做完；`SseEmitter` 不出 controller 這一層，service 只收一個輸出介面；對方斷線不算上游失敗（`ListenerGoneException`）。範例是助手（`docs/CONTRIB.md`「助手回覆串流」）
 
 ---

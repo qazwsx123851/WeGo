@@ -67,8 +67,9 @@
 */-->
 
 <li th:fragment="stop" class="ui-stop" data-sortable-item
-    th:attr="data-id=${id}, data-name=${name}, data-line=${line} ?: 'other', data-testid=${testid}">
-    <span class="ui-stop__rail ui-stop__rail--node"><i class="ui-stop__node"></i></span>
+    th:attr="data-id=${id}, data-name=${name}, data-line=${line} ?: 'other', data-testid=${testid},
+             data-lat=${lat}, data-lng=${lng}">
+    <span class="ui-stop__rail ui-stop__rail--node"><i class="ui-stop__node" aria-hidden="true"></i></span>
     <div class="ui-stop__card">
         <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon} ?: 'pin', 20)}"></svg></span>
         <a th:if="${href != null}" class="ui-stop__text" th:href="${href}" th:attr="data-sheet-link=${sheet == true} ? 'true'">
