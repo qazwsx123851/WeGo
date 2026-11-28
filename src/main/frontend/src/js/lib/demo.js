@@ -6,16 +6,11 @@
  * anything is sent: the page stays exactly as it was. The server refuses the same requests
  * (DemoWriteFilter.java) for a browser where this script did not run.
  *
- * What counts as a write:
- * - a form that is not a GET and goes to an address under /demo/;
- * - a link under /demo/ whose address ends in new, create, edit, duplicate, upload or
- *   optimize.
- * Nothing is marked in the templates: a new form or a new link to adding or editing is
- * covered because of where it leads.
+ * What counts as a write is lib/block-writes.js's: a form that is not a GET, a link to
+ * adding or editing — here, those that lead to an address under /demo/.
  */
 import { confirm } from '../elements/wego-dialog.js';
-
-const WRITE_ADDRESS = /\/(new|create|edit|duplicate|upload|optimize)\/?$/;
+import { blockWrites } from './block-writes.js';
 
 let asking = false;
 
@@ -40,47 +35,16 @@ export async function promptToSignIn(from = null) {
 function inDemo(address) {
   try {
     const url = new URL(address, window.location.href);
-    return url.origin === window.location.origin && url.pathname.startsWith('/demo/') ? url : null;
+    return url.origin === window.location.origin && url.pathname.startsWith('/demo/');
   } catch {
-    return null;
+    return false;
   }
-}
-
-function stop(event) {
-  event.preventDefault();
-  event.stopImmediatePropagation();
 }
 
 export function setupDemo() {
   if (!document.body.hasAttribute('data-demo')) return;
 
-  // Capturing, on the document: before htmx or any other script sees the event
-  document.addEventListener(
-    'submit',
-    (event) => {
-      const form = event.target;
-      if (!(form instanceof HTMLFormElement)) return;
-      const submitter = event.submitter;
-      const method = (submitter?.getAttribute('formmethod') ?? form.getAttribute('method') ?? 'get').toLowerCase();
-      if (method === 'get' || !inDemo(submitter?.getAttribute('formaction') ?? form.action)) return;
-      stop(event);
-      promptToSignIn(submitter ?? null);
-    },
-    true
-  );
-
-  document.addEventListener(
-    'click',
-    (event) => {
-      const link = event.target.closest?.('a[href]');
-      if (!link) return;
-      const url = inDemo(link.href);
-      if (!url || !WRITE_ADDRESS.test(url.pathname)) return;
-      stop(event);
-      promptToSignIn(link);
-    },
-    true
-  );
+  blockWrites({ concerns: inDemo, explain: (from) => promptToSignIn(from) });
 
   // The server refused a write that got through (HX-Trigger from DemoWriteFilter)
   document.addEventListener('wego:demo-prompt', () => promptToSignIn());

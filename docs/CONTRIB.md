@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 介面重構 4.3 — 開過的行程頁離線時也能看（service worker，ADR-009）：`/sw.js`（`ServiceWorkerController`）、`OfflineReading`（`X-WeGo-Offline`）、`js/sw.entry.js`、`lib/offline-worker.js`、`lib/offline-core.js`、`lib/offline.js`、`lib/block-writes.js`、`templates/offline.html`、`offline.spec.ts`。見「離線可讀」
 > - 2026-11-28: 介面重構 4.2 — 別人修改時，開著的行程頁自己更新（SSE，ADR-008）：`TripChanged`、`TripEventHub`、`TripEventsController`、`TripChangeRelay`、`LiveUpdatesAdvice`、`X-WeGo-Refresh`、`js/lib/live.js`、`live.spec.ts`；成員變動後 `PermissionChecker#forget`。見「別人修改時即時更新」
 > - 2026-11-28: 介面重構 4.5 — 路線頁的地圖（Leaflet 加開放街圖）：`js/map.entry.js`、`js/pages/route-map.js`、`js/lib/route-stops.js`、`components/map.css`、`map.spec.ts`；清單的節點顯示站號。見「路線頁的地圖」
 > - 2026-11-28: 介面重構 4.4 — 桌機（≥ 1280px）細節與助手的面板停靠在頁面旁邊，不鎖頁面：`data-dock`、`js/lib/dock.js`、`wego-sheet.js`、`components/sheet.css`；`dock.spec.ts`；截圖基準加上 1440px。見「抽屜有網址」裡的「停靠」
@@ -138,6 +139,7 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | `src/main/resources/static/css/styles.css` | `src/main/frontend/src/input.css` |
 | `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包）：每一頁都載入 |
 | `src/main/resources/static/js/dist/sortable.js`、`date-range.js` | `src/js/sortable.entry.js`、`date-range.entry.js`：拖曳排序（SortableJS）與日曆（Cally）。頁面上出現 `<wego-sortable>`、`<wego-date-range>` 時才下載，見下面「需要時才下載的元素」 |
+| `src/main/resources/static/js/dist/sw.js`、`sw-off.js` | `src/js/sw.entry.js`、`sw-off.entry.js`：service worker 與「註銷它」的那一支。不從這個路徑載入，由 `ServiceWorkerController` 在 `/sw.js` 送出。見「離線可讀」 |
 | `src/main/resources/static/js/dist/map.js` | `src/js/map.entry.js`：路線頁的地圖（Leaflet，連同它的樣式）。地圖第一次出現在畫面上時才下載，見「路線頁的地圖」 |
 | `src/main/resources/static/js/dist/first-paint.js` | `src/main/frontend/src/js/first-paint.entry.js`（一般的 script，不是 module：頁面第一次畫出來之前要做的事——套用深色主題、換頁轉場） |
 
@@ -264,6 +266,26 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - **成員變動後權限立刻生效**：`PermissionChecker` 的結果會記 5 秒；`TripService` 在加入、改角色、移除之後呼叫 `permissionChecker.forget(tripId, userId)`。即時更新讓被移除的人在一秒內就重新取頁面，沒有這一步他會拿到一份新的頁面。
 - **功能關掉**（`wego.features.live-updates=false`）：版面不輸出 `<meta name="wego-live">`，頁面不連線；端點回 404。service 照樣發 `TripChanged`，只是沒有人聽。
 - **測試**：E2E 的 fixture 對 `/trips/{id}/events` 一律回 204（開著的連線會讓頁面永遠等不到「網路閒置」，測試自己的修改也會被多取一次）。要測即時更新的 spec 對每個 context 呼叫 `listenLive(context)`，並等 `html[data-live="open"]` 再動手（`live.spec.ts`）。
+
+**離線可讀**（2026-11-28；決策與取捨在 ADR-009）
+
+開過的行程頁存在裝置上，連不上伺服器時拿出來顯示。
+
+| 一段 | 在哪裡 | 做什麼 |
+|------|--------|--------|
+| 標示 | `controller/web/OfflineReading`（攔截器，view 渲染之前） | 可以存的回應加上 `X-WeGo-Offline: <使用者的摘要>`；告訴版面要註冊 worker（`<meta name="wego-offline">`） |
+| worker | `js/sw.entry.js` → `lib/offline-worker.js`（做什麼）、`lib/offline-core.js`（純函式：一個請求算哪一種、期限、標記） | 存、拿、丟。打包成 `static/js/dist/sw.js`，由 `ServiceWorkerController` 在 `/sw.js` 送出 |
+| 頁面 | `js/lib/offline.js`、`lib/offline-state.js`、`lib/block-writes.js`、`components/offline.css` | 註冊 worker、告訴它這一頁用了哪些檔案；離線時顯示提示、擋下寫入 |
+| 沒存過的頁面 | `templates/offline.html`（`GET /offline`） | worker 在有連線時抓一次存起來；離線時在原本的網址顯示它 |
+
+- **哪些回應會被存**：`GET`、回 200、渲染了 view、網址是 `/trips` 或 `/trips/{id}/…`、不是表單的網址（結尾是 `new`、`create`、`edit`、`duplicate`、`upload`、`optimize`，和 `block-writes.js` 同一份清單）、model 裡沒有 `success`／`error`。新增一個行程底下的頁面不用做任何事；新增一種「表單的網址」要兩邊一起加（`OfflineReading.FORM`、`block-writes.js` 的 `WRITE_ADDRESS`）。
+- **worker 不碰的**：不是 GET 的請求、`/api/**`、`/login`、`/logout`、`/oauth2/**`、事件串流、帶 `X-WeGo-Refresh` 的請求、其他網域。它只「看到」`POST /logout`，用來把存的頁面丟掉。
+- **頁面怎麼知道自己是存的**：worker 送出存的頁面時在 `<html>` 加 `data-offline="<存的時間>"`，所以第一個畫面之前 CSS 就知道（排序的把手不顯示）。頁面自己斷線時，`offline.js` 加的是沒有值的 `data-offline`。腳本裡問 `isOffline()`（`lib/offline-state.js`）。
+- **離線時的寫入**：`blockWrites()` 在 capture 階段攔下不是 GET 的表單與通往表單的連結，改成說明。所以模板不用為離線做任何標記——但**寫入一定要是表單或通往表單的連結**；用腳本直接送的寫入（路線排序）要自己處理（那個是用 CSS 把把手藏起來）。
+- **改 worker 之後**：`npm run build` 會產生新的 `sw.js`，瀏覽器比對內容不同就換上新的，不用改版本號。改了快取的結構（名字、裡面放什麼）才要把 `offline-worker.js` 裡的 `wego-…-v1` 換成 `v2`，舊的會在啟用時刪掉。
+- **本機開發**：worker 在 `localhost` 也會註冊。覺得「改了沒有生效」時先看 DevTools 的 Application → Service Workers；要完全不要它，設 `WEGO_FEATURE_OFFLINE=false`。靜態檔案的網址帶內容雜湊，改了就是新網址，不會拿到舊的。
+- **測試**：worker 的邏輯在 `test/offline.test.js`，用 Map 做的假快取跑，不需要瀏覽器。E2E 全域擋掉 service worker（`playwright.config.ts`），只有 `offline.spec.ts` 用 `test.use({ serviceWorkers: 'allow' })` 打開，而且只在 Chromium 的 project 上跑。**Playwright 的 `context.setOffline(true)` 管不到 worker 自己發的請求**：模擬斷線要兩件事一起做——`context.route('**/*', route => route.abort())` 加上 `setOffline(true)`（`offline.spec.ts` 的 `goOffline`）。worker 是在回應送出之後才存，測試要等存好再斷線（`open(page, path)`）。
+- **功能關掉**（`wego.features.offline=false`）：版面不輸出 `<meta name="wego-offline">`、回應不帶標頭、`/offline` 是 404、`/sw.js` 送出會註銷自己的那一支（`sw-off.entry.js`）；頁面載入時也會自己註銷（`offline.js`）。
 
 **通知怎麼發**（兩種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
 

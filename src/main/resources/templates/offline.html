@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!--/*
+    What the service worker shows, without a connection, for an address that was never
+    kept on this device (ServiceWorkerController; js/lib/offline-worker.js). The worker
+    fetches this page once, while there is a connection, and keeps it.
+
+    It is shown at the address the reader asked for, so 再試一次 is a link to "here". It
+    says nothing about the reader: the same page is kept whoever is signed in.
+
+    Expects nothing.
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='離線中', bodyClass='min-h-screen', pageId='offline', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page pub">
+    <main id="main-content" class="ui-page__main" data-testid="offline-page">
+        <section class="ui-card pub-card pub-card--centre" aria-labelledby="offline-title">
+            <svg th:replace="~{fragments/ui/icon :: icon('alert', 24)}"></svg>
+            <h1 id="offline-title" data-testid="offline-title">這一頁還沒存下來</h1>
+            <p data-testid="offline-text">現在沒有連線，只看得到之前在這台裝置上開過的行程頁。連上網路之後再打開一次，下次離線時就看得到了。</p>
+
+            <div class="pub-actions">
+                <a class="ui-btn ui-btn--accent ui-btn--block" href="" data-testid="offline-retry">
+                    <span class="ui-btn__label">再試一次</span>
+                </a>
+                <a class="ui-btn ui-btn--block" th:href="@{/trips}" data-testid="offline-home">
+                    <span class="ui-btn__label">回到我的行程</span>
+                </a>
+            </div>
+        </section>
+    </main>
+</div>
+</th:block>
+</body>
+</html>

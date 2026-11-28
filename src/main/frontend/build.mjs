@@ -16,6 +16,9 @@
  *   src/main/resources/static/js/dist/dev-ui.js    the demos on /dev/ui, loaded by that page only
  *   src/main/resources/static/js/dist/first-paint.js   a classic script that runs before
  *                                                  the first frame (see its entry file)
+ *   src/main/resources/static/js/dist/sw.js        the service worker, and
+ *   src/main/resources/static/js/dist/sw-off.js    the one that removes it: served at /sw.js
+ *                                                  (ServiceWorkerController), never from here
  *
  * The output is committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
  * works. Run `npm run build` before committing a change to templates, scripts or anything
@@ -72,6 +75,17 @@ const headOptions = {
   format: 'iife',
 };
 
+// The service worker and the one that removes it (served as /sw.js by
+// ServiceWorkerController): classic scripts, like the one above
+const workerOptions = {
+  ...jsOptions,
+  entryPoints: {
+    sw: path.join(root, 'src/js/sw.entry.js'),
+    'sw-off': path.join(root, 'src/js/sw-off.entry.js'),
+  },
+  format: 'iife',
+};
+
 function tailwind() {
   const bin = path.join(root, 'node_modules/@tailwindcss/cli/dist/index.mjs');
   const args = [bin, '-i', path.join(root, 'src/input.css'), '-o', path.join(staticDir, 'css/styles.css')];
@@ -87,10 +101,10 @@ function tailwind() {
 
 async function javascript() {
   if (!watch) {
-    await Promise.all([esbuild.build(jsOptions), esbuild.build(headOptions)]);
+    await Promise.all([esbuild.build(jsOptions), esbuild.build(headOptions), esbuild.build(workerOptions)]);
     return;
   }
-  for (const options of [jsOptions, headOptions]) {
+  for (const options of [jsOptions, headOptions, workerOptions]) {
     const ctx = await esbuild.context(options);
     await ctx.watch();
   }

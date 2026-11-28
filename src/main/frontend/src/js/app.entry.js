@@ -29,6 +29,7 @@ import { openLayer } from './lib/focus.js';
 import { setupLazyElements } from './lib/lazy-elements.js';
 import { setupLive } from './lib/live.js';
 import * as motion from './lib/motion.js';
+import { setupOffline } from './lib/offline.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
 import { setupTheme } from './lib/theme.js';
 import { rememberTimeZone } from './lib/timezone.js';
@@ -60,6 +61,8 @@ setupFields();
 setupHtmx();
 // Before the sheet route: in the demo a link to a form is answered with the sign-in prompt
 setupDemo();
+// Before the sheet route as well: without a connection nothing can be changed
+setupOffline();
 setupCopy({ toast, setButtonState });
 setupSheetRoute();
 // After the elements are defined: the choice on 「我的」 is a <wego-segmented>

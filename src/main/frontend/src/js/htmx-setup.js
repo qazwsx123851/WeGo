@@ -18,9 +18,10 @@
  */
 import htmx from 'htmx.org';
 import { confirm } from './elements/wego-dialog.js';
-import { notifyError } from './elements/wego-toast-region.js';
+import { notifyError, toast } from './elements/wego-toast-region.js';
 import { setButtonState } from './lib/button-state.js';
 import { csrfHeaders } from './lib/csrf.js';
+import { isOffline } from './lib/offline-state.js';
 import { tabHeaders } from './lib/tab.js';
 
 /* global WeGo */
@@ -99,7 +100,15 @@ export function setupHtmx() {
   });
 
   // No response at all: offline, timeout, connection dropped
-  document.addEventListener('htmx:error', () => {
+  document.addEventListener('htmx:error', (event) => {
+    if (isOffline() || navigator.onLine === false) {
+      // Known and already said (lib/offline.js). What the page fetches by itself (the
+      // forecast) fails without a word; what the reader asked for was never kept.
+      const source = event.detail?.ctx?.sourceElement;
+      if ((source?.getAttribute?.('hx-trigger') ?? '').includes('load')) return;
+      toast({ type: 'warning', title: '這一筆還沒在這台裝置上開過', message: '離線中只看得到開過的內容。' });
+      return;
+    }
     notifyError(MESSAGES.network);
   });
 }

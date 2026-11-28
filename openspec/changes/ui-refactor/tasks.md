@@ -445,8 +445,9 @@
 - [x] 4.0.1 兩個 Open Question 定案並寫進 `design.md`（「已定案（2026-11-23）」）：即時更新用 SSE；離線可讀包含花費、不含文件的檔案；地圖用 Leaflet 加開放街圖；桌機面板停靠的門檻
 - [x] 4.0.2 打包檔：SortableJS 與 Cally 從 `app.js` 移到各自的進入點（`sortable`、`date-range`），頁面上有那個元素時才下載；載入失敗時元素維持原生的樣子。不開 esbuild 的 `splitting`（原因見 `design.md`）。`app.js` 的大小記進 `baseline.md`
   - 完成（2026-11-28）：`app.js` 170,326 → 102,382 bytes（gzip 57,586 → 33,804）。「載入失敗時維持原生的樣子」對日期成立（兩個原生欄位照樣能用）；對清單是「維持原順序、不能排序」——上移、下移也是這個元素處理的，沒有不靠腳本的排序方式。失敗後下次頁面有變動時會再試（E2E-BUILD-006）
-- [ ] 4.0.3 功能開關 `wego.features.live-updates`、`offline`、`assistant-streaming`（預設開，可用環境變數關掉）；關掉時頁面與端點的行為各有測試
+- [x] 4.0.3 功能開關 `wego.features.live-updates`、`offline`、`assistant-streaming`（預設開，可用環境變數關掉）；關掉時頁面與端點的行為各有測試
   - 開關本身完成（2026-11-28）：`FeatureFlags`、`application.yml`、`<meta name="wego-features">`、`lib/features.js`，從環境變數到頁面輸出都有測試（`FeatureFlagsTest`、E2E-BUILD-007）。「關掉時頁面與端點的行為」跟著各功能寫（4.1、4.2、4.3），三個都有了再打勾
+  - 三個都有了（2026-11-28）：助手串流 `ChatStreamApiControllerDisabledTest` 與 E2E-CHAT 的退路；即時更新 `TripEventsControllerDisabledTest`、`LiveUpdatesAdviceTest`；離線 `OfflineReadingDisabledTest`（頁面不註冊、回應不標示、`/sw.js` 送出註銷的版本、`/offline` 是 404）
   - `assistant-streaming` 關掉時的行為有了（2026-11-28）：兩個串流端點回 404（`ChatStreamApiControllerDisabledTest`），頁面不試串流、直接問原本的端點（E2E-CHAT-015）
 
 ### 4.1 助手回覆串流
@@ -487,15 +488,15 @@
 
 ### 4.3 離線可讀
 
-- [ ] 4.3.1 **2026-11-23 定案：開過的行程頁都能看，含花費；文件只有清單，不存檔案**（簽名網址一小時就失效）
-- [ ] 4.3.2 service worker：快取版面、CSS、JS、開過的行程頁（含片段）；只存伺服器標示「可以離線保存」的回應；其他網域、事件串流、所有寫入不經過它
-- [ ] 4.3.3 CSP 加上 `worker-src 'self'`
-- [ ] 4.3.4 離線時頁面有明確標示；寫入動作停用並說明原因
-- [ ] 4.3.5 登出時清除快取；換人登入時清掉前一個人的；存活上限 14 天。登入逾時被帶到登入頁時**不清**
-- [ ] 4.3.6 版本更新時的快取汰換
-- [ ] 4.3.7（新增）`/sw.js` 由 controller 提供、列入公開路徑；功能關掉時送出「清掉快取並註銷自己」的版本
-- [ ] 4.3.8（新增）恢復連線時的提示；從快取送出的頁面不重新開放寫入
-- [ ] 4.3.9（新增）E2E：全域擋掉 service worker，`offline.spec.ts` 自己開（Chromium）；Safari 的行為列入 5.4
+- [x] 4.3.1 **2026-11-23 定案：開過的行程頁都能看，含花費；文件只有清單，不存檔案**（簽名網址一小時就失效）
+- [x] 4.3.2 service worker：快取版面、CSS、JS、開過的行程頁（含片段）；只存伺服器標示「可以離線保存」的回應；其他網域、事件串流、所有寫入不經過它（`sw.entry.js`、`lib/offline-worker.js`；標示在 `OfflineReading`，標頭 `X-WeGo-Offline`。頁面與片段先連線，有存檔時連線只等 4 秒；帶版本雜湊的靜態檔案先用存的）
+- [x] 4.3.3 CSP 加上 `worker-src 'self'`（批 2 已加；`OfflineReadingIntegrationTest` 斷言）
+- [x] 4.3.4 離線時頁面有明確標示；寫入動作停用並說明原因（`.ui-offline-note`「離線中，這是 11/22 10:00 的內容。」；寫入用 `lib/block-writes.js` 擋下並說明，排序的把手用 CSS 藏起來）
+- [x] 4.3.5 登出時清除快取；換人登入時清掉前一個人的；存活上限 14 天。登入逾時被帶到登入頁時**不清**（登出是 worker 看到 `POST /logout`；換人是標頭的摘要不同。另外：連線時回 403／404 的行程，存的頁面一起清掉）
+- [x] 4.3.6 版本更新時的快取汰換（worker 本身：內容不同瀏覽器就換上，立刻接手；靜態檔案：21 天沒有頁面用到才刪，舊頁面引用的舊檔案活得比頁面久；快取結構改變時換名字，舊的在啟用時刪掉）
+- [x] 4.3.7（新增）`/sw.js` 由 controller 提供、列入公開路徑；功能關掉時送出「清掉快取並註銷自己」的版本（`ServiceWorkerController`；另外 `/offline` 是沒存過的頁面顯示的說明頁，也是公開路徑）
+- [x] 4.3.8（新增）恢復連線時的提示；從快取送出的頁面不重新開放寫入（從裝置拿出來的頁面：「已恢復連線。」加「載入最新內容」，按下之前仍然唯讀；自己斷線的頁面：直接恢復）
+- [x] 4.3.9（新增）E2E：全域擋掉 service worker，`offline.spec.ts` 自己開（Chromium）；Safari 的行為列入 5.4（`offline.spec.ts` E2E-OFFLINE-001～012，chromium 與 mobile-chrome；Playwright 的 `setOffline` 管不到 worker 的請求，斷線是「攔下所有請求並中斷」加 `setOffline`）
 
 ### 4.4 桌機雙欄
 
@@ -623,6 +624,10 @@
 - 即時更新只換「清單那一區」：別人把你的角色改掉之後，頁首的按鈕（設定、成員的操作）要等下次載入才跟著變；伺服器照樣會擋（2026-11-28 批 7 記下）
 - 即時更新不涵蓋：統計頁、個人花費、全站的行程清單／花費／文件；封面換了、行程剛建立也不通知
 - 即時更新只支援一個執行個體（ADR-008）；要開第二個之前得換成跨執行個體的通知
+- 離線時字型是系統字型（Google Fonts 不在保存的範圍）；和「字型改成自己託管」一起處理（2026-11-28 批 8 記下）
+- 被移出行程之後，已經存在裝置上的那個行程的頁面，離線時還看得到，直到 14 天到期或下一次連線時打開它（ADR-009）
+- 行程以外的頁面（全站的花費、文件、我的）離線時不保存；範例行程也不保存
+- 測試用的 H2 建不出 `activities` 表（欄位名 `day` 是保留字，建表語法被拒絕），所以 `@SpringBootTest` 打不到會讀站點的頁面（總覽、路線、文件）——那些頁面靠 `@WebMvcTest` 與 E2E。批 10 升級 Spring Boot 時一起看（2026-11-28 批 8 發現，既有的問題）
 
 ---
 

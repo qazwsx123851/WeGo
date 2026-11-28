@@ -47,6 +47,11 @@
          only while live updates are turned on. */-->
     <meta name="wego-live" th:if="${liveEvents != null}" th:content="@{${liveEvents}}" th:attr="data-at=${liveAt}">
 
+    <!--/* The service worker a signed-in page registers, so that trips opened before can be
+         read without a connection (OfflineReading; js/lib/offline.js). Only while the
+         feature is turned on. */-->
+    <meta name="wego-offline" th:if="${offlineWorker != null}" th:content="${offlineWorker}">
+
     <!--/* The features that are on (FeatureFlags; read by js/lib/features.js) */-->
     <meta name="wego-features" th:content="${@featureFlags.enabledNames}">
 

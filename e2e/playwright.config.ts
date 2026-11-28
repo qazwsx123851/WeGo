@@ -69,6 +69,14 @@ export default defineConfig({
     /* Base URL to use in actions like `await page.goto('/')` */
     baseURL: process.env.BASE_URL || 'http://localhost:8080',
 
+    /*
+     * No service worker, except in the spec about reading without a connection
+     * (offline.spec.ts turns it on for itself): a worker answers requests before a
+     * test's `page.route` sees them, and what it kept would leak from one test's page
+     * into the next within a context.
+     */
+    serviceWorkers: 'block',
+
     /* Collect trace when retrying the failed test */
     trace: 'on-first-retry',
 

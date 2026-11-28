@@ -133,6 +133,11 @@ public class SecurityConfig {
                     "/images/**",
                     "/favicon.ico",
                     "/favicon.svg",
+                    // The service worker and the page it shows for what was never kept
+                    // (ServiceWorkerController): neither says anything about anyone, and
+                    // a device whose session has ended must still get a new worker
+                    "/sw.js",
+                    "/offline",
                     "/.well-known/**",
                     "/api/health",
                     "/api/weather/**",

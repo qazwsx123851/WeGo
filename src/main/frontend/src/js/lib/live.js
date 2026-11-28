@@ -133,6 +133,8 @@ export function setupLive({ open = (address) => new EventSource(address) } = {})
   const meta = document.querySelector('meta[name="wego-live"]');
   const address = meta?.getAttribute('content');
   if (!address || !featureOn('live-updates') || typeof EventSource === 'undefined') return;
+  // A page shown from the device (lib/offline.js) is replaced as a whole, by its reader
+  if (document.documentElement.getAttribute('data-offline')) return;
 
   const root = document.documentElement;
   const pending = createPending();

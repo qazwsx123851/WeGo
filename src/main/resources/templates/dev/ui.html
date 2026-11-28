@@ -138,6 +138,26 @@
                 <button type="button" class="ui-btn ui-btn--sm ui-btn--accent">更新</button>
             </div>
         </div>
+
+        <h3 class="mt-8 text-lg">離線中</h3>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            沒有連線時，開過的行程頁從這台裝置上拿出來顯示，同一個位置出現這一條，說明內容是什麼時候的。
+            這時候不能修改：表單與新增、編輯的連結會說明原因，排序的把手不顯示。連線恢復之後換成第二種，
+            按下去載入最新的頁面（<code class="ui-num">js/lib/offline.js</code>）。
+        </p>
+        <div class="mt-4 grid gap-3">
+            <div class="ui-offline-note" data-inline data-state="offline" data-testid="dev-offline-note">
+                <div class="ui-offline-note__box">
+                    <p class="ui-offline-note__text">離線中，這是 11/22 10:00 的內容。</p>
+                </div>
+            </div>
+            <div class="ui-offline-note" data-inline data-state="back" data-testid="dev-offline-note-back">
+                <div class="ui-offline-note__box">
+                    <p class="ui-offline-note__text">已恢復連線。</p>
+                    <a class="ui-btn ui-btn--sm ui-btn--accent" href="#toasts">載入最新內容</a>
+                </div>
+            </div>
+        </div>
         <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
             <dt class="font-bold text-ink">模板</dt>
             <dd>controller 設 <code class="ui-num">success</code> 或 <code class="ui-num">error</code>（轉向用 flash），版面會顯示。</dd>
