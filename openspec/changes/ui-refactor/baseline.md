@@ -1452,3 +1452,47 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 **找到但沒有修的**
 
 - `<meta name="theme-color">` 還是舊的天藍色。要跟著使用者選的主題（不只是裝置的設定）才算做對，記在 `tasks.md` 附錄。
+
+### 批 3：打包檔與功能開關（4.0）（2026-11-28）
+
+**做了什麼**
+
+- 拖曳排序（SortableJS）與日曆（Cally）從 `app.js` 移到各自的檔案 `sortable.js`、`date-range.js`。`lib/lazy-elements.js` 在頁面載入時、以及之後頁面內容有變動時，看有沒有還沒定義的 `<wego-sortable>`、`<wego-date-range>`，有才 `import()`；兩種都定義之後就不再看。網址由 `<head>` 的 `<meta name="wego-module-…">` 給（Spring 加雜湊）。
+- `<html data-app-js="ready">` 改成等「現在頁面上有的」這兩種元素載完才標：E2E 有 23 個檔案等這個標記之後就直接操作元素，這樣不用逐一改。
+- 三個功能開關：`FeatureFlags`（`wego.features.live-updates`、`offline`、`assistant-streaming`，環境變數 `WEGO_FEATURE_*`，預設開）；版面把開著的列在 `<meta name="wego-features">`，腳本用 `lib/features.js` 的 `featureOn()` 問。這一批只有開關本身，三個功能還沒做。
+
+**大小**
+
+| | 批 2 | 現在 |
+|---|---|---|
+| `app.js`（每一頁） | 170,326 bytes（gzip 57,586） | 102,382（gzip 33,804） |
+| `sortable.js`（有清單可以排序的頁面：路線頁） | 在 `app.js` 裡 | 41,855（gzip 14,648） |
+| `date-range.js`（行程表單） | 在 `app.js` 裡 | 28,920（gzip 11,293） |
+| `first-paint.js`、`styles.css` | 2,076／106,680 | 不變 |
+
+大多數頁面少載 68 KB（gzip 少 23.8 KB，41%）。路線頁合計 144,237 bytes，比原本少 26 KB：日曆不用載。兩個檔案各自帶一份 `announce`、`motion`、`icon` 等小工具（沒有狀態，重複一份不影響行為），所以三個檔案加起來比原本的 `app.js` 多 2.8 KB。
+
+**和計畫不同的地方**
+
+- 計畫寫排序的檔案載不到時「沒有拖曳但有上移下移」。實際上上移、下移也是 `<wego-sortable>` 處理的，檔案載不到就不能排序，清單維持原順序。日期則如計畫：兩個原生的日期欄位照樣能用。
+- 檔案載入失敗後要「下次再試」，直接再 `import()` 同一個網址沒有用：瀏覽器記住那個網址失敗了，不會再去要（五個引擎都是）。所以重試時在網址後面加 `?retry=1`。E2E-BUILD-006 測這一段。
+- 功能開關原本打算用 `@ModelAttribute` 放進每一頁的 model，但登入頁（沒有 controller 方法）與錯誤頁拿不到。改成模板直接讀 bean（`${@featureFlags.enabledNames}`）。`FeatureFlags` 宣告成 `@ControllerAdvice` 只是為了讓它在 `@WebMvcTest` 裡也存在。
+
+**測試**
+
+- JS 單元測試：`lazy-elements.test.js`（9 個）、`features.test.js`（3 個）。
+- Java：`FeatureFlagsTest`（8 個：名單的組法、沒有設定時全開、環境變數設成 `false` 之後頁面只列開著的、錯誤頁也有名單）。
+- E2E（五個引擎）：E2E-BUILD-005（登入頁不下載這兩個檔案；元件頁兩個都下載，`ready` 之後就能用；網址帶雜湊、可以長期快取）、E2E-BUILD-006（檔案載不到時頁面照樣 `ready`、原生日期欄位可以填、另一個元素不受影響；之後再試成功，剛才填的日期變成日曆上的範圍）、E2E-BUILD-007（頁面列出開著的功能）。
+
+**驗證**
+
+| 項目 | 結果 | 上一批 |
+|------|------|--------|
+| Java 測試 | 1837 通過 | 1829 |
+| JS 單元測試 | 91 通過 | 79 |
+| E2E 五個 project | 1252 通過、3 略過、1 失敗（15.0 分鐘；多的 15 個是 E2E-BUILD-005～007 × 五個引擎）。失敗的是 Firefox 上的 E2E-A11Y-012：換到 `/demo/trip/members` 時等 `load` 等了 30 秒。單獨重跑 4 次、整個 Firefox project 重跑一輪（201 通過、1 略過）都沒有再出現 | 1238 通過、3 略過 |
+| `npx tsc --noEmit -p .` | 沒有錯誤 | 沒有錯誤 |
+| 無障礙、CSP 違規（在上面那一輪裡） | 0 | 0 |
+| 截圖基準（44 張） | 44 張相符（在剛重啟的伺服器上） | 44 張相符 |
+
+那一個失敗沒有找到原因，先當成偶發：這是前幾批的完整執行裡沒出現過的。那一頁沒有要延後載入的元素，和這一批的改動對不上，但也排除不了。下一批的完整執行再看；再出現就要查。

@@ -60,6 +60,18 @@
 > 完整環境變數設定請參考 [setup-guide.md](setup-guide.md#part-1-外部-api-設定)
 > Railway 部署時需在 Variables 頁面設定所有必要環境變數。
 
+### 功能開關：不重新部署就關掉一項功能
+
+三個功能各有一個開關，預設都開。出問題時在 Railway 的 Variables 把對應的變數設成 `false`（Railway 會自動重啟），其他功能不受影響：
+
+| 變數 | 關掉之後 |
+|------|----------|
+| `WEGO_FEATURE_LIVE_UPDATES` | 別人的修改不會自動出現，要重新整理頁面 |
+| `WEGO_FEATURE_OFFLINE` | 沒有網路時開不了行程頁；已經存在使用者裝置上的內容會清掉 |
+| `WEGO_FEATURE_ASSISTANT_STREAMING` | 助手的回覆等整段寫完才顯示 |
+
+確認有沒有生效：開任何一頁看原始碼裡的 `<meta name="wego-features" content="…">`，列出來的是開著的功能。
+
 ### GitHub Secrets (CI/CD)
 
 | Secret | 說明 |
@@ -269,6 +281,8 @@ Thymeleaf 模板中透過判斷 `activity.transportSource` 是否非 null 來決
 - JavaScript 錯誤
 - API 呼叫失敗
 - 權限不足 (Viewer 角色)
+
+**把手沒有反應（不能拖、點了沒有上移下移）**: 排序的程式是另一個檔案（`/js/dist/sortable-<雜湊>.js`），頁面上有清單時才下載。在 Network Tab 看這個檔案有沒有載到；`<wego-sortable>` 上有 `data-ready` 才表示它載好了。行程表單的日曆（`date-range-<雜湊>.js`）同理，載不到時顯示的是兩個原生的日期欄位。
 
 **權限需求**: 需要 OWNER 或 EDITOR 角色才能重排景點。可透過瀏覽器 Console 和 Network Tab 檢查前端錯誤，並透過 `railway logs` 搜尋 reorder 相關訊息排查後端問題。
 

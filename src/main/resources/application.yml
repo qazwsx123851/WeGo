@@ -111,6 +111,15 @@ wego:
   session:
     # How long a signed-in session is kept while nobody uses it
     signed-in-timeout: ${WEGO_SIGNED_IN_TIMEOUT:7d}
+  # Features that can be turned off without a deployment: set the variable to false and
+  # restart (docs/RUNBOOK.md). Everything else keeps working without them.
+  features:
+    # Other people's changes appear on an open page
+    live-updates: ${WEGO_FEATURE_LIVE_UPDATES:true}
+    # Trip pages that were opened before can be read without a connection
+    offline: ${WEGO_FEATURE_OFFLINE:true}
+    # The assistant's answer is shown while it is written
+    assistant-streaming: ${WEGO_FEATURE_ASSISTANT_STREAMING:true}
   supabase:
     url: ${SUPABASE_URL:}
     service-key: ${SUPABASE_SERVICE_KEY:}

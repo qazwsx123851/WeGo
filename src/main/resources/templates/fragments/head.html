@@ -36,6 +36,14 @@
     <!-- Icon sprite address for icons created in script (lib/icon.js); the URL carries a content hash -->
     <meta name="wego-icons" th:content="@{/images/icons.svg}">
 
+    <!--/* Where the files of the elements that are fetched on demand are (js/lib/lazy-elements.js);
+         the URLs carry a content hash, so they cannot be written in the script */-->
+    <meta name="wego-module-sortable" th:content="@{/js/dist/sortable.js}">
+    <meta name="wego-module-date-range" th:content="@{/js/dist/date-range.js}">
+
+    <!--/* The features that are on (FeatureFlags; read by js/lib/features.js) */-->
+    <meta name="wego-features" th:content="${@featureFlags.enabledNames}">
+
     <!-- Styles -->
     <link rel="stylesheet" th:href="@{/css/styles.css}">
 

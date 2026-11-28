@@ -132,7 +132,8 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 | 輸出 | 來源 |
 |------|------|
 | `src/main/resources/static/css/styles.css` | `src/main/frontend/src/input.css` |
-| `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包） |
+| `src/main/resources/static/js/dist/app.js` | `src/main/frontend/src/js/app.entry.js`（ES module，由 esbuild 打包）：每一頁都載入 |
+| `src/main/resources/static/js/dist/sortable.js`、`date-range.js` | `src/js/sortable.entry.js`、`date-range.entry.js`：拖曳排序（SortableJS）與日曆（Cally）。頁面上出現 `<wego-sortable>`、`<wego-date-range>` 時才下載，見下面「需要時才下載的元素」 |
 | `src/main/resources/static/js/dist/first-paint.js` | `src/main/frontend/src/js/first-paint.entry.js`（一般的 script，不是 module：頁面第一次畫出來之前要做的事——套用深色主題、換頁轉場） |
 
 這些輸出有進版控，所以沒有 Node 的環境可以用 `./mvnw compile -Dskip.frontend=true`。**改了模板、JS 或 `src/main/frontend/src/` 之後要執行 `npm run build`，並把輸出一起提交**；CI 會檢查提交的輸出是不是最新的。
@@ -173,6 +174,31 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 舊的 `static/js` 腳本不是 module，不能 `import`；需要這些工具時用 `WeGo.ui.announce(…)`、`WeGo.ui.openLayer(…)`、`WeGo.ui.motion`、`WeGo.ui.toast({…})`、`WeGo.ui.confirm({…})`、`WeGo.ui.busy(button, promise)`。
 
 `src/js/dev-ui.entry.js` 另外打包成 `static/js/dist/dev-ui.js`，只有 `/dev/ui` 載入，放那一頁的示範按鈕；它不匯入其他模組，一律透過 `WeGo.ui`。
+
+**需要時才下載的元素**（2026-11-28）
+
+`<wego-sortable>` 與 `<wego-date-range>` 帶著最重的兩個套件，大多數頁面都用不到，所以各自是一個檔案，不在 `app.js` 裡：
+
+- `lib/lazy-elements.js` 在頁面載入時、以及之後每次頁面內容有變動時（抽屜的內容、htmx 換進來的片段）看有沒有「還沒定義的」這兩種元素，有就 `import()` 它的檔案。兩種都定義之後就不再看。
+- 檔案的網址寫在 `<head>`：`<meta name="wego-module-sortable" content="/js/dist/sortable-<雜湊>.js">`（`fragments/head.html`；網址帶雜湊，腳本裡寫不了）。
+- `<html data-app-js="ready">` 會等「現在頁面上有的」元素載完才標上去，所以測試等 `ready` 之後就能直接用；之後才出現的（例如抽屜裡的行程表單），等元素自己的標記（`data-ready`，或日曆的 `…-calendar`）。
+- 檔案載不到時，元素維持伺服器輸出的樣子：日期是兩個原生的日期欄位，照樣能用；清單維持原順序，不能排序。下次頁面有變動時會再試（換一個網址 `?retry=1`：瀏覽器會記住同一個網址載入失敗，不會真的再去要）。
+- **要再加一個這樣的元素**：寫 `src/js/<名稱>.entry.js`、加進 `build.mjs` 的 `entryPoints` 與 `lib/lazy-elements.js` 的 `LAZY_ELEMENTS`、在 `fragments/head.html` 加一個 `<meta>`。不開 esbuild 的 `splitting`，所以兩個進入點都匯入的模組會各有一份：**這種進入點只能匯入沒有狀態的模組**（`announce`、`motion`、`icon` 這類）；有狀態的（通知、浮動層的堆疊）透過 `WeGo.ui` 取用。
+- 元素要在「還沒定義」時也像樣：伺服器輸出的內容本身要能用，或至少不壞。
+
+**功能開關**（2026-11-28）
+
+三個功能可以不重新部署就關掉（環境變數設成 `false` 後重啟；預設都開）：
+
+| 功能 | 設定 | 環境變數 |
+|------|------|----------|
+| 別人修改時即時更新 | `wego.features.live-updates` | `WEGO_FEATURE_LIVE_UPDATES` |
+| 離線可讀 | `wego.features.offline` | `WEGO_FEATURE_OFFLINE` |
+| 助手回覆串流 | `wego.features.assistant-streaming` | `WEGO_FEATURE_ASSISTANT_STREAMING` |
+
+- 後端：controller 的建構子拿 `FeatureFlags`（`isLiveUpdates()` 等）。它宣告成 `@ControllerAdvice` 只是為了在 `@WebMvcTest` 裡也存在。
+- 前端：`import { featureOn } from './lib/features.js'`，`featureOn('offline')`。版面把開著的功能列在 `<meta name="wego-features">`。
+- 每個功能關掉時，頁面與端點要各有一個測試（關掉之後的行為是「沒有這個功能」，不是錯誤）。
 
 **通知怎麼發**（兩種來源，同一個樣子；規則見 `docs/ui-design-guide.md` 6.5）：
 

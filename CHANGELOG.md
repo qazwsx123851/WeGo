@@ -46,8 +46,10 @@
 - 新增 `UnknownPageEntryPointTest`、`SessionSettingsTest`（從跑起來的伺服器讀回 session 設定）、`SignedInSuccessHandlerTest`、`DemoChatApiControllerTest`；`ChatServiceTest` 補上範例行程助手的案例、`RateLimitServiceTest` 補上額度的預留與歸還（含同時送出）。`public-pages.spec.ts` 的 E2E-PUB-009 改寫、新增 E2E-PUB-011。Java 測試 1786 → 1816
 - 修正一個偶發失敗的測試：`DocumentWebControllerTest` 斷言頁面上沒有「503」，但頁面帶著隨機的 id，幾百次裡有一次剛好含這三個數字
 - 清理與 CSP（2026-11-28）：E2E 的每個測試現在都監聽 CSP 違規（`e2e/fixtures/test.ts`），任何一頁有東西被擋下，測試就失敗；測試要替頁面加樣式改用 `addStyles()`（`page.addStyleTag` 會被擋）。新增 `ContentSecurityPolicyTest`（逐項斷言 CSP，多一個來源就失敗）、`LayoutAssertions#obeysContentSecurityPolicy`（每個頁面測試順帶檢查沒有行內腳本、事件屬性、`<style>`、CDN）、E2E-BUILD-004（行內腳本與樣式不會執行）、`csrf.test.js`。Java 測試 1816 → 1829、JS 單元測試 76 → 79、E2E 1233 → 1238 通過（5 個 project，0 失敗）
+- 打包檔與功能開關（2026-11-28）：新增 `lazy-elements.test.js`、`features.test.js`、`FeatureFlagsTest`、E2E-BUILD-005～007（需要時才下載的檔案只在用得到的頁面下載、載不到時頁面照樣能用並且會再試、頁面列出開著的功能）。Java 測試 1829 → 1837、JS 單元測試 79 → 91
 
 ### Changed - 變更
+- 三個功能開關（介面重構 4.0）：即時更新、離線可讀、助手回覆串流各有一個環境變數（`WEGO_FEATURE_LIVE_UPDATES`、`WEGO_FEATURE_OFFLINE`、`WEGO_FEATURE_ASSISTANT_STREAMING`，預設開），設成 `false` 後重啟就能單獨關掉，不用退版。這三個功能本身在後面幾批
 - 待辦頁換成新介面（介面重構 3.4），是第一個重構完成的頁面：進度條與完成數；勾選馬上生效、失敗會還原，完成的項目移到清單最後；新增與編輯在抽屜裡完成（網址 `…/todos/new`、`…/todos/{id}/edit` 可以直接開啟、加書籤、按返回鍵關閉）；可以指定誰負責、什麼時候要完成，過期的會標示；編輯時可以改成「進行中」；刪除前會問。**勾選現在只在「還沒完成／已完成」之間切換**（原本點一下是「進行中」、再點一下才完成）；「進行中」改在編輯裡設定。沒有 JavaScript 時整頁都能用
 - 「今天」改用看的人的時區（瀏覽器把時區存在 cookie `wego_tz`；沒有時用台北時間）。目前用在待辦的「過期」，之後的行程倒數與「旅途中」也用它
 - demo 的待辦頁改用正式頁面（刪除 `templates/demo/todo/list.html`）。demo 的每一頁最上面說明「這是範例行程」並有註冊按鈕；在 demo 裡勾選、新增、編輯會顯示登入提示，不會送出任何寫入。伺服器另外擋下 `/demo/**` 的所有寫入請求（`DemoWriteFilter`）；沒有 JavaScript 時會到登入頁並說明原因
@@ -141,6 +143,7 @@
 - 模板上的 `data-ui="v3"` 與版面的 `ui='v3'` 參數移除：新規格是全站的，不需要標記
 - 深色主題改由 `first-paint.js`（`<head>` 裡唯一沒有 `defer` 的腳本，同時負責換頁轉場）在第一次繪製前套用，取代行內腳本
 - 跳到主要內容的連結改用 token 的顏色
+- 每一頁載入的 `app.js` 從 170 KB 降到 102 KB（gzip 57.6 KB → 33.8 KB）：拖曳排序與日曆各自是一個檔案，頁面上有清單可以排序、有行程表單時才下載。檔案載不到時，日期是兩個原生的日期欄位，清單維持原順序
 
 ### Fixed - 修正
 - 範例行程裡 `/demo/trip/activities/new`、`/demo/trip/expenses/create`、`/demo/trip/documents/new` 回的是 400「網址的格式不對」，現在和其他不存在的網址一樣回 404

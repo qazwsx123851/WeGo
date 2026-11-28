@@ -3,21 +3,21 @@
  * static/js/dist/app.js and loaded from fragments/head.html with type="module").
  *
  * All of the app's script is here, except what must run before the first paint
- * (first-paint.entry.js). A page has no script of its own: the Content-Security-Policy
+ * (first-paint.entry.js) and the two heaviest elements, which most pages do not show:
+ * <wego-sortable> and <wego-date-range> are files of their own, fetched when a page has
+ * one (lib/lazy-elements.js). A page has no script of its own: the Content-Security-Policy
  * allows scripts from this origin only, so an inline <script> does not run.
  *
  * Loading: a module script runs after the document is parsed and before DOMContentLoaded.
  */
 import { markReady } from './boot.js';
 import { defineAmount } from './elements/wego-amount.js';
-import { defineDateRange } from './elements/wego-date-range.js';
 import { confirm, defineDialog } from './elements/wego-dialog.js';
 import { defineFlap } from './elements/wego-flap.js';
 import { defineMenu } from './elements/wego-menu.js';
 import { defineNav } from './elements/wego-nav.js';
 import { defineSegmented } from './elements/wego-segmented.js';
 import { defineSheet } from './elements/wego-sheet.js';
-import { defineSortable } from './elements/wego-sortable.js';
 import { defineToastRegion, toast } from './elements/wego-toast-region.js';
 import { setupHtmx } from './htmx-setup.js';
 import { announce } from './lib/announce.js';
@@ -26,6 +26,7 @@ import { setupCopy } from './lib/copy.js';
 import { setupDemo } from './lib/demo.js';
 import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
+import { setupLazyElements } from './lib/lazy-elements.js';
 import * as motion from './lib/motion.js';
 import { setupSheetRoute } from './lib/sheet-route.js';
 import { setupTheme } from './lib/theme.js';
@@ -52,8 +53,6 @@ defineSheet();
 defineDialog();
 defineSegmented();
 defineAmount();
-defineDateRange();
-defineSortable();
 defineFlap();
 setupButtons();
 setupFields();
@@ -72,4 +71,7 @@ setupRoutePage();
 setupExpensesPage();
 setupSettlementPage();
 setupDocumentsPage();
-markReady();
+// Ready means: everything this page shows works. So it waits for the files of the lazy
+// elements that are on the page now (a file that cannot be fetched does not hold it up:
+// the element stays as the server rendered it).
+setupLazyElements().then(markReady);

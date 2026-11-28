@@ -8,11 +8,14 @@
  * Output goes straight into the Spring static folder, where the app serves it:
  *   src/main/resources/static/css/styles.css
  *   src/main/resources/static/js/dist/app.js       the bundle every page loads
+ *   src/main/resources/static/js/dist/sortable.js  <wego-sortable> with SortableJS, and
+ *   src/main/resources/static/js/dist/date-range.js  <wego-date-range> with its calendar:
+ *                                                  fetched when a page shows the element
  *   src/main/resources/static/js/dist/dev-ui.js    the demos on /dev/ui, loaded by that page only
  *   src/main/resources/static/js/dist/first-paint.js   a classic script that runs before
  *                                                  the first frame (see its entry file)
  *
- * Both files are committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
+ * The output is committed, so a build without Node (`./mvnw … -Dskip.frontend=true`) still
  * works. Run `npm run build` before committing a change to templates, scripts or anything
  * under src/; CI fails when the committed files are stale.
  *
@@ -34,10 +37,14 @@ const dev = watch || process.argv.includes('--dev');
 const TARGET = ['chrome111', 'firefox128', 'safari16.4'];
 
 const jsOptions = {
-  // Two separate files with no shared chunk. dev-ui must not import the app's modules (it
-  // would get its own copy of them); it reaches them through `WeGo.ui`.
+  // Separate files with no shared chunk (`splitting` stays off: it cuts the shared modules
+  // into small files of their own and the first load becomes two rounds of requests).
+  // What two entries both import is copied into both, so an entry other than `app` imports
+  // only modules without state; the rest it reaches through `WeGo.ui`.
   entryPoints: {
     app: path.join(root, 'src/js/app.entry.js'),
+    sortable: path.join(root, 'src/js/sortable.entry.js'),
+    'date-range': path.join(root, 'src/js/date-range.entry.js'),
     'dev-ui': path.join(root, 'src/js/dev-ui.entry.js'),
   },
   outdir: path.join(staticDir, 'js/dist'),

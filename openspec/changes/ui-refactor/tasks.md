@@ -443,8 +443,10 @@
 ### 4.0 開始之前（2026-11-23 新增）
 
 - [x] 4.0.1 兩個 Open Question 定案並寫進 `design.md`（「已定案（2026-11-23）」）：即時更新用 SSE；離線可讀包含花費、不含文件的檔案；地圖用 Leaflet 加開放街圖；桌機面板停靠的門檻
-- [ ] 4.0.2 打包檔：SortableJS 與 Cally 從 `app.js` 移到各自的進入點（`sortable`、`date-range`），頁面上有那個元素時才下載；載入失敗時元素維持原生的樣子。不開 esbuild 的 `splitting`（原因見 `design.md`）。`app.js` 的大小記進 `baseline.md`
+- [x] 4.0.2 打包檔：SortableJS 與 Cally 從 `app.js` 移到各自的進入點（`sortable`、`date-range`），頁面上有那個元素時才下載；載入失敗時元素維持原生的樣子。不開 esbuild 的 `splitting`（原因見 `design.md`）。`app.js` 的大小記進 `baseline.md`
+  - 完成（2026-11-28）：`app.js` 170,326 → 102,382 bytes（gzip 57,586 → 33,804）。「載入失敗時維持原生的樣子」對日期成立（兩個原生欄位照樣能用）；對清單是「維持原順序、不能排序」——上移、下移也是這個元素處理的，沒有不靠腳本的排序方式。失敗後下次頁面有變動時會再試（E2E-BUILD-006）
 - [ ] 4.0.3 功能開關 `wego.features.live-updates`、`offline`、`assistant-streaming`（預設開，可用環境變數關掉）；關掉時頁面與端點的行為各有測試
+  - 開關本身完成（2026-11-28）：`FeatureFlags`、`application.yml`、`<meta name="wego-features">`、`lib/features.js`，從環境變數到頁面輸出都有測試（`FeatureFlagsTest`、E2E-BUILD-007）。「關掉時頁面與端點的行為」跟著各功能寫（4.1、4.2、4.3），三個都有了再打勾
 
 ### 4.1 助手回覆串流
 

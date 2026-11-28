@@ -68,6 +68,8 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController`）
 - 重構一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「重構過的頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
 - 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交。模板裡不寫 `<script>`、`<style>`、`onclick=`：CSP 只允許本站的腳本檔與樣式表（`SecurityConfig.CONTENT_SECURITY_POLICY`），CSP 只能收緊、不能放寬
+- 重的套件不放進 `app.js`：帶套件的元素各自一個進入點，頁面上有那個元素才下載（`lib/lazy-elements.js`；現有 `sortable`、`date-range`）。這種進入點只匯入沒有狀態的模組，其餘透過 `WeGo.ui`；不開 esbuild 的 `splitting`（做法見 `docs/CONTRIB.md`「需要時才下載的元素」）
+- 三個可以關掉的功能（即時更新、離線、助手串流）：後端問 `FeatureFlags`，前端問 `featureOn('…')`；關掉時的行為要有測試（`docs/CONTRIB.md`「功能開關」）
 
 ---
 
