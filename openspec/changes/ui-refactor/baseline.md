@@ -1303,3 +1303,62 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 - **上線**。第 1、2、3 階段都還沒部署（`tasks.md` 1.9.6、2.7.5）；分支 `ui-refactor` 沒有 push。Dockerfile 的建置在這台機器上驗證不了。
 - **Safari／iOS 實機與 VoiceOver**（5.4）。Playwright 的 WebKit 不是真的 Safari：抽屜的拖曳手感、安全區域、輸入法（助手的 Enter）、螢幕閱讀器的播報都要在實機上看。
 - 各批「找到但沒有修的」裡需要決定的事，整理在這一階段的回報裡；最重要的兩件是**結算的標記方式**（批 5：畫面顯示的是互相抵銷之後最少次數的轉帳，「標記已付」記下的卻是兩個人之間直接的分攤，兩者不一定相等；建議新增「付款紀錄」，要加資料表）與**重新登入會把改過的暱稱蓋回 Google 的名字**（批 8）。
+
+---
+
+## 收尾到上線（第 4、5 階段與上線前的修正）
+
+2026-11-23 使用者決定：剩下的全部做完、驗證完，再一起上線。範圍、順序與做法上的決定在 `design.md`「已定案（2026-11-23）」；`tasks.md` 新增 3.12、4.0、第 6 節與附錄「上線後再處理」。
+
+### 批 1：checklist、四個修正、登入逾時、CI（2026-11-28）
+
+**checklist 的核對**。開工前 221 項完成、82 項未完成。和現況不符的項目先改好：4.1.3（假打字早就移除）、4.2.1 與 4.3.1（兩個 Open Question 定案）、4.3.2（不存文件的檔案）、4.4.1（導覽直欄與右側面板已經有了，還沒做的是「停靠」）、4.5.1（Leaflet，不是 Google 的金鑰）、5.1.3（目錄已經不存在，打勾）、5.1.4（`common.js` 還有三個模組在用）、5.1.5（舊色名在 `input.css`，不在 `tokens.css`）、5.2.4（做得到）。1.9.6 與 2.7.5 兩個「上線」併到第 6 節。
+
+**暱稱**。`CustomOAuth2UserService` 對既有帳號只更新頭像。順帶：Google 的名字超過 50 個字時，第一次登入會因為欄位長度失敗；現在截到 50 個字（算法和個人檔案頁一樣，不切斷表情符號）。
+
+**助手失敗**。
+
+- Gemini 失敗時 `ChatService` 丟 `AssistantUnavailableException`，API 回 503（逾時 504）。回應的文字是固定的，不帶底層的錯誤。原本回 200 加一句「抱歉，AI 助手暫時無法回覆」，頁面把它當成助手的回答，範例行程還會因此扣掉一題。
+- 問得太快：`RateLimitedException` → 429。行程的端點原本回 400，頁面顯示的是「這個問題送不出去。換個說法，或寫短一點」——說錯原因。`openspec/specs/ai-chat` 本來就寫 429，是程式沒照做。
+- 範例行程的三題：`RateLimitService#tryReserve` 先佔一題，助手沒答出來（或問題被擋下）就 `release` 還回去。被拒絕的那一次不佔額度（原本每次檢查都加一，額滿之後再問十次，計數器就是十三）。
+- 前端把 504 當成逾時（「等了很久都沒有回覆」）。
+
+**沒登入、網址不存在 → 404**。
+
+- 授權規則沒有動（`.anyRequest().authenticated()`）。換的是「被擋下之後給什麼」：`UnknownPageEntryPoint`。`/api/**` 與任何 controller 接得住的路徑照舊轉去登入；其餘回 404 的錯誤頁。
+- 路徑的比對（`KnownPages`）用所有 controller 的路徑樣式，第一次用到時收集一次，之後只是比對字串。不問 handler mapping「這個請求誰處理」，那會在請求上留下屬性。讀不到樣式時當成「都存在」，也就是退回原本的行為。
+- 這段程式在存取已經被拒絕之後才執行，判斷錯的結果只會是多看到一次登入頁或 404，不會讓沒登入的人進到頁面。
+- 只比路徑的形狀，不看行程存不存在：`/trips/任何-uuid` 一律帶去登入，沒登入的人分不出哪個行程存在。
+- Spring Security 在呼叫 entry point 之前已經把網址記成「登入後回到這裡」，還為此開了一個 session。404 的情況把這筆紀錄拿掉；session 如果是這個請求才開的，一起丟掉（任何人都能打不存在的網址，不該每打一次就留一個 session）。
+- **E2E 抓到的問題**：第一版的 404 頁上，「回到我的行程」的連結是 `/trips;jsessionid=…`，點下去被 Spring Security 的防火牆擋掉（網址不能有分號）。原因是 servlet 容器對「這個請求才開的 session」會把 id 寫進頁面上的每個連結，因為它還不知道瀏覽器收不收 cookie。這不是 404 頁獨有的：任何一頁只要是新 session 的第一頁都會這樣。修法是 `server.servlet.session.tracking-modes: cookie`，session id 只放 cookie。`MockMvc` 測不到這件事（它的回應不改寫網址），所以 `SessionSettingsTest` 起一個真的伺服器來看。
+
+**登入逾時的設定**。
+
+- 確認：跑起來的伺服器送出的 cookie 是 `JSESSIONID=…; Path=/; HttpOnly`，沒有 `SameSite`、沒有 `Secure`。`application.yml` 的 `spring.session.timeout: 7d` 與 `spring.session.cookie.*` 是 Spring Session 的設定，專案沒有用它，所以從來沒有生效：實際上 30 分鐘沒操作就要重新登入。
+- 計畫寫的是「改到 `server.servlet.session.*`」，也就是全部 7 天。實作時改成兩段：`server.servlet.session.timeout: 30m` 是訪客的；登入成功時 `SignedInSuccessHandler` 把這個 session 延長到 `wego.session.signed-in-timeout`（預設 7 天，環境變數 `WEGO_SIGNED_IN_TIMEOUT`）。原因是 session 存在記憶體裡：全部 7 天的話，每個被帶去登入頁的請求、每個看範例行程的訪客（含爬蟲）都會留 7 天。
+- `SignedInSuccessHandler` 取代原本的 `defaultSuccessUrl("/trips")`，行為一樣：有記下的網址就回去那裡（邀請連結靠這個），沒有就到 `/trips`。有測試。
+- cookie：`HttpOnly`、`SameSite=Lax`；`Secure` 只寫在 `application-prod.yml`（本機與 E2E 是 http）。
+- 部署會清掉所有 session（存在記憶體裡），這一點沒有變：每次部署後所有人都要重新登入。要不要換成存在資料庫，是上線後的事。
+
+**CI**（`.github/workflows/ci.yml`）。
+
+- `e2e` 工作：Chromium 上跑全部的 spec（含 `a11y.spec.ts`，有違規就失敗）。先 `test-compile`，再由 Playwright 啟動伺服器；`CI` 存在時啟動指令帶 `-Dskip.frontend=true`、等待時間從 120 秒放寬到 300 秒。報告上傳成 artifact。
+- `docker` 工作：`docker build .`。`Dockerfile` 的 `./mvnw package` 加上 `-Dskip.frontend=true`：映像檔直接用提交的 CSS／JS，不需要 Node，也就不必替 Alpine 找 Tailwind 4 的原生檔案（這是 1.9.6 以來一直沒驗證的地方）。
+- 「建置輸出是不是最新」：`git diff --exit-code` 只看得到已經在版控裡的檔案，新增一個打包檔卻忘了加進版控時它不會失敗。換成 `git status --porcelain`，範圍從 `styles.css` 擴大到整個 `static/css/`。`npm install` 換成 `npm ci`。
+
+**順帶修掉的測試**：`DocumentWebControllerTest` 的「儲存空間失敗」斷言頁面上沒有「503」，但頁面帶著隨機的 UUID，這一輪剛好有一個含 `503`。改成斷言沒有例外訊息的文字。
+
+
+**驗證（2026-11-28）**
+
+| 項目 | 結果 | 上一批 |
+|------|------|--------|
+| Java 測試（`./mvnw test -Dskip.frontend=true`） | 1816 通過 | 1786 |
+| JS 單元測試（`npm test`） | 76 通過 | 76 |
+| E2E 五個 project | 1233 通過、3 略過、0 失敗（14.7 分鐘） | 1228 通過、3 略過 |
+| `npx tsc --noEmit -p .` | 沒有錯誤 | — |
+| 無障礙（`a11y.spec.ts`，在上面那一輪裡） | 0 違規 | 0 |
+| 截圖基準（44 張） | 沒有差異 | — |
+| 模擬 CI 的 `e2e` 工作（`CI=1 npx playwright test --project=chromium`：Playwright 自己啟動伺服器、1 個 worker、重試 2 次） | 320 通過、1 略過、0 失敗、沒有重試，13.1 分鐘 | — |
+
+這台機器驗證不了的：GitHub Actions 上的 `e2e` 與 `docker` 兩個工作（要 push 之後才知道；runner 比這台慢，`e2e` 的上限設 60 分鐘）、`Secure` cookie（只在 prod 設定檔）。

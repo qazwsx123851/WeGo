@@ -14,7 +14,7 @@
 # Build output (we build inside Docker)
 target/
 
-# Node artifacts (frontend-maven-plugin downloads its own)
+# Node artifacts (the image uses the committed bundles; see the Dockerfile)
 src/main/frontend/node/
 src/main/frontend/node_modules/
 src/main/frontend/dist/

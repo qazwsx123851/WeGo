@@ -601,7 +601,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 
 **執行 E2E 測試**: 進入 `e2e` 目錄，依序執行 `npm install` 安裝依賴、`npx playwright install chromium` 安裝瀏覽器。執行 `npx playwright test` 運行所有測試，或以 `npx playwright test auth.spec.ts` 指定特定測試檔案。使用 `npx playwright test --debug` 進入除錯模式，測試完成後以 `npx playwright show-report` 查看報告。
 
-**CI 整合** (待完成): 規劃在 `.github/workflows/e2e.yml` 中加入 E2E 測試步驟，包含安裝依賴、安裝 Chromium 瀏覽器及執行 Playwright 測試。
+**CI 整合**: `.github/workflows/ci.yml` 的 `e2e` job 在 Chromium 上跑全部的 spec（含無障礙檢查），報告上傳成 `e2e-report`；`docker` job 建置部署用的映像檔。說明在 `docs/testing-guide.md` 第 8 節。
 
 ### 安全監控
 

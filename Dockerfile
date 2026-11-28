@@ -18,8 +18,11 @@ COPY pom.xml ./
 RUN ./mvnw dependency:resolve dependency:resolve-plugins -B -q
 
 # -- Copy source and build --
+# The CSS and JS bundles are committed (static/css/styles.css, static/js/dist/) and CI
+# fails when they are stale, so the image does not build them again: no Node, and no
+# Tailwind native binary to find for Alpine.
 COPY src/ src/
-RUN ./mvnw package -DskipTests -B -q
+RUN ./mvnw package -DskipTests -Dskip.frontend=true -B -q
 
 # -- Extract layered JAR --
 RUN java -Djarmode=layertools -jar target/wego-1.0.0-SNAPSHOT.jar extract \

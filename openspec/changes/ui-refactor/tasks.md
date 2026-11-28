@@ -9,9 +9,10 @@
 - 依階段順序進行。每個階段的最後一節是「出口條件」，全部打勾才進下一階段。
 - 第 3 階段以「頁」為單位，一頁一個 PR；舊模板、舊 JS、demo 複本在同一個 PR 刪除。
 - 第 4 階段各項互相獨立，可以調整順序或分批上線。
+- **2026-11-23 使用者決定：第 4、5 階段連同 3.12 的修正、`payment-records`、`spring-boot-upgrade` 兩個 change 全部做完、驗證完，再一起上線**（第 6 節）。順序上，清理與 CSP 收緊（5.1、5.2）提前到第 4 階段之前做：新功能一開始就在最後的 CSP 底下開發，也不會疊在要刪的舊樣式上。文件定稿（5.3）留到最後。
 - 標記：`[ ]` 未開始、`[x]` 完成、`[~]` 不適用（寫明原因）。
 - 每個 UI 工作項開始前先 invoke `/ui-ux-pro-max`；用到套件 API 時先用 Context7 查當下的官方文件。
-- 這份 change 沒有資料庫 migration。若某一項做到一半發現需要 schema 變更，停下來另開 change。
+- 這份 change 沒有資料庫 migration。若某一項做到一半發現需要 schema 變更，停下來另開 change。（結算的「付款紀錄」要加一張表，所以另開 `openspec/changes/payment-records/`。）
 
 ## 每個 PR 都要過的檢查（Definition of Done）
 
@@ -169,7 +170,7 @@
 - [x] 1.9.3 a11y 基準已記錄 — 基準在 `baseline.md`（1.3.3）。版面改動後重跑：規則數沒有增加（亮色 14、暗色 13）
 - [x] 1.9.4 26 則 flash 訊息全部看得到 — 26 則加上原本送不到的 5 則，共 31 則；`@WebMvcTest` 逐則驗證，E2E 抽三則實際看到畫面
 - [x] 1.9.5 htmx 版本已決定 — htmx 4，鎖定 4.0.1（ADR-004）
-- [ ] 1.9.6 上線，觀察一週沒有回報樣式或建置問題 — 2026-11-18 使用者決定：第 2 階段接著在同一個分支做，兩個階段一起上線；這一項併到 2.7.5 一起完成。本機沒有 Docker，Dockerfile 的建置（Alpine 上的 Tailwind 4）仍未驗證，上線前要先試一次
+- [~] 1.9.6 上線，觀察一週沒有回報樣式或建置問題 — **併到第 6 節（2026-11-23）**。2026-11-18 使用者決定：第 2 階段接著在同一個分支做，兩個階段一起上線；這一項併到 2.7.5 一起完成。本機沒有 Docker，Dockerfile 的建置（Alpine 上的 Tailwind 4）仍未驗證，上線前要先試一次
 
 ---
 
@@ -246,7 +247,7 @@
 - [x] 2.7.2 10 個自訂元素與 2.3 的片段都在 `/dev/ui` 上，a11y 檢查沒有違規 — E2E-A11Y-003～010，亮暗主題、含操作後的狀態，都是 0
 - [x] 2.7.3 這個階段新增的檔案沒有引用任何 CDN — 2026-11-21 檢查第 2 階段新增的 72 個檔案（不含建置輸出），沒有任何 CDN 網址；SortableJS 與 Cally 由 npm 安裝後打包。`head.html` 的 Google Fonts 連結多了 Sofia Sans（既有的來源，第 5 階段改成自行託管）
 - [x] 2.7.4 `./mvnw test` 與 E2E 全數通過 — 2026-11-21：Java 1257 個、JS 33 個、E2E 805 個（798 通過、7 略過、0 失敗），截圖基準沒有差異。數字與略過的原因在 `baseline.md`「批 6」
-- [ ] 2.7.5 上線。此時頁面內容還是舊樣式，但導覽、版面、通知已經統一 — 需要使用者部署（連同 1.9.6）。上線前要先確認 Dockerfile 的建置：本機沒有 Docker，Alpine 上的 Tailwind 4 還沒試過
+- [~] 2.7.5 上線。此時頁面內容還是舊樣式，但導覽、版面、通知已經統一 — **併到第 6 節（2026-11-23）**。需要使用者部署（連同 1.9.6）。上線前要先確認 Dockerfile 的建置：本機沒有 Docker，Alpine 上的 Tailwind 4 還沒試過
 
 ---
 
@@ -423,49 +424,76 @@
 - [x] 3.11.6 `./mvnw test` 與 E2E 全數通過 — 2026-11-22：Java 1786、JS 單元 76、E2E 1231 個（1228 通過、3 略過、0 失敗）
 - [x] 3.11.7 E2E 的 `mobile-safari` 與 `webkit` project 跑完整流程通過：建立行程 → 排路線 → 記一筆 → 上傳文件 → 勾待辦 → 結算（實機驗證移到 5.4.1） — `user-journey.spec.ts` 補上了上傳文件、在畫面上新增並勾掉待辦、標記已付到全部結清（原本待辦是用 API 建的、結算只看頁面有沒有出來）
 
+### 3.12 第 3 階段記下、上線前修掉的（2026-11-23 新增）
+
+第 3 階段各批「找到但沒有修」的事情裡，使用者決定這次一起修的。
+
+- [x] 3.12.1 重新登入不再把改過的暱稱蓋回 Google 的名字：`CustomOAuth2UserService` 對既有帳號只更新頭像；Google 的名字只在建立帳號時帶入（截到 50 字，欄位長度） — 測試 U-002 改成斷言暱稱不變，新增 U-002b（截斷時不切斷表情符號）。E2E 測不到：測試用的登入不經過這個 service
+- [x] 3.12.2 助手失敗時回錯誤狀態，不是 200 加一句道歉（`AssistantUnavailableException`、`RateLimitedException`；回應不帶底層的錯誤文字；前端把 504 當成逾時）：Gemini 失敗回 503（逾時 504）；行程端點超過頻率回 429（原本 400）；demo 的 3 題額度改成「開始時預留、沒有答完就歸還」；補 `demoChat`、`DemoChatApiController`、`RateLimitService` 的測試
+- [x] 3.12.3 沒登入時開不存在的網址回 404 錯誤頁，不是帶去登入：`.anyRequest().authenticated()` 不動，只換 `AuthenticationEntryPoint`；存在的頁面照舊帶去登入、登入後回到原本的網址（邀請連結靠這個） — `UnknownPageEntryPoint`、`KnownPages`；`/api/**` 不變；為了記下網址而開的 session 一併丟掉。E2E-PUB-009 改寫、新增 E2E-PUB-011。做的時候發現並修掉：新 session 的第一頁，連結會被加上 `;jsessionid=…`，點下去被防火牆擋掉（`tracking-modes: cookie`）
+- [x] 3.12.4 登入逾時的設定生效：`application.yml` 把逾時與 cookie 屬性寫在 `spring.session.*`，但專案沒有 Spring Session，實際是預設的 30 分鐘；改到 `server.servlet.session.*` — 在跑起來的伺服器上確認過：cookie 只有 `HttpOnly`，沒有 `SameSite`。改成兩段：訪客的 session 30 分鐘，登入之後 7 天（`SignedInSuccessHandler`、`wego.session.signed-in-timeout`）——session 存在記憶體裡，不替每個沒登入的請求留 7 天。`Secure` 只在 prod。`SessionSettingsTest` 從跑起來的伺服器讀回設定
+- [x] 3.12.5 CI 跑 E2E（Chromium，含 a11y）與 Docker 建置；「建置輸出是不是最新」的檢查看得到沒加進版控的新檔；`npm ci` — `ci.yml` 新增 `e2e`、`docker` 兩個工作。本機用 `CI=1` 模擬過 E2E 那一段（數字在 `baseline.md`）；**runner 上的結果要 push 之後才知道**（6.2.1），這台機器沒有 Docker
+- [ ] 3.12.6 結算的「標記已付」照畫面上的金額記錄 — 另開 change `openspec/changes/payment-records/`（要加資料表）
+- [ ] 3.12.7 Spring Boot 升級 — 另開 change `openspec/changes/spring-boot-upgrade/`（排在最後，同一次上線）
+
 ---
 
 ## 4. 體驗升級（各項獨立）
+
+### 4.0 開始之前（2026-11-23 新增）
+
+- [x] 4.0.1 兩個 Open Question 定案並寫進 `design.md`（「已定案（2026-11-23）」）：即時更新用 SSE；離線可讀包含花費、不含文件的檔案；地圖用 Leaflet 加開放街圖；桌機面板停靠的門檻
+- [ ] 4.0.2 打包檔：SortableJS 與 Cally 從 `app.js` 移到各自的進入點（`sortable`、`date-range`），頁面上有那個元素時才下載；載入失敗時元素維持原生的樣子。不開 esbuild 的 `splitting`（原因見 `design.md`）。`app.js` 的大小記進 `baseline.md`
+- [ ] 4.0.3 功能開關 `wego.features.live-updates`、`offline`、`assistant-streaming`（預設開，可用環境變數關掉）；關掉時頁面與端點的行為各有測試
 
 ### 4.1 助手回覆串流
 
 - [ ] 4.1.1 用 Context7 查 Gemini API 的串流回應與 Spring MVC 的串流輸出方式
 - [ ] 4.1.2 `ChatService` 新增串流方法；既有的非串流端點保留為退路
-- [ ] 4.1.3 前端收到多少顯示多少；移除假打字
+- [ ] 4.1.3 前端收到多少顯示多少（假打字在第 3 階段批 9 已經移除）；閒置逾時取代固定的 35 秒；對話區在串流期間維持 `aria-busy`，完成時才播報
 - [ ] 4.1.4 中途失敗：保留已收到的內容並提示可重試
 - [ ] 4.1.5 rate limit 與對話上限的行為不變；補單元測試
 - [ ] 4.1.6 CSP 的 `connect-src` 確認
 - [ ] 4.1.7 補 `openspec/specs/ai-chat` 與 `chat-ui` 的 delta spec
+- [ ] 4.1.8（新增）斷路器只計算讀 Gemini 失敗；使用者中途關掉面板不算
+- [ ] 4.1.9（新增）串流逾時與對方斷線有明確的處理，不會把錯誤頁寫進還開著的串流
+- [ ] 4.1.10（新增）串流專用的 executor 與同時數量的上限；demo 另外限制
+- [ ] 4.1.11（新增）`chat.spec.ts` 的假回應涵蓋串流端點；串流、中途失敗、退回原本端點各有 E2E
 
 ### 4.2 別人修改時即時更新
 
-- [ ] 4.2.1 決定用 SSE 或 WebSocket（見 design.md 的 Open Questions 3）；寫 ADR
+- [ ] 4.2.1 **2026-11-23 定案：SSE**（瀏覽器的 `EventSource` 加 Spring 的 `SseEmitter`）；寫 ADR-008，含單一執行個體的限制
 - [ ] 4.2.2 事件端點：以行程為單位訂閱；`PermissionChecker` 檢查成員身分
-- [ ] 4.2.3 寫入成功後發出事件（路線、花費、待辦、文件、成員）
-- [ ] 4.2.4 前端收到事件後局部更新；正在編輯中的抽屜不被覆蓋，改為提示「有人剛改過」
+- [ ] 4.2.3 寫入成功後發出事件（路線、花費、待辦、文件、成員、結算、行程本身）。事件從 service 發出、交易提交之後才送，所以 REST 寫入端點與沒有 JavaScript 的寫入也涵蓋；事件不帶內容
+- [ ] 4.2.4 前端收到事件後局部更新；正在編輯中的抽屜、拖曳中的排序、還沒回來的寫入不被覆蓋，改為提示「有人剛改過」加「更新」鈕。自己這個分頁的修改不會觸發（`X-WeGo-Tab`）；更新不重設頁面狀態（待辦的篩選、路線的那一天）
 - [ ] 4.2.5 斷線重連與背景分頁的處理
 - [ ] 4.2.6 Railway 上的連線逾時與同時連線數確認
-- [ ] 4.2.7 E2E：兩個瀏覽器情境，一邊新增、另一邊看到
+- [ ] 4.2.7 E2E：兩個瀏覽器情境，一邊新增、另一邊看到；抽屜開著時不被蓋掉；斷線重連
+- [ ] 4.2.8（新增）串流期間登出或登入逾時，不會在已經送出的回應上丟例外（ASYNC dispatch）
 
 ### 4.3 離線可讀
 
-- [ ] 4.3.1 決定範圍（見 design.md 的 Open Questions 2）
-- [ ] 4.3.2 service worker：快取版面、CSS、JS、最近開過的行程頁與文件
+- [ ] 4.3.1 **2026-11-23 定案：開過的行程頁都能看，含花費；文件只有清單，不存檔案**（簽名網址一小時就失效）
+- [ ] 4.3.2 service worker：快取版面、CSS、JS、開過的行程頁（含片段）；只存伺服器標示「可以離線保存」的回應；其他網域、事件串流、所有寫入不經過它
 - [ ] 4.3.3 CSP 加上 `worker-src 'self'`
 - [ ] 4.3.4 離線時頁面有明確標示；寫入動作停用並說明原因
-- [ ] 4.3.5 登出時清除快取
+- [ ] 4.3.5 登出時清除快取；換人登入時清掉前一個人的；存活上限 14 天。登入逾時被帶到登入頁時**不清**
 - [ ] 4.3.6 版本更新時的快取汰換
+- [ ] 4.3.7（新增）`/sw.js` 由 controller 提供、列入公開路徑；功能關掉時送出「清掉快取並註銷自己」的版本
+- [ ] 4.3.8（新增）恢復連線時的提示；從快取送出的頁面不重新開放寫入
+- [ ] 4.3.9（新增）E2E：全域擋掉 service worker，`offline.spec.ts` 自己開（Chromium）；Safari 的行為列入 5.4
 
 ### 4.4 桌機雙欄
 
-- [ ] 4.4.1 ≥ 1024px：左側導覽直欄、清單、右側細節面板（抽屜改為側邊面板）
+- [ ] 4.4.1 桌機：細節與助手的面板停靠在右側，不鎖住頁面、沒有遮罩，內容區讓出面板的寬度。左側導覽直欄（第 2 階段）與右側面板的外觀（≥ 1024px，第 2 階段）已經有了，還沒做的是「停靠」。門檻是 **1280px**（1024px 時導覽加面板之後內容只剩約 408px）；1024～1279px 維持現在鎖住頁面的右側面板
 - [ ] 4.4.2 路線頁右側放地圖
-- [ ] 4.4.3 1024、1280、1440px 各看一次
+- [ ] 4.4.3 1024、1280、1440px 各看一次；截圖基準加上 1440px；a11y 加上停靠的狀態
+- [ ] 4.4.4（新增）停靠時的歷史紀錄、Esc、一次只有一個面板、表單有還沒存的內容時換另一筆、視窗跨過門檻
 
 ### 4.5 地圖
 
-- [ ] 4.5.1 路線頁顯示當天的站點與路線（既有 Google Maps API key；沒有 key 時顯示示意圖與外部連結）
-- [ ] 4.5.2 CSP 與載入時機：進入路線頁才載入
+- [ ] 4.5.1 路線頁顯示當天的站點與連線。**2026-11-23 定案：Leaflet 加開放街圖**，不用 Google 的金鑰。連線是站與站之間的直線（資料庫沒有路徑），畫面上註明；圖磚載不到時仍畫出站點與連線；沒有位置的站另外列出
+- [ ] 4.5.2 CSP 與載入時機：Leaflet 用 npm 安裝、獨立的進入點，地圖要顯示時才下載（手機預設收合）；圖磚來自 `tile.openstreetmap.org`，標示出處
 - [ ] 4.5.3 地圖上的站點與清單互相對應（點一邊、另一邊標示）
 - [ ] 4.5.4 地圖不是唯一的資訊來源：清單本身就完整
 
@@ -477,9 +505,9 @@
 
 - [ ] 5.1.1 `fragments/head.html`：移除 anime.js、flatpickr（CSS 與 2 支 JS）的 CDN 載入
 - [ ] 5.1.2 確認沒有任何模板載入 Lottie、Chart.js、SortableJS 的 CDN：`grep -rn "unpkg.com\|cdn.jsdelivr.net" src/main/resources/templates` 沒有結果
-- [ ] 5.1.3 刪除 `static/animations/`（`route-loading.json`、`Success.json`）
-- [ ] 5.1.4 刪除 `theme-engine.js`、`app.js` 與其餘已被模組取代的舊 JS；`static/js/` 只剩打包輸出
-- [ ] 5.1.5 `tokens.css` 移除舊色名對應；`input.css` 移除舊的組件類別（`.glass-card`、`.btn-cta`、`.bottom-nav`…）；刪除 `legacy-palette.css`；把 `tokens.css` 裡 `[data-ui="v3"]` 的內容移到 `:root`，模板上的 `data-ui` 屬性一併移除
+- [x] 5.1.3 刪除 `static/animations/`（`route-loading.json`、`Success.json`） — 第 3 階段已經刪掉（2026-11-23 核對：目錄不存在）
+- [ ] 5.1.4 刪除 `theme-engine.js`、`app.js`、`common.js`；`static/js/` 只剩打包輸出。`common.js` 的 `getCsrfToken`／`getCsrfHeader` 還有三個模組在用，先搬進 `lib/csrf.js`
+- [ ] 5.1.5 `input.css` 移除舊色名對應（舊的 `@theme`）與舊的組件類別（`.glass-card`、`.btn-cta`、`.bottom-nav`…）、flatpickr、time picker、stagger 的段落；刪除 `legacy-palette.css`；把 `tokens.css`、`base.css`、`nav.css` 裡 `[data-ui="v3"]` 的內容移到 `:root`／`.dark`，模板上的 `data-ui` 屬性與 `ui='v3'` 參數一併移除
 - [ ] 5.1.6 `grep -rnE "primary-[0-9]|adventure-[0-9]|glass-card" src/main/resources` 沒有結果
 - [ ] 5.1.7 記錄 CSS 與 JS 的大小與行數，和 1.1.3 比較，寫進 `CHANGELOG.md`
 
@@ -488,9 +516,11 @@
 - [ ] 5.2.1 `SecurityConfig.java`：`script-src` 移除 `https://unpkg.com`、`https://cdn.jsdelivr.net`
 - [ ] 5.2.2 `style-src` 移除 `https://cdn.jsdelivr.net`
 - [ ] 5.2.3 `connect-src` 移除 `https://unpkg.com`、`https://lottie.host`、`https://cdn.jsdelivr.net`
-- [ ] 5.2.4 評估移除 `script-src` 的 `'unsafe-inline'`（需要先確認沒有 inline script；做不到就記錄原因）
+- [ ] 5.2.4 移除 `script-src` 的 `'unsafe-inline'`：模板裡只剩深色模式那一段行內腳本，搬到同步載入的外部檔案
 - [ ] 5.2.5 每個頁面走一次，console 沒有 CSP violation
 - [ ] 5.2.6 補上或更新驗證 CSP 標頭的測試
+- [ ] 5.2.7（新增）`frame-src` 移除沒人用的 Google；加上 `object-src 'none'`、`base-uri 'self'`、`form-action 'self'`、`worker-src 'self'`。`style-src` 的 `'unsafe-inline'` 保留並記錄原因
+- [ ] 5.2.8（新增）E2E 每一頁都監聽 CSP 違規，有就失敗
 
 ### 5.3 文件定稿
 
@@ -514,6 +544,8 @@
 - [ ] 5.4.3 用 VoiceOver 走一次：導覽、抽屜、排序播報、錯誤通知
 - [ ] 5.4.4 上面三項發現的問題已修正，並補上對應的 E2E 或 a11y 案例
 
+步驟寫在第 6 節之後的「驗收步驟」。
+
 ### 5.5 封存
 
 - [ ] 5.5.1 把 `specs/` 的規格併入 `openspec/specs/`（三份新增，`demo-session` 為修改）
@@ -525,6 +557,45 @@
 - [ ] 5.6.2 `./mvnw test`、E2E、a11y 全數通過
 - [ ] 5.6.3 文件與實作一致
 - [ ] 5.6.4 5.4 的使用者驗收完成
+
+---
+
+## 6. 上線（2026-11-23 新增；1.9.6、2.7.5 併到這裡）
+
+### 6.1 上線前的準備
+
+- [x] 6.1.1 `Dockerfile` 的建置不再跑前端建置（建置輸出已經進版控，CI 會檢查是不是最新） — `./mvnw package` 加上 `-Dskip.frontend=true`：映像檔裡不需要 Node，也不必替 Alpine 找 Tailwind 4 的原生檔案。由 CI 的 `docker` 工作驗證
+- [ ] 6.1.2 `docs/RUNBOOK.md`：三個功能開關、service worker 的關閉方式、SSE 與串流在 Railway 上要看什麼、`payments` 的建表步驟；更正「`ddl-auto: update`」的說明
+- [ ] 6.1.3 最後一輪完整驗證：Java、JS 單元、E2E 五個 project、a11y、截圖比對
+
+### 6.2 需要使用者本人做的
+
+- [ ] 6.2.1 push 分支、開 PR；GitHub Actions 上的 E2E 與 Docker 建置通過（這兩項在本機驗證不了）
+- [ ] 6.2.2 備份正式資料庫；在 Supabase 執行 `payments` 的建表 SQL（正式環境是 `ddl-auto: validate`，少一張表會啟動失敗）
+- [ ] 6.2.3 部署
+- [ ] 6.2.4 上線後確認：登入與登入逾時、助手串流、兩個裝置的即時更新、離線可讀、結算的舊資料轉換結果、地圖的圖磚
+- [ ] 6.2.5 觀察一週沒有回報樣式、建置或資料的問題
+
+---
+
+## 附錄：上線後再處理（2026-11-23）
+
+第 3 階段各批記下、這次不做的。上線後再決定要不要做、怎麼排。
+
+- 虛擬成員不能併到 Owner
+- 邀請連結不能撤銷
+- 行程封面不能移除（只能換）
+- 縮短行程日期時不檢查有沒有站點落在範圍外
+- 行程清單上限 50 筆、全站文件上限 300 筆
+- 行程的基準幣別只能用 API 改
+- 搜尋的 `%`／`_` 沒有跳脫
+- 助手的對話不跨頁保留
+- 分享連結的 Open Graph 預覽
+- 登入失敗時不說明原因
+- 錯誤頁的「再試一次」不帶查詢參數
+- 字型改成自己託管（現在是 Google Fonts）
+- 離線保存文件的檔案；安裝到主畫面
+- 引入 Flyway（現在 schema 變更要手動在 Supabase 執行）
 
 ---
 

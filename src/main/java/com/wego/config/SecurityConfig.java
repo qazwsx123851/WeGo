@@ -1,7 +1,11 @@
 package com.wego.config;
 
 import com.wego.security.CustomOAuth2UserService;
+import com.wego.security.KnownPages;
+import com.wego.security.SignedInSuccessHandler;
+import com.wego.security.UnknownPageEntryPoint;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -10,6 +14,8 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+
+import java.time.Duration;
 
 /**
  * Spring Security Configuration.
@@ -29,6 +35,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
 public class SecurityConfig {
 
     private final CustomOAuth2UserService customOAuth2UserService;
+    private final ApplicationContext applicationContext;
 
     /**
      * Configures the security filter chain.
@@ -36,6 +43,8 @@ public class SecurityConfig {
      * @contract
      *   - pre: HttpSecurity is injected by Spring
      *   - post: OAuth2 login enabled, public endpoints accessible
+     *   - post: a refused visitor gets the sign-in page, or 404 where no page exists
+     *   - post: a session is kept for wego.session.signed-in-timeout once signed in
      *   - post: CSRF protection enabled with cookie-based token repository
      *   - post: Security headers configured (CSP, X-Frame-Options, etc.)
      *   - calls: HttpSecurity methods, CustomOAuth2UserService
@@ -103,10 +112,16 @@ public class SecurityConfig {
                 // All other requests require authentication
                 .anyRequest().authenticated()
             )
+            // Not signed in: the sign-in page for an address that has a page,
+            // 404 for one that has none. The rules above are untouched; this
+            // only chooses what a refused visitor is shown.
+            .exceptionHandling(handling -> handling
+                .authenticationEntryPoint(new UnknownPageEntryPoint(new KnownPages(applicationContext)))
+            )
             // OAuth2 Login
             .oauth2Login(oauth2 -> oauth2
                 .loginPage("/login")
-                .defaultSuccessUrl("/trips")
+                .successHandler(new SignedInSuccessHandler("/trips", signedInTimeout()))
                 .failureUrl("/login?error=true")
                 .userInfoEndpoint(userInfo -> userInfo
                     .userService(customOAuth2UserService)
@@ -127,5 +142,16 @@ public class SecurityConfig {
             );
 
         return http.build();
+    }
+
+    /**
+     * How long a signed-in session is kept while nobody uses it.
+     *
+     * @contract
+     *   - post: wego.session.signed-in-timeout, 7 days when it is not set
+     */
+    private Duration signedInTimeout() {
+        return applicationContext.getEnvironment()
+                .getProperty("wego.session.signed-in-timeout", Duration.class, Duration.ofDays(7));
     }
 }

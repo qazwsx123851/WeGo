@@ -18,8 +18,9 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
  * - E2E-PUB-006: the sign-in page says what brought the person there, and which browsers work
  * - E2E-PUB-007: an address that does not exist
  * - E2E-PUB-008: an address in the wrong form
- * - E2E-PUB-009: an address that does not exist, for someone not signed in
+ * - E2E-PUB-009: an address that does not exist, for someone not signed in: 404, not the sign-in page
  * - E2E-PUB-010: the three pages without JavaScript
+ * - E2E-PUB-011: an address that has a page still leads to signing in
  */
 
 const cells = (flap: Locator) =>
@@ -238,11 +239,36 @@ test.describe('Error page', () => {
   });
 
   test('E2E-PUB-009: an address that does not exist, for someone not signed in', async ({ page }) => {
-    await page.goto('/no-such-page-here');
+    const response = await page.goto('/no-such-page-here');
 
-    // Nothing is said about which addresses exist: the way in is shown
+    // Told straight away, not after signing in
+    expect(response?.status()).toBe(404);
+    await expect(page).toHaveURL(/\/no-such-page-here$/);
+    await expect(page.getByTestId('error-title')).toHaveText('找不到這一頁');
+    await expect(page.getByTestId('error-status')).toHaveText('代碼 404');
+
+    // The way on leads to the sign-in page, and from there nowhere unexpected:
+    // the address that failed was not kept as the place to return to
+    await expect(page.getByTestId('error-home')).toHaveAttribute('href', '/trips');
+    await page.getByTestId('error-home').click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByTestId('auth-google-login')).toBeVisible();
+  });
+
+  test('E2E-PUB-011: an address that has a page still leads to signing in', async ({ page }) => {
+    // Whether or not this trip exists is not something a visitor is told
+    for (const path of [
+      '/trips',
+      '/trips/00000000-0000-0000-0000-000000000000',
+      '/trips/00000000-0000-0000-0000-000000000000/expenses',
+      '/invite/not-a-real-token',
+      '/profile',
+    ]) {
+      const response = await page.goto(path);
+      expect(response?.status(), path).toBe(200);
+      await expect(page, path).toHaveURL(/\/login$/);
+      await expect(page.getByTestId('auth-google-login')).toBeVisible();
+    }
   });
 });
 
@@ -266,7 +292,12 @@ test.describe('Without JavaScript', () => {
       await expect(page.getByTestId('login-expired')).toBeVisible();
       await expect(page.getByTestId('auth-google-login')).toBeVisible();
 
+      // An address with nothing behind it: the error page, and its way on works
+      // (no session id is written into the link)
       await page.goto('/no-such-page-here');
+      await expect(page.getByTestId('error-title')).toHaveText('找不到這一頁');
+      await expect(page.getByTestId('error-home')).toHaveAttribute('href', '/trips');
+      await page.getByTestId('error-home').click();
       await expect(page).toHaveURL(/\/login$/);
     } finally {
       await plain.close();

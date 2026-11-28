@@ -74,6 +74,36 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Too many requests from this caller.
+     *
+     * @contract
+     *   - post: Returns 429 TOO_MANY_REQUESTS with the message written for the user
+     */
+    @ExceptionHandler(RateLimitedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRateLimited(RateLimitedException ex) {
+        log.warn("Rate limited: {}", ex.getMessage());
+        return ResponseEntity
+            .status(HttpStatus.TOO_MANY_REQUESTS)
+            .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    /**
+     * The assistant did not answer.
+     *
+     * @contract
+     *   - post: Returns 504 GATEWAY_TIMEOUT when the model took too long, 503 SERVICE_UNAVAILABLE otherwise
+     *   - post: The body never carries the underlying error
+     */
+    @ExceptionHandler(AssistantUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAssistantUnavailable(AssistantUnavailableException ex) {
+        return ex.isTimedOut()
+            ? ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                .body(ApiResponse.error("ASSISTANT_TIMEOUT", "助手等了很久都沒有回覆，等一下再試。"))
+            : ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.error("ASSISTANT_UNAVAILABLE", "助手現在沒辦法回答，等一下再試。"));
+    }
+
+    /**
      * Handles BusinessException.
      *
      * @contract

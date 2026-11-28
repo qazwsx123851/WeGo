@@ -514,7 +514,8 @@ class DocumentWebControllerTest {
 
             assertThat(form)
                     .contains("data-testid=\"document-file-error\">" + DocumentWebController.NOT_STORED + "<")
-                    .doesNotContain("503");
+                    // Not "503" alone: the page carries random ids, and one in a few hundred has those digits
+                    .doesNotContain("from the bucket");
         }
 
         @Test

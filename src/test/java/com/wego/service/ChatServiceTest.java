@@ -6,8 +6,10 @@ import com.wego.dto.response.ChatResponse;
 import com.wego.entity.Activity;
 import com.wego.entity.Place;
 import com.wego.entity.Trip;
+import com.wego.exception.AssistantUnavailableException;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
+import com.wego.exception.RateLimitedException;
 import com.wego.exception.ValidationException;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
@@ -60,6 +62,8 @@ class ChatServiceTest {
     private RateLimitService rateLimitService;
     @Mock
     private ChatProperties chatProperties;
+    @Mock
+    private DemoDataProvider demoDataProvider;
 
     @InjectMocks
     private ChatService chatService;
@@ -104,14 +108,14 @@ class ChatServiceTest {
     class RateLimiting {
 
         @Test
-        @DisplayName("should throw BusinessException when rate limited")
+        @DisplayName("should throw RateLimitedException when rate limited")
         void shouldThrowWhenRateLimited() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(chatProperties.getRateLimitPerMinute()).thenReturn(5);
             when(rateLimitService.isAllowed(eq("chat:" + userId), eq(5))).thenReturn(false);
 
             assertThatThrownBy(() -> chatService.chat(tripId, userId, "test", null, false))
-                    .isInstanceOf(BusinessException.class)
+                    .isInstanceOf(RateLimitedException.class)
                     .satisfies(e -> assertThat(((BusinessException) e).getErrorCode()).isEqualTo("RATE_LIMITED"));
 
             verify(geminiClient, never()).chatWithMetadata(anyString(), anyString(), anyBoolean());
@@ -757,25 +761,100 @@ class ChatServiceTest {
         }
 
         @Test
-        @DisplayName("should return friendly error message when Gemini fails")
-        void shouldReturnFriendlyErrorOnGeminiFailure() {
+        @DisplayName("a failing model is an error, not a reply that apologises")
+        void geminiFailureIsAnError() {
             when(geminiClient.chatWithMetadata(anyString(), anyString(), anyBoolean()))
                     .thenThrow(GeminiException.apiError("API error"));
 
-            ChatResponse response = chatService.chat(tripId, userId, "test", null, false);
-
-            assertThat(response.getReply()).contains("暫時無法回覆");
+            assertThatThrownBy(() -> chatService.chat(tripId, userId, "test", null, false))
+                    .isInstanceOf(AssistantUnavailableException.class)
+                    .satisfies(e -> assertThat(((AssistantUnavailableException) e).isTimedOut()).isFalse());
         }
 
         @Test
-        @DisplayName("should return friendly error message when Gemini times out")
-        void shouldReturnFriendlyErrorOnTimeout() {
+        @DisplayName("a model that takes too long is told apart from one that fails")
+        void geminiTimeoutIsMarked() {
             when(geminiClient.chatWithMetadata(anyString(), anyString(), anyBoolean()))
                     .thenThrow(GeminiException.timeout());
 
-            ChatResponse response = chatService.chat(tripId, userId, "test", null, false);
+            assertThatThrownBy(() -> chatService.chat(tripId, userId, "test", null, false))
+                    .isInstanceOf(AssistantUnavailableException.class)
+                    .satisfies(e -> assertThat(((AssistantUnavailableException) e).isTimedOut()).isTrue());
+        }
 
-            assertThat(response.getReply()).contains("暫時無法回覆");
+        @Test
+        @DisplayName("an open circuit breaker is unavailable too")
+        void circuitBreakerIsUnavailable() {
+            when(geminiClient.chatWithMetadata(anyString(), anyString(), anyBoolean()))
+                    .thenThrow(GeminiException.circuitBreakerOpen());
+
+            assertThatThrownBy(() -> chatService.chat(tripId, userId, "test", null, false))
+                    .isInstanceOf(AssistantUnavailableException.class)
+                    .hasCauseInstanceOf(GeminiException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("The sample trip's assistant")
+    class DemoChat {
+
+        private static final String KEY = "demo:chat:session-1";
+
+        @Test
+        @DisplayName("answers from the sample trip, without search, and keeps the question it used")
+        void answersAndKeepsTheQuestion() {
+            when(rateLimitService.tryReserve(KEY, 3)).thenReturn(true);
+            when(demoDataProvider.getDemoTripContextForChat()).thenReturn("東京五天四夜");
+            when(geminiClient.chatWithMetadata(anyString(), anyString(), eq(false)))
+                    .thenReturn(new GeminiClient.GeminiChatResult("先去淺草。", List.of()));
+
+            ChatResponse response = chatService.demoChat("第二天怎麼排？", "session-1");
+
+            assertThat(response.getReply()).isEqualTo("先去淺草。");
+            assertThat(response.getSources()).isNull();
+            ArgumentCaptor<String> payload = ArgumentCaptor.forClass(String.class);
+            verify(geminiClient).chatWithMetadata(anyString(), payload.capture(), eq(false));
+            assertThat(payload.getValue()).contains("東京五天四夜").contains("第二天怎麼排？");
+            verify(rateLimitService, never()).release(anyString());
+        }
+
+        @Test
+        @DisplayName("refuses once the session's questions are used, without calling the model")
+        void refusesWhenUsedUp() {
+            when(rateLimitService.tryReserve(KEY, 3)).thenReturn(false);
+
+            assertThatThrownBy(() -> chatService.demoChat("再一題", "session-1"))
+                    .isInstanceOf(RateLimitedException.class);
+
+            verify(geminiClient, never()).chatWithMetadata(anyString(), anyString(), anyBoolean());
+            verify(rateLimitService, never()).release(anyString());
+        }
+
+        @Test
+        @DisplayName("a question the model failed to answer is given back")
+        void failureGivesTheQuestionBack() {
+            when(rateLimitService.tryReserve(KEY, 3)).thenReturn(true);
+            when(demoDataProvider.getDemoTripContextForChat()).thenReturn("東京五天四夜");
+            when(geminiClient.chatWithMetadata(anyString(), anyString(), eq(false)))
+                    .thenThrow(GeminiException.timeout());
+
+            assertThatThrownBy(() -> chatService.demoChat("哈囉", "session-1"))
+                    .isInstanceOf(AssistantUnavailableException.class)
+                    .satisfies(e -> assertThat(((AssistantUnavailableException) e).isTimedOut()).isTrue());
+
+            verify(rateLimitService).release(KEY);
+        }
+
+        @Test
+        @DisplayName("a question that was refused for its length is given back")
+        void rejectedQuestionIsGivenBack() {
+            when(rateLimitService.tryReserve(KEY, 3)).thenReturn(true);
+
+            assertThatThrownBy(() -> chatService.demoChat("長".repeat(5000), "session-1"))
+                    .isInstanceOf(ValidationException.class);
+
+            verify(rateLimitService).release(KEY);
+            verify(geminiClient, never()).chatWithMetadata(anyString(), anyString(), anyBoolean());
         }
     }
 }

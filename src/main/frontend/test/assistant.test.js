@@ -72,6 +72,9 @@ test('each failure says what happened; asking again is offered where it can help
   const texts = [429, 'timeout', 'offline', 500, 403, 401, 400].map((status) => problemFor(status).text);
   assert.equal(new Set(texts).size, texts.length);
   assert.equal(problemFor(502).text, problemFor(500).text);
+  // The server says so when the model took too long: the same words as our own timeout
+  assert.deepEqual(problemFor(504), problemFor('timeout'));
+  assert.equal(problemFor(503).text, problemFor(500).text);
 });
 
 test('the count warns from 70% and is at its limit from 90%', () => {

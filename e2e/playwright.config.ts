@@ -123,10 +123,12 @@ export default defineConfig({
   /* Run local dev server before starting the tests */
   webServer: {
     // useTestClasspath: the e2e profile uses H2, which is a test-scoped dependency
-    command: 'cd .. && ./mvnw spring-boot:run -DskipTests -Dspring-boot.run.profiles=e2e -Dspring-boot.run.useTestClasspath=true',
+    // On CI the committed CSS and JS are used as they are (the build job checks they are
+    // current) and the application is compiled before Playwright starts
+    command: `cd .. && ./mvnw spring-boot:run -DskipTests${process.env.CI ? ' -Dskip.frontend=true' : ''} -Dspring-boot.run.profiles=e2e -Dspring-boot.run.useTestClasspath=true`,
     url: 'http://localhost:8080/api/health',
     reuseExistingServer: !process.env.CI,
-    timeout: 120000,
+    timeout: process.env.CI ? 300000 : 120000,
     stdout: 'pipe',
     stderr: 'pipe',
   },

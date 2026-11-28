@@ -113,7 +113,7 @@ export function sourceLinks(sources) {
  * @returns {{ text: string, again: boolean }}
  */
 export function problemFor(status) {
-  if (status === 'timeout') return { text: '等了很久都沒有回覆。', again: true };
+  if (status === 'timeout' || status === 504) return { text: '等了很久都沒有回覆。', again: true };
   if (status === 'offline') return { text: '連不上網路，問題沒有送出去。', again: true };
   if (status === 429) return { text: '問得太快了，等一下再問。', again: true };
   if (status === 403) return { text: '你不在這個行程裡，助手沒辦法回答。', again: false };

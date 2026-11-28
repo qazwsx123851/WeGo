@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 上線前的修正 — 重新登入不再蓋掉暱稱；助手失敗回 503／504、問太快回 429（`AssistantUnavailableException`、`RateLimitedException`）；沒登入開不存在的網址回 404（`UnknownPageEntryPoint`）；session 設定搬到 `server.servlet.session.*`，登入後保留 7 天（`SignedInSuccessHandler`）；CI 新增 `e2e`、`docker` 兩個工作；`Dockerfile` 不再跑前端建置
 > - 2026-11-22: 介面重構第 3 階段批 11 — `templates/demo/` 與 `static/js/demo.js` 刪除，demo 完全使用正式模板；a11y 檢查預設有違規就失敗（`npm run test:a11y`，只報告用 `test:a11y:report`）；新增 `demo.spec.ts`。第 3 階段完成
 > - 2026-11-22: 介面重構第 3 階段批 10 — 首頁、登入、錯誤頁換成新介面（`components/public.css`）；錯誤頁的內容集中在 `ErrorPage`，只剩 `error/error.html` 一份模板；刪除 `landing-animation.js`、`error/403.html`、`404.html`、`500.html`。所有頁面都是 v3 了
 > - 2026-11-22: 介面重構第 3 階段批 9 — 助手換成新介面：`fragments/assistant.html`（面板與頁首的入口）、`js/pages/assistant.js`、`components/assistant.css`；刪除 `chat-widget.html`（兩份）、`chat.js`、`demo-chat.js`；`LayoutAssertions#usesPageLayout` 現在也檢查助手只出現在行程的頁面

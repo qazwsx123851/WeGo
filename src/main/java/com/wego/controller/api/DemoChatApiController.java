@@ -3,7 +3,6 @@ package com.wego.controller.api;
 import com.wego.dto.ApiResponse;
 import com.wego.dto.request.ChatRequest;
 import com.wego.dto.response.ChatResponse;
-import com.wego.exception.BusinessException;
 import com.wego.service.ChatService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
@@ -36,24 +35,16 @@ public class DemoChatApiController {
      *
      * @contract
      *   - pre: Request body validated (message not blank, ≤500 chars)
-     *   - post: Returns 200 with AI reply, or 429 if rate limited
+     *   - post: Returns 200 with AI reply
+     *   - post: 429 once the session has used its questions; 503/504 when the
+     *           assistant did not answer (GlobalExceptionHandler)
      *   - calls: ChatService#demoChat
      */
     @PostMapping("/chat")
     public ResponseEntity<ApiResponse<ChatResponse>> demoChat(
             @Valid @RequestBody ChatRequest request,
             HttpSession session) {
-        try {
-            ChatResponse response = chatService.demoChat(
-                    request.getMessage(), session.getId());
-            return ResponseEntity.ok(ApiResponse.success(response));
-        } catch (BusinessException e) {
-            if ("RATE_LIMITED".equals(e.getErrorCode())) {
-                return ResponseEntity.status(429)
-                        .body(ApiResponse.error(e.getErrorCode(), e.getMessage()));
-            }
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getErrorCode(), e.getMessage()));
-        }
+        ChatResponse response = chatService.demoChat(request.getMessage(), session.getId());
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 }

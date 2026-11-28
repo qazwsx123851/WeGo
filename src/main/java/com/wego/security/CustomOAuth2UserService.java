@@ -33,6 +33,9 @@ import java.util.Optional;
 @Slf4j
 public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
+    /** Length of users.nickname. */
+    static final int NICKNAME_MAX = 50;
+
     private final UserRepository userRepository;
 
     /**
@@ -65,7 +68,8 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
      * @contract
      *   - pre: provider != null, attributes != null
      *   - pre: attributes contains required fields (sub, email, name)
-     *   - post: User is created if new, or updated if existing
+     *   - post: User is created if new; a returning user keeps their nickname
+     *           and gets the current avatar
      *   - calls: UserRepository#findByProviderAndProviderId, UserRepository#save
      *
      * @param provider The OAuth2 provider (e.g., "google")
@@ -96,7 +100,7 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
 
         User user;
         if (existingUser.isPresent()) {
-            user = updateExistingUser(existingUser.get(), name, picture);
+            user = updateExistingUser(existingUser.get(), picture);
             log.info("Updated existing user: id={}, email={}", user.getId(), user.getEmail());
         } else {
             user = createNewUser(provider, providerId, email, name, picture);
@@ -125,20 +129,22 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
     }
 
     /**
-     * Updates an existing user's mutable fields.
+     * Refreshes what Google owns on a returning user: the avatar.
+     *
+     * The nickname is the user's own once the account exists (they can change
+     * it on the profile page), so a later sign-in must not put the Google name
+     * back over it.
      *
      * @contract
      *   - pre: user != null
-     *   - post: User nickname and avatar are updated
+     *   - post: avatarUrl follows Google; nickname is left as it is
      *   - post: Returns the same user instance (persisted)
      *
      * @param user The existing user to update
-     * @param name The new nickname
-     * @param picture The new avatar URL
+     * @param picture The avatar URL Google reports now (may be null)
      * @return The updated user
      */
-    private User updateExistingUser(User user, String name, String picture) {
-        user.setNickname(name);
+    private User updateExistingUser(User user, String picture) {
         user.setAvatarUrl(picture);
         return userRepository.save(user);
     }
@@ -148,7 +154,8 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
      *
      * @contract
      *   - pre: All parameters except picture are non-null
-     *   - post: New user is persisted to database
+     *   - post: New user is persisted to database; nickname is the Google
+     *           name cut to the column length
      *   - post: Returns the persisted user with generated ID
      *
      * @param provider The OAuth2 provider
@@ -164,11 +171,30 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
                 .provider(provider)
                 .providerId(providerId)
                 .email(email)
-                .nickname(name)
+                .nickname(firstNickname(name))
                 .avatarUrl(picture)
                 .build();
 
         return userRepository.save(newUser);
+    }
+
+    /**
+     * The nickname a new account starts with.
+     *
+     * Counts the way the profile page does (UTF-16 units), so a name that is
+     * accepted here is also accepted when the user saves their profile.
+     *
+     * @contract
+     *   - pre: name is not blank
+     *   - post: at most NICKNAME_MAX chars, never ending on half a surrogate pair
+     */
+    static String firstNickname(String name) {
+        String trimmed = name.strip();
+        if (trimmed.length() <= NICKNAME_MAX) {
+            return trimmed;
+        }
+        int end = Character.isHighSurrogate(trimmed.charAt(NICKNAME_MAX - 1)) ? NICKNAME_MAX - 1 : NICKNAME_MAX;
+        return trimmed.substring(0, end).strip();
     }
 
     /**

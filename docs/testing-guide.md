@@ -287,12 +287,18 @@ CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 
 **執行步驟（`build` job）：**
 
 1. 設定 JDK 17（Temurin 發行版）與 Node 20，啟用 Maven 與 npm 快取
-2. 安裝前端相依套件，執行 JS 單元測試（`npm test`）
-3. 建置 CSS 與 JS（`npm run build`），並檢查提交的 `styles.css` 與 `js/dist/` 是不是最新的；過期就失敗
+2. 安裝前端相依套件（`npm ci`），執行 JS 單元測試（`npm test`）
+3. 建置 CSS 與 JS（`npm run build`），並檢查提交的 `static/css/` 與 `static/js/dist/` 是不是最新的；過期、或有新的輸出檔沒加進版控就失敗
 4. `./mvnw clean verify -DskipTests`，再執行 `./mvnw test`
 5. 產生 JaCoCo 覆蓋率報告並上傳；低於 80% 只發出警告
 
-另有 `lint` job 執行 checkstyle（不擋合併）。**CI 不執行 Playwright**，E2E 要在本機跑（見 12.0）。
+**`e2e` job**：在 Chromium 上跑全部的 Playwright spec，包含無障礙檢查（`a11y.spec.ts` 有違規就失敗）。先編譯，再由 Playwright 自己啟動 e2e profile 的伺服器（`CI` 環境變數存在時不重建 CSS／JS，直接用提交的輸出；一次一個 worker、失敗重試兩次）。報告上傳成 `e2e-report`。其他引擎（WebKit、mobile Safari、Firefox）的跨引擎 spec 仍在本機跑：`npm run test:engines`。
+
+**`docker` job**：`docker build .`，也就是 Railway 部署時會做的建置。映像檔用提交的 CSS／JS（`-Dskip.frontend=true`），不在裡面跑 Node。
+
+另有 `lint` job 執行 checkstyle（不擋合併）。
+
+在本機模擬 `e2e` job：先停掉 8080 上的伺服器，再 `cd e2e && CI=1 npx playwright test --project=chromium`。
 
 ---
 
@@ -340,7 +346,8 @@ CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 
 | 測試 ID | 測試案例 | 輸入 | 預期結果 | 類型 |
 |---------|----------|------|----------|------|
 | U-001 | 首次 Google 登入 | Google OAuth 授權成功，email: new@test.com | 自動建立帳號，返回用戶資訊 | Integration |
-| U-002 | 重複 Google 登入 | 已存在的 email | 直接登入，返回既有用戶資訊 | Integration |
+| U-002 | 重複 Google 登入 | 已存在的帳號，Google 的名字與暱稱不同 | 直接登入；暱稱維持使用者自己改過的，頭像跟著 Google | Unit |
+| U-002b | 首次登入、Google 的名字超過 50 字 | 名字 60 字 | 暱稱截到 50 字，不切斷表情符號 | Unit |
 | U-003 | OAuth 授權失敗 | 用戶拒絕授權 | 導向登入頁，顯示錯誤訊息 | Integration |
 | U-005 | OAuth Token 過期 | 過期的 token | 返回 401，要求重新登入 | Integration |
 

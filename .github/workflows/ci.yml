@@ -30,7 +30,7 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: src/main/frontend
-        run: npm install
+        run: npm ci
 
       - name: Run JS unit tests
         working-directory: src/main/frontend
@@ -41,13 +41,17 @@ jobs:
         run: npm run build
 
       # The build writes static/css/styles.css and static/js/dist/, which are committed so
-      # that a build without Node (-Dskip.frontend=true) still works. Fail when they are stale.
+      # that a build without Node (-Dskip.frontend=true, which the Dockerfile and the E2E
+      # job use) still works. Fail when they are stale. `git status` rather than `git diff`:
+      # a bundle that is new and was never added shows up only there.
       - name: Check that the committed build output is up to date
         run: |
-          git diff --exit-code -- src/main/resources/static/css/styles.css src/main/resources/static/js/dist || {
+          STALE=$(git status --porcelain -- src/main/resources/static/css src/main/resources/static/js/dist)
+          if [ -n "$STALE" ]; then
+            echo "$STALE"
             echo "::error::The committed CSS or JS bundle is out of date. Run 'npm run build' in src/main/frontend and commit the result."
             exit 1
-          }
+          fi
 
       - name: Build with Maven
         run: ./mvnw clean verify -DskipTests
@@ -71,6 +75,72 @@ jobs:
           if [ "$COVERAGE" -lt 80 ]; then
             echo "Warning: Coverage is below 80%"
           fi
+
+  # The whole E2E suite on Chromium, the accessibility checks included (a11y.spec.ts
+  # fails on any violation). The other engines run the cross-engine specs locally
+  # (`npm run test:engines`); one engine keeps this job at a length people wait for.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+
+      # Playwright starts the server itself (playwright.config.ts) and waits a limited
+      # time for it; compiling beforehand keeps the download and the build out of that wait.
+      # The committed CSS and JS are used as they are: the build job checks they are current.
+      - name: Compile the application
+        run: ./mvnw -B -q test-compile -DskipTests -Dskip.frontend=true
+
+      - name: Install E2E dependencies
+        working-directory: e2e
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+
+      - name: Run E2E and accessibility tests
+        working-directory: e2e
+        run: npx playwright test --project=chromium
+
+      - name: Upload the E2E report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/test-results/html-report/
+            e2e/test-results/results.json
+          retention-days: 14
+
+  # The image Railway builds (railway.toml: builder = DOCKERFILE). Built here so that a
+  # Dockerfile that no longer builds is found before a deploy, not during one.
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build the image
+        run: docker build -t wego:ci .
 
   lint:
     runs-on: ubuntu-latest

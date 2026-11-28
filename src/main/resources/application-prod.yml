@@ -5,6 +5,10 @@ server:
     include-binding-errors: never
     include-stacktrace: never
   forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
   compression:
     enabled: true
     mime-types:

@@ -30,6 +30,7 @@ public class RateLimitService {
     /**
      * Separate cache for absolute (non-windowed) counters.
      * Used for demo chat session limits where we need a total count, not per-minute.
+     * See tryReserve / release.
      */
     private final Cache<String, AtomicInteger> absoluteCounters = Caffeine.newBuilder()
             .expireAfterAccess(Duration.ofHours(24))
@@ -60,17 +61,48 @@ public class RateLimitService {
     }
 
     /**
-     * Check if allowed against an absolute counter (no time window reset).
-     * Used for demo chat session limits where the total count matters,
-     * not requests-per-minute.
+     * Takes one of a fixed number of uses (no time window), to be given back
+     * with {@link #release(String)} if the use turns out not to count.
      *
-     * @param key The rate limit key (e.g., "demo:chat:sessionId")
-     * @param maxRequests Maximum total requests allowed
-     * @return true if allowed, false if limit exceeded
+     * Used for the sample trip's assistant: three questions per session, and a
+     * question the assistant failed to answer is not one of them.
+     *
+     * @contract
+     *   - pre: key != null, maxUses >= 0
+     *   - post: true and the count is one higher, or false and the count is unchanged
+     *   - post: of several callers at once, at most maxUses ever hold a use
+     *
+     * @param key The counter's key (e.g., "demo:chat:sessionId")
+     * @param maxUses How many uses there are in total
+     * @return true if a use was taken
      */
-    public boolean isAbsoluteAllowed(String key, int maxRequests) {
+    public boolean tryReserve(String key, int maxUses) {
         AtomicInteger counter = absoluteCounters.get(key, k -> new AtomicInteger(0));
-        return counter.incrementAndGet() <= maxRequests;
+        while (true) {
+            int used = counter.get();
+            if (used >= maxUses) {
+                return false;
+            }
+            if (counter.compareAndSet(used, used + 1)) {
+                return true;
+            }
+        }
+    }
+
+    /**
+     * Gives back a use taken with {@link #tryReserve(String, int)}.
+     *
+     * @contract
+     *   - pre: key != null
+     *   - post: the count is one lower, never below zero; an unknown key is left alone
+     *
+     * @param key The counter's key
+     */
+    public void release(String key) {
+        AtomicInteger counter = absoluteCounters.getIfPresent(key);
+        if (counter != null) {
+            counter.updateAndGet(used -> Math.max(0, used - 1));
+        }
     }
 
     /**

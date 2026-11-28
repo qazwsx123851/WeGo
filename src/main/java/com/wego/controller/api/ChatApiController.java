@@ -41,6 +41,8 @@ public class ChatApiController {
      *   - pre: User authenticated, is member of trip
      *   - pre: Request body validated (message not blank, ≤500 chars)
      *   - post: Returns 200 with AI reply
+     *   - post: 429 when the user asks too often; 503/504 when the assistant
+     *           did not answer (GlobalExceptionHandler)
      *   - calls: ChatService#chat
      */
     @PostMapping("/trips/{tripId}/chat")
