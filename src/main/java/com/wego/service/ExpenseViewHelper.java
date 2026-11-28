@@ -90,7 +90,7 @@ public class ExpenseViewHelper {
     public record Board(Summary summary, List<Group> groups, int count) {}
 
     /** One person's part of an expense. */
-    public record Share(String name, int tone, boolean ghost, String amount, boolean settled) {}
+    public record Share(String name, int tone, boolean ghost, String amount) {}
 
     /**
      * An expense, in the sheet.
@@ -270,8 +270,7 @@ public class ExpenseViewHelper {
                         named(split.getUserNickname(), SOMEONE),
                         TodoViewHelper.toneOf(split.getUserId(), members),
                         split.isGhost(),
-                        MoneyFormat.format(split.getAmount(), currency),
-                        split.isSettled()))
+                        MoneyFormat.format(split.getAmount(), currency)))
                 .toList();
 
         String here = tripBase + "/expenses/" + expense.getId();

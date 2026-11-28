@@ -320,7 +320,6 @@ class ExpenseViewHelperTest {
         void detail_equal() {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", LocalDate.of(2026, 4, 10), 1);
             ramen.setNote("含服務費");
-            ramen.getSplits().get(1).setSettled(true);
 
             ExpenseViewHelper.Detail detail = helper.detail(trip, ramen, null, ming, true, true, BASE);
 
@@ -333,7 +332,6 @@ class ExpenseViewHelperTest {
             assertThat(detail.shares()).extracting(ExpenseViewHelper.Share::name).containsExactly("小明", "美香", "大輝");
             assertThat(detail.shares()).extracting(ExpenseViewHelper.Share::tone).containsExactly(0, 1, 2);
             assertThat(detail.shares()).extracting(ExpenseViewHelper.Share::amount).containsOnly("¥1,500");
-            assertThat(detail.shares()).extracting(ExpenseViewHelper.Share::settled).containsExactly(false, true, false);
             assertThat(detail.date()).isEqualTo("2026/04/10 週五");
             assertThat(detail.note()).isEqualTo("含服務費");
             assertThat(detail.foreign()).isNull();

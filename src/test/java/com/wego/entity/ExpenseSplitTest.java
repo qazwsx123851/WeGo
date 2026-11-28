@@ -40,30 +40,16 @@ class ExpenseSplitTest {
     class SettlementManagement {
 
         @Test
-        @DisplayName("E-040: Should mark as settled")
-        void markAsSettled_shouldSetFlagAndTimestamp() {
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .expenseId(UUID.randomUUID())
-                    .userId(UUID.randomUUID())
-                    .amount(new BigDecimal("500"))
-                    .build();
-
-            split.markAsSettled();
-
-            assertTrue(split.isSettled());
-            assertNotNull(split.getSettledAt());
-        }
-
-        @Test
-        @DisplayName("E-041: Should mark as unsettled")
+        @DisplayName("E-041: a mark left from before payments were records is cleared")
         void markAsUnsettled_shouldClearFlagAndTimestamp() {
             ExpenseSplit split = ExpenseSplit.builder()
                     .expenseId(UUID.randomUUID())
                     .userId(UUID.randomUUID())
                     .amount(new BigDecimal("500"))
+                    .isSettled(true)
+                    .settledAt(java.time.Instant.parse("2026-01-05T08:00:00Z"))
                     .build();
 
-            split.markAsSettled();
             split.markAsUnsettled();
 
             assertFalse(split.isSettled());

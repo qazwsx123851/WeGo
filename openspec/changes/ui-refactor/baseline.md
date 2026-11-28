@@ -1771,3 +1771,56 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 - 測試用的 H2 建不出 `activities` 表（欄位 `day` 是保留字），`@SpringBootTest` 打不到會讀站點的頁面。既有的問題，記在 `tasks.md` 附錄，批 10 一起看。
 
 **這台機器驗證不了的**：Safari（iOS 與桌機）與 Firefox 上的 service worker——Playwright 只能在 Chromium 上站在 worker 與網路之間；iOS 對網站資料的回收（七天沒開的網站可能被清掉存檔）；真的飛航模式與真的弱訊號。列在 5.4 的實機驗收，步驟在 `docs/RUNBOOK.md` 第 22 項。
+
+### 批 9：付款紀錄（change `payment-records`）（2026-11-28）
+
+結算頁的「標記已付」照畫面上的金額記一筆付款。項目與決策在 `openspec/changes/payment-records/`，摘要是 ADR-010。
+
+**做了什麼**
+
+- **`payments` 表**（`Payment`、`PaymentRepository`）。每個人的結餘＝花費的分攤算出的欠款 − 付款紀錄，由純函式 `domain/settlement/Balances` 計算；結算頁、花費摘要、總覽、統計共用。`expense_splits.is_settled` 不再讀取（欄位留著）。
+- **標記已付**：表單多送金額（卡片上那個數字的原始值）。`SettlementService#recordPayment` 鎖住行程那一列、重算、確認目前的結算裡有這一筆（同樣兩個人、同樣金額）才寫入；不在就不記，頁面顯示最新結果加「這一筆已經不在要付的清單裡…」。**改回未付**送付款的 id，刪掉那一筆。原本解釋對不上的兩句話（`NOTHING_MARKED`、`WORKED_OUT_AGAIN`）與前後比對的程式拿掉。
+- **外幣花費的匯率在記帳時固定**：`ExpenseService` 建立花費、改幣別時把當下的匯率存進 `expenses.exchange_rate`（`ExchangeRateService#rateToFix`，查不到就不存、不擋記帳）；換算一律先用 `Expense#atFixedRate`，沒有才用當天的並照舊提示。
+- **舊資料**：`PaymentBackfill`（啟動時，`wego.payments.backfill`）先替沒有匯率的外幣花費補上匯率，再把每個行程打過勾的分攤依兩個人合計成付款紀錄、取消打勾——一個行程一個交易，可以重跑，失敗不擋啟動。有外幣又查不到匯率的行程整個等下一次。
+- **跟著改的**：花費細節不再逐份顯示「已付清」；合併虛擬成員時付款紀錄換人、變成自己付給自己的刪掉；有付款紀錄的虛擬成員不能移除；刪除行程一併刪付款紀錄；統計的未結清金額改用 `Balances`；四個標記分攤的 API 與 `SettleUsersRequest` 移除，`ExpenseSplitResponse` 拿掉 `isSettled`、`settledAt`；`SettlementService`、`ExpenseService`、`ExpenseSplitRepository` 裡只給舊做法用的方法與七個查詢移除。
+- **建表 SQL**：`openspec/changes/payment-records/payments.sql`，用 Hibernate 的 PostgreSQL 方言從 `Payment` 產生（`validate` 檢查的就是這個），只加了 `if not exists`。`docs/RUNBOOK.md` 新增「上線前要建的資料表」與第 23 項。
+
+**和計畫不同的地方**
+
+- 計畫寫「合計沿用 `getPaidBetweenMembers` 的算法」。那個方法連同舊做法一起移除了；轉換自己做合計（每兩個人互相抵銷），並用測試直接比對轉換前後每個人的結餘。
+- 計畫沒有的：記付款時鎖住行程（同一筆同時送兩次只記一次）；`Balances` 抽成共用的純函式；暫存的兩個修正（見下）；`PaymentRepositoryTest`。
+- E2E 多一個 010（頁面過期時不記錄），計畫只寫 004、005。
+
+**順帶修掉的（既有的問題）**
+
+- `calculateSettlement` 用 `@Cacheable`，暫存命中時整個方法都不執行，包含權限檢查：成員看過結算之後的一分鐘內，任何登入的人只要知道行程 id 就能從 `GET /api/trips/{id}/settlement` 讀到。改成先檢查權限、再自己讀寫暫存；有測試（`keptAnswerIsStillGuarded`）。
+- 清暫存只在交易裡做：提交之前別人讀到的舊結果會被放回去。改成現在清一次、交易提交之後再清一次。
+- `docs/RUNBOOK.md` 寫「Migration 透過 `ddl-auto: update` 自動執行」，和設定不符（正式環境是 `validate`）。
+
+**大小**：前端沒有改，`app.js` 122,247 bytes（gzip 40,506）、`styles.css` 114,125（gzip 21,837），和上一批相同。
+
+**測試**
+
+- `SettlementServiceTest` 重寫（36 個）：用真的 `DebtSimplifier` 與真的暫存。算法（均分、抵銷、付款人沒有自己的份、付過的不再算、跨人的付款、付多了反過來、舊的打勾不讀）、匯率（固定的不查、沒有的用當天的、查不到時照原數字並提示、別的幣別的付款）、權限與暫存、記付款（照原樣記下、少一筆、不同小數位、送兩次、金額不同、對象不同、沒有金額、抵銷出來的、沒有權限、行程不存在）、改回未付、列出付款、清暫存的兩個時間點。
+- 新增：`BalancesTest`（6）、`PaymentRepositoryTest`（8，真的資料庫：新的查詢、換人、鎖住行程的查詢）、`PaymentBackfillTest`（11，真的資料庫：結餘前後相等、互相抵銷、付款人自己的份、重跑、補匯率、外幣、等匯率、清暫存、啟動時失敗與關閉、沒有匯率服務）、`GhostMemberServicePaymentsTest`（3）。
+- 改寫：`SettlementWebControllerTest`、`SettlementViewHelperTest`、`ExpenseAggregatorTest`、`StatisticsCacheDelegateTest`、`ExpenseServiceTest`（固定匯率的四個情況）、`ExchangeRateServiceTest`、`ExpenseTest`、`ExpenseSplitTest`、`TripServiceTest`、`ExpenseApiControllerTest`（四個端點的測試移除）、`ExpenseViewHelperTest`、`ExpenseWebControllerTest`。
+- E2E `settlement.spec.ts`：004 抵銷出來的轉帳標得了、重新整理後還在、花費頁顯示結清、改回未付後同一筆回來；005 記下的是卡片上的 ¥34,370，另一筆 ¥17,960 維持原樣，兩筆都標完是全部結清；010 頁面載入後加了一筆花費，按標記不記錄、顯示新的金額，再按一次成功。
+
+**驗證**
+
+| 項目 | 結果 | 上一批 |
+|------|------|--------|
+| Java 測試 | 2018 通過 | 1975 |
+| JS 單元測試 | 155 通過 | 155 |
+| E2E 五個 project | 1437 個：1432 通過、5 略過，沒有失敗 | 1435 個 |
+| `npx tsc --noEmit -p .` | 沒有錯誤 | 沒有錯誤 |
+| 無障礙、CSP 違規 | 0 | 0 |
+| 截圖基準 | 66 張相符（要在剛啟動的伺服器上比：跑完 E2E 之後行程清單會多出測試行程） | 66 張相符 |
+
+**做的時候發現的、沒有修的**
+
+- 行程的基準幣別在記過外幣花費之後被改掉（只有 API 能改），花費上固定的匯率是對舊幣別的。記在 `tasks.md` 附錄。
+- 抵銷用的是貪婪演算法：記下一筆付款之後，剩下的轉帳理論上可能換一種配對（總額不變）。常見的情況（005）維持原樣。
+- 測試用的 H2 仍然建不出 `activities` 表；`@DataJpaTest` 的新測試不讀那張表，所以不受影響。批 10 看。
+
+**這台機器驗證不了的**：正式資料庫上的 `validate`（要先執行 `payments.sql`）；真實舊資料的轉換結果（上線後看 log 的 `Payment backfill:` 那一行，並找一個標過已付的行程確認，步驟在 `docs/RUNBOOK.md` 第 23 項）；PostgreSQL 上鎖住行程那一列的實際行為（H2 上跑過查詢，語法由 Hibernate 產生）。

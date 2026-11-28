@@ -9,11 +9,13 @@ import com.wego.dto.response.MemberStatisticsResponse;
 import com.wego.dto.response.TrendResponse;
 import com.wego.entity.Expense;
 import com.wego.entity.ExpenseSplit;
+import com.wego.entity.Payment;
 import com.wego.entity.GhostMember;
 import com.wego.entity.Trip;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
@@ -44,6 +46,7 @@ class StatisticsCacheDelegate {
 
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final PaymentRepository paymentRepository;
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
     private final GhostMemberRepository ghostMemberRepository;
@@ -106,8 +109,20 @@ class StatisticsCacheDelegate {
         // Resolve all participants (real users + ghost members) via dual-source lookup
         Map<UUID, ParticipantInfo> participantMap = participantResolver.resolveAll(participantIds);
 
+        // Payments are in the trip's currency; one from before the trip changed currency is converted
+        List<Payment> payments = paymentRepository.findByTripIdOrderByCreatedAtDesc(tripId).stream()
+                .map(payment -> payment.getCurrency() == null || payment.getCurrency().equals(baseCurrency)
+                        ? payment
+                        : Payment.builder()
+                                .id(payment.getId()).tripId(payment.getTripId())
+                                .payerId(payment.getPayerId()).payeeId(payment.getPayeeId())
+                                .amount(convertToBaseCurrency(payment.getAmount(), payment.getCurrency(), baseCurrency))
+                                .currency(baseCurrency).createdAt(payment.getCreatedAt())
+                                .build())
+                .toList();
+
         List<MemberStatistics> statistics = expenseAggregator.aggregateByMember(
-                convertedExpenses, convertedSplits, participantMap);
+                convertedExpenses, convertedSplits, payments, participantMap);
 
         log.debug("Found {} member statistics for trip {}", statistics.size(), tripId);
         return MemberStatisticsResponse.from(statistics, baseCurrency);
@@ -126,8 +141,7 @@ class StatisticsCacheDelegate {
                     if (expense.getCurrency() == null || expense.getCurrency().equals(baseCurrency)) {
                         return expense;
                     }
-                    BigDecimal convertedAmount = convertToBaseCurrency(
-                            expense.getAmount(), expense.getCurrency(), baseCurrency);
+                    BigDecimal convertedAmount = inBaseCurrency(expense.getAmount(), expense, baseCurrency);
                     Expense converted = new Expense();
                     converted.setId(expense.getId());
                     converted.setTripId(expense.getTripId());
@@ -146,26 +160,31 @@ class StatisticsCacheDelegate {
 
     private List<ExpenseSplit> convertSplitsToBaseCurrency(
             List<ExpenseSplit> splits, List<Expense> expenses, String baseCurrency) {
-        Map<UUID, String> expenseCurrencyMap = expenses.stream()
-                .collect(Collectors.toMap(Expense::getId,
-                        e -> e.getCurrency() != null ? e.getCurrency() : baseCurrency));
+        Map<UUID, Expense> expenseOf = expenses.stream()
+                .collect(Collectors.toMap(Expense::getId, expense -> expense, (first, second) -> first));
         return splits.stream()
                 .map(split -> {
-                    String splitCurrency = expenseCurrencyMap.getOrDefault(split.getExpenseId(), baseCurrency);
-                    if (splitCurrency.equals(baseCurrency)) {
+                    Expense expense = expenseOf.get(split.getExpenseId());
+                    if (expense == null || expense.getCurrency() == null || expense.getCurrency().equals(baseCurrency)) {
                         return split;
                     }
-                    BigDecimal convertedAmount = convertToBaseCurrency(
-                            split.getAmount(), splitCurrency, baseCurrency);
                     ExpenseSplit converted = new ExpenseSplit();
                     converted.setId(split.getId());
                     converted.setExpenseId(split.getExpenseId());
                     converted.setUserId(split.getUserId());
-                    converted.setAmount(convertedAmount);
-                    converted.setSettled(split.isSettled());
+                    converted.setAmount(inBaseCurrency(split.getAmount(), expense, baseCurrency));
                     return converted;
                 })
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * A part of an expense in the trip's currency: at the rate fixed on the expense, or,
+     * when it has none, at today's — the same as SettlementService.
+     */
+    private BigDecimal inBaseCurrency(BigDecimal part, Expense expense, String baseCurrency) {
+        BigDecimal fixed = expense.atFixedRate(part);
+        return fixed != null ? fixed : convertToBaseCurrency(part, expense.getCurrency(), baseCurrency);
     }
 
     private BigDecimal convertToBaseCurrency(BigDecimal amount, String fromCurrency, String baseCurrency) {

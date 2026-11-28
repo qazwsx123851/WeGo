@@ -3,7 +3,9 @@ package com.wego.repository;
 import com.wego.entity.Trip;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -22,6 +24,21 @@ import java.util.UUID;
  */
 @Repository
 public interface TripRepository extends JpaRepository<Trip, UUID> {
+
+    /**
+     * The trip, held until the transaction ends: two people recording a payment at the same
+     * moment are let through one after the other, so the second sees what the first did.
+     *
+     * @contract
+     *   - pre: called inside a transaction
+     *   - calledBy: SettlementService#recordPayment
+     *
+     * @param id the trip
+     * @return the trip, locked for writing
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Trip t WHERE t.id = :id")
+    Optional<Trip> findByIdForUpdate(@Param("id") UUID id);
 
     /**
      * Finds all trips owned by a specific user.

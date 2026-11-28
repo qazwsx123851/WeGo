@@ -539,8 +539,6 @@ public class DemoDataProvider {
                 .userAvatarUrl(null)
                 .isGhost(false)
                 .amount(amount)
-                .isSettled(false)
-                .settledAt(null)
                 .build();
     }
 

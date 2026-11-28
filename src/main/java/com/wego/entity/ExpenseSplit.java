@@ -71,21 +71,16 @@ public class ExpenseSplit {
     private Instant createdAt = Instant.now();
 
     /**
-     * Marks this split as settled.
+     * Clears the mark from the time a payment was "the shares between two people, ticked".
      *
-     * @contract
-     *   - post: isSettled == true, settledAt is set to now
-     */
-    public void markAsSettled() {
-        this.isSettled = true;
-        this.settledAt = Instant.now();
-    }
-
-    /**
-     * Marks this split as unsettled.
+     * Payments are records of their own now (Payment); `isSettled` and `settledAt` are
+     * kept as columns and no longer read when working out who owes whom. Nothing sets the
+     * mark any more; PaymentBackfill turns the marks that are left into payments and
+     * clears them with this.
      *
      * @contract
      *   - post: isSettled == false, settledAt is cleared
+     *   - calledBy: PaymentBackfill
      */
     public void markAsUnsettled() {
         this.isSettled = false;

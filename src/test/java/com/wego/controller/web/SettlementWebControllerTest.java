@@ -1,5 +1,6 @@
 package com.wego.controller.web;
 
+import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
@@ -53,8 +54,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *
  * @contract
  *   - The settling page: what it shows in each state, to someone who may edit and to a viewer
- *   - Marking a payment as paid and taking it back: the board for htmx, a redirect for a
- *     plain form post; what is said when nothing could be marked
+ *   - Marking a payment as paid (the amount on the card is recorded) and taking it back
+ *     (the record is deleted): the board for htmx, a redirect for a plain form post; what is
+ *     said when the trip no longer asks for the payment
  *   - 200 / 403 / 404 for every address
  */
 @WebMvcTest(SettlementWebController.class)
@@ -78,6 +80,7 @@ class SettlementWebControllerTest {
     private UUID mika;
     private UUID daiki;
     private UUID tripId;
+    private UUID record;
     private UserPrincipal testPrincipal;
     private TripResponse testTrip;
 
@@ -87,6 +90,7 @@ class SettlementWebControllerTest {
         mika = UUID.randomUUID();
         daiki = UUID.randomUUID();
         tripId = UUID.randomUUID();
+        record = UUID.randomUUID();
 
         User testUser = User.builder()
                 .id(userId)
@@ -140,9 +144,15 @@ class SettlementWebControllerTest {
                 .baseCurrency("JPY").expenseCount(expenses).build();
     }
 
-    private void stands(SettlementResponse settlement, SettlementResponse.SettlementItemResponse... paid) {
+    private PaymentResponse paid(UUID id, UUID from, String fromName, UUID to, String toName, String amount) {
+        return PaymentResponse.builder().id(id)
+                .fromUserId(from).fromUserName(fromName).toUserId(to).toUserName(toName)
+                .amount(new BigDecimal(amount)).currency("JPY").build();
+    }
+
+    private void stands(SettlementResponse settlement, PaymentResponse... paid) {
         when(settlementService.calculateSettlement(tripId, userId)).thenReturn(settlement);
-        when(settlementService.getPaidBetweenMembers(tripId, userId)).thenReturn(List.of(paid));
+        when(settlementService.getPayments(tripId, userId)).thenReturn(List.of(paid));
     }
 
     private SettlementViewHelper.Board boardOf(MvcResult result) {
@@ -171,8 +181,8 @@ class SettlementWebControllerTest {
         @Test
         @DisplayName("payments still to be made and payments already marked, each with its action")
         void page_openAndPaid() throws Exception {
-            stands(settlement(4, "90000", pays(mika, "美香", userId, "小明", "12400"), pays(daiki, "大輝", mika, "美香", "8150")),
-                    pays(daiki, "大輝", userId, "小明", "3000"));
+            stands(settlement(4, "90000", pays(mika, "美香", userId, "小明", "12400.50"), pays(daiki, "大輝", mika, "美香", "8150")),
+                    paid(record, daiki, "大輝", userId, "小明", "3000"));
 
             ResultActions result = mockMvc.perform(get(page()).with(oidcLogin()))
                     .andExpect(status().isOk())
@@ -189,13 +199,17 @@ class SettlementWebControllerTest {
             assertThat(board.paid()).hasSize(1);
             assertThat(html)
                     .contains("data-page=\"settlement\"", "id=\"settle-board\"", "data-state=\"open\"")
-                    .contains("還有 2 筆要付", "¥12,400", "¥8,150", "¥3,000", "¥90,000", "你會收到", "你收到了")
+                    .contains("還有 2 筆要付", "¥12,401", "¥8,150", "¥3,000", "¥90,000", "你會收到", "你收到了")
                     .contains("href=\"/trips/" + tripId + "/expenses\"")
                     // marking: a form that also works without JavaScript, sent with htmx into the board
                     .contains("action=\"" + page() + "/settle\"", "hx-post=\"" + page() + "/settle\"", "hx-target=\"#settle-board\"")
                     .contains("name=\"from\" value=\"" + mika + "\"", "name=\"to\" value=\"" + userId + "\"")
-                    .contains("aria-label=\"標記已付：美香付給小明 ¥12,400\"")
+                    // the amount goes back to the cent, not as it is printed
+                    .contains("name=\"amount\" value=\"12400.50\"")
+                    .contains("aria-label=\"標記已付：美香付給小明 ¥12,401\"")
+                    // taking back names the record
                     .contains("action=\"" + page() + "/unsettle\"", "aria-label=\"改回未付：大輝付給小明 ¥3,000\"")
+                    .contains("name=\"payment\" value=\"" + record + "\"")
                     .contains("data-testid=\"settle-card\"", "data-testid=\"settle-card-paid\"", "data-paid=\"true\"")
                     .doesNotContain("data-testid=\"settle-problem\"", "data-testid=\"settle-failed\"", "location.reload", "onclick=");
         }
@@ -204,7 +218,7 @@ class SettlementWebControllerTest {
         @DisplayName("someone who can only look sees the payments, without the actions")
         void page_viewer() throws Exception {
             testTrip.setMembers(List.of(member(userId, "小明", Role.VIEWER, false), member(mika, "美香", Role.OWNER, false)));
-            stands(settlement(2, "9000", pays(userId, "小明", mika, "美香", "3000")), pays(mika, "美香", userId, "小明", "100"));
+            stands(settlement(2, "9000", pays(userId, "小明", mika, "美香", "3000")), paid(record, mika, "美香", userId, "小明", "100"));
 
             String html = body(mockMvc.perform(get(page()).with(oidcLogin()))
                     .andExpect(status().isOk())
@@ -217,7 +231,7 @@ class SettlementWebControllerTest {
         @Test
         @DisplayName("everything paid, nobody owing, nothing recorded: each says so")
         void page_states() throws Exception {
-            stands(settlement(2, "9000"), pays(mika, "美香", userId, "小明", "3000"));
+            stands(settlement(2, "9000"), paid(record, mika, "美香", userId, "小明", "3000"));
             assertThat(body(mockMvc.perform(get(page()).with(oidcLogin())).andExpect(status().isOk())))
                     .contains("data-state=\"done\"", "全部結清", "data-testid=\"settle-paid\"")
                     .doesNotContain("data-testid=\"settle-open\"");
@@ -287,21 +301,22 @@ class SettlementWebControllerTest {
     @DisplayName("POST /settlement/settle")
     class MarkTests {
 
+        private MockHttpServletRequestBuilder marking(MockHttpServletRequestBuilder request, String amount) {
+            return request.param("from", mika.toString()).param("to", userId.toString()).param("amount", amount);
+        }
+
         @Test
-        @DisplayName("htmx - the shares between the two are settled; the board comes back as it now is")
+        @DisplayName("htmx - the payment on the card is recorded, to the cent; the board comes back as it now is")
         void mark_htmx() throws Exception {
-            SettlementResponse before = settlement(2, "9000", pays(mika, "美香", userId, "小明", "3000"));
-            SettlementResponse after = settlement(2, "9000");
-            when(settlementService.calculateSettlement(tripId, userId)).thenReturn(before, after);
-            when(settlementService.getPaidBetweenMembers(tripId, userId))
-                    .thenReturn(List.of(pays(mika, "美香", userId, "小明", "3000")));
+            when(settlementService.recordPayment(tripId, mika, userId, new BigDecimal("3000.40"), userId)).thenReturn(true);
+            stands(settlement(2, "9000"), paid(record, mika, "美香", userId, "小明", "3000.40"));
 
-            String html = body(mockMvc.perform(htmx(post(page() + "/settle"))
-                            .param("from", mika.toString()).param("to", userId.toString()))
+            String html = body(mockMvc.perform(marking(htmx(post(page() + "/settle")), "3000.40"))
                     .andExpect(status().isOk())
-                    .andExpect(view().name("expense/fragments :: settle-board")));
+                    .andExpect(view().name("expense/fragments :: settle-board"))
+                    .andExpect(model().attribute("settleProblem", (Object) null)));
 
-            verify(settlementService).settleAllBetweenUsers(tripId, mika, userId, userId);
+            verify(settlementService).recordPayment(tripId, mika, userId, new BigDecimal("3000.40"), userId);
             assertThat(html).startsWith("<div id=\"settle-board\"")
                     .contains("data-state=\"done\"", "全部結清", "data-testid=\"settle-undo\"")
                     .doesNotContain("<html", "data-testid=\"settle-problem\"", "data-testid=\"settle-pay\"");
@@ -310,91 +325,59 @@ class SettlementWebControllerTest {
         @Test
         @DisplayName("a plain form post - back to the page")
         void mark_plain() throws Exception {
-            when(settlementService.calculateSettlement(tripId, userId)).thenReturn(
-                    settlement(2, "9000", pays(mika, "美香", userId, "小明", "3000")), settlement(2, "9000"));
+            when(settlementService.recordPayment(tripId, mika, userId, new BigDecimal("3000"), userId)).thenReturn(true);
 
-            mockMvc.perform(post(page() + "/settle").with(oidcLogin()).with(csrf())
-                            .param("from", mika.toString()).param("to", userId.toString()))
+            mockMvc.perform(marking(post(page() + "/settle").with(oidcLogin()).with(csrf()), "3000"))
                     .andExpect(redirectedUrl(page()))
                     .andExpect(flash().attributeCount(0));
 
-            verify(settlementService).settleAllBetweenUsers(tripId, mika, userId, userId);
+            verify(settlementService).recordPayment(tripId, mika, userId, new BigDecimal("3000"), userId);
         }
 
         @Test
-        @DisplayName("a payment with nothing directly between the two - the board says it cannot be marked alone")
-        void mark_nothingBetweenTheTwo() throws Exception {
-            // the settlement is the same before and after: nothing was there to mark
-            stands(settlement(3, "9000", pays(daiki, "大輝", userId, "小明", "3000")));
+        @DisplayName("a payment the trip no longer asks for - nothing is recorded, and the board says so with what stands now")
+        void mark_notAskedAnyMore() throws Exception {
+            // someone changed an expense since the card was drawn: it now asks for 2,500
+            when(settlementService.recordPayment(tripId, mika, userId, new BigDecimal("3000"), userId)).thenReturn(false);
+            stands(settlement(3, "9000", pays(mika, "美香", userId, "小明", "2500")));
 
-            String html = body(mockMvc.perform(htmx(post(page() + "/settle"))
-                            .param("from", daiki.toString()).param("to", userId.toString()))
+            String html = body(mockMvc.perform(marking(htmx(post(page() + "/settle")), "3000"))
                     .andExpect(status().isOk())
-                    .andExpect(model().attribute("settleProblem", SettlementWebController.NOTHING_MARKED)));
-            assertThat(html).contains("data-testid=\"settle-problem\"", "role=\"alert\"", "沒辦法單獨標成已付", "data-testid=\"settle-pay\"");
+                    .andExpect(model().attribute("settleProblem", SettlementWebController.NOT_ASKED_ANY_MORE)));
+            assertThat(html).contains("data-testid=\"settle-problem\"", "role=\"alert\"", "已經不在要付的清單裡", "¥2,500",
+                    "data-testid=\"settle-pay\"", "name=\"amount\" value=\"2500\"");
 
-            mockMvc.perform(post(page() + "/settle").with(oidcLogin()).with(csrf())
-                            .param("from", daiki.toString()).param("to", userId.toString()))
+            mockMvc.perform(marking(post(page() + "/settle").with(oidcLogin()).with(csrf()), "3000"))
                     .andExpect(redirectedUrl(page()))
-                    .andExpect(flash().attribute("error", SettlementWebController.NOTHING_MARKED));
-        }
-
-        @Test
-        @DisplayName("a payment that also carried someone else's debt - the board says the rest was worked out again")
-        void mark_workedOutAgain() throws Exception {
-            // 大輝 → 美香 was 34,370; only the 28,900 the two owe each other directly is marked, 5,470 is still there
-            SettlementResponse before = settlement(5, "131010",
-                    pays(daiki, "大輝", mika, "美香", "34370"), pays(userId, "小明", mika, "美香", "17960"));
-            SettlementResponse after = settlement(5, "131010",
-                    pays(userId, "小明", mika, "美香", "17960.00"), pays(daiki, "大輝", mika, "美香", "5470"));
-            when(settlementService.calculateSettlement(tripId, userId)).thenReturn(before, after);
-            when(settlementService.getPaidBetweenMembers(tripId, userId))
-                    .thenReturn(List.of(pays(daiki, "大輝", mika, "美香", "28900")));
-
-            String html = body(mockMvc.perform(htmx(post(page() + "/settle"))
-                            .param("from", daiki.toString()).param("to", mika.toString()))
-                    .andExpect(status().isOk())
-                    .andExpect(model().attribute("settleProblem", SettlementWebController.WORKED_OUT_AGAIN)));
-
-            assertThat(html).contains("data-testid=\"settle-problem\"", "重新算過了", "¥5,470", "¥28,900", "還有 2 筆要付");
-        }
-
-        @Test
-        @DisplayName("the same amounts written with other decimals are the same payments: no message")
-        void mark_sameAmountsOtherScale() throws Exception {
-            when(settlementService.calculateSettlement(tripId, userId)).thenReturn(
-                    settlement(2, "9000", pays(mika, "美香", userId, "小明", "3000"), pays(daiki, "大輝", userId, "小明", "500")),
-                    settlement(2, "9000", pays(daiki, "大輝", userId, "小明", "500.00")));
-
-            mockMvc.perform(htmx(post(page() + "/settle")).param("from", mika.toString()).param("to", userId.toString()))
-                    .andExpect(status().isOk())
-                    .andExpect(model().attribute("settleProblem", (Object) null));
+                    .andExpect(flash().attribute("error", SettlementWebController.NOT_ASKED_ANY_MORE));
         }
 
         @Test
         @DisplayName("without the right to edit - 403")
         void mark_forbidden() throws Exception {
-            stands(settlement(2, "9000", pays(mika, "美香", userId, "小明", "3000")));
             doThrow(new ForbiddenException("No permission")).when(settlementService)
-                    .settleAllBetweenUsers(tripId, mika, userId, userId);
+                    .recordPayment(tripId, mika, userId, new BigDecimal("3000"), userId);
 
-            mockMvc.perform(htmx(post(page() + "/settle")).param("from", mika.toString()).param("to", userId.toString()))
+            mockMvc.perform(marking(htmx(post(page() + "/settle")), "3000"))
                     .andExpect(status().isForbidden());
         }
 
         @Test
-        @DisplayName("a trip that cannot be opened, a person that is not an id, no CSRF token - nothing is marked")
+        @DisplayName("a trip that cannot be opened, a person that is not an id, an amount that is no number or missing, no CSRF token - nothing is recorded")
         void mark_refused() throws Exception {
-            mockMvc.perform(htmx(post(page() + "/settle")).param("from", "someone").param("to", userId.toString()))
+            mockMvc.perform(htmx(post(page() + "/settle")).param("from", "someone").param("to", userId.toString()).param("amount", "3000"))
                     .andExpect(status().isBadRequest());
-            mockMvc.perform(post(page() + "/settle").with(oidcLogin())
-                            .param("from", mika.toString()).param("to", userId.toString()))
+            mockMvc.perform(marking(htmx(post(page() + "/settle")), "a lot"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(htmx(post(page() + "/settle")).param("from", mika.toString()).param("to", userId.toString()))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(marking(post(page() + "/settle").with(oidcLogin()), "3000"))
                     .andExpect(status().isForbidden());
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
-            mockMvc.perform(htmx(post(page() + "/settle")).param("from", mika.toString()).param("to", userId.toString()))
+            mockMvc.perform(marking(htmx(post(page() + "/settle")), "3000"))
                     .andExpect(header().string("HX-Redirect", "/trips"));
 
-            verify(settlementService, never()).settleAllBetweenUsers(any(), any(), any(), any());
+            verify(settlementService, never()).recordPayment(any(), any(), any(), any(), any());
         }
     }
 
@@ -403,41 +386,52 @@ class SettlementWebControllerTest {
     class TakeBackTests {
 
         @Test
-        @DisplayName("htmx - the shares are open again; the board comes back as it now is")
+        @DisplayName("htmx - the record is deleted; the board comes back as it now is")
         void takeBack_htmx() throws Exception {
+            when(settlementService.removePayment(tripId, record, userId)).thenReturn(true);
             stands(settlement(2, "9000", pays(mika, "美香", userId, "小明", "3000")));
 
-            String html = body(mockMvc.perform(htmx(post(page() + "/unsettle"))
-                            .param("from", mika.toString()).param("to", userId.toString()))
+            String html = body(mockMvc.perform(htmx(post(page() + "/unsettle")).param("payment", record.toString()))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/fragments :: settle-board")));
 
-            verify(settlementService).unsettleAllBetweenUsers(tripId, mika, userId, userId);
+            verify(settlementService).removePayment(tripId, record, userId);
             assertThat(html).startsWith("<div id=\"settle-board\"")
                     .contains("data-state=\"open\"", "還有 1 筆要付", "data-testid=\"settle-pay\"")
                     .doesNotContain("<html");
         }
 
         @Test
-        @DisplayName("a plain form post - back to the page")
-        void takeBack_plain() throws Exception {
-            mockMvc.perform(post(page() + "/unsettle").with(oidcLogin()).with(csrf())
-                            .param("from", mika.toString()).param("to", userId.toString()))
-                    .andExpect(redirectedUrl(page()));
+        @DisplayName("a record that is already gone (taken back in another tab) - the board as it is, no message")
+        void takeBack_alreadyGone() throws Exception {
+            when(settlementService.removePayment(tripId, record, userId)).thenReturn(false);
+            stands(settlement(2, "9000", pays(mika, "美香", userId, "小明", "3000")));
 
-            verify(settlementService).unsettleAllBetweenUsers(tripId, mika, userId, userId);
+            mockMvc.perform(htmx(post(page() + "/unsettle")).param("payment", record.toString()))
+                    .andExpect(status().isOk())
+                    .andExpect(model().attribute("settleProblem", (Object) null));
         }
 
         @Test
-        @DisplayName("without the right to edit - 403; a trip that cannot be opened - back to the trip list")
+        @DisplayName("a plain form post - back to the page")
+        void takeBack_plain() throws Exception {
+            mockMvc.perform(post(page() + "/unsettle").with(oidcLogin()).with(csrf()).param("payment", record.toString()))
+                    .andExpect(redirectedUrl(page()));
+
+            verify(settlementService).removePayment(tripId, record, userId);
+        }
+
+        @Test
+        @DisplayName("without the right to edit - 403; a record that is no id - 400; a trip that cannot be opened - back to the trip list")
         void takeBack_refused() throws Exception {
-            doThrow(new ForbiddenException("No permission")).when(settlementService)
-                    .unsettleAllBetweenUsers(tripId, mika, userId, userId);
-            mockMvc.perform(htmx(post(page() + "/unsettle")).param("from", mika.toString()).param("to", userId.toString()))
+            doThrow(new ForbiddenException("No permission")).when(settlementService).removePayment(tripId, record, userId);
+            mockMvc.perform(htmx(post(page() + "/unsettle")).param("payment", record.toString()))
                     .andExpect(status().isForbidden());
+            mockMvc.perform(htmx(post(page() + "/unsettle")).param("payment", "that one"))
+                    .andExpect(status().isBadRequest());
 
             when(tripService.getTrip(tripId, userId)).thenReturn(null);
-            mockMvc.perform(htmx(post(page() + "/unsettle")).param("from", mika.toString()).param("to", userId.toString()))
+            mockMvc.perform(htmx(post(page() + "/unsettle")).param("payment", record.toString()))
                     .andExpect(header().string("HX-Redirect", "/trips"));
         }
     }

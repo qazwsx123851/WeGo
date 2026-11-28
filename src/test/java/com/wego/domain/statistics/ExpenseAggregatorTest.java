@@ -2,6 +2,7 @@ package com.wego.domain.statistics;
 
 import com.wego.entity.Expense;
 import com.wego.entity.ExpenseSplit;
+import com.wego.entity.Payment;
 import com.wego.service.ParticipantResolver.ParticipantInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -162,7 +163,7 @@ class ExpenseAggregatorTest {
         @DisplayName("should return empty list for empty inputs")
         void emptyInputs_shouldReturnEmptyList() {
             List<MemberStatistics> result = aggregator.aggregateByMember(
-                List.of(), List.of(), Map.of());
+                List.of(), List.of(), List.of(), Map.of());
 
             assertThat(result).isEmpty();
         }
@@ -175,6 +176,7 @@ class ExpenseAggregatorTest {
 
             List<MemberStatistics> result = aggregator.aggregateByMember(
                 List.of(expense),
+                List.of(),
                 List.of(),
                 Map.of(user1Id, info)
             );
@@ -202,6 +204,7 @@ class ExpenseAggregatorTest {
             List<MemberStatistics> result = aggregator.aggregateByMember(
                 List.of(expense),
                 List.of(split1, split2),
+                List.of(),
                 Map.of(user1Id, info1, user2Id, info2)
             );
 
@@ -244,6 +247,7 @@ class ExpenseAggregatorTest {
             List<MemberStatistics> result = aggregator.aggregateByMember(
                 List.of(expense1, expense2),
                 List.of(split1, split2, split3, split4, split5, split6),
+                List.of(),
                 Map.of(user1Id, info1, user2Id, info2, user3Id, info3)
             );
 
@@ -272,6 +276,7 @@ class ExpenseAggregatorTest {
             List<MemberStatistics> result = aggregator.aggregateByMember(
                 List.of(expense),
                 List.of(split1, split2),
+                List.of(),
                 Map.of(user1Id, realUser, ghostId, ghost)
             );
 
@@ -288,6 +293,54 @@ class ExpenseAggregatorTest {
                 .filter(s -> s.getUserId().equals(user1Id))
                 .findFirst().orElseThrow();
             assertThat(aliceStats.isGhost()).isFalse();
+        }
+
+        @Test
+        @DisplayName("what is still open is the shares less the payments; a share once marked as settled counts like any other")
+        void unsettledBalance_isSharesLessPayments() {
+            ParticipantInfo info1 = createParticipantInfo(user1Id, "Alice", false);
+            ParticipantInfo info2 = createParticipantInfo(user2Id, "Bob", false);
+            ParticipantInfo info3 = createParticipantInfo(user3Id, "Charlie", false);
+
+            Expense dinner = createExpenseWithPayer("餐飲", new BigDecimal("300"), user1Id);
+            ExpenseSplit own = createSplit(dinner.getId(), user1Id, new BigDecimal("100"));
+            ExpenseSplit bob = createSplit(dinner.getId(), user2Id, new BigDecimal("100"));
+            ExpenseSplit charlie = createSplit(dinner.getId(), user3Id, new BigDecimal("100"));
+            // A mark from before payments were records: it changes nothing
+            charlie.setSettled(true);
+
+            Payment bobPaid = Payment.builder().tripId(tripId).payerId(user2Id).payeeId(user1Id)
+                    .amount(new BigDecimal("60")).currency("TWD").build();
+
+            List<MemberStatistics> result = aggregator.aggregateByMember(
+                List.of(dinner),
+                List.of(own, bob, charlie),
+                List.of(bobPaid),
+                Map.of(user1Id, info1, user2Id, info2, user3Id, info3)
+            );
+
+            assertThat(result).extracting(MemberStatistics::getNickname, stats -> stats.getUnsettledBalance().intValue())
+                    .containsExactlyInAnyOrder(
+                            org.assertj.core.groups.Tuple.tuple("Alice", 140),
+                            org.assertj.core.groups.Tuple.tuple("Bob", -40),
+                            org.assertj.core.groups.Tuple.tuple("Charlie", -100));
+        }
+
+        @Test
+        @DisplayName("everything paid: nobody has anything open")
+        void unsettledBalance_allPaid() {
+            ParticipantInfo info1 = createParticipantInfo(user1Id, "Alice", false);
+            ParticipantInfo info2 = createParticipantInfo(user2Id, "Bob", false);
+            Expense dinner = createExpenseWithPayer("餐飲", new BigDecimal("300"), user1Id);
+            ExpenseSplit own = createSplit(dinner.getId(), user1Id, new BigDecimal("100"));
+            ExpenseSplit bob = createSplit(dinner.getId(), user2Id, new BigDecimal("200"));
+            Payment bobPaid = Payment.builder().tripId(tripId).payerId(user2Id).payeeId(user1Id)
+                    .amount(new BigDecimal("200.00")).currency("TWD").build();
+
+            List<MemberStatistics> result = aggregator.aggregateByMember(
+                List.of(dinner), List.of(own, bob), List.of(bobPaid), Map.of(user1Id, info1, user2Id, info2));
+
+            assertThat(result).allSatisfy(stats -> assertThat(stats.getUnsettledBalance()).isEqualByComparingTo("0"));
         }
     }
 

@@ -511,12 +511,22 @@ CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 
 | E-033 | 已全部結清 | 所有淨額為 0 | 返回空清單 | Unit |
 | E-034 | 多幣別結算 | TWD + JPY 支出 | 統一換算為基準幣別後結算 | Unit |
 
-#### 4.5 標記結清
+#### 4.5 付款紀錄（2026-11-28 起；原本的「標記結清」）
+
+結算＝分攤 − 付款紀錄（ADR-010）。「標記已付」記一筆付款，不再把分攤打勾。
 
 | 測試 ID | 測試案例 | 輸入 | 預期結果 | 類型 |
 |---------|----------|------|----------|------|
-| E-040 | 標記單筆結清 | settlementId | 更新 isSettled = true | Unit |
-| E-041 | 取消結清標記 | isSettled: false | 更新 isSettled = false | Unit |
+| E-040 | 記下結算要求的那一筆 | from、to、畫面上的金額 | 一筆付款，金額相同；結算少一筆 | Unit（`SettlementServiceTest.RecordPayment`） |
+| E-041 | 舊的打勾被清掉 | `isSettled = true` 的分攤 | `markAsUnsettled()` 後旗標與時間都清空（給啟動時的轉換用） | Unit（`ExpenseSplitTest`） |
+| E-042 | 金額或對象不是目前結算要的 | 過期頁面的金額、反方向、不存在的配對 | 不記錄，回 `false` | Unit |
+| E-043 | 同一筆送兩次 | 兩次相同的請求 | 只記一筆 | Unit |
+| E-044 | 改回未付 | 付款的 id | 刪除那一筆；不存在的 id 回 `false` | Unit |
+| E-045 | 外幣花費用固定的匯率 | `exchangeRate` 有值 | 不查匯率、沒有警告 | Unit |
+| E-046 | 快取不能代替權限檢查 | 成員看過之後，非成員請求 | `ForbiddenException` | Unit |
+| E-047 | 舊資料轉換前後淨額相同 | 打過勾的分攤 | 每兩個人一筆付款、勾全部取消、淨額不變、可重跑 | Integration（`PaymentBackfillTest`，真的資料庫） |
+| E-048 | `payments` 的查詢 | — | 依行程、換人、刪自己付給自己的、刪除行程 | Integration（`PaymentRepositoryTest`） |
+
 
 ---
 
@@ -1022,7 +1032,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `members.html` | `/api/trips/{tripId}/members/{currentUserId}` | DELETE | Yes | 離開行程 |
 | （頁面不再呼叫；花費頁改用 `/trips/{tripId}/expenses/**` 的表單與片段） | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
 | 同上 | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
-| （頁面不再呼叫；結算頁改用 `/trips/{tripId}/settlement/settle`、`/unsettle` 的表單與片段） | `/api/trips/{tripId}/settlement/settle` | PUT | Yes | 結清債務 |
+| `expense/settlement.html`（表單與片段，不是 API） | `/trips/{tripId}/settlement/settle`（`from`、`to`、`amount`）、`/unsettle`（`payment`） | POST | Yes | 記一筆付款／刪掉一筆付款。原本的 `PUT /api/trips/{tripId}/settlement/settle` 已在 2026-11-28 移除 |
 | （頁面不再呼叫；文件頁改用 `/trips/{tripId}/documents` 的表單與片段） | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
 | `document/global-overview.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
 | （頁面不再呼叫；文件頁改用 `/trips/{tripId}/documents/{docId}/delete`） | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |
@@ -1059,7 +1069,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | Activity CRUD | `POST /api/trips/{tripId}/activities`, `PUT /api/activities/{activityId}`, `DELETE /api/activities/{activityId}` | 前端用 web form |
 | Activity Documents | `GET /api/trips/{tripId}/activities/{activityId}/documents` | 取得景點關聯文件列表 |
 | Expense CRUD | `POST /api/trips/{tripId}/expenses`, `PUT /api/expenses/{expenseId}` | 前端用 web form |
-| Settlement | `GET /api/trips/{tripId}/settlement`, `PUT /api/expense-splits/{splitId}/settle`, `PUT /api/expense-splits/{splitId}/unsettle`, `PUT /api/trips/{tripId}/settlement/unsettle` | 前端只用 batch settle |
+| Settlement | `GET /api/trips/{tripId}/settlement` | 寫入只有網頁的表單（`/trips/{tripId}/settlement/settle`、`/unsettle`）；四個標記分攤的 PUT 端點已在 2026-11-28 移除（change `payment-records`） |
 | Document | `GET /api/trips/{tripId}/documents/{id}` (single), `GET /api/trips/{tripId}/documents/storage`, `GET /api/activities/{id}/documents` | 細粒度查詢 |
 | Place/Direction | `GET /api/places/{placeId}`, `GET /api/directions` | 前端用 web form 建景點 |
 | Exchange Rate | `GET /api/exchange-rates/latest`, `GET /api/exchange-rates/convert`, `GET /api/exchange-rates/currencies` | 前端只用基本匯率查詢 |

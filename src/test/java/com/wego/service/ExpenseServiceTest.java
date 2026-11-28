@@ -72,6 +72,9 @@ class ExpenseServiceTest {
     private ExpenseSplitRepository expenseSplitRepository;
 
     @Mock
+    private ExchangeRateService exchangeRateService;
+
+    @Mock
     private TripRepository tripRepository;
 
     @Mock
@@ -418,6 +421,91 @@ class ExpenseServiceTest {
 
             // Then
             assertThat(responses).isEmpty();
+        }
+    }
+
+    @Nested
+    @DisplayName("the rate of an expense in another currency")
+    class FixedRateTests {
+
+        private Expense saved;
+
+        @BeforeEach
+        void aTrip() {
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+            when(tripMemberRepository.findByTripId(tripId)).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(userId).role(Role.OWNER).build()));
+            when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
+                saved = invocation.getArgument(0);
+                if (saved.getId() == null) {
+                    saved.setId(expenseId);
+                }
+                return saved;
+            });
+            when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+            when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
+            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
+        }
+
+        private CreateExpenseRequest spending(String currency) {
+            return CreateExpenseRequest.builder().description("壽司").amount(new BigDecimal("9000")).currency(currency)
+                    .paidBy(userId).splitType(SplitType.EQUAL).build();
+        }
+
+        @Test
+        @DisplayName("recorded in another currency than the trip's: today's rate is fixed on it")
+        void create_foreign() {
+            when(exchangeRateService.rateToFix("JPY", "TWD")).thenReturn(new BigDecimal("0.215000"));
+
+            expenseService.createExpense(tripId, spending("JPY"), userId);
+
+            assertThat(saved.getCurrency()).isEqualTo("JPY");
+            assertThat(saved.getExchangeRate()).isEqualByComparingTo("0.215");
+        }
+
+        @Test
+        @DisplayName("recorded in the trip's currency, or without one: no rate")
+        void create_own() {
+            expenseService.createExpense(tripId, spending("TWD"), userId);
+            assertThat(saved.getExchangeRate()).isNull();
+
+            expenseService.createExpense(tripId, spending(null), userId);
+            assertThat(saved.getCurrency()).isEqualTo("TWD");
+            assertThat(saved.getExchangeRate()).isNull();
+        }
+
+        @Test
+        @DisplayName("no rate to be had now: the expense is recorded all the same, without one")
+        void create_noRate() {
+            when(exchangeRateService.rateToFix("JPY", "TWD")).thenReturn(null);
+
+            expenseService.createExpense(tripId, spending("JPY"), userId);
+
+            assertThat(saved.getCurrency()).isEqualTo("JPY");
+            assertThat(saved.getExchangeRate()).isNull();
+        }
+
+        @Test
+        @DisplayName("changing the amount keeps the rate; changing the currency fixes a new one, or none for the trip's own")
+        void update() {
+            Expense sushi = Expense.builder().id(expenseId).tripId(tripId).description("壽司").amount(new BigDecimal("9000"))
+                    .currency("JPY").exchangeRate(new BigDecimal("0.215000")).paidBy(userId).splitType(SplitType.EQUAL)
+                    .createdBy(userId).build();
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(sushi));
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().amount(new BigDecimal("9900")).currency("JPY").build(), userId);
+            assertThat(sushi.getExchangeRate()).isEqualByComparingTo("0.215");
+            verify(exchangeRateService, never()).rateToFix(any(), any());
+
+            when(exchangeRateService.rateToFix("USD", "TWD")).thenReturn(new BigDecimal("32.100000"));
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().currency("USD").build(), userId);
+            assertThat(sushi.getCurrency()).isEqualTo("USD");
+            assertThat(sushi.getExchangeRate()).isEqualByComparingTo("32.1");
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().currency("TWD").build(), userId);
+            assertThat(sushi.getCurrency()).isEqualTo("TWD");
+            assertThat(sushi.getExchangeRate()).isNull();
         }
     }
 

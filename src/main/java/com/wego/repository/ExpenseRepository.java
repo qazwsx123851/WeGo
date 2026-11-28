@@ -80,6 +80,20 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     long countByTripId(UUID tripId);
 
     /**
+     * Expenses in another currency than their trip's that have no rate fixed yet: recorded
+     * before the rate was fixed when an expense is recorded (PaymentBackfill fixes it).
+     *
+     * @contract
+     *   - post: empty once every such expense has a rate
+     *   - calledBy: PaymentBackfill
+     *
+     * @return those expenses
+     */
+    @Query("SELECT e FROM Expense e JOIN Trip t ON e.tripId = t.id "
+            + "WHERE e.exchangeRate IS NULL AND e.currency <> t.baseCurrency")
+    List<Expense> findForeignWithoutRate();
+
+    /**
      * Deletes all expenses for a trip.
      *
      * @param tripId The trip ID

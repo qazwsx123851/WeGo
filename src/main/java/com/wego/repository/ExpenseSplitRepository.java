@@ -38,24 +38,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
     List<ExpenseSplit> findByUserId(UUID userId);
 
     /**
-     * Finds unsettled splits for a user.
-     *
-     * @param userId The user ID
-     * @return List of unsettled splits
-     */
-    List<ExpenseSplit> findByUserIdAndIsSettledFalse(UUID userId);
-
-    /**
-     * Calculates total amount owed by a user across all expenses.
-     *
-     * @param userId The user ID
-     * @return Total amount owed
-     */
-    @Query("SELECT COALESCE(SUM(es.amount), 0) FROM ExpenseSplit es " +
-           "WHERE es.userId = :userId AND es.isSettled = false")
-    BigDecimal sumUnsettledAmountByUserId(@Param("userId") UUID userId);
-
-    /**
      * Finds all splits for expenses in a trip.
      *
      * @param tripId The trip ID
@@ -66,14 +48,18 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
     List<ExpenseSplit> findByTripId(@Param("tripId") UUID tripId);
 
     /**
-     * Finds all unsettled splits for a trip.
+     * The trips that still have shares marked as settled: from before payments were records
+     * of their own (PaymentBackfill turns them into payments).
      *
-     * @param tripId The trip ID
-     * @return List of unsettled splits
+     * @contract
+     *   - post: each trip once; empty once every trip has been converted
+     *   - calledBy: PaymentBackfill
+     *
+     * @return the ids of those trips
      */
-    @Query("SELECT es FROM ExpenseSplit es JOIN Expense e ON es.expenseId = e.id " +
-           "WHERE e.tripId = :tripId AND es.isSettled = false")
-    List<ExpenseSplit> findUnsettledByTripId(@Param("tripId") UUID tripId);
+    @Query("SELECT DISTINCT e.tripId FROM ExpenseSplit es JOIN Expense e ON es.expenseId = e.id "
+            + "WHERE es.isSettled = true")
+    List<UUID> findTripIdsWithSettledSplits();
 
     /**
      * Deletes all splits for an expense.
@@ -102,74 +88,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
     long countByExpenseId(UUID expenseId);
 
     // ========== Global Expense Methods ==========
-
-    /**
-     * Finds unsettled splits between two users in a trip (creditor paid, debtor owes).
-     *
-     * @param tripId The trip ID
-     * @param creditorId The user who paid (expense.paidBy)
-     * @param debtorId The user who owes (split.userId)
-     * @return List of unsettled splits
-     */
-    @Query("SELECT es FROM ExpenseSplit es JOIN Expense e ON es.expenseId = e.id " +
-           "WHERE e.tripId = :tripId AND e.paidBy = :creditorId " +
-           "AND es.userId = :debtorId AND es.isSettled = false")
-    List<ExpenseSplit> findUnsettledByTripIdAndUsers(@Param("tripId") UUID tripId,
-                                                      @Param("creditorId") UUID creditorId,
-                                                      @Param("debtorId") UUID debtorId);
-
-    /**
-     * Finds settled splits between two users in a trip (creditor paid, debtor owes).
-     *
-     * @param tripId The trip ID
-     * @param creditorId The user who paid (expense.paidBy)
-     * @param debtorId The user who owes (split.userId)
-     * @return List of settled splits
-     */
-    @Query("SELECT es FROM ExpenseSplit es JOIN Expense e ON es.expenseId = e.id " +
-           "WHERE e.tripId = :tripId AND e.paidBy = :creditorId " +
-           "AND es.userId = :debtorId AND es.isSettled = true")
-    List<ExpenseSplit> findSettledByTripIdAndUsers(@Param("tripId") UUID tripId,
-                                                    @Param("creditorId") UUID creditorId,
-                                                    @Param("debtorId") UUID debtorId);
-
-    /**
-     * Sums unsettled amount owed TO user in a specific trip.
-     *
-     * @contract
-     *   - pre: userId != null, tripId != null
-     *   - post: Returns sum of amounts, 0 if none found
-     *   - calledBy: GlobalExpenseService#calculateUserBalanceInTrip
-     *
-     * @param userId The user ID (the payer)
-     * @param tripId The trip ID
-     * @return Total unsettled amount owed to user in trip
-     */
-    @Query("SELECT COALESCE(SUM(es.amount), 0) FROM ExpenseSplit es " +
-           "JOIN Expense e ON es.expenseId = e.id " +
-           "WHERE e.paidBy = :userId AND e.tripId = :tripId " +
-           "AND es.isSettled = false AND es.userId != :userId")
-    BigDecimal sumUnsettledAmountOwedToUserInTrip(@Param("userId") UUID userId,
-                                                   @Param("tripId") UUID tripId);
-
-    /**
-     * Sums unsettled amount user owes in a specific trip.
-     *
-     * @contract
-     *   - pre: userId != null, tripId != null
-     *   - post: Returns sum of amounts, 0 if none found
-     *   - calledBy: GlobalExpenseService#calculateUserBalanceInTrip
-     *
-     * @param userId The user ID
-     * @param tripId The trip ID
-     * @return Total unsettled amount user owes in trip
-     */
-    @Query("SELECT COALESCE(SUM(es.amount), 0) FROM ExpenseSplit es " +
-           "JOIN Expense e ON es.expenseId = e.id " +
-           "WHERE es.userId = :userId AND e.tripId = :tripId " +
-           "AND es.isSettled = false AND es.userId != e.paidBy")
-    BigDecimal sumUnsettledAmountByUserIdAndTripId(@Param("userId") UUID userId,
-                                                    @Param("tripId") UUID tripId);
 
     /**
      * Finds all expense splits for a user in a trip, joined with the expense data.

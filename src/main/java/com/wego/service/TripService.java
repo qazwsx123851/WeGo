@@ -18,6 +18,7 @@ import com.wego.repository.ActivityRepository;
 import com.wego.repository.DocumentRepository;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.InviteLinkRepository;
 import com.wego.repository.TodoRepository;
@@ -76,6 +77,7 @@ public class TripService {
     private final ActivityRepository activityRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final PaymentRepository paymentRepository;
     private final DocumentRepository documentRepository;
     private final TodoRepository todoRepository;
     private final InviteLinkRepository inviteLinkRepository;
@@ -320,6 +322,9 @@ public class TripService {
 
         // 2. Expenses (depends on Trip)
         expenseRepository.deleteByTripId(tripId);
+
+        // 2b. Payments between the trip's people
+        paymentRepository.deleteByTripId(tripId);
 
         // 3. Documents: collect storage paths, then delete DB records
         List<String> storagePaths = new ArrayList<>();

@@ -414,6 +414,29 @@ CSP 不需要為地圖放寬：圖磚走既有的 `img-src https:`，腳本與�
 
 上線後確認一次：手機上登入、開一個行程的總覽與路線 → 開飛航模式 → 重新整理路線頁，應該看到內容與底部的「離線中，這是 … 的內容。」；按「新增一站」應該出現「離線中，這個動作做不了」→ 關飛航模式，那一條變成「已恢復連線。載入最新內容」。Safari（iOS）一定要實機看一次：Playwright 只在 Chromium 上測得到 worker。
 
+### 23. 結算與付款紀錄
+
+結算＝花費的分攤 − 付款紀錄（資料表 `payments`）。「標記已付」照畫面上的金額記一筆，「改回未付」刪掉那一筆。外幣花費的匯率在記帳當下存在那筆花費上（`expenses.exchange_rate`），之後換算都用它。細節在 `openspec/changes/payment-records/design.md`。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 啟動失敗，log 有 `Schema-validation: missing table [payments]` | 還沒建表。在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（見下方「上線前要建的資料表」）再重新部署 |
+| 按「標記已付」後出現「這一筆已經不在要付的清單裡」 | 預期中：頁面載入之後花費被改過，或同一筆剛被別人標過。頁面上已經是最新的結果，再按一次即可 |
+| 之前標過已付的帳，升級後顯示成還沒付 | 那個行程的轉換還沒完成。看啟動時的 log：`Payment backfill: trip … waits for a rate JPY -> TWD` 表示當時查不到匯率，下一次啟動會再試（重啟即可）；`could not be converted` 後面有例外的原因 |
+| 結清的行程又出現小額要付的 | 有外幣花費沒有固定的匯率（記帳當下查不到），正在用當天的匯率換算；結算頁會有一句「有外幣現在查不到匯率／金額可能不準」。下一次啟動時會補上匯率 |
+| 外幣花費換算後的金額看起來不對 | 它是記帳那一刻的匯率，不是今天的。把那筆花費的幣別改掉再改回來會重新取匯率 |
+| 行程的幣別被改過（只有 API 能改）之後金額不對 | 已知的限制：花費上固定的匯率是對舊幣別的。把受影響的外幣花費逐筆改幣別再改回來 |
+
+啟動時的轉換（`PaymentBackfill`）每次啟動都會跑，轉換完之後只是兩個查詢。有東西可做時 log 會有一行：
+
+```
+Payment backfill: 3 rates fixed, 2 trips converted into 5 payments, 0 trips left for later
+```
+
+要關掉：`WEGO_PAYMENTS_BACKFILL=false`。它失敗不會讓應用程式啟動不了（log 有 `Payment backfill failed; it runs again at the next start`）。
+
+上線後確認一次：找一個上線前標過「已付」的行程，結算頁「已經付清的」有對應的紀錄、「要付的」和上線前相同；`select count(*) from expense_splits where is_settled = true` 應該是 0（有行程在等匯率時例外）。
+
 ### 18. Rate Limiting 觸發
 
 **症狀**: API 回傳 `429 Too Many Requests`
@@ -453,7 +476,24 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 
 ### 執行 Migration
 
-Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透過 Supabase Dashboard 的 SQL Editor 執行，或使用 `psql -h db.[project-ref].supabase.co -U postgres -d postgres -f migration.sql` 指令。
+**資料表不會自動建立或修改。** 正式環境是 `spring.jpa.hibernate.ddl-auto: validate`（`application-prod.yml`）：啟動時只檢查資料表和程式對不對得上，對不上就啟動失敗。專案沒有 Flyway 之類的工具，所以每一次 schema 變更都要手動執行 SQL，**而且要在部署之前**。
+
+手動 SQL 用 Supabase Dashboard 的 SQL Editor 執行，或 `psql -h db.[project-ref].supabase.co -U postgres -d postgres -f migration.sql`。
+
+### 上線前要建的資料表
+
+| 版本 | 要執行的 | 說明 |
+|------|----------|------|
+| 付款紀錄（change `payment-records`） | `openspec/changes/payment-records/payments.sql` | 新增 `payments` 表與一個索引。只有新增，舊版本的程式不受影響，所以可以提早執行；可以重複執行 |
+
+順序：
+
+1. 備份（上面的 `pg_dump`，或 Supabase 的備份）
+2. 執行 SQL
+3. 部署
+4. 看啟動的 log 有沒有 `Schema-validation` 的錯誤，以及 `Payment backfill:` 那一行（第 23 項）
+
+退版：舊版本不認得 `payments`，但 `validate` 不在意多出來的表，可以直接退。退版之後，啟動時轉換掉的「已付」標記不會回來——要連資料一起退就從備份還原 `expense_splits`。
 
 ---
 
@@ -475,6 +515,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 
 ### 啟動失敗
 - [ ] `.env` 檔案存在且包含所有必要變數
+- [ ] log 有沒有 `Schema-validation: missing table`：有 schema 變更的版本要先執行 SQL（「資料庫維運」）
 - [ ] `DATABASE_URL` 格式正確 (`jdbc:postgresql://...`)
 - [ ] `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET` 已設定
 - [ ] Port 8080 未被佔用

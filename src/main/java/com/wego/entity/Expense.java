@@ -123,6 +123,29 @@ public class Expense {
     }
 
     /**
+     * A part of this expense (all of it, or one person's share) in the trip's currency, at
+     * the rate that was fixed when the expense was recorded.
+     *
+     * The rate is fixed so that what people owe each other does not move with the market
+     * after the trip: a trip that was settled stays settled.
+     *
+     * @contract
+     *   - post: null when no rate was fixed (the expense is in the trip's currency, or the
+     *           rate could not be had when it was recorded): the caller converts at today's
+     *   - post: otherwise part × rate, to 2 decimal places
+     *   - calledBy: SettlementService, StatisticsCacheDelegate
+     *
+     * @param part an amount in this expense's currency
+     * @return the amount in the trip's currency, or null
+     */
+    public BigDecimal atFixedRate(BigDecimal part) {
+        if (part == null || exchangeRate == null || exchangeRate.signum() <= 0) {
+            return null;
+        }
+        return part.multiply(exchangeRate).setScale(2, java.math.RoundingMode.HALF_UP);
+    }
+
+    /**
      * Equality based on ID for JPA entity identity.
      */
     @Override

@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
@@ -30,9 +31,17 @@ class SettlementViewHelperTest {
                     TripResponse.MemberSummary.builder().userId(daiki).nickname("大輝").role(Role.VIEWER).isGhost(true).build()))
             .build();
 
+    private final UUID record = UUID.randomUUID();
+
     private SettlementResponse.SettlementItemResponse pays(UUID from, String fromName, UUID to, String toName, String amount) {
         return SettlementResponse.SettlementItemResponse.builder()
                 .fromUserId(from).fromUserName(fromName).toUserId(to).toUserName(toName).amount(new BigDecimal(amount)).build();
+    }
+
+    private PaymentResponse paid(UUID id, UUID from, String fromName, UUID to, String toName, String amount) {
+        return PaymentResponse.builder().id(id)
+                .fromUserId(from).fromUserName(fromName).toUserId(to).toUserName(toName)
+                .amount(new BigDecimal(amount)).currency("JPY").build();
     }
 
     private SettlementResponse settlement(int expenses, String total, SettlementResponse.SettlementItemResponse... open) {
@@ -64,6 +73,9 @@ class SettlementViewHelperTest {
         assertThat(first.paid()).isFalse();
         assertThat(first.fromId()).isEqualTo(mika);
         assertThat(first.toId()).isEqualTo(ming);
+        // What the form sends back is the amount to the cent, not what is printed
+        assertThat(first.rawAmount()).isEqualTo("32000.4");
+        assertThat(first.paymentId()).isNull();
         assertThat(board.open().get(1).note()).isNull();
         assertThat(board.paid()).isEmpty();
         assertThat(board.warning()).isNull();
@@ -74,7 +86,7 @@ class SettlementViewHelperTest {
     void board_lastOne() {
         SettlementViewHelper.Board board = helper.board(trip,
                 settlement(2, "9000", pays(mika, "美香", ming, "小明", "3000")),
-                List.of(pays(daiki, "大輝", ming, "小明", "3000")), mika);
+                List.of(paid(record, daiki, "大輝", ming, "小明", "3000")), mika);
 
         assertThat(board.heading()).isEqualTo("還有 1 筆要付");
         assertThat(board.detail()).isEqualTo("付完這一筆，這趟的帳就結清了。");
@@ -82,18 +94,33 @@ class SettlementViewHelperTest {
         assertThat(board.paid()).hasSize(1);
         assertThat(board.paid().get(0).paid()).isTrue();
         assertThat(board.paid().get(0).note()).isNull();
+        assertThat(board.paid().get(0).amount()).isEqualTo("¥3,000");
+        // A recorded payment is taken back by its record
+        assertThat(board.paid().get(0).paymentId()).isEqualTo(record);
+        assertThat(board.paid().get(0).rawAmount()).isNull();
     }
 
     @Test
     @DisplayName("everything marked as paid: settled; what the viewer paid or received says so")
     void board_done() {
         SettlementViewHelper.Board board = helper.board(trip, settlement(2, "9000"),
-                List.of(pays(mika, "美香", ming, "小明", "3000"), pays(ming, "小明", daiki, "大輝", "500")), ming);
+                List.of(paid(record, mika, "美香", ming, "小明", "3000"), paid(UUID.randomUUID(), ming, "小明", daiki, "大輝", "500")), ming);
 
         assertThat(board.state()).isEqualTo(SettlementViewHelper.STATE_DONE);
         assertThat(board.heading()).isEqualTo("全部結清");
         assertThat(board.open()).isEmpty();
         assertThat(board.paid()).extracting(SettlementViewHelper.Transfer::note).containsExactly("你收到了", "你付了");
+    }
+
+    @Test
+    @DisplayName("a payment recorded before the trip changed currency keeps the currency it was made in")
+    void board_paidInItsOwnCurrency() {
+        PaymentResponse old = paid(record, mika, "美香", ming, "小明", "1200.5");
+        old.setCurrency("TWD");
+
+        SettlementViewHelper.Board board = helper.board(trip, settlement(2, "9000"), List.of(old), null);
+
+        assertThat(board.paid().get(0).amount()).isEqualTo("NT$1,201");
     }
 
     @Test

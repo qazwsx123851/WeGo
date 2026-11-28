@@ -885,7 +885,6 @@ class ExpenseWebControllerTest {
         void detail_htmx_shouldReturnTheExpense() throws Exception {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);
             ramen.setNote("含服務費");
-            ramen.getSplits().get(1).setSettled(true);
             tripWithExpenses(ramen);
 
             String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/" + ramen.getId())))
@@ -895,13 +894,14 @@ class ExpenseWebControllerTest {
 
             assertThat(fragment)
                     .contains("data-sheet-title=\"一蘭拉麵\"", "data-testid=\"expense-detail\"")
-                    .contains(">¥4,500<", "餐飲", "小明", "3 人均分，每人 ¥1,500", "美香", "大輝", ">¥1,500<", "已付清", "含服務費")
+                    .contains(">¥4,500<", "餐飲", "小明", "3 人均分，每人 ¥1,500", "美香", "大輝", ">¥1,500<", "含服務費")
                     .contains("href=\"" + base() + "/expenses/" + ramen.getId() + "/edit\"")
                     .contains("action=\"" + base() + "/expenses/" + ramen.getId() + "/delete\"",
                             "hx-post=\"" + base() + "/expenses/" + ramen.getId() + "/delete\"")
                     .contains("hx-confirm=\"刪除這筆花費？\"", "data-confirm-danger", "name=\"_csrf\"")
                     .doesNotContain("<html", "結算時會換算成", "哪一站");
-            assertThat(fragment.split("已付清", -1)).hasSize(2);
+            // Whether a share was paid is on the settling page (payments), not on the expense
+            assertThat(fragment).doesNotContain("已付清");
         }
 
         @Test
@@ -1089,7 +1089,6 @@ class ExpenseWebControllerTest {
         @BeforeEach
         void anExpense() {
             ramen = expense("一蘭拉麵", "4500", day);
-            ramen.getSplits().get(1).setSettled(true);
             tripWithExpenses(ramen);
         }
 

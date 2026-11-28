@@ -63,6 +63,8 @@ public class ExpenseService {
     private final PermissionChecker permissionChecker;
     private final SettlementService settlementService;
     private final ApplicationEventPublisher events;
+    /** May be absent in a test of this class alone; an expense then has no rate fixed. */
+    private final ExchangeRateService exchangeRateService;
 
     /**
      * Creates a new expense for a trip.
@@ -72,6 +74,9 @@ public class ExpenseService {
      *   - pre: user has edit permission on trip
      *   - pre: for CUSTOM split type, split amounts must equal total
      *   - post: Expense and ExpenseSplits are persisted
+     *   - post: an expense in another currency than the trip's has today's rate fixed on it
+     *           (exchangeRate), so what it comes to in the trip's currency does not move
+     *           afterwards; when no rate can be had now it stays without one
      *   - calledBy: ExpenseApiController#createExpense
      *
      * @param tripId The trip ID
@@ -107,11 +112,13 @@ public class ExpenseService {
         }
 
         // Create expense entity
+        String currency = request.getCurrency() != null ? request.getCurrency() : trip.getBaseCurrency();
         Expense expense = Expense.builder()
                 .tripId(tripId)
                 .description(request.getDescription())
                 .amount(request.getAmount())
-                .currency(request.getCurrency() != null ? request.getCurrency() : trip.getBaseCurrency())
+                .currency(currency)
+                .exchangeRate(rateToFix(currency, trip.getBaseCurrency()))
                 .paidBy(request.getPaidBy())
                 .splitType(request.getSplitType())
                 .category(request.getCategory())
@@ -228,8 +235,12 @@ public class ExpenseService {
         if (request.getAmount() != null) {
             expense.setAmount(request.getAmount());
         }
-        if (request.getCurrency() != null) {
+        if (request.getCurrency() != null && !request.getCurrency().equals(expense.getCurrency())) {
+            // Another currency: another rate, today's (none when it is now the trip's own)
             expense.setCurrency(request.getCurrency());
+            String baseCurrency = tripRepository.findById(expense.getTripId())
+                    .map(trip -> trip.getBaseCurrency()).orElse(null);
+            expense.setExchangeRate(rateToFix(request.getCurrency(), baseCurrency));
         }
         if (request.getPaidBy() != null) {
             // Validate paidBy is a trip member or active ghost member (CRITICAL: prevent cross-trip ghost injection)
@@ -320,6 +331,11 @@ public class ExpenseService {
         settlementService.evictExpenseCaches(expense.getTripId());
 
         return buildExpenseResponse(expense);
+    }
+
+    /** The rate to fix on an expense in `currency`, or null (the trip's own currency, or none to be had). */
+    private BigDecimal rateToFix(String currency, String baseCurrency) {
+        return exchangeRateService != null ? exchangeRateService.rateToFix(currency, baseCurrency) : null;
     }
 
     private static boolean hasSplits(UpdateExpenseRequest request) {
@@ -738,34 +754,6 @@ public class ExpenseService {
             throw new ForbiddenException("您沒有權限查看此行程");
         }
         return expenseRepository.sumAmountByTripIdAndCurrency(tripId, currency);
-    }
-
-    /**
-     * Calculates user's balance in a specific trip.
-     *
-     * @contract
-     *   - pre: userId != null, tripId != null
-     *   - pre: user has view permission on trip
-     *   - post: Returns positive if owed to user, negative if user owes
-     *   - calls: ExpenseSplitRepository queries
-     *   - calledBy: TripController#showExpenses
-     *
-     * @param userId The user to calculate balance for
-     * @param tripId The trip to calculate balance in
-     * @return Balance amount (positive = owed to user, negative = user owes)
-     */
-    @Transactional(readOnly = true)
-    public BigDecimal calculateUserBalanceInTrip(UUID userId, UUID tripId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
-        BigDecimal owedToUser = java.util.Optional.ofNullable(
-                expenseSplitRepository.sumUnsettledAmountOwedToUserInTrip(userId, tripId))
-                .orElse(BigDecimal.ZERO);
-        BigDecimal owedByUser = java.util.Optional.ofNullable(
-                expenseSplitRepository.sumUnsettledAmountByUserIdAndTripId(userId, tripId))
-                .orElse(BigDecimal.ZERO);
-        return owedToUser.subtract(owedByUser);
     }
 
     /**

@@ -517,4 +517,40 @@ class ExchangeRateServiceTest {
                     .isInstanceOf(UnsupportedOperationException.class);
         }
     }
+
+    @Nested
+    @DisplayName("rateToFix")
+    class RateToFixTests {
+
+        @Test
+        @DisplayName("the rate between two currencies, to six decimals")
+        void rate() {
+            when(exchangeRateClient.getRate("JPY", "TWD")).thenReturn(new BigDecimal("0.21543219"));
+            when(exchangeRateClient.getLastUpdateTime()).thenReturn(Instant.now());
+
+            assertThat(service.rateToFix("JPY", "TWD")).isEqualTo(new BigDecimal("0.215432"));
+        }
+
+        @Test
+        @DisplayName("the same currency, or no currency: nothing to fix, nothing looked up")
+        void same() {
+            assertThat(service.rateToFix("TWD", "TWD")).isNull();
+            assertThat(service.rateToFix(null, "TWD")).isNull();
+            assertThat(service.rateToFix("JPY", null)).isNull();
+
+            verifyNoInteractions(exchangeRateClient);
+        }
+
+        @Test
+        @DisplayName("no rate to be had, a code that is no currency, a rate too small to be kept: null, never an exception")
+        void none() {
+            when(exchangeRateClient.getRate("JPY", "TWD")).thenThrow(ExchangeRateException.apiError("down"));
+            when(exchangeRateClient.getRate("VND", "USD")).thenReturn(new BigDecimal("0.000039"));
+            when(exchangeRateClient.getLastUpdateTime()).thenReturn(Instant.now());
+
+            assertThat(service.rateToFix("JPY", "TWD")).isNull();
+            assertThat(service.rateToFix("yen", "TWD")).isNull();
+            assertThat(service.rateToFix("VND", "USD")).isNull();
+        }
+    }
 }

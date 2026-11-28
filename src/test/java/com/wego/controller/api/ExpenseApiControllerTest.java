@@ -102,7 +102,6 @@ class ExpenseApiControllerTest {
                 .userId(userId)
                 .userNickname("Test User")
                 .amount(new BigDecimal("500"))
-                .isSettled(false)
                 .build();
 
         testExpenseResponse = ExpenseResponse.builder()
@@ -448,74 +447,6 @@ class ExpenseApiControllerTest {
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.data.settlements").isEmpty())
                     .andExpect(jsonPath("$.data.totalExpenses").value(0));
-        }
-    }
-
-    @Nested
-    @DisplayName("PUT /api/expense-splits/{splitId}/settle")
-    class MarkAsSettledTests {
-
-        @Test
-        @DisplayName("should mark split as settled")
-        void markAsSettled_withValidInput_shouldReturn200() throws Exception {
-            // Given
-            doNothing().when(settlementService).markAsSettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/settle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.success").value(true));
-        }
-
-        @Test
-        @DisplayName("should return 404 when split not found")
-        void markAsSettled_withNonExistentSplit_shouldReturn404() throws Exception {
-            // Given
-            doThrow(new ResourceNotFoundException("ExpenseSplit", splitId.toString()))
-                    .when(settlementService).markAsSettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/settle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.success").value(false));
-        }
-    }
-
-    @Nested
-    @DisplayName("PUT /api/expense-splits/{splitId}/unsettle")
-    class MarkAsUnsettledTests {
-
-        @Test
-        @DisplayName("should mark split as unsettled")
-        void markAsUnsettled_withValidInput_shouldReturn200() throws Exception {
-            // Given
-            doNothing().when(settlementService).markAsUnsettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/unsettle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.success").value(true));
-        }
-
-        @Test
-        @DisplayName("should return 403 when user has no permission")
-        void markAsUnsettled_withNoPermission_shouldReturn403() throws Exception {
-            // Given
-            doThrow(new ForbiddenException("No permission"))
-                    .when(settlementService).markAsUnsettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/unsettle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.success").value(false));
         }
     }
 }

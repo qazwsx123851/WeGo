@@ -120,6 +120,10 @@ wego:
     offline: ${WEGO_FEATURE_OFFLINE:true}
     # The assistant's answer is shown while it is written
     assistant-streaming: ${WEGO_FEATURE_ASSISTANT_STREAMING:true}
+  payments:
+    # At startup: what was marked as paid before there were payment records is turned into
+    # records (see PaymentBackfill). Does nothing once everything is converted.
+    backfill: ${WEGO_PAYMENTS_BACKFILL:true}
   supabase:
     url: ${SUPABASE_URL:}
     service-key: ${SUPABASE_SERVICE_KEY:}

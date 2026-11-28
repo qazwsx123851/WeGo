@@ -4,8 +4,9 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, transitionOver } from '../fixtures/test-setup';
 
 /**
- * The settling page (UI refactor 3.3.9–3.3.11): who still pays whom, marking a payment as
- * paid, taking that back.
+ * The settling page (UI refactor 3.3.9–3.3.11; payment records, change payment-records): who
+ * still pays whom, marking a payment as paid (the amount on the card is recorded), taking
+ * that back (the record is deleted).
  *
  * What each role may do and every state of the page are checked on the server
  * (SettlementWebControllerTest, SettlementViewHelperTest); here is what a person does.
@@ -14,12 +15,13 @@ import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, tr
  * - E2E-SETTLE-001: who pays whom; a payment marked as paid is stamped at once, then the page says what is left
  * - E2E-SETTLE-002: everything paid: settled, on this page and on the expense page; taking one back
  * - E2E-SETTLE-003: the server refuses: the stamp is taken off again and a message says why
- * - E2E-SETTLE-004: a payment that only exists because debts were combined cannot be marked alone: the page says so
- * - E2E-SETTLE-005: a payment that also carried someone else's debt: the page says the rest was worked out again
+ * - E2E-SETTLE-004: a payment worked out from several debts is marked like any other, and stays marked
+ * - E2E-SETTLE-005: what is recorded is the amount on the card: the other payments stay as they were
  * - E2E-SETTLE-006: nothing recorded: nothing to settle, and the way back
  * - E2E-SETTLE-007: without JavaScript: marking is a form, the page comes back with the result
  * - E2E-SETTLE-008: demo: reading works, marking asks to sign in and sends nothing
  * - E2E-SETTLE-009: the page loads none of the older scripts and does not scroll sideways
+ * - E2E-SETTLE-010: an expense changed since the page was loaded: nothing is recorded, and the page shows what stands now
  */
 
 interface Trip {
@@ -183,9 +185,9 @@ test.describe('Settling page', () => {
     await expect(open(page)).toHaveCount(2);
   });
 
-  test('E2E-SETTLE-004: a payment that only exists because debts were combined cannot be marked alone: the page says so', async ({ page }) => {
+  test('E2E-SETTLE-004: a payment worked out from several debts is marked like any other, and stays marked', async ({ page }) => {
     const trip = await makeTrip(page);
-    // 美香 owes 小明, 大輝 owes 美香: put together, 大輝 pays 小明 — and those two have nothing between them
+    // 美香 owes 小明, 大輝 owes 美香: put together, 大輝 pays 小明 — and those two have no expense between them
     await addExpenseThroughApi(page, trip.tripId, {
       description: '代墊車票', amount: 1000, paidBy: trip.me, dayOffset: 0, splitType: 'CUSTOM', splits: [{ userId: trip.mika, amount: 1000 }],
     });
@@ -200,17 +202,31 @@ test.describe('Settling page', () => {
 
     await pay(page, '大輝').click();
 
-    const problem = page.getByTestId('settle-problem');
-    await expect(problem).toBeVisible();
-    await expect(problem).toContainText('沒辦法單獨標成已付');
-    await expect(problem).toHaveAttribute('role', 'alert');
-    await expect(open(page)).toHaveCount(1);
-    await expect(open(page)).not.toHaveAttribute('data-paid', 'true');
-    await expect(paid(page)).toHaveCount(0);
+    await expect(board(page)).toHaveAttribute('data-state', 'done');
+    await expect(heading(page)).toHaveText('全部結清');
+    await expect(page.getByTestId('settle-problem')).toHaveCount(0);
+    await expect(open(page)).toHaveCount(0);
+    await expect(paid(page)).toHaveCount(1);
+    await expect(paid(page)).toContainText('大輝');
+    await expect(paid(page)).toContainText('小明');
+    await expect(paid(page)).toContainText('¥1,000');
+
+    // It is a record: still there on a new page, and on the expense page
+    await page.reload();
+    await expect(heading(page)).toHaveText('全部結清');
+    await expect(paid(page)).toHaveCount(1);
+    await page.goto(`/trips/${trip.tripId}/expenses`);
+    await expect(page.getByTestId('expense-settled')).toBeVisible();
+
+    // Taken back, the same payment is asked for again
+    await openSettlement(page, trip.tripId);
+    await undo(page, '大輝').click();
     await expect(heading(page)).toHaveText('還有 1 筆要付');
+    await expect(open(page)).toContainText('¥1,000');
+    await expect(paid(page)).toHaveCount(0);
   });
 
-  test("E2E-SETTLE-005: a payment that also carried someone else's debt: the page says the rest was worked out again", async ({ page }) => {
+  test('E2E-SETTLE-005: what is recorded is the amount on the card: the other payments stay as they were', async ({ page }) => {
     const trip = await makeTrip(page);
     await addExpenseThroughApi(page, trip.tripId, { description: '飯店', amount: 96000, paidBy: trip.mika, dayOffset: -1 });
     await addExpenseThroughApi(page, trip.tripId, { description: '車票', amount: 9210, paidBy: trip.me, dayOffset: -1 });
@@ -222,15 +238,49 @@ test.describe('Settling page', () => {
     await expect(open(page).filter({ hasText: '大輝' })).toContainText('¥34,370');
     await expect(open(page).filter({ hasText: '小明' })).toContainText('¥17,960');
 
-    // 大輝 owes 美香 ¥28,900 directly; the other ¥5,470 is what 大輝 owes 小明, sent by way of 美香
+    // Of the ¥34,370, ¥5,470 is what 大輝 owes 小明, sent by way of 美香: the whole amount is recorded all the same
     await pay(page, '大輝').click();
 
-    await expect(page.getByTestId('settle-problem')).toContainText('重新算過了');
+    await expect(heading(page)).toHaveText('還有 1 筆要付');
+    await expect(page.getByTestId('settle-problem')).toHaveCount(0);
     await expect(paid(page)).toHaveCount(1);
-    await expect(paid(page)).toContainText('¥28,900');
+    await expect(paid(page)).toContainText('大輝');
+    await expect(paid(page)).toContainText('美香');
+    await expect(paid(page)).toContainText('¥34,370');
+    await expect(open(page)).toHaveCount(1);
+    await expect(open(page)).toContainText('小明');
+    await expect(open(page)).toContainText('¥17,960');
+
+    await pay(page, '小明').click();
+    await expect(heading(page)).toHaveText('全部結清');
+    await expect(paid(page)).toHaveCount(2);
+    await expect(paid(page).filter({ hasText: '小明' })).toContainText('¥17,960');
+  });
+
+  test('E2E-SETTLE-010: an expense changed since the page was loaded: nothing is recorded, and the page shows what stands now', async ({ page }) => {
+    const trip = await makeTrip(page);
+    await hotelPaidByMe(page, trip);
+    await openSettlement(page, trip.tripId);
+    await expect(open(page).filter({ hasText: '美香' })).toContainText('¥20,000');
+
+    // Meanwhile dinner is added: 美香 now owes ¥23,000, and the card on this page is out of date
+    await addExpenseThroughApi(page, trip.tripId, { description: '晚餐', amount: 9000, paidBy: trip.me, dayOffset: 0 });
+    await pay(page, '美香').click();
+
+    const problem = page.getByTestId('settle-problem');
+    await expect(problem).toBeVisible();
+    await expect(problem).toHaveAttribute('role', 'alert');
+    await expect(problem).toContainText('已經不在要付的清單裡');
+    await expect(paid(page)).toHaveCount(0);
     await expect(open(page)).toHaveCount(2);
-    await expect(open(page).filter({ hasText: '大輝' })).toContainText('¥5,470');
-    await expect(heading(page)).toHaveText('還有 2 筆要付');
+    await expect(open(page).filter({ hasText: '美香' })).toContainText('¥23,000');
+    await expect(open(page).filter({ hasText: '美香' })).not.toHaveAttribute('data-paid', 'true');
+
+    // The card is up to date now: marking it works
+    await pay(page, '美香').click();
+    await expect(paid(page)).toHaveCount(1);
+    await expect(paid(page)).toContainText('¥23,000');
+    await expect(page.getByTestId('settle-problem')).toHaveCount(0);
   });
 
   test('E2E-SETTLE-006: nothing recorded: nothing to settle, and the way back', async ({ page }) => {

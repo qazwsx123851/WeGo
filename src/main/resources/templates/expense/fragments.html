@@ -150,7 +150,6 @@
                             <span th:text="${share.name}">小明</span>
                         </span>
                         <span class="exp-shares__end">
-                            <span th:if="${share.settled}" class="ui-tag ui-tag--pos">已付清</span>
                             <span class="ui-num" th:text="${share.amount}">¥1,500</span>
                         </span>
                     </li>
@@ -389,6 +388,7 @@
           hx-target="#settle-board" hx-swap="outerHTML" data-settle="pay">
         <input type="hidden" name="from" th:value="${pay.fromId}">
         <input type="hidden" name="to" th:value="${pay.toId}">
+        <input type="hidden" name="amount" th:value="${pay.rawAmount}">
         <button type="submit" class="ui-btn ui-btn--sm ui-btn--accent" data-testid="settle-pay"
                 th:attr="aria-label=|標記已付：${pay.from}付給${pay.to} ${pay.amount}|">
             <th:block th:replace="~{fragments/ui/button :: content('標記已付', null)}"></th:block>
@@ -399,8 +399,7 @@
 <th:block th:fragment="settle-undo">
     <form th:if="${canEdit}" method="post" th:action="|${settleBase}/unsettle|" th:attr="hx-post=|${settleBase}/unsettle|"
           hx-target="#settle-board" hx-swap="outerHTML" data-settle="undo">
-        <input type="hidden" name="from" th:value="${pay.fromId}">
-        <input type="hidden" name="to" th:value="${pay.toId}">
+        <input type="hidden" name="payment" th:value="${pay.paymentId}">
         <button type="submit" class="ui-btn ui-btn--sm ui-btn--ghost" data-testid="settle-undo"
                 th:attr="aria-label=|改回未付：${pay.from}付給${pay.to} ${pay.amount}|">
             <th:block th:replace="~{fragments/ui/button :: content('改回未付', null)}"></th:block>

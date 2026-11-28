@@ -2,7 +2,6 @@ package com.wego.controller.api;
 
 import com.wego.dto.ApiResponse;
 import com.wego.dto.request.CreateExpenseRequest;
-import com.wego.dto.request.SettleUsersRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.SettlementResponse;
@@ -166,102 +165,6 @@ public class ExpenseApiController {
         SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
 
         return ResponseEntity.ok(ApiResponse.success(response));
-    }
-
-    /**
-     * Marks an expense split as settled.
-     *
-     * @contract
-     *   - pre: user is authenticated
-     *   - post: returns 200 on success
-     *   - calls: SettlementService#markAsSettled
-     *
-     * PUT /api/expense-splits/{splitId}/settle
-     */
-    @PutMapping("/expense-splits/{splitId}/settle")
-    public ResponseEntity<ApiResponse<Void>> markAsSettled(
-            @PathVariable UUID splitId,
-            @CurrentUser UserPrincipal principal) {
-
-        UUID userId = principal.getId();
-        log.debug("PUT /api/expense-splits/{}/settle by user {}", splitId, userId);
-
-        settlementService.markAsSettled(splitId, userId);
-
-        return ResponseEntity.ok(ApiResponse.success(null, "Split marked as settled"));
-    }
-
-    /**
-     * Marks an expense split as unsettled.
-     *
-     * @contract
-     *   - pre: user is authenticated
-     *   - post: returns 200 on success
-     *   - calls: SettlementService#markAsUnsettled
-     *
-     * PUT /api/expense-splits/{splitId}/unsettle
-     */
-    @PutMapping("/expense-splits/{splitId}/unsettle")
-    public ResponseEntity<ApiResponse<Void>> markAsUnsettled(
-            @PathVariable UUID splitId,
-            @CurrentUser UserPrincipal principal) {
-
-        UUID userId = principal.getId();
-        log.debug("PUT /api/expense-splits/{}/unsettle by user {}", splitId, userId);
-
-        settlementService.markAsUnsettled(splitId, userId);
-
-        return ResponseEntity.ok(ApiResponse.success(null, "Split marked as unsettled"));
-    }
-
-    /**
-     * Settles all splits between two users in a trip.
-     *
-     * @contract
-     *   - pre: tripId != null, request body contains fromUserId and toUserId
-     *   - pre: user has edit permission on trip
-     *   - post: all unsettled splits between the users are marked settled
-     *   - calls: SettlementService#settleAllBetweenUsers
-     *
-     * PUT /api/trips/{tripId}/settlement/settle
-     */
-    @PutMapping("/trips/{tripId}/settlement/settle")
-    public ResponseEntity<ApiResponse<Void>> settleByUsers(
-            @PathVariable UUID tripId,
-            @Valid @RequestBody SettleUsersRequest request,
-            @CurrentUser UserPrincipal principal) {
-
-        UUID userId = principal.getId();
-        log.debug("PUT /api/trips/{}/settlement/settle from={} to={} by user {}", tripId, request.getFromUserId(), request.getToUserId(), userId);
-
-        settlementService.settleAllBetweenUsers(tripId, request.getFromUserId(), request.getToUserId(), userId);
-
-        return ResponseEntity.ok(ApiResponse.success(null, "已結清"));
-    }
-
-    /**
-     * Unsettles all splits between two users in a trip.
-     *
-     * @contract
-     *   - pre: tripId != null, request body contains fromUserId and toUserId
-     *   - pre: user has edit permission on trip
-     *   - post: all settled splits between the users are marked unsettled
-     *   - calls: SettlementService#unsettleAllBetweenUsers
-     *
-     * PUT /api/trips/{tripId}/settlement/unsettle
-     */
-    @PutMapping("/trips/{tripId}/settlement/unsettle")
-    public ResponseEntity<ApiResponse<Void>> unsettleByUsers(
-            @PathVariable UUID tripId,
-            @Valid @RequestBody SettleUsersRequest request,
-            @CurrentUser UserPrincipal principal) {
-
-        UUID userId = principal.getId();
-        log.debug("PUT /api/trips/{}/settlement/unsettle from={} to={} by user {}", tripId, request.getFromUserId(), request.getToUserId(), userId);
-
-        settlementService.unsettleAllBetweenUsers(tripId, request.getFromUserId(), request.getToUserId(), userId);
-
-        return ResponseEntity.ok(ApiResponse.success(null, "已取消結清"));
     }
 
 }

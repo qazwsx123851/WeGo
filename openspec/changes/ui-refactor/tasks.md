@@ -433,7 +433,7 @@
 - [x] 3.12.3 沒登入時開不存在的網址回 404 錯誤頁，不是帶去登入：`.anyRequest().authenticated()` 不動，只換 `AuthenticationEntryPoint`；存在的頁面照舊帶去登入、登入後回到原本的網址（邀請連結靠這個） — `UnknownPageEntryPoint`、`KnownPages`；`/api/**` 不變；為了記下網址而開的 session 一併丟掉。E2E-PUB-009 改寫、新增 E2E-PUB-011。做的時候發現並修掉：新 session 的第一頁，連結會被加上 `;jsessionid=…`，點下去被防火牆擋掉（`tracking-modes: cookie`）
 - [x] 3.12.4 登入逾時的設定生效：`application.yml` 把逾時與 cookie 屬性寫在 `spring.session.*`，但專案沒有 Spring Session，實際是預設的 30 分鐘；改到 `server.servlet.session.*` — 在跑起來的伺服器上確認過：cookie 只有 `HttpOnly`，沒有 `SameSite`。改成兩段：訪客的 session 30 分鐘，登入之後 7 天（`SignedInSuccessHandler`、`wego.session.signed-in-timeout`）——session 存在記憶體裡，不替每個沒登入的請求留 7 天。`Secure` 只在 prod。`SessionSettingsTest` 從跑起來的伺服器讀回設定
 - [x] 3.12.5 CI 跑 E2E（Chromium，含 a11y）與 Docker 建置；「建置輸出是不是最新」的檢查看得到沒加進版控的新檔；`npm ci` — `ci.yml` 新增 `e2e`、`docker` 兩個工作。本機用 `CI=1` 模擬過 E2E 那一段（數字在 `baseline.md`）；**runner 上的結果要 push 之後才知道**（6.2.1），這台機器沒有 Docker
-- [ ] 3.12.6 結算的「標記已付」照畫面上的金額記錄 — 另開 change `openspec/changes/payment-records/`（要加資料表）
+- [x] 3.12.6 結算的「標記已付」照畫面上的金額記錄 — change `openspec/changes/payment-records/`（2026-11-28 完成，項目在那邊的 `tasks.md`）：新增 `payments` 表，結算＝分攤 − 付款；抵銷出來的轉帳也標得了；外幣花費的匯率在記帳時固定；舊的打勾在啟動時轉成付款紀錄；順帶修掉「結算結果的快取命中時跳過權限檢查」。**部署前要先在 Supabase 執行 `payments.sql`**（6.2.2）
 - [ ] 3.12.7 Spring Boot 升級 — 另開 change `openspec/changes/spring-boot-upgrade/`（排在最後，同一次上線）
 
 ---
@@ -588,13 +588,13 @@
 ### 6.1 上線前的準備
 
 - [x] 6.1.1 `Dockerfile` 的建置不再跑前端建置（建置輸出已經進版控，CI 會檢查是不是最新） — `./mvnw package` 加上 `-Dskip.frontend=true`：映像檔裡不需要 Node，也不必替 Alpine 找 Tailwind 4 的原生檔案。由 CI 的 `docker` 工作驗證
-- [ ] 6.1.2 `docs/RUNBOOK.md`：三個功能開關、service worker 的關閉方式、SSE 與串流在 Railway 上要看什麼、`payments` 的建表步驟；更正「`ddl-auto: update`」的說明
+- [ ] 6.1.2 `docs/RUNBOOK.md`：三個功能開關、service worker 的關閉方式、SSE 與串流在 Railway 上要看什麼、`payments` 的建表步驟；更正「`ddl-auto: update`」的說明（功能開關、service worker、即時更新各批已寫；`payments` 的建表步驟、`ddl-auto` 的更正、第 23 項「結算與付款紀錄」在批 9 寫好。剩下的是批 11 的總檢查）
 - [ ] 6.1.3 最後一輪完整驗證：Java、JS 單元、E2E 五個 project、a11y、截圖比對
 
 ### 6.2 需要使用者本人做的
 
 - [ ] 6.2.1 push 分支、開 PR；GitHub Actions 上的 E2E 與 Docker 建置通過（這兩項在本機驗證不了）
-- [ ] 6.2.2 備份正式資料庫；在 Supabase 執行 `payments` 的建表 SQL（正式環境是 `ddl-auto: validate`，少一張表會啟動失敗）
+- [ ] 6.2.2 備份正式資料庫；在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（正式環境是 `ddl-auto: validate`，少一張表會啟動失敗；只有新增、可以重複執行，所以可以在部署之前任何時候做）。步驟在 `docs/RUNBOOK.md`「上線前要建的資料表」
 - [ ] 6.2.3 部署
 - [ ] 6.2.4 上線後確認：登入與登入逾時、助手串流、兩個裝置的即時更新、離線可讀、結算的舊資料轉換結果、地圖的圖磚
 - [ ] 6.2.5 觀察一週沒有回報樣式、建置或資料的問題
@@ -627,6 +627,10 @@
 - 離線時字型是系統字型（Google Fonts 不在保存的範圍）；和「字型改成自己託管」一起處理（2026-11-28 批 8 記下）
 - 被移出行程之後，已經存在裝置上的那個行程的頁面，離線時還看得到，直到 14 天到期或下一次連線時打開它（ADR-009）
 - 行程以外的頁面（全站的花費、文件、我的）離線時不保存；範例行程也不保存
+- 行程的基準幣別在記過外幣花費之後被改掉：花費上固定的匯率是對舊幣別的，換算會錯；付款紀錄帶自己的幣別，會用當天匯率換算。要做「在介面上改幣別」之前，得先決定改的時候要不要重取匯率（2026-11-28 批 9 記下）
+- `expense_splits.is_settled`、`settled_at` 與索引 `idx_split_user` 已經不用，欄位還在；下一次有 schema 變更時一起移除（要先確認每個行程都轉換完：`select count(*) from expense_splits where is_settled = true` 是 0）
+- 付款只能記「結算要求的那一筆、那個金額」：沒有部分付款、自訂金額、備註。匯率小於 0.0001 的幣別組合（例如越南盾對美元）存不了固定匯率，會一直用當天的
+- 結算頁「已經付清的」不顯示是誰記的、什麼時候記的（資料有存：`recorded_by`、`created_at`）
 - 測試用的 H2 建不出 `activities` 表（欄位名 `day` 是保留字，建表語法被拒絕），所以 `@SpringBootTest` 打不到會讀站點的頁面（總覽、路線、文件）——那些頁面靠 `@WebMvcTest` 與 E2E。批 10 升級 Spring Boot 時一起看（2026-11-28 批 8 發現，既有的問題）
 
 ---

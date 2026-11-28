@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.util.MoneyFormat;
@@ -11,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * What the settling page shows: who still pays whom, and what has been marked as paid.
+ * What the settling page shows: who still pays whom, and the payments that were recorded.
  *
  * @contract
  *   - invariant: pure — no repository, no clock
@@ -43,9 +44,12 @@ public class SettlementViewHelper {
      * @param amount 「¥12,400」
      * @param note what this payment is to the viewer (「你要付」「你會收到」), or null
      * @param paid true when it was marked as paid
+     * @param rawAmount the amount as the form sends it back (「12400.00」): marking a payment
+     *                  records exactly what the card shows; null for a recorded payment
+     * @param paymentId the record, for taking it back; null for a payment still to be made
      */
     public record Transfer(UUID fromId, UUID toId, String from, int fromTone, String to, int toTone,
-                           String amount, String note, boolean paid) {}
+                           String amount, String note, boolean paid, String rawAmount, UUID paymentId) {}
 
     /**
      * The page.
@@ -57,7 +61,7 @@ public class SettlementViewHelper {
      * @param perPerson the total divided by the people
      * @param people how many people the trip has
      * @param open the payments still to be made
-     * @param paid the payments marked as paid
+     * @param paid the payments that were recorded, the latest first
      * @param warning what to know about the figures, or null
      */
     public record Board(String state, String heading, String detail, String total, String perPerson, int people,
@@ -74,21 +78,20 @@ public class SettlementViewHelper {
      *
      * @param trip the trip
      * @param settlement who still owes whom, and the totals; may be null (nothing recorded)
-     * @param paid what was marked as paid; may be null
+     * @param paid the payments that were recorded; may be null
      * @param viewer the person looking, may be null
      * @return the page
      */
-    public Board board(TripResponse trip, SettlementResponse settlement,
-                       List<SettlementResponse.SettlementItemResponse> paid, UUID viewer) {
+    public Board board(TripResponse trip, SettlementResponse settlement, List<PaymentResponse> paid, UUID viewer) {
         String base = trip.getBaseCurrency();
         int digits = MoneyFormat.fractionDigits(base);
         List<TripResponse.MemberSummary> members = trip.getMembers();
         int people = members != null && !members.isEmpty() ? members.size() : 1;
 
         List<Transfer> open = settlement == null || settlement.getSettlements() == null ? List.of()
-                : settlement.getSettlements().stream().map(item -> transfer(item, members, viewer, base, false)).toList();
+                : settlement.getSettlements().stream().map(item -> open(item, members, viewer, base)).toList();
         List<Transfer> done = paid == null ? List.of()
-                : paid.stream().map(item -> transfer(item, members, viewer, base, true)).toList();
+                : paid.stream().map(payment -> recorded(payment, members, viewer, base)).toList();
         boolean any = settlement != null && settlement.getExpenseCount() > 0;
         BigDecimal total = settlement != null && settlement.getTotalExpenses() != null
                 ? settlement.getTotalExpenses() : BigDecimal.ZERO;
@@ -125,19 +128,35 @@ public class SettlementViewHelper {
                 warned ? "有外幣現在查不到匯率，金額先照原本的數字算，可能不準。" : null);
     }
 
-    private static Transfer transfer(SettlementResponse.SettlementItemResponse item,
-                                     List<TripResponse.MemberSummary> members, UUID viewer, String base,
-                                     boolean paid) {
+    private static Transfer open(SettlementResponse.SettlementItemResponse item,
+                                 List<TripResponse.MemberSummary> members, UUID viewer, String base) {
         String note = null;
         if (viewer != null && viewer.equals(item.getFromUserId())) {
-            note = paid ? "你付了" : "你要付";
+            note = "你要付";
         } else if (viewer != null && viewer.equals(item.getToUserId())) {
-            note = paid ? "你收到了" : "你會收到";
+            note = "你會收到";
         }
         return new Transfer(item.getFromUserId(), item.getToUserId(),
                 named(item.getFromUserName()), TodoViewHelper.toneOf(item.getFromUserId(), members),
                 named(item.getToUserName()), TodoViewHelper.toneOf(item.getToUserId(), members),
-                MoneyFormat.format(item.getAmount(), base), note, paid);
+                MoneyFormat.format(item.getAmount(), base), note, false,
+                item.getAmount() != null ? item.getAmount().toPlainString() : null, null);
+    }
+
+    private static Transfer recorded(PaymentResponse payment, List<TripResponse.MemberSummary> members,
+                                     UUID viewer, String base) {
+        String note = null;
+        if (viewer != null && viewer.equals(payment.getFromUserId())) {
+            note = "你付了";
+        } else if (viewer != null && viewer.equals(payment.getToUserId())) {
+            note = "你收到了";
+        }
+        // In the currency it was recorded in: the trip's, unless the trip changed currency since
+        String currency = payment.getCurrency() != null ? payment.getCurrency() : base;
+        return new Transfer(payment.getFromUserId(), payment.getToUserId(),
+                named(payment.getFromUserName()), TodoViewHelper.toneOf(payment.getFromUserId(), members),
+                named(payment.getToUserName()), TodoViewHelper.toneOf(payment.getToUserId(), members),
+                MoneyFormat.format(payment.getAmount(), currency), note, true, null, payment.getId());
     }
 
     private static String named(String name) {

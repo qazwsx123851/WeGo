@@ -52,6 +52,7 @@
 - 路線頁的地圖（2026-11-28）：新增 `e2e/tests/map.spec.ts`（E2E-MAP-001～009，五個引擎；底圖在 fixture 裡用假圖磚，不連外）、`route-stops.test.js`、`RouteViewHelperTest` 與 `ActivityWebControllerTest` 的位置案例。截圖基準重錄路線頁的 8 張。JS 單元測試 114 → 121，Java 測試 1886 → 1888
 - 別人修改時即時更新（2026-11-28）：新增 `e2e/tests/live.spec.ts`（E2E-LIVE-001～008，五個引擎，兩個瀏覽器互相看）、`live.test.js`、`TripEventHubTest`、`TripEventsControllerTest`、`TripEventsControllerDisabledTest`、`TripChangeRelayTest`、`LiveUpdatesAdviceTest`、`EmitterListenerTest`、`LiveUpdatesIntegrationTest`；六個 service 的測試斷言寫入之後發了哪一區的通知，六個頁面的 controller 測試加上「只重新取這一區」。E2E 的 fixture 預設不連事件串流，要測的 spec 用 `listenLive(context)`。Java 測試 1888 → 1941、JS 單元測試 121 → 131、E2E 1371 → 1411 個
 - 離線可讀（2026-11-28）：新增 `e2e/tests/offline.spec.ts`（E2E-OFFLINE-001～012，Chromium 的兩個 project；其他 spec 全域擋掉 service worker）、`offline.test.js`（worker 的邏輯，不需要瀏覽器）、`OfflineReadingTest`、`OfflineReadingIntegrationTest`、`OfflineReadingDisabledTest`。Java 測試 1941 → 1975、JS 單元測試 131 → 155、E2E 1411 → 1435 個
+- 付款紀錄（2026-11-28）：`SettlementServiceTest` 重寫（改用真的抵銷演算法；付款、固定匯率、暫存與權限）；新增 `BalancesTest`、`PaymentRepositoryTest` 與 `PaymentBackfillTest`（真的資料庫，轉換前後每個人的結餘相同）、`GhostMemberServicePaymentsTest`；`settlement.spec.ts` 的 004、005 改寫、新增 010（頁面過期時不記錄）。Java 測試 1975 → 2018、E2E 1435 → 1437 個
 
 ### Changed - 變更
 - 三個功能開關（介面重構 4.0）：即時更新、離線可讀、助手回覆串流各有一個環境變數（`WEGO_FEATURE_LIVE_UPDATES`、`WEGO_FEATURE_OFFLINE`、`WEGO_FEATURE_ASSISTANT_STREAMING`，預設開），設成 `false` 後重啟就能單獨關掉，不用退版。這三個功能本身在後面幾批
@@ -156,6 +157,11 @@
 - 深色主題改由 `first-paint.js`（`<head>` 裡唯一沒有 `defer` 的腳本，同時負責換頁轉場）在第一次繪製前套用，取代行內腳本
 - 跳到主要內容的連結改用 token 的顏色
 - 每一頁載入的 `app.js` 從 170 KB 降到 102 KB（gzip 57.6 KB → 33.8 KB）：拖曳排序與日曆各自是一個檔案，頁面上有清單可以排序、有行程表單時才下載。檔案載不到時，日期是兩個原生的日期欄位，清單維持原順序
+- 結算改成「付款紀錄」（2026-11-28，change `payment-records`，ADR-010）：按「標記已付」記下的就是畫面上那一筆的金額；互相抵銷出來、兩個人之間沒有直接花費的轉帳也標得了；編輯花費不會再洗掉已付的紀錄。頁面載入之後花費被改過（或同一筆剛被標過）時不記錄，顯示最新的結果並說明。「改回未付」刪掉那一筆紀錄
+- 外幣花費換算成行程幣別的金額，從記帳那一刻起固定（匯率存在那筆花費上）；原本每次都用當天的匯率，結餘天天在變。改幣別會重新取匯率，只改金額不會
+- 花費細節不再逐份顯示「已付清」（付了什麼看結算頁）；有付款紀錄的虛擬成員不能移除，合併時付款紀錄跟著換人
+- **資料庫**：新增資料表 `payments`。正式環境不會自動建表——部署前要先執行 `openspec/changes/payment-records/payments.sql`（`docs/RUNBOOK.md`「上線前要建的資料表」）。升級前標過「已付」的帳在啟動時自動轉成付款紀錄（`PaymentBackfill`，可以用 `WEGO_PAYMENTS_BACKFILL=false` 關掉）
+- **API（不相容）**：移除 `PUT /api/expense-splits/{id}/settle`、`/unsettle`、`PUT /api/trips/{id}/settlement/settle`、`/unsettle`（沒有頁面使用）；花費回應裡每一份分攤的 `isSettled`、`settledAt` 移除
 
 ### Fixed - 修正
 - 被移出行程（或被改角色）的人，在接下來的 5 秒內還能用原本的權限讀取與操作：成員身分的檢查結果會被記住 5 秒，而且變動時沒有清掉。現在加入、改角色、移除之後立刻失效（`PermissionChecker#forget`）
@@ -197,6 +203,9 @@
 - Google 帳號的名字超過 50 個字時第一次登入會失敗（超過欄位長度）；現在截到 50 個字
 - 登入逾時與 session cookie 的設定寫在 `spring.session.*`，但專案沒有使用 Spring Session，那些設定從來沒有生效：實際上 30 分鐘沒操作就要重新登入，cookie 也沒有 `SameSite`。改到 `server.servlet.session.*`
 - 新 session 的第一個頁面，每個連結都被加上 `;jsessionid=…`，點下去會被防火牆規則擋掉。session id 現在只放在 cookie 裡
+- 結算結果被暫存的那一分鐘內，不是成員的登入使用者只要知道行程 id，就能從 `GET /api/trips/{id}/settlement` 讀到結算（暫存命中時跳過了權限檢查）。現在每一次都先檢查權限
+- 按下「標記已付」之後偶爾還看到那一筆沒付：暫存只在交易裡清除，別人在提交之前讀到的舊結果會被放回去。現在交易提交之後再清一次
+- `docs/RUNBOOK.md` 寫「Migration 透過 `ddl-auto: update` 自動執行」，和設定不符（正式環境是 `validate`，不會建表也不會改表）；已更正並寫明 schema 變更要先手動執行 SQL
 
 ### Docs - 文件
 - 新增 `docs/design-system/wego-ui-kit.html`：可操作的介面重構提案頁（現況、原則、導覽地圖、手機原型、互動對照、設計系統、技術與階段）

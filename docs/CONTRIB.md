@@ -5,6 +5,7 @@
 > **進行中：介面重構**。做任何 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3）第 11 節「過渡期」與 [checklist](../openspec/changes/ui-refactor/tasks.md)。本文件描述的技術棧與前端建置流程是重構前的現況，第 1 階段（Tailwind 4、esbuild）完成後會更新。
 >
 > **變更日誌**:
+> - 2026-11-28: 付款紀錄（change `payment-records`，ADR-010）— 結算＝分攤 − 付款：`Payment`、`PaymentRepository`、`domain/settlement/Balances`、`PaymentBackfill`；`SettlementService#recordPayment`／`removePayment`／`getPayments`；外幣花費的匯率在記帳時固定（`ExchangeRateService#rateToFix`、`Expense#atFixedRate`）；四個標記分攤的 API 移除。**新增資料表 `payments`，部署前要先執行 `openspec/changes/payment-records/payments.sql`**
 > - 2026-11-28: 介面重構 4.3 — 開過的行程頁離線時也能看（service worker，ADR-009）：`/sw.js`（`ServiceWorkerController`）、`OfflineReading`（`X-WeGo-Offline`）、`js/sw.entry.js`、`lib/offline-worker.js`、`lib/offline-core.js`、`lib/offline.js`、`lib/block-writes.js`、`templates/offline.html`、`offline.spec.ts`。見「離線可讀」
 > - 2026-11-28: 介面重構 4.2 — 別人修改時，開著的行程頁自己更新（SSE，ADR-008）：`TripChanged`、`TripEventHub`、`TripEventsController`、`TripChangeRelay`、`LiveUpdatesAdvice`、`X-WeGo-Refresh`、`js/lib/live.js`、`live.spec.ts`；成員變動後 `PermissionChecker#forget`。見「別人修改時即時更新」
 > - 2026-11-28: 介面重構 4.5 — 路線頁的地圖（Leaflet 加開放街圖）：`js/map.entry.js`、`js/pages/route-map.js`、`js/lib/route-stops.js`、`components/map.css`、`map.spec.ts`；清單的節點顯示站號。見「路線頁的地圖」
@@ -266,6 +267,14 @@ E2E 測試位於 `e2e/` 目錄，使用 Playwright 框架：
 - **成員變動後權限立刻生效**：`PermissionChecker` 的結果會記 5 秒；`TripService` 在加入、改角色、移除之後呼叫 `permissionChecker.forget(tripId, userId)`。即時更新讓被移除的人在一秒內就重新取頁面，沒有這一步他會拿到一份新的頁面。
 - **功能關掉**（`wego.features.live-updates=false`）：版面不輸出 `<meta name="wego-live">`，頁面不連線；端點回 404。service 照樣發 `TripChanged`，只是沒有人聽。
 - **測試**：E2E 的 fixture 對 `/trips/{id}/events` 一律回 204（開著的連線會讓頁面永遠等不到「網路閒置」，測試自己的修改也會被多取一次）。要測即時更新的 spec 對每個 context 呼叫 `listenLive(context)`，並等 `html[data-live="open"]` 再動手（`live.spec.ts`）。
+
+**結算與付款紀錄**（2026-11-28；決策與取捨在 ADR-010）
+
+- 每個人的淨額只有一個算法：`Balances.of(欠款, 付款)`。要顯示「誰還欠多少」的地方（結算頁、花費摘要、總覽、統計）都從它或 `SettlementService#calculateSettlement` 拿，不要自己加總分攤。`expense_splits.is_settled` 已經不讀，新程式不要用它
+- 把金額換算成行程的幣別：先問 `expense.atFixedRate(金額)`，回 `null` 才用 `ExchangeRateService` 的當天匯率（並告訴使用者金額可能不準）。新增會建立花費的路徑時，記得讓它經過 `ExpenseService#createExpense`，匯率才會被固定
+- 記付款只有一個入口：`SettlementService#recordPayment(tripId, from, to, amount, userId)`。它鎖住行程、重算、確認這一筆還在結算結果裡才記；回 `false` 不是錯誤，是「畫面過期了」——controller 顯示最新結果加一句說明
+- 會讓人從行程消失或換身分的操作（合併虛擬成員、移除、刪除行程）要一起處理 `payments`：範例在 `GhostMemberService`、`TripService#deleteTrip`
+- **加資料表或欄位**：正式環境是 `ddl-auto: validate`、沒有 Flyway。把 SQL 放進 change 的目錄、寫進 `docs/RUNBOOK.md`「上線前要建的資料表」，並用 Hibernate 的 PostgreSQL 方言產生一次建表語法確認一致（做法記在 `openspec/changes/payment-records/tasks.md` 5.3）
 
 **離線可讀**（2026-11-28；決策與取捨在 ADR-009）
 
@@ -644,7 +653,8 @@ src/
 | `InviteLinkService` | 邀請連結建立/接受/管理 | InviteLinkRepository, TripMemberRepository |
 | `ActivityService` | 景點 CRUD、排序、拖曳重排 | ActivityRepository, TransportCalculationService |
 | `ExpenseService` | 支出記錄、分帳計算 | ExpenseRepository, SettlementService |
-| `SettlementService` | 債務結算（含 1 分鐘快取 + eviction） | DebtSimplifier, CacheManager |
+| `SettlementService` | 結算＝分攤 − 付款紀錄；記一筆付款、刪一筆付款（含 1 分鐘快取，權限檢查在快取之前） | Balances, DebtSimplifier, PaymentRepository, CacheManager |
+| `PaymentBackfill` | 啟動時把舊的「已付」打勾轉成付款紀錄、替沒有匯率的外幣花費補上匯率（可重跑、`wego.payments.backfill`） | PaymentRepository, ExpenseSplitRepository, ExchangeRateService |
 | `TodoService` | 代辦事項管理 | TodoRepository |
 | `DocumentService` | 檔案上傳/下載/預覽（Signed URL 快取、批次查詢） | StorageClient, CacheManager |
 | `TransportCalculationService` | 交通時間/距離計算、批次重算 | GoogleMapsClient, PlaceRepository |
@@ -888,7 +898,7 @@ Playwright E2E 測試覆蓋以下流程：
 | `todo.spec.ts` | 14 | 代辦事項管理 |
 | `dark-mode.spec.ts` | 28 | 深色模式切換、持久化 |
 | `member.spec.ts` | 8 | 成員管理、角色變更 |
-| `settlement.spec.ts` | 6 | 結算流程 |
+| `settlement.spec.ts` | 10 | 結算流程：誰付給誰、標記已付（記下畫面上的金額）、改回未付、頁面過期時不記錄 |
 | `profile.spec.ts` | 5 | 個人檔案編輯 |
 | `chat.spec.ts` | TBD | AI 聊天功能 |
 | `personal-expense.spec.ts` | TBD | 個人記帳功能 |

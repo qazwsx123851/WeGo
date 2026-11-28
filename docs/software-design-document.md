@@ -378,10 +378,13 @@ RouteOptimizer 使用貪婪最近鄰居演算法（Greedy Nearest Neighbor）優
 │ SettlementService   │
 ├─────────────────────┤
 │ - expenseRepo       │
+│ - paymentRepo       │
 │ - debtSimplifier    │
 ├─────────────────────┤
 │ + calculateSettlement()│
-│ + markAsSettled()   │
+│ + recordPayment()   │
+│ + removePayment()   │
+│ + getPayments()     │
 └─────────────────────┘
            │
            ▼
@@ -399,7 +402,7 @@ RouteOptimizer 使用貪婪最近鄰居演算法（Greedy Nearest Neighbor）優
 
 DebtSimplifier 使用貪婪演算法簡化債務關係，以最小化交易次數為目標。演算法流程：
 
-1. **計算淨額**：根據所有支出分攤記錄與實際付款金額，計算每位成員的淨額（正數表示應收款，負數表示應付款）。
+1. **計算淨額**（`domain/settlement/Balances`）：每位成員的淨額＝別人在他付的花費裡該出的 − 他在別人付的花費裡該出的 + 他付出去的付款紀錄 − 他收到的付款紀錄（正數表示應收款，負數表示應付款）。外幣花費用記帳當下固定在那筆花費上的匯率換算（ADR-010）。
 2. **分離債權人與債務人**：使用優先佇列（PriorityQueue）分別存放債權人（按應收金額降序）和債務人（按應付金額降序）。
 3. **貪婪配對**：每次從兩個佇列中各取出最大金額的債權人與債務人進行配對，取兩者金額中的較小值作為本次結算金額，並將剩餘金額放回對應的佇列。重複此過程直到所有債務結清。
 
@@ -681,7 +684,8 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 | `expense` | `idx_expense_trip` | (trip_id, created_at DESC) | INDEX | 行程支出時間排序 |
 | `expense_split` | `idx_split_expense` | (expense_id) | INDEX | 支出明細查詢 |
 | `expense_split` | `idx_split_expense_user` | (expense_id, user_id) | INDEX | 支出分帳複合查詢 |
-| `expense_split` | `idx_split_user` | (user_id, is_settled) | INDEX | 用戶待結清查詢 |
+| `expense_split` | `idx_split_user` | (user_id, is_settled) | INDEX | 2026-11 起不再使用：`is_settled` 已經不讀（ADR-010），欄位與索引留到之後的 schema 變更再移除 |
+| `payments` | `idx_payment_trip_id` | (trip_id) | INDEX | 行程的付款紀錄（結算） |
 | `document` | `idx_document_trip` | (trip_id) | INDEX | 行程檔案查詢 |
 | `document` | `idx_document_activity` | (related_activity_id) | INDEX | 景點關聯檔案 |
 | `todo` | `idx_todo_trip_status` | (trip_id, status, due_date) | INDEX | 代辦清單排序（部分索引，僅索引未完成項目） |
@@ -1007,6 +1011,40 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 
 ---
 
+### ADR-010: 付款是獨立的紀錄，結算＝分攤 − 付款；外幣花費的匯率在記帳時固定
+
+**狀態**：已採納（2026-11-28，change `openspec/changes/payment-records/`）
+
+**背景**
+
+結算頁上的一筆轉帳是所有人的帳互相抵銷之後的結果（ADR-003），但「標記已付」原本是把兩個人之間每一筆分攤打勾（`expense_splits.is_settled`）。兩者不是同一件事：金額可能不同（轉帳裡含有替第三個人轉付的部分）、兩個人之間沒有直接花費時根本沒有東西可以打勾、編輯花費重建分攤時勾會消失。
+
+**決定**
+
+- 新增 `payments` 表。每個人的淨額＝全部分攤算出的欠款 − 付款紀錄，由純函式 `Balances` 計算，結算頁、花費摘要、總覽、統計共用。`is_settled` 不再讀取。
+- 「標記已付」只能記目前結算結果裡的那一筆：`SettlementService#recordPayment` 在交易裡鎖住行程那一列、重算、確認 from → to、金額都相同才寫入，否則回 `false`（頁面顯示最新結果與原因）。「改回未付」刪除那一筆。
+- 外幣花費在建立（或改幣別）時把匯率存進 `expenses.exchange_rate`，之後換算都用它（`Expense#atFixedRate`）。沒有固定匯率的才用當天的。
+- 結算結果的快取：權限檢查在讀快取之前（原本 `@Cacheable` 命中時會跳過整個方法，包含權限檢查）；清除在交易提交後再做一次。
+- 舊資料由 `PaymentBackfill` 在啟動時轉換：打過勾的分攤依兩個人合計成付款後取消打勾，轉換前後每個人的淨額相同（有測試）。
+
+**考慮過的做法**
+
+| 做法 | 為什麼沒選 |
+|------|------------|
+| 把轉帳拆回各筆分攤去打勾 | 要記「這一份的這一部分付了」，而且編輯花費會重建分攤 |
+| 讓使用者輸入付款金額 | 這次要修的是「記下的和畫面不同」；自訂金額是另一個功能 |
+| 匯率照舊每次用當天的 | 付款是固定金額，欠款每天變動的話，結清的行程隔天會冒出零頭 |
+| 用 SQL 腳本轉換舊資料 | 要換算匯率、要抵銷，而且專案沒有執行 migration 的機制；寫成程式可以測試、可以重跑 |
+
+**後果**
+
+- 新增資料表：正式環境是 `ddl-auto: validate`，部署前要手動執行 `payments.sql`（`docs/RUNBOOK.md`「資料庫維運」）。
+- 付款之後又刪除或改小花費，多付的錢會以反方向的轉帳出現。
+- 行程的幣別在記過外幣花費之後被改掉（目前只有 API 能改），固定的匯率是對舊幣別的——已知的限制，記在 `ui-refactor/tasks.md` 的附錄。
+- 四個標記分攤的 API 端點移除；回應裡分攤的 `isSettled`、`settledAt` 移除。
+
+---
+
 ## 9. 附錄
 
 ### 9.1 名詞解釋
@@ -1019,6 +1057,7 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 | Expense | 一筆支出記錄 |
 | ExpenseSplit | 單筆支出的分攤明細 |
 | Settlement | 結算後的債務關係（誰付給誰多少） |
+| Payment | 一筆記下的付款（誰付給誰多少、什麼幣別、誰記的）。結算＝分攤 − 付款 |
 
 ### 9.2 專案統計
 

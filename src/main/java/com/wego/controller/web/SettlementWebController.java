@@ -1,5 +1,6 @@
 package com.wego.controller.web;
 
+import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.User;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,13 +46,9 @@ public class SettlementWebController extends BaseWebController {
     public static final String VIEW = "expense/settlement";
     public static final String BOARD_FRAGMENT = "expense/fragments :: settle-board";
 
-    /** A payment that the settlement works out from several expenses, with nothing directly between the two people. */
-    static final String NOTHING_MARKED =
-            "這一筆是好幾筆花費合起來算出來的，兩個人之間沒有直接的帳，沒辦法單獨標成已付。";
-
-    /** A payment that carried someone else's debt as well: only what the two owe each other directly was marked. */
-    static final String WORKED_OUT_AGAIN =
-            "兩個人之間直接的帳已經標成付清。這一筆還包含替其他人轉付的部分，所以剩下要付的重新算過了。";
+    /** The payment on the card is not one the trip asks for any more. */
+    static final String NOT_ASKED_ANY_MORE =
+            "這一筆已經不在要付的清單裡：可能剛剛有人標過，或花費改過了。下面是現在的結果。";
 
     private final SettlementService settlementService;
     private final SettlementViewHelper settlementViewHelper;
@@ -60,8 +58,8 @@ public class SettlementWebController extends BaseWebController {
      *
      * @contract
      *   - pre: the user is a member of the trip
-     *   - post: the payments still to be made and the ones marked as paid
-     *   - calls: SettlementService#calculateSettlement, #getPaidBetweenMembers
+     *   - post: the payments still to be made and the ones that were recorded
+     *   - calls: SettlementService#calculateSettlement, #getPayments
      */
     @GetMapping
     public String showSettlement(@PathVariable UUID tripId,
@@ -82,22 +80,21 @@ public class SettlementWebController extends BaseWebController {
     }
 
     /**
-     * Marks a payment as paid: every open share the two people have in each other's
-     * expenses is settled.
+     * Marks a payment as paid: records the payment the card shows.
      *
      * @contract
      *   - pre: the user may edit the trip
      *   - post: htmx → the board as it now is; otherwise a redirect to the page
-     *   - post: when nothing between the two people could be marked (the payment only
-     *           exists because several debts were combined), the board says so
-     *   - post: when what is left is not simply the list without this payment (the payment
-     *           also carried someone else's debt), the board says that it was worked out again
-     *   - calls: SettlementService#settleAllBetweenUsers
+     *   - post: when the trip no longer asks for that payment (it was marked a moment ago,
+     *           or an expense changed since the page was loaded), nothing is recorded and
+     *           the board says so
+     *   - calls: SettlementService#recordPayment
      */
     @PostMapping("/settle")
     public String markPaid(@PathVariable UUID tripId,
                            @RequestParam UUID from,
                            @RequestParam UUID to,
+                           @RequestParam BigDecimal amount,
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
@@ -109,47 +106,22 @@ public class SettlementWebController extends BaseWebController {
         if (trip == null) {
             return tripNotFound();
         }
-        List<String> before = payments(settlementService.calculateSettlement(tripId, user.getId()));
-        settlementService.settleAllBetweenUsers(tripId, from, to, user.getId());
-        List<String> after = payments(settlementService.calculateSettlement(tripId, user.getId()));
-
-        String problem = null;
-        if (after.equals(before)) {
-            log.info("Nothing to settle directly between {} and {} in trip {}", from, to, tripId);
-            problem = NOTHING_MARKED;
-        } else {
-            List<String> expected = before.stream().filter(pay -> !pay.startsWith(from + ">" + to + ":")).toList();
-            if (!after.equals(expected)) {
-                problem = WORKED_OUT_AGAIN;
-            }
-        }
-        return changed(trip, user, problem, request, model);
-    }
-
-    /** The payments a settlement asks for, each as 「from>to:amount」, so two settlements can be compared. */
-    private static List<String> payments(SettlementResponse settlement) {
-        if (settlement == null || settlement.getSettlements() == null) {
-            return List.of();
-        }
-        return settlement.getSettlements().stream()
-                .map(pay -> pay.getFromUserId() + ">" + pay.getToUserId() + ":"
-                        + (pay.getAmount() != null ? pay.getAmount().stripTrailingZeros().toPlainString() : ""))
-                .sorted()
-                .toList();
+        boolean recorded = settlementService.recordPayment(tripId, from, to, amount, user.getId());
+        return changed(trip, user, recorded ? null : NOT_ASKED_ANY_MORE, request, model);
     }
 
     /**
-     * Takes a payment back: the shares the two people settled for each other are open again.
+     * Takes a payment back: its record is deleted.
      *
      * @contract
      *   - pre: the user may edit the trip
      *   - post: htmx → the board as it now is; otherwise a redirect to the page
-     *   - calls: SettlementService#unsettleAllBetweenUsers
+     *   - post: a payment that is already gone changes nothing, and is no error
+     *   - calls: SettlementService#removePayment
      */
     @PostMapping("/unsettle")
     public String takeBack(@PathVariable UUID tripId,
-                           @RequestParam UUID from,
-                           @RequestParam UUID to,
+                           @RequestParam UUID payment,
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
@@ -161,7 +133,7 @@ public class SettlementWebController extends BaseWebController {
         if (trip == null) {
             return tripNotFound();
         }
-        settlementService.unsettleAllBetweenUsers(tripId, from, to, user.getId());
+        settlementService.removePayment(tripId, payment, user.getId());
         return changed(trip, user, null, request, model);
     }
 
@@ -179,10 +151,10 @@ public class SettlementWebController extends BaseWebController {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
         SettlementResponse settlement;
-        List<SettlementResponse.SettlementItemResponse> paid;
+        List<PaymentResponse> paid;
         try {
             settlement = settlementService.calculateSettlement(tripId, user.getId());
-            paid = settlementService.getPaidBetweenMembers(tripId, user.getId());
+            paid = settlementService.getPayments(tripId, user.getId());
         } catch (ForbiddenException e) {
             throw e;
         } catch (RuntimeException e) {
