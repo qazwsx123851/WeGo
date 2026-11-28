@@ -1824,3 +1824,31 @@ a11y（Chromium）：既有頁面與批 1 相同（首頁以外逐頁一致）�
 - 測試用的 H2 仍然建不出 `activities` 表；`@DataJpaTest` 的新測試不讀那張表，所以不受影響。批 10 看。
 
 **這台機器驗證不了的**：正式資料庫上的 `validate`（要先執行 `payments.sql`）；真實舊資料的轉換結果（上線後看 log 的 `Payment backfill:` 那一行，並找一個標過已付的行程確認，步驟在 `docs/RUNBOOK.md` 第 23 項）；PostgreSQL 上鎖住行程那一列的實際行為（H2 上跑過查詢，語法由 Hibernate 產生）。
+
+### 批 10 之一：Spring Boot 3.2.2 → 3.5.16（change `spring-boot-upgrade`）（2026-11-28）
+
+升級分兩步；這是第一步，到 3.x 的最後一版，把棄用的寫法清掉。決策在 `openspec/changes/spring-boot-upgrade/design.md`。
+
+**目標版本怎麼定的**：2026-11-28 Maven Central 上有 3.5.16、4.0.10、4.1.3、4.2.0。3.x 的開源支援已在 2026-06-30 全部結束；4.0 到 2026-12-31；4.1 到 2027-07-31；4.2.0 是 11/19 才發布。最後的目標是 4.1.3。
+
+**做了什麼**
+
+- `pom.xml` 的 parent 3.2.2 → 3.5.16（Spring Framework 6.2、Spring Security 6.5、Hibernate 6.6）。不改任何程式就編得過、測試全過。
+- 棄用的寫法：`@MockBean` → `@MockitoBean`（100 處、36 個測試檔）；`HttpClientConfig` 的連線逾時搬到連線池的 `ConnectionConfig`；`permissionsPolicy` → `permissionsPolicyHeader`；bucket4j 的 `Bandwidth.builder()`；`JsonNode#properties()`。加 `-Dmaven.compiler.showDeprecation=true` 重新編譯，沒有警告。
+- 移除 `spring.mvc.throw-exception-if-no-handler-found`（4.0 會移除；靜態資源的 handler 接住所有路徑，本來就沒有作用）。
+- `Dockerfile`：`-Djarmode=layertools`（4.1 移除）→ `-Djarmode=tools … extract --layers`，啟動改成 `java -jar application.jar`。
+- 測試資料庫：`activities` 建得出來了（`NON_KEYWORDS=DAY` 與 `hibernate.auto_quote_keyword`，只在 `test` 設定檔）。測試 log 裡的建表錯誤 48 → 0。
+
+**驗證**
+
+| 項目 | 結果 | 上一批 |
+|------|------|--------|
+| Java 測試 | 2018 通過 | 2018 |
+| JS 單元測試 | 155 通過 | 155 |
+| E2E 五個 project | 1437 個：1432 通過、5 略過，沒有失敗 | 1437 個 |
+| 建表語法（Hibernate 的 PostgreSQL 方言，13 張表） | 和升級前逐字相同 | — |
+| Dockerfile 的解開與啟動 | 本機照同樣指令解開；從解開的目錄啟動，進到 Spring、Tomcat 起來、停在連不上資料庫（預期中） | — |
+
+前端沒有改，打包檔的大小不變。
+
+**這台機器驗證不了的**：映像檔的建置（沒有 Docker，CI 的 `docker` 工作會建）；正式資料庫上的 `validate`。

@@ -1,7 +1,7 @@
 spring:
   # H2 In-Memory Database for Testing
   datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL;NON_KEYWORDS=DAY
     username: sa
     password:
     driver-class-name: org.h2.Driver
@@ -15,6 +15,10 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.H2Dialect
+        # activities.day: DAY is a keyword in H2. Repository tests run on a database Spring
+        # makes itself (the NON_KEYWORDS in the URL above does not reach it), so the
+        # generated SQL quotes keywords instead
+        auto_quote_keyword: true
 
   # Disable OAuth2 for Testing
   security:

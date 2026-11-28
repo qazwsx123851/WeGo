@@ -107,7 +107,7 @@ public class SecurityConfig {
                     .policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)
                 );
                 // Permissions Policy (restrict browser features)
-                headers.permissionsPolicy(permissions -> permissions
+                headers.permissionsPolicyHeader(permissions -> permissions
                     .policy("geolocation=(self), camera=(), microphone=()")
                 );
                 // HSTS - force HTTPS

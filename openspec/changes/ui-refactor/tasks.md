@@ -631,7 +631,7 @@
 - `expense_splits.is_settled`、`settled_at` 與索引 `idx_split_user` 已經不用，欄位還在；下一次有 schema 變更時一起移除（要先確認每個行程都轉換完：`select count(*) from expense_splits where is_settled = true` 是 0）
 - 付款只能記「結算要求的那一筆、那個金額」：沒有部分付款、自訂金額、備註。匯率小於 0.0001 的幣別組合（例如越南盾對美元）存不了固定匯率，會一直用當天的
 - 結算頁「已經付清的」不顯示是誰記的、什麼時候記的（資料有存：`recorded_by`、`created_at`）
-- 測試用的 H2 建不出 `activities` 表（欄位名 `day` 是保留字，建表語法被拒絕），所以 `@SpringBootTest` 打不到會讀站點的頁面（總覽、路線、文件）——那些頁面靠 `@WebMvcTest` 與 E2E。批 10 升級 Spring Boot 時一起看（2026-11-28 批 8 發現，既有的問題）
+- ~~測試用的 H2 建不出 `activities` 表~~ — 2026-11-28 批 10 修掉：`test` 設定檔加 `NON_KEYWORDS=DAY` 與 `hibernate.auto_quote_keyword`（`openspec/changes/spring-boot-upgrade/design.md` 第 6 點）
 
 ---
 

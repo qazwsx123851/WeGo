@@ -38,7 +38,7 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -104,28 +104,28 @@ class TripControllerTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @MockBean
+    @MockitoBean
     private UserService userService;
 
-    @MockBean
+    @MockitoBean
     private TripService tripService;
 
-    @MockBean
+    @MockitoBean
     private ActivityService activityService;
 
-    @MockBean
+    @MockitoBean
     private TodoService todoService;
 
-    @MockBean
+    @MockitoBean
     private ExpenseService expenseService;
 
-    @MockBean
+    @MockitoBean
     private DocumentService documentService;
 
-    @MockBean
+    @MockitoBean
     private SettlementService settlementService;
 
-    @MockBean
+    @MockitoBean
     private StatisticsService statisticsService;
 
     private UUID userId;

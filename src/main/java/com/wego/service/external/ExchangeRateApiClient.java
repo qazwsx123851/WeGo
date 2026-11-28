@@ -13,7 +13,6 @@ import org.springframework.web.client.RestTemplate;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -162,9 +161,7 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
             Map<String, BigDecimal> rates = new HashMap<>();
             JsonNode conversionRates = root.path("conversion_rates");
 
-            Iterator<Map.Entry<String, JsonNode>> fields = conversionRates.fields();
-            while (fields.hasNext()) {
-                Map.Entry<String, JsonNode> entry = fields.next();
+            for (Map.Entry<String, JsonNode> entry : conversionRates.properties()) {
                 rates.put(entry.getKey(), new BigDecimal(entry.getValue().asText()));
             }
 

@@ -41,7 +41,7 @@
 
 | 層級 | 技術 | 版本 |
 |------|------|------|
-| 後端 | Spring Boot | 3.2.2 |
+| 後端 | Spring Boot | 3.5.16 |
 | Java | OpenJDK | 17 |
 | 前端模板 | Thymeleaf | (Spring Boot managed) |
 | 安全 | Spring Security + OAuth2 | (Spring Boot managed) |

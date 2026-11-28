@@ -162,6 +162,7 @@
 - 花費細節不再逐份顯示「已付清」（付了什麼看結算頁）；有付款紀錄的虛擬成員不能移除，合併時付款紀錄跟著換人
 - **資料庫**：新增資料表 `payments`。正式環境不會自動建表——部署前要先執行 `openspec/changes/payment-records/payments.sql`（`docs/RUNBOOK.md`「上線前要建的資料表」）。升級前標過「已付」的帳在啟動時自動轉成付款紀錄（`PaymentBackfill`，可以用 `WEGO_PAYMENTS_BACKFILL=false` 關掉）
 - **API（不相容）**：移除 `PUT /api/expense-splits/{id}/settle`、`/unsettle`、`PUT /api/trips/{id}/settlement/settle`、`/unsettle`（沒有頁面使用）；花費回應裡每一份分攤的 `isSettled`、`settledAt` 移除
+- Spring Boot 3.2.2 → 3.5.16（2026-11-28，change `spring-boot-upgrade` 的第一步；3.x 的最後一版）：行為不變。測試的 `@MockBean` 換成 `@MockitoBean`；連線逾時搬到連線池的設定；`Dockerfile` 解開 jar 的方式換成 `-Djarmode=tools`（舊的 `layertools` 在 4.1 移除），啟動改成 `java -jar application.jar`；移除沒有作用的 `spring.mvc.throw-exception-if-no-handler-found`。升級前後 Hibernate 產生的 PostgreSQL 建表語法逐字相同
 
 ### Fixed - 修正
 - 被移出行程（或被改角色）的人，在接下來的 5 秒內還能用原本的權限讀取與操作：成員身分的檢查結果會被記住 5 秒，而且變動時沒有清掉。現在加入、改角色、移除之後立刻失效（`PermissionChecker#forget`）
@@ -206,6 +207,7 @@
 - 結算結果被暫存的那一分鐘內，不是成員的登入使用者只要知道行程 id，就能從 `GET /api/trips/{id}/settlement` 讀到結算（暫存命中時跳過了權限檢查）。現在每一次都先檢查權限
 - 按下「標記已付」之後偶爾還看到那一筆沒付：暫存只在交易裡清除，別人在提交之前讀到的舊結果會被放回去。現在交易提交之後再清一次
 - `docs/RUNBOOK.md` 寫「Migration 透過 `ddl-auto: update` 自動執行」，和設定不符（正式環境是 `validate`，不會建表也不會改表）；已更正並寫明 schema 變更要先手動執行 SQL
+- 測試用的資料庫建不出 `activities` 表（欄位 `day` 是 H2 的保留字，建表語法被拒絕、只留在 log 裡），所以 `@SpringBootTest` 打不到會讀站點的頁面。`test` 設定檔現在讓 H2 接受這個欄位名
 
 ### Docs - 文件
 - 新增 `docs/design-system/wego-ui-kit.html`：可操作的介面重構提案頁（現況、原則、導覽地圖、手機原型、互動對照、設計系統、技術與階段）

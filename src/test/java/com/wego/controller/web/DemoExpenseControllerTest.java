@@ -11,7 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -48,7 +48,7 @@ class DemoExpenseControllerTest {
     @Autowired
     private DemoDataProvider demoDataProvider;
 
-    @MockBean
+    @MockitoBean
     private CustomOAuth2UserService customOAuth2UserService;
 
     private String body(ResultActions result) throws Exception {
