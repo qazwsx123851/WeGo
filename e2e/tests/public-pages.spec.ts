@@ -6,12 +6,13 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
  * The pages outside the app: the landing page, signing in and the error page
  * (templates/index.html, login.html, error/error.html; components/public.css).
  *
- * None of them has a script of its own. What the error page says for each status, and
+ * Only the landing page has a script of its own: the film of what a trip holds
+ * (js/pages/home.js, components/reel.css). What the error page says for each status, and
  * when trying again is offered, are unit tests (ErrorPageTest, HomeControllerTest): a
  * failure on the server's side cannot be caused from here.
  *
  * - E2E-PUB-001: the landing page leads to signing in and to the sample trip
- * - E2E-PUB-002: the name on the board is the page's one animation
+ * - E2E-PUB-002: the name on the board runs to its letters once
  * - E2E-PUB-003: someone signed in is led to their trips
  * - E2E-PUB-004: the landing page at phone and at desktop width
  * - E2E-PUB-005: the landing page loads nothing from outside but its fonts
@@ -21,6 +22,9 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
  * - E2E-PUB-009: an address that does not exist, for someone not signed in: 404, not the sign-in page
  * - E2E-PUB-010: the three pages without JavaScript
  * - E2E-PUB-011: an address that has a page still leads to signing in
+ * - E2E-PUB-012: the film shows one part at a time, goes on by itself, and a part can be chosen
+ * - E2E-PUB-013: the film can be stopped; stopped, nothing on the page moves
+ * - E2E-PUB-014: with reduced motion the film is five still pictures and does not go on by itself
  */
 
 const cells = (flap: Locator) =>
@@ -29,6 +33,9 @@ const cells = (flap: Locator) =>
 async function sideways(page: Page): Promise<number> {
   return page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 }
+
+/** How many keyframe animations the page has (a change of colour is not movement) */
+const moving = () => document.getAnimations().filter((animation) => animation instanceof CSSAnimation).length;
 
 test.describe('Landing page', () => {
   test('E2E-PUB-001: the landing page leads to signing in and to the sample trip', async ({ page }) => {
@@ -46,8 +53,10 @@ test.describe('Landing page', () => {
     await expect(signIn).toHaveAttribute('href', '/oauth2/authorization/google');
     await expect(page.getByTestId('home-trips')).toHaveCount(0);
 
-    // What a trip holds: five parts, each with a sentence
+    // What a trip holds: five parts, each with a sentence (all five are in the page, also
+    // while the film shows one of them)
     await expect(page.getByTestId('home-parts').locator('li')).toHaveCount(5);
+    await expect(page.getByTestId('home-parts').locator('li .home-in__text')).toHaveCount(5);
     await expect(page.getByTestId('home-parts')).toContainText('路線');
     await expect(page.getByTestId('home-parts')).toContainText('花費');
     await expect(page.getByTestId('home-parts')).toContainText('待辦');
@@ -70,7 +79,7 @@ test.describe('Landing page', () => {
     await expect(page).toHaveURL(/\/demo\/trip$/);
   });
 
-  test('E2E-PUB-002: the name on the board is the page\'s one animation', async ({ page }) => {
+  test('E2E-PUB-002: the name on the board runs to its letters once', async ({ page }) => {
     await page.goto('/');
     await page.waitForSelector('html[data-app-js="ready"]');
 
@@ -81,11 +90,6 @@ test.describe('Landing page', () => {
     await expect(flap.locator('.ui-flap')).toHaveCount(4);
     // The cells run through other letters and stop on the name
     await expect.poll(() => cells(flap)).toBe('WEGO');
-
-    // Nothing on the page keeps moving once it has arrived
-    await page.waitForTimeout(1500);
-    const running = await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
-    expect(running).toBe(0);
   });
 
   test('E2E-PUB-002b: with reduced motion the name is there at once', async ({ page }) => {
@@ -96,6 +100,134 @@ test.describe('Landing page', () => {
     const flap = page.getByTestId('home-brand').locator('wego-flap');
     expect(await cells(flap)).toBe('WEGO');
     expect(await flap.locator('.ui-flap [style*="transform"]').count()).toBe(0);
+  });
+
+  test('E2E-PUB-012: the film shows one part at a time, goes on by itself, and a part can be chosen', async ({ page }) => {
+    await page.goto('/');
+    await page.waitForSelector('html[data-app-js="ready"]');
+    const reel = page.getByTestId('home-reel');
+    const stage = page.getByTestId('home-reel-stage');
+    const scene = (name: string) => stage.locator(`[data-scene="${name}"]`);
+    const sentence = (name: string) => page.locator(`[data-part="${name}"] .home-in__text`);
+
+    // The scenes are decoration: the words are in the list
+    await expect(stage).toBeVisible();
+    await expect(stage).toHaveAttribute('aria-hidden', 'true');
+    await expect(stage.locator('[data-scene]')).toHaveCount(5);
+    expect(await stage.locator('[fill^="#"], [stroke^="#"], [style]').count()).toBe(0);
+
+    // Each part is a button; the first one is showing
+    const tabs = reel.locator('button[data-reel-tab]');
+    await expect(tabs).toHaveCount(5);
+    await expect(tabs).toHaveText(['路線', '花費', '文件', '待辦', '助手']);
+    for (const box of await tabs.evaluateAll((all) => all.map((tab) => tab.getBoundingClientRect().height))) {
+      expect(box).toBeGreaterThanOrEqual(44);
+    }
+    await expect(reel).toHaveAttribute('data-scene', 'route');
+    await expect(page.getByTestId('home-reel-tab-route')).toHaveAttribute('aria-current', 'true');
+    await expect(scene('route')).toBeVisible();
+    await expect(scene('expense')).toBeHidden();
+    await expect(sentence('route')).toHaveCSS('opacity', '1');
+    await expect(sentence('expense')).toHaveCSS('opacity', '0');
+
+    // A scene moves: something in it is running shortly after it shows
+    expect(await scene('route').evaluate((svg) => svg.getAnimations({ subtree: true }).length)).toBeGreaterThan(5);
+
+    // Choosing a part shows its scene and its sentence
+    await page.getByTestId('home-reel-tab-todo').click();
+    await expect(reel).toHaveAttribute('data-scene', 'todo');
+    await expect(page.getByTestId('home-reel-tab-todo')).toHaveAttribute('aria-current', 'true');
+    await expect(reel.locator('[aria-current="true"]')).toHaveCount(1);
+    await expect(scene('todo')).toBeVisible();
+    await expect(scene('route')).toBeHidden();
+    await expect(sentence('todo')).toHaveCSS('opacity', '1');
+    await expect(sentence('route')).toHaveCSS('opacity', '0');
+
+    // It goes on by itself (the pointer leaves the chapters first: over them it waits), and
+    // after the last part comes the first. Faster than for a person, so the test is short.
+    await page.mouse.move(2, 2);
+    await expect(reel).toHaveAttribute('data-playing', '');
+    await reel.evaluate((element) => (element as HTMLElement).style.setProperty('--reel-ms', '500ms'));
+    await page.getByTestId('home-reel-tab-todo').click();
+    await page.mouse.move(2, 2);
+    await expect(reel).toHaveAttribute('data-scene', 'assistant');
+    await expect(reel).toHaveAttribute('data-scene', 'route');
+    expect(await sideways(page)).toBe(0);
+  });
+
+  test('E2E-PUB-013: the film can be stopped; stopped, nothing on the page moves', async ({ page, browserName }) => {
+    await page.goto('/');
+    await page.waitForSelector('html[data-app-js="ready"]');
+    const reel = page.getByTestId('home-reel');
+    const pause = page.getByTestId('home-reel-pause');
+    // Off screen it waits (on a phone the film is below the first screen)
+    await page.getByTestId('home-reel-stage').scrollIntoViewIfNeeded();
+    await expect(reel).toHaveAttribute('data-playing', '');
+    await expect(pause).toHaveAccessibleName('暫停自動播放');
+    const target = (await pause.evaluate((button) => {
+      const area = getComputedStyle(button, '::after');
+      return parseFloat(area.width);
+    }));
+    expect(target).toBeGreaterThanOrEqual(44);
+
+    await pause.click();
+    await expect(reel).not.toHaveAttribute('data-playing');
+    await expect(pause).toHaveAccessibleName('繼續自動播放');
+    await page.mouse.move(2, 2);
+
+    // The scene that is showing plays to its end (under five seconds) and then nothing runs;
+    // the film has not gone on
+    await expect
+      .poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), { timeout: 8000 })
+      .toBe(0);
+    await page.waitForTimeout(3200);
+    await expect(reel).toHaveAttribute('data-scene', 'route');
+
+    // A part can still be chosen while it is stopped, and stays
+    await page.getByTestId('home-reel-tab-document').click();
+    await expect(reel).toHaveAttribute('data-scene', 'document');
+    await expect(reel).not.toHaveAttribute('data-playing');
+
+    await pause.click();
+    await expect(pause).toHaveAccessibleName('暫停自動播放');
+    await page.mouse.move(2, 2);
+    await expect(reel).toHaveAttribute('data-playing', '');
+
+    // With the keyboard on one of its controls it waits; it goes on when the focus leaves
+    // (Safari's Tab stops only at fields; with Option it stops at every control)
+    const tab = browserName === 'webkit' ? 'Alt+Tab' : 'Tab';
+    await pause.focus();
+    await page.keyboard.press(`Shift+${tab}`);
+    await page.keyboard.press(tab);
+    await expect(pause).toBeFocused();
+    await expect(reel).not.toHaveAttribute('data-playing');
+    await pause.evaluate((button) => (button as HTMLElement).blur());
+    await expect(reel).toHaveAttribute('data-playing', '');
+  });
+
+  test('E2E-PUB-014: with reduced motion the film is five still pictures and does not go on by itself', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await page.waitForSelector('html[data-app-js="ready"]');
+    const reel = page.getByTestId('home-reel');
+
+    await expect(reel).toHaveAttribute('data-ready', '');
+    await expect(reel).not.toHaveAttribute('data-playing');
+    // Nothing goes on by itself, so there is nothing to stop
+    await expect(page.getByTestId('home-reel-pause')).toBeHidden();
+    expect(await page.evaluate(moving)).toBe(0);
+    // The picture is the end of the scene: the order after the drag, the line drawn
+    const stage = page.getByTestId('home-reel-stage');
+    await expect(stage.locator('[data-scene="route"]')).toBeVisible();
+    await expect(stage.locator('[data-scene="route"] .rs-route__way--new')).toHaveCSS('stroke-dashoffset', '0px');
+    await expect(stage.locator('[data-scene="route"] .rs-route__way--old')).toHaveCSS('opacity', '0');
+
+    await page.waitForTimeout(1200);
+    await expect(reel).toHaveAttribute('data-scene', 'route');
+    await page.getByTestId('home-reel-tab-expense').click();
+    await expect(reel).toHaveAttribute('data-scene', 'expense');
+    await expect(stage.locator('[data-scene="expense"]')).toBeVisible();
+    expect(await page.evaluate(moving)).toBe(0);
   });
 
   test('E2E-PUB-003: someone signed in is led to their trips', async ({ page }) => {
@@ -284,6 +416,14 @@ test.describe('Without JavaScript', () => {
       await expect(page.getByTestId('home-brand')).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.getByTestId('home-sample-card')).toBeVisible();
+      // What a trip holds is the list of its five parts: no film, nothing to press
+      await expect(page.getByTestId('home-reel-stage')).toBeHidden();
+      await expect(page.getByTestId('home-reel-pause')).toBeHidden();
+      await expect(page.getByTestId('home-parts').locator('button:visible')).toHaveCount(0);
+      for (const part of ['route', 'expense', 'document', 'todo', 'assistant']) {
+        await expect(page.locator(`[data-part="${part}"] .home-in__name`)).toBeVisible();
+        await expect(page.locator(`[data-part="${part}"] .home-in__text`)).toBeVisible();
+      }
       await page.getByTestId('home-demo-link').click();
       await expect(page).toHaveURL(/\/demo\/trip$/);
       await expect(page.getByTestId('trip-title')).toBeVisible();

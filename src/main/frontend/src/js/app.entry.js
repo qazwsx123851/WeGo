@@ -36,6 +36,7 @@ import { rememberTimeZone } from './lib/timezone.js';
 import { setupAssistant } from './pages/assistant.js';
 import { setupDocumentsPage } from './pages/documents.js';
 import { setupExpensesPage } from './pages/expenses.js';
+import { setupHomePage } from './pages/home.js';
 import { setupSettlementPage } from './pages/settlement.js';
 import { setupRoutePage } from './pages/route.js';
 import { setupTodosPage } from './pages/todos.js';
@@ -75,6 +76,7 @@ setupRoutePage();
 setupExpensesPage();
 setupSettlementPage();
 setupDocumentsPage();
+setupHomePage();
 // After the pages' own scripts: they say when an update must wait (lib/live.js)
 setupLive();
 // Ready means: everything this page shows works. So it waits for the files of the lazy

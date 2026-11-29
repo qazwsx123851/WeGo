@@ -5,6 +5,7 @@
 > 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.1；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
+> - 2026-11-29: 首頁的短片 — 「一個行程裡有」從清單變成五個場景的輪播：`fragments/reel.html`（場景的 SVG）、`components/reel.css`（所有動作）、`js/pages/home.js`（換場、暫停、停住的條件）；`first-paint.js` 在 `<html>` 加上 `js`。見「首頁的短片」
 > - 2026-11-28: 付款紀錄（change `payment-records`，ADR-010）— 結算＝分攤 − 付款：`Payment`、`PaymentRepository`、`domain/settlement/Balances`、`PaymentBackfill`；`SettlementService#recordPayment`／`removePayment`／`getPayments`；外幣花費的匯率在記帳時固定（`ExchangeRateService#rateToFix`、`Expense#atFixedRate`）；四個標記分攤的 API 移除。**新增資料表 `payments`，部署前要先執行 `openspec/changes/payment-records/payments.sql`**
 > - 2026-11-28: 介面重構 4.3 — 開過的行程頁離線時也能看（service worker，ADR-009）：`/sw.js`（`ServiceWorkerController`）、`OfflineReading`（`X-WeGo-Offline`）、`js/sw.entry.js`、`lib/offline-worker.js`、`lib/offline-core.js`、`lib/offline.js`、`lib/block-writes.js`、`templates/offline.html`、`offline.spec.ts`。見「離線可讀」
 > - 2026-11-28: 介面重構 4.2 — 別人修改時，開著的行程頁自己更新（SSE，ADR-008）：`TripChanged`、`TripEventHub`、`TripEventsController`、`TripChangeRelay`、`LiveUpdatesAdvice`、`X-WeGo-Refresh`、`js/lib/live.js`、`live.spec.ts`；成員變動後 `PermissionChecker#forget`。見「別人修改時即時更新」
@@ -535,6 +536,22 @@ Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
 > **重要**: 在 JavaScript 裡動態組合的 class，建置時掃不到就不會產生。狀態請用 `data-*` 或 `aria-*` 屬性表達，樣式寫在組件類別裡；真的需要時用 `@source inline("…")` 列出。
 
 ---
+
+### 首頁的短片
+
+首頁右邊的「一個行程裡有」是一段輪播的短片：五個場景（路線、花費、文件、待辦、助手），每個場景用縮小的介面演一段操作，演完換下一個。這是全站唯一會自己換內容的地方，條件寫在 `docs/ui-design-guide.md` 第 8 節。
+
+| 檔案 | 放什麼 |
+|------|--------|
+| `templates/fragments/reel.html` | 五個場景，各是一個 360×220 的 SVG。**畫的是場景演完的樣子** |
+| `components/reel.css` | 版面、場景用的零件（`.rl-…`）、每個場景會動的部分（`.rs-…`）與全部的動作 |
+| `js/pages/home.js` | 把清單變成章節的按鈕、換場、暫停、什麼時候停住 |
+
+- **畫的是最後一格，動作寫的是「從哪裡來」**。SVG 與基本樣式是演完的畫面，所以沒有腳本、樣式沒載完、開了「減少動態效果」時看到的都是一張完整的圖。動作全部在 `@media (prefers-reduced-motion: no-preference)` 裡，用 `[data-on]` 觸發：只做一件事的零件用共用的 keyframes（`rl-up`、`rl-pop`、`rl-draw`…）加延遲；連續做好幾件事的零件有自己的 keyframes，一律用六秒的時鐘（1% = 60ms），兩個零件的百分比才能互相對照。
+- **換場靠 CSS 動畫的結束事件**：章節底下那條線填滿（`reel-fill`）就換下一個。所以「停住」就是暫停那個動畫（拿掉 `data-playing`），不需要計時器；「減少動態效果」時那條線不會動，自然不換場。
+- **沒有腳本時是清單**：`first-paint.js` 在 `<html>` 加上 `js`，樣式用它在第一次繪製前就排成短片的版面（不會先看到清單再跳一下）；沒有這個 class 時舞台不顯示，五個部分照原本的清單排。
+- **場景裡的 SVG 不寫 `transform` 屬性、不寫色碼**：位置直接寫在座標上（CSS 的 `transform` 會蓋掉屬性），顏色只用 class（看板的 token，亮暗主題下舞台都是深色）。要「畫出來」的線加 `pathLength="1"`。
+- **改動作時怎麼看**：場景可以單獨凍結在任一個時間點——把所有動畫 `pause()` 後設 `currentTime`，再截圖。改完跑 `public-pages.spec.ts`（E2E-PUB-012～014）並重錄首頁的截圖基準。
 
 ## 開發工作流程
 

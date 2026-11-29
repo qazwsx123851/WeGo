@@ -3,10 +3,11 @@
  * (templates/index.html, login.html, error/error.html). None of them has navigation.
  *
  *   .home          the landing page: the board, then the sample trip and what a trip holds
- *   .home-board    the board: the name on split-flap cells (the page's one animation), what
+ *   .home-board    the board: the name on split-flap cells (they run once on arrival), what
  *                  the app is, and the way in
  *   .home-side     the column beside the board from 1024px
- *   .home-in       what a trip holds: one row for each part
+ *   .home-in       what a trip holds: one row for each part. With script it is the
+ *                  chapters of the film above it (components/reel.css)
  *   .pub           a narrow page with one card: signing in, an error
  *   .pub-card      the card
  *   .pub-note      a message inside the card: [data-tone] neg, warn or none
@@ -90,11 +91,18 @@
   list-style: none;
 }
 
+/* A row: the tile, and beside it the name over the sentence. The tile and the name are
+   one element (.reel__tab, the chapter's button once the film runs: components/reel.css) */
 .home-in > li {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
   padding: 10px 0;
+}
+
+.home-in > li .ui-tile {
+  grid-row: span 2;
 }
 
 .home-in > li + li {

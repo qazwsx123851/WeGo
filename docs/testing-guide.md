@@ -883,7 +883,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 |------|------|--------|
 | `health.spec.ts` | — | 健康檢查、公開頁面有回應 |
 | `auth.spec.ts` | E2E-AUTH | 登入、登出、沒登入時被帶去登入、登入後回到原本要去的地方 |
-| `public-pages.spec.ts` | E2E-PUB | 首頁、登入頁、錯誤頁；沒登入開不存在的網址是 404 |
+| `public-pages.spec.ts` | E2E-PUB | 首頁（含短片：自己換場、選章節、暫停、減少動態效果、沒有 JavaScript）、登入頁、錯誤頁；沒登入開不存在的網址是 404 |
 | `navigation.spec.ts` | E2E-NAV | 兩條導覽、目前項目、說明卡 |
 | `page-transitions.spec.ts` | E2E-VT | 換頁轉場的方向、共用元素、減少動態效果 |
 | `sheet-route.spec.ts` | E2E-SHEET | 有網址的抽屜：返回、往前、直接開啟、重新整理、沒有 JavaScript |

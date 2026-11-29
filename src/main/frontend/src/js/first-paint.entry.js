@@ -9,6 +9,9 @@
  *    a file so that the Content-Security-Policy can refuse every inline script.
  * 2. Page transitions (page-transition.entry.js): `pagereveal` fires at the first frame,
  *    before a module or a deferred script has run.
+ * 3. `js` on <html>: script runs here. The landing page's film is laid out by this before
+ *    anything is drawn (components/reel.css); without it the page shows the list it is
+ *    without script, and would jump when the module arrives.
  */
 import { isDark, storedChoice } from './lib/theme.js';
 import './page-transition.entry.js';
@@ -16,3 +19,5 @@ import './page-transition.entry.js';
 if (isDark(storedChoice(), window.matchMedia('(prefers-color-scheme: dark)').matches)) {
   document.documentElement.classList.add('dark');
 }
+
+document.documentElement.classList.add('js');

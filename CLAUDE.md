@@ -45,7 +45,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
 
-**範例頁面**：待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單（有進度的上傳）看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`；沒有導覽、沒有腳本的頁面看首頁、登入、錯誤頁（`components/public.css`、`controller/web/ErrorPage`）。
+**範例頁面**：待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單（有進度的上傳）看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`；沒有導覽的頁面看首頁、登入、錯誤頁（`components/public.css`、`controller/web/ErrorPage`）；只用 CSS 與伺服器輸出的 SVG 做的動態看首頁的短片（`fragments/reel.html`、`components/reel.css`、`js/pages/home.js`；它是「每頁一個自動播放」的唯一例外，條件在 `docs/ui-design-guide.md` 第 8 節）。
 
 **一定要守的**：
 - ❌ 不用 `location.reload()`：寫入之後用 htmx 換掉受影響的區塊

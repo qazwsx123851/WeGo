@@ -6,9 +6,11 @@
     Expects: sample (TripListViewHelper.Card, the sample trip, leading to /demo/trip),
     signedIn.
 
-    The name on the board is the page's one animation (<wego-flap autoplay>): it runs once
-    when the page arrives, and not at all with reduced motion. The page has no script of
-    its own.
+    Two things move. The name on the board (<wego-flap autoplay>) runs once when the page
+    arrives. What a trip holds is a film of five scenes (fragments/reel.html,
+    components/reel.css, js/pages/home.js): it goes from one to the next by itself, can be
+    stopped, and each part can be chosen. Without script it is the list of the five parts;
+    with reduced motion each scene is a still picture and nothing advances by itself.
 */-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: page(title='一起規劃旅行', bodyClass='min-h-screen', pageId='home', content=~{::content})}">
@@ -45,29 +47,44 @@
         </section>
 
         <section class="ui-card" aria-labelledby="home-in-h" data-testid="home-parts">
-            <h2 id="home-in-h" class="home-h">一個行程裡有</h2>
-            <ul class="home-in">
-                <li>
-                    <span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('pin', 20)}"></svg></span>
-                    <span><span class="home-in__name">路線</span><span class="home-in__text">每天去哪裡、怎麼走，排成一條路線；順序可以直接拖。</span></span>
-                </li>
-                <li>
-                    <span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span>
-                    <span><span class="home-in__name">花費</span><span class="home-in__text">誰先付了什麼都記下來，回程後算好誰該給誰多少。</span></span>
-                </li>
-                <li>
-                    <span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('ticket', 20)}"></svg></span>
-                    <span><span class="home-in__name">文件</span><span class="home-in__text">機票、訂房確認、票券放在一起，到了現場直接打開。</span></span>
-                </li>
-                <li>
-                    <span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('check', 20)}"></svg></span>
-                    <span><span class="home-in__name">待辦</span><span class="home-in__text">出發前要辦的事：交給誰、哪一天以前完成。</span></span>
-                </li>
-                <li>
-                    <span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('spark', 20)}"></svg></span>
-                    <span><span class="home-in__name">助手</span><span class="home-in__text">它知道你們排了哪些地方，可以問它吃什麼、怎麼走。</span></span>
-                </li>
-            </ul>
+            <div class="reel" data-reel data-testid="home-reel">
+                <div class="reel__head">
+                    <h2 id="home-in-h" class="home-h">一個行程裡有</h2>
+                    <button type="button" class="reel__pause" data-reel-pause hidden data-testid="home-reel-pause">
+                        <span class="reel__pause-icon" aria-hidden="true"></span><span class="sr-only" data-reel-pause-label>暫停自動播放</span>
+                    </button>
+                </div>
+                <!--/* The film: decoration. What each scene shows is said in the list below it */-->
+                <div class="reel__stage" data-reel-stage aria-hidden="true" data-testid="home-reel-stage">
+                    <svg th:replace="~{fragments/reel :: route}"></svg>
+                    <svg th:replace="~{fragments/reel :: expense}"></svg>
+                    <svg th:replace="~{fragments/reel :: document}"></svg>
+                    <svg th:replace="~{fragments/reel :: todo}"></svg>
+                    <svg th:replace="~{fragments/reel :: assistant}"></svg>
+                </div>
+                <ul class="home-in" data-reel-parts>
+                    <li data-part="route">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('pin', 20)}"></svg></span><span class="home-in__name">路線</span></span>
+                        <span class="home-in__text">每天去哪裡、怎麼走，排成一條路線；順序可以直接拖。</span>
+                    </li>
+                    <li data-part="expense">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span><span class="home-in__name">花費</span></span>
+                        <span class="home-in__text">誰先付了什麼都記下來，回程後算好誰該給誰多少。</span>
+                    </li>
+                    <li data-part="document">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('ticket', 20)}"></svg></span><span class="home-in__name">文件</span></span>
+                        <span class="home-in__text">機票、訂房確認、票券放在一起，到了現場直接打開。</span>
+                    </li>
+                    <li data-part="todo">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('check', 20)}"></svg></span><span class="home-in__name">待辦</span></span>
+                        <span class="home-in__text">出發前要辦的事：交給誰、哪一天以前完成。</span>
+                    </li>
+                    <li data-part="assistant">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('spark', 20)}"></svg></span><span class="home-in__name">助手</span></span>
+                        <span class="home-in__text">它知道你們排了哪些地方，可以問它吃什麼、怎麼走。</span>
+                    </li>
+                </ul>
+            </div>
         </section>
     </div>
 
