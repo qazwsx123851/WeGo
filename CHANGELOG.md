@@ -67,6 +67,7 @@
 - 付款紀錄（2026-11-28）：`SettlementServiceTest` 重寫（改用真的抵銷演算法；付款、固定匯率、暫存與權限）；新增 `BalancesTest`、`PaymentRepositoryTest` 與 `PaymentBackfillTest`（真的資料庫，轉換前後每個人的結餘相同）、`GhostMemberServicePaymentsTest`；`settlement.spec.ts` 的 004、005 改寫、新增 010（頁面過期時不記錄）。Java 測試 1975 → 2018、E2E 1435 → 1437 個
 
 ### Changed - 變更
+- 助手的模型從 `gemini-2.5-flash` 換成 `gemini-4-hydrogen`（2026-11-29）：2.5 Flash 已被 Google 棄用，最早 2026-12-01 下架。可以用 `GEMINI_MODEL` 換別的模型，不用改程式
 - 三個功能開關（介面重構 4.0）：即時更新、離線可讀、助手回覆串流各有一個環境變數（`WEGO_FEATURE_LIVE_UPDATES`、`WEGO_FEATURE_OFFLINE`、`WEGO_FEATURE_ASSISTANT_STREAMING`，預設開），設成 `false` 後重啟就能單獨關掉，不用退版。這三個功能本身在後面幾批
 - 助手的回覆邊寫邊顯示（介面重構 4.1）：不用等整段寫完。寫到一半斷掉時，已經出現的部分會留著並標示不是完整的回答，可以再問一次。新端點 `POST /api/trips/{id}/chat/stream`、`POST /api/demo/chat/stream`（`text/event-stream`）；原本的端點保留，串流用不了時頁面自己退回去。可以用 `WEGO_FEATURE_ASSISTANT_STREAMING=false` 關掉
 - 桌機的面板停靠在頁面旁邊（介面重構 4.4）：視窗 ≥ 1280px 時，新增、編輯、細節與助手的面板站在頁面右邊，不再蓋住頁面——清單照常能捲、能點，點另一筆就換成那一筆（返回鍵仍然是關掉面板）。細節與助手一次只開一個；表單填了東西還沒存時，換另一筆或開助手會先問。1024～1279px 與手機不變

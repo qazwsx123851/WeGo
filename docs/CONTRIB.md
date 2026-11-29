@@ -740,7 +740,7 @@ src/
 | `OpenWeatherMapClient` | OpenWeatherMap 5-day | MockWeatherClient |
 | `SupabaseStorageClient` | Supabase Storage | MockStorageClient |
 | `ExchangeRateApiClient` | ExchangeRate-API | MockExchangeRateClient (固定匯率) |
-| `GeminiClientImpl` | Gemini API (gemini-2.5-flash) | MockGeminiClient (固定回覆) |
+| `GeminiClientImpl` | Gemini API (gemini-4-hydrogen；用 `GEMINI_MODEL` 換) | MockGeminiClient (固定回覆) |
 
 #### Google Routes API 遷移 (2026-02-02)
 

@@ -395,8 +395,10 @@ CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這�
 **修復**:
 1. 確認 `GEMINI_API_KEY` 已設定且有效
 2. 確認 `GEMINI_ENABLED=true`（`false` 時用的是 `MockGeminiClient`，回覆是固定的示範內容）
-3. 透過 `railway logs` 搜尋 `circuit breaker` 確認斷路器狀態
-4. 若斷路器開啟，等待 5 分鐘冷卻後自動恢復
+3. 模型是 `GEMINI_MODEL`（沒設時是 `gemini-4-hydrogen`，2026-11-29 從 `gemini-2.5-flash` 換過來：後者最早 2026-12-01 下架）。模型被下架或改名時回覆會整個失敗：到 Google 的 deprecations 頁面查替代的模型，改這個變數後重啟，不用改程式。Railway 上如果還留著舊的 `GEMINI_MODEL=gemini-2.5-flash`，要拿掉或改掉，否則預設值不會生效
+4. Google 搜尋（`GEMINI_SEARCH_GROUNDING=true`）在 Gemini 3 以後的模型只有付費帳號能用：金鑰是免費額度時把它設成 `false`
+5. 透過 `railway logs` 搜尋 `circuit breaker` 確認斷路器狀態
+6. 若斷路器開啟，等待 5 分鐘冷卻後自動恢復
 
 **只有串流有問題時**（整段回覆最後一次出現、或常常寫到一半就斷）:
 1. 用瀏覽器的開發者工具看 `…/chat/stream` 這個請求：回應應該是 `text/event-stream`，內容隨時間一段一段增加。如果等很久之後一次全部出現，是中間的代理把回應緩衝起來了
