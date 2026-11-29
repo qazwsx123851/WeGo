@@ -1,0 +1,285 @@
+/*
+ * The members sheet (templates/member/fragments.html).
+ *
+ *   .mem          the sheet's content: one column
+ *   .mem-row      a person: avatar, name, what they are in the trip; a link for the owner
+ *   .mem-invite   the invite link: what it does, the button, the address once there is one
+ *   .mem-more     a form that stays folded until it is asked for
+ *   .mem-part     a form with its fields and its button
+ *   .mem-back     the way from one person back to everyone
+ */
+
+.mem {
+  display: grid;
+  gap: 14px;
+}
+
+.mem__count {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.mem__list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mem-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 8px;
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+a.mem-row {
+  transition: background-color var(--t2) var(--ease);
+}
+
+a.mem-row:hover {
+  background: var(--sunken);
+}
+
+.mem-row__name {
+  overflow: hidden;
+  font-size: var(--text-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mem-row__name > span {
+  color: var(--ink-2);
+}
+
+.mem-row__go {
+  display: grid;
+  color: var(--ink-3);
+}
+
+.mem-row--head {
+  padding: 0;
+}
+
+.mem-row--head .mem-row__name {
+  font-size: var(--text-lg);
+}
+
+.mem-invite {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: var(--sunken);
+}
+
+.mem-invite h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.mem-invite p {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.mem-invite__url {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-ctl);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-md);
+  text-overflow: ellipsis;
+}
+
+.mem-wrong {
+  margin: 0;
+  color: var(--neg);
+  font-size: var(--text-md);
+}
+
+.mem-note {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+.mem-more {
+  border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.mem-more > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.mem-more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.mem-more > summary > .ui-icon {
+  color: var(--accent);
+  transition: transform var(--t2) var(--ease);
+}
+
+.mem-more[open] > summary > .ui-icon {
+  transform: rotate(45deg);
+}
+
+.mem-more__form,
+.mem-part {
+  display: grid;
+  gap: 12px;
+}
+
+.mem-more__form {
+  padding: 2px 14px 14px;
+}
+
+.mem-choice {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.mem-choice > legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
+.mem-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  justify-self: start;
+  min-height: 44px;
+  margin: -6px 0 -6px -6px;
+  padding: 0 10px 0 6px;
+  border-radius: 12px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.mem-back:hover {
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mem-more > summary > .ui-icon {
+    transition: none;
+  }
+}
+
+/*
+ * The page an invite link leads to (templates/trip/invite.html): the trip on a board, then
+ * a card with what joining means and the button.
+ *
+ *   .inv         the page: narrow, away from the top edge
+ *   .inv-facts   the trip's dates and how many are in it, on the board
+ *   .inv-join    the card with the button
+ *   .inv-none    an invite that cannot be used
+ */
+.inv {
+  max-width: 480px;
+  padding-top: clamp(16px, 8vh, 72px);
+}
+
+.inv-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--board-line);
+}
+
+.inv-facts dt {
+  color: var(--board-dim);
+  font-size: var(--text-sm);
+}
+
+.inv-facts dd {
+  margin: 2px 0 0;
+  color: var(--board-ink);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.inv-join {
+  display: grid;
+  gap: 10px;
+}
+
+.inv-join__role {
+  margin: 0 0 4px;
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+.inv-join__until {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
+.inv-none {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.inv-none > .ui-icon {
+  color: var(--warn);
+}
+
+.inv-none h1 {
+  margin: 4px 0 0;
+  font-size: var(--text-xl);
+  line-height: 1.4;
+}
+
+.inv-none p {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}

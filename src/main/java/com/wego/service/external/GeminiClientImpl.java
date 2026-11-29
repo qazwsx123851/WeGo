@@ -1,22 +1,31 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.config.GeminiProperties;
+import com.wego.exception.ListenerGoneException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Consumer;
 
 /**
  * Real implementation of GeminiClient that calls Gemini REST API.
@@ -38,7 +47,11 @@ public class GeminiClientImpl implements GeminiClient {
 
     private static final String API_URL =
             "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
+    /** The same request, answered as server-sent events: one JSON object per piece. */
+    private static final String STREAM_URL =
+            "https://generativelanguage.googleapis.com/v1beta/models/%s:streamGenerateContent?alt=sse";
     private static final int MAX_REPLY_LENGTH = 5000;
+    private static final String TRUNCATED = "…(回覆已截斷)";
 
     private final GeminiProperties properties;
     private final RestTemplate restTemplate;
@@ -104,6 +117,145 @@ public class GeminiClientImpl implements GeminiClient {
             recordFailure();
             log.error("Error calling Gemini API: {}", e.getMessage(), e);
             throw GeminiException.apiError("Failed to get response: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Reads the answer while the model writes it.
+     *
+     * The response is a `text/event-stream`: each `data:` line is a GenerateContentResponse
+     * with the next part of the text; the sources of a search come with one of them
+     * (usually the last). The read timeout of the HTTP client (30 s) applies between two
+     * pieces, not to the whole answer.
+     *
+     * @contract
+     *   - pre, post, throws: as GeminiClient#streamChat
+     *   - post: a ListenerGoneException from onText ends the reading, closes the connection
+     *           and does not count towards the circuit breaker: the model did nothing wrong
+     */
+    @Override
+    public GeminiChatResult streamChat(String systemPrompt, String userMessage, boolean useSearchGrounding,
+                                       Consumer<String> onText) {
+        checkCircuitBreaker();
+
+        boolean effectiveGrounding = properties.isSearchGroundingEnabled() && useSearchGrounding;
+        String url = String.format(STREAM_URL, properties.getModel());
+        byte[] requestBody = buildRequestBody(systemPrompt, userMessage, effectiveGrounding)
+                .getBytes(StandardCharsets.UTF_8);
+        log.info("Gemini stream request: model={}, searchGrounding={}, bodyLength={}",
+                properties.getModel(), effectiveGrounding, requestBody.length);
+
+        try {
+            GeminiChatResult result = restTemplate.execute(url, HttpMethod.POST,
+                    request -> {
+                        request.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                        request.getHeaders().setAccept(List.of(MediaType.TEXT_EVENT_STREAM));
+                        request.getHeaders().set("x-goog-api-key", properties.getApiKey());
+                        request.getBody().write(requestBody);
+                    },
+                    response -> readStream(response.getBody(), onText));
+            recordSuccess();
+            log.info("Gemini stream response: {} chars, {} sources", result.reply().length(), result.sources().size());
+            return result;
+
+        } catch (ListenerGoneException e) {
+            throw e;
+        } catch (GeminiException e) {
+            recordFailure();
+            throw e;
+        } catch (RestClientException e) {
+            recordFailure();
+            log.error("HTTP error calling Gemini API (stream): {}", e.getMessage());
+            Throwable cause = e.getMostSpecificCause();
+            if (cause instanceof java.net.SocketTimeoutException) {
+                throw GeminiException.timeout();
+            }
+            throw GeminiException.networkError(e);
+        } catch (Exception e) {
+            recordFailure();
+            log.error("Error calling Gemini API (stream): {}", e.getMessage(), e);
+            throw GeminiException.apiError("Failed to get response: " + e.getMessage());
+        }
+    }
+
+    /**
+     * @contract
+     *   - post: every piece of text was handed to onText in order; returns them joined
+     *   - post: text beyond MAX_REPLY_LENGTH is dropped, with a note at the cut
+     *   - throws: GeminiException for an error object in the stream, a line that is not
+     *             JSON, or a stream without any text
+     *   - throws: IOException when reading fails (RestTemplate turns it into a
+     *             ResourceAccessException; a read timeout is its cause)
+     */
+    private GeminiChatResult readStream(InputStream body, Consumer<String> onText) throws IOException {
+        StringBuilder reply = new StringBuilder();
+        List<GeminiChatResult.SearchSource> sources = List.of();
+        boolean truncated = false;
+
+        BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
+        for (String line = reader.readLine(); line != null; line = reader.readLine()) {
+            if (!line.startsWith("data:")) {
+                continue;
+            }
+            String json = line.substring("data:".length()).trim();
+            if (json.isEmpty()) {
+                continue;
+            }
+            JsonNode root;
+            try {
+                root = objectMapper.readTree(json);
+            } catch (JacksonException e) {
+                throw GeminiException.apiError("Failed to parse a piece of the stream");
+            }
+            throwIfError(root);
+
+            JsonNode candidate = root.path("candidates").path(0);
+            List<GeminiChatResult.SearchSource> found = extractGroundingSources(candidate);
+            if (!found.isEmpty()) {
+                sources = found;
+            }
+            if ("MAX_TOKENS".equals(candidate.path("finishReason").asString(""))) {
+                log.warn("Gemini response truncated by MAX_TOKENS limit");
+            }
+
+            String text = textOf(candidate);
+            if (text.isEmpty() || truncated) {
+                continue;
+            }
+            int room = MAX_REPLY_LENGTH - reply.length();
+            if (text.length() > room) {
+                log.warn("Gemini streamed response too long, cut at {} chars", MAX_REPLY_LENGTH);
+                text = text.substring(0, room) + TRUNCATED;
+                truncated = true;
+            }
+            reply.append(text);
+            onText.accept(text);
+        }
+
+        if (reply.isEmpty()) {
+            throw GeminiException.apiError("No text in the streamed response");
+        }
+        return new GeminiChatResult(reply.toString(), sources);
+    }
+
+    /** The text of a candidate's parts, without the parts that are the model's thinking. */
+    private static String textOf(JsonNode candidate) {
+        StringBuilder text = new StringBuilder();
+        for (JsonNode part : candidate.path("content").path("parts")) {
+            if (!part.path("thought").asBoolean(false)) {
+                text.append(part.path("text").asString(""));
+            }
+        }
+        return text.toString();
+    }
+
+    private static void throwIfError(JsonNode root) {
+        JsonNode error = root.path("error");
+        if (!error.isMissingNode()) {
+            if (error.path("code").asInt(0) == 403) {
+                throw GeminiException.invalidApiKey();
+            }
+            throw GeminiException.apiError(error.path("message").asString("Unknown error"));
         }
     }
 
@@ -181,15 +333,7 @@ public class GeminiClientImpl implements GeminiClient {
         try {
             JsonNode root = objectMapper.readTree(responseBody);
 
-            JsonNode error = root.path("error");
-            if (!error.isMissingNode()) {
-                int code = error.path("code").asInt();
-                String message = error.path("message").asText("Unknown error");
-                if (code == 403) {
-                    throw GeminiException.invalidApiKey();
-                }
-                throw GeminiException.apiError(message);
-            }
+            throwIfError(root);
 
             JsonNode candidates = root.path("candidates");
             if (candidates.isEmpty()) {
@@ -197,7 +341,7 @@ public class GeminiClientImpl implements GeminiClient {
             }
 
             JsonNode firstCandidate = candidates.get(0);
-            String finishReason = firstCandidate.path("finishReason").asText("");
+            String finishReason = firstCandidate.path("finishReason").asString("");
             if ("MAX_TOKENS".equals(finishReason)) {
                 log.warn("Gemini response truncated by MAX_TOKENS limit");
             }
@@ -206,10 +350,10 @@ public class GeminiClientImpl implements GeminiClient {
                 throw GeminiException.apiError("No parts in response");
             }
 
-            String reply = parts.get(0).path("text").asText("");
+            String reply = parts.get(0).path("text").asString("");
             if (reply.length() > MAX_REPLY_LENGTH) {
                 log.warn("Gemini response too long ({} chars), truncating to {}", reply.length(), MAX_REPLY_LENGTH);
-                reply = reply.substring(0, MAX_REPLY_LENGTH) + "…(回覆已截斷)";
+                reply = reply.substring(0, MAX_REPLY_LENGTH) + TRUNCATED;
             }
 
             // Extract grounding sources from groundingMetadata
@@ -242,8 +386,8 @@ public class GeminiClientImpl implements GeminiClient {
         for (JsonNode chunk : chunks) {
             JsonNode web = chunk.path("web");
             if (!web.isMissingNode()) {
-                String title = web.path("title").asText("");
-                String uri = web.path("uri").asText("");
+                String title = web.path("title").asString("");
+                String uri = web.path("uri").asString("");
                 if (!uri.isEmpty()) {
                     sources.add(new GeminiChatResult.SearchSource(
                             title.isEmpty() ? uri : title, uri));

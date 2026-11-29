@@ -17,6 +17,7 @@ import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -55,6 +56,9 @@ class ActivityServiceTest {
 
     @Mock
     private TransportCalculationService transportCalculationService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private ActivityService activityService;
@@ -189,6 +193,7 @@ class ActivityServiceTest {
             assertThat(result).isNotNull();
             verify(activityRepository).save(any(Activity.class));
             verify(transportCalculationService).calculateTransportFromPrevious(any(Activity.class));
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test
@@ -203,6 +208,7 @@ class ActivityServiceTest {
 
             assertThatThrownBy(() -> activityService.createActivity(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
 
         @Test
@@ -330,6 +336,26 @@ class ActivityServiceTest {
     class UpdateActivityTests {
 
         @Test
+        @DisplayName("a field left out stays as it is; clearStartTime and clearDuration empty theirs")
+        void updateActivity_clearTimeAndDuration() {
+            testActivity.setStartTime(LocalTime.of(9, 30));
+            testActivity.setDurationMinutes(90);
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(placeRepository.findById(placeId)).thenReturn(Optional.of(testPlace));
+            when(activityRepository.save(any(Activity.class))).thenReturn(testActivity);
+
+            activityService.updateActivity(activityId, UpdateActivityRequest.builder().note("帶傘").build(), userId);
+            assertThat(testActivity.getStartTime()).isEqualTo(LocalTime.of(9, 30));
+            assertThat(testActivity.getDurationMinutes()).isEqualTo(90);
+
+            activityService.updateActivity(activityId,
+                    UpdateActivityRequest.builder().clearStartTime(true).clearDuration(true).build(), userId);
+            assertThat(testActivity.getStartTime()).isNull();
+            assertThat(testActivity.getDurationMinutes()).isNull();
+        }
+
+        @Test
         @DisplayName("should update activity fields")
         void updateActivity_validRequest_shouldUpdate() {
             UpdateActivityRequest request = UpdateActivityRequest.builder()
@@ -348,6 +374,7 @@ class ActivityServiceTest {
 
             assertThat(result).isNotNull();
             verify(activityRepository).save(any(Activity.class));
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test
@@ -360,6 +387,7 @@ class ActivityServiceTest {
 
             assertThatThrownBy(() -> activityService.updateActivity(activityId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
 
         @Test
@@ -434,6 +462,7 @@ class ActivityServiceTest {
             activityService.deleteActivity(activityId, userId);
 
             verify(activityRepository).delete(testActivity);
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test
@@ -490,6 +519,7 @@ class ActivityServiceTest {
             assertThat(result).isNotNull();
             verify(transportCalculationService).batchCalculateTransport(any());
             verify(activityRepository).saveAll(any());
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test
@@ -507,6 +537,7 @@ class ActivityServiceTest {
 
             assertThatThrownBy(() -> activityService.reorderActivities(tripId, request, userId))
                     .isInstanceOf(BusinessException.class);
+            Announced.nothing(events);
         }
 
         @Test
@@ -521,6 +552,7 @@ class ActivityServiceTest {
 
             assertThatThrownBy(() -> activityService.reorderActivities(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
     }
 
@@ -603,6 +635,7 @@ class ActivityServiceTest {
 
             assertThat(result).isNotNull();
             verify(transportCalculationService).batchCalculateTransport(any());
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test

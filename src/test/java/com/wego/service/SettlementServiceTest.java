@@ -2,22 +2,22 @@ package com.wego.service;
 
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.domain.settlement.DebtSimplifier;
-import com.wego.domain.settlement.Settlement;
+import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.entity.Expense;
 import com.wego.entity.ExpenseSplit;
-import com.wego.entity.Role;
+import com.wego.entity.Payment;
 import com.wego.entity.SplitType;
 import com.wego.entity.Trip;
-import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
-import com.wego.repository.TripMemberRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.TripRepository;
 import com.wego.service.ParticipantResolver.ParticipantInfo;
-import com.wego.dto.response.ExchangeRateResponse;
+import com.wego.service.external.ExchangeRateException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -26,13 +26,17 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.cache.CacheManager;
-import org.springframework.cache.support.NoOpCacheManager;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
-import java.util.Arrays;
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,20 +44,29 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.groups.Tuple.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.anySet;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Unit tests for SettlementService.
+ * Tests for {@link SettlementService}.
  *
  * @contract
- *   - Tests follow TDD methodology
- *   - Covers all public methods
- *   - Tests edge cases and error scenarios
+ *   - What is still owed is the expenses' shares less the payments recorded; the debts are
+ *     combined by the real DebtSimplifier
+ *   - An expense in another currency counts at the rate fixed on it
+ *   - Marking a payment records exactly the payment the trip asks for; taking it back
+ *     deletes the record
+ *   - The kept answer never stands in for the permission check
  */
 @ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
 class SettlementServiceTest {
 
     @Mock
@@ -61,6 +74,9 @@ class SettlementServiceTest {
 
     @Mock
     private ExpenseSplitRepository expenseSplitRepository;
+
+    @Mock
+    private PaymentRepository paymentRepository;
 
     @Mock
     private TripRepository tripRepository;
@@ -72,896 +88,592 @@ class SettlementServiceTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private DebtSimplifier debtSimplifier;
+    private ExchangeRateService exchangeRateService;
 
     @Mock
-    private ExchangeRateService exchangeRateService;
+    private StatisticsService statisticsService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     private SettlementService settlementService;
 
     private UUID tripId;
-    private UUID userId;
-    private UUID user2Id;
-    private UUID user3Id;
-    private UUID expenseId;
-    private UUID splitId;
-    private User testUser;
-    private User testUser2;
-    private User testUser3;
-    private Trip testTrip;
+    private UUID ming;
+    private UUID mika;
+    private UUID daiki;
+    private Trip trip;
+
+    private final List<Expense> expenses = new ArrayList<>();
+    private final List<ExpenseSplit> splits = new ArrayList<>();
+    private final List<Payment> payments = new ArrayList<>();
 
     @BeforeEach
     void setUp() {
         tripId = UUID.randomUUID();
-        userId = UUID.randomUUID();
-        user2Id = UUID.randomUUID();
-        user3Id = UUID.randomUUID();
-        expenseId = UUID.randomUUID();
-        splitId = UUID.randomUUID();
+        ming = UUID.randomUUID();
+        mika = UUID.randomUUID();
+        daiki = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("user1@example.com")
-                .nickname("User 1")
-                .build();
-
-        testUser2 = User.builder()
-                .id(user2Id)
-                .email("user2@example.com")
-                .nickname("User 2")
-                .build();
-
-        testUser3 = User.builder()
-                .id(user3Id)
-                .email("user3@example.com")
-                .nickname("User 3")
-                .build();
-
-        testTrip = Trip.builder()
+        trip = Trip.builder()
                 .id(tripId)
-                .title("Test Trip")
+                .title("東京四天")
                 .startDate(LocalDate.now())
-                .endDate(LocalDate.now().plusDays(7))
+                .endDate(LocalDate.now().plusDays(3))
                 .baseCurrency("TWD")
-                .ownerId(userId)
+                .ownerId(ming)
                 .build();
 
-        // Manually create SettlementService with all dependencies
         settlementService = new SettlementService(
                 expenseRepository,
                 expenseSplitRepository,
+                paymentRepository,
                 tripRepository,
                 participantResolver,
                 permissionChecker,
-                debtSimplifier,
+                new DebtSimplifier(),
                 exchangeRateService,
-                null,
-                new NoOpCacheManager()
+                statisticsService,
+                new ConcurrentMapCacheManager("settlement"),
+                events
         );
+
+        when(permissionChecker.canView(tripId, ming)).thenReturn(true);
+        when(permissionChecker.canEdit(tripId, ming)).thenReturn(true);
+        when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+        when(tripRepository.findByIdForUpdate(tripId)).thenReturn(Optional.of(trip));
+        when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(expenses);
+        when(expenseSplitRepository.findByTripId(tripId)).thenReturn(splits);
+        when(paymentRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(payments);
+        when(participantResolver.resolveAll(anySet())).thenReturn(Map.of(
+                ming, new ParticipantInfo(ming, "小明", null, false),
+                mika, new ParticipantInfo(mika, "美香", null, false),
+                daiki, new ParticipantInfo(daiki, "大輝", null, true)));
+        // A saved payment is there for whoever reads next
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(saving -> {
+            Payment payment = saving.getArgument(0);
+            if (payment.getId() == null) {
+                payment.setId(UUID.randomUUID());
+            }
+            payments.add(0, payment);
+            return payment;
+        });
+    }
+
+    @AfterEach
+    void tearDown() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    /** An expense paid by `payer`, with one share per person as given (person, amount, person, amount, …). */
+    private Expense spent(String amount, String currency, UUID payer, Object... shares) {
+        Expense expense = Expense.builder()
+                .id(UUID.randomUUID())
+                .tripId(tripId)
+                .description("花費")
+                .amount(new BigDecimal(amount))
+                .currency(currency)
+                .paidBy(payer)
+                .splitType(SplitType.CUSTOM)
+                .createdBy(payer)
+                .build();
+        expenses.add(expense);
+        for (int i = 0; i < shares.length; i += 2) {
+            splits.add(ExpenseSplit.builder()
+                    .id(UUID.randomUUID())
+                    .expenseId(expense.getId())
+                    .userId((UUID) shares[i])
+                    .amount(new BigDecimal((String) shares[i + 1]))
+                    .build());
+        }
+        return expense;
+    }
+
+    private Payment paid(UUID from, UUID to, String amount) {
+        Payment payment = Payment.builder()
+                .id(UUID.randomUUID()).tripId(tripId).payerId(from).payeeId(to)
+                .amount(new BigDecimal(amount)).currency("TWD").recordedBy(ming).build();
+        payments.add(payment);
+        return payment;
+    }
+
+    /** The payments asked for, as (from, to, amount). */
+    private List<org.assertj.core.groups.Tuple> asked(SettlementResponse settlement) {
+        return settlement.getSettlements().stream()
+                .map(item -> tuple(item.getFromUserId(), item.getToUserId(), item.getAmount().stripTrailingZeros().toPlainString()))
+                .toList();
+    }
+
+    private SettlementResponse now() {
+        settlementService.evictSettlementCache(tripId);
+        return settlementService.calculateSettlement(tripId, ming);
     }
 
     @Nested
     @DisplayName("calculateSettlement")
-    class CalculateSettlementTests {
+    class CalculateSettlement {
 
         @Test
-        @DisplayName("should calculate settlement correctly for simple case")
-        void calculateSettlement_withSimpleCase_shouldReturnCorrectSettlements() {
-            // Given
-            // User1 paid 1000, split equally between User1 and User2
-            // User2 owes User1 500
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .description("Dinner")
-                    .amount(new BigDecimal("1000"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
+        @DisplayName("an expense shared by three: the two who did not pay each owe the payer their share")
+        void simple() {
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
 
-            ExpenseSplit split1 = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(userId)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(false)
-                    .build();
+            SettlementResponse settlement = now();
 
-            ExpenseSplit split2 = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(false)
-                    .build();
-
-            Settlement settlement = Settlement.builder()
-                    .fromUserId(user2Id)
-                    .toUserId(userId)
-                    .amount(new BigDecimal("500"))
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.singletonList(expense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(split1, split2));
-            when(debtSimplifier.simplify(anyMap())).thenReturn(Collections.singletonList(settlement));
-            when(participantResolver.resolveAll(any())).thenReturn(Map.of(
-                    userId, new ParticipantInfo(userId, "User 1", null, false),
-                    user2Id, new ParticipantInfo(user2Id, "User 2", null, false)));
-
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
-
-            // Then
-            assertThat(response).isNotNull();
-            assertThat(response.getTotalExpenses()).isEqualByComparingTo(new BigDecimal("1000"));
-            assertThat(response.getBaseCurrency()).isEqualTo("TWD");
-            assertThat(response.getSettlements()).hasSize(1);
-            assertThat(response.getSettlements().get(0).getFromUserId()).isEqualTo(user2Id);
-            assertThat(response.getSettlements().get(0).getToUserId()).isEqualTo(userId);
-            assertThat(response.getSettlements().get(0).getAmount())
-                    .isEqualByComparingTo(new BigDecimal("500"));
+            assertThat(asked(settlement)).containsExactlyInAnyOrder(tuple(mika, ming, "100"), tuple(daiki, ming, "100"));
+            assertThat(settlement.getTotalExpenses()).isEqualByComparingTo("300");
+            assertThat(settlement.getBaseCurrency()).isEqualTo("TWD");
+            assertThat(settlement.getExpenseCount()).isEqualTo(1);
+            assertThat(settlement.getCurrencyBreakdown()).containsOnlyKeys("TWD");
+            assertThat(settlement.getConversionWarnings()).isEmpty();
+            assertThat(settlement.getUserBalances().get(ming)).isEqualByComparingTo("200");
+            assertThat(settlement.getUserBalances().get(mika)).isEqualByComparingTo("-100");
+            assertThat(settlement.getUserBalances().get(daiki)).isEqualByComparingTo("-100");
         }
 
         @Test
-        @DisplayName("should throw ForbiddenException when user has no view permission")
-        void calculateSettlement_withNoPermission_shouldThrowForbiddenException() {
-            // Given
-            when(permissionChecker.canView(tripId, userId)).thenReturn(false);
+        @DisplayName("names and whether someone is a placeholder come with each payment")
+        void names() {
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
 
-            // When & Then
-            assertThatThrownBy(() -> settlementService.calculateSettlement(tripId, userId))
+            SettlementResponse settlement = now();
+
+            SettlementResponse.SettlementItemResponse fromDaiki = settlement.getSettlements().stream()
+                    .filter(item -> item.getFromUserId().equals(daiki)).findFirst().orElseThrow();
+            assertThat(fromDaiki.getFromUserName()).isEqualTo("大輝");
+            assertThat(fromDaiki.isFromIsGhost()).isTrue();
+            assertThat(fromDaiki.getToUserName()).isEqualTo("小明");
+            assertThat(fromDaiki.isToIsGhost()).isFalse();
+        }
+
+        @Test
+        @DisplayName("debts are combined: what one owes and is owed cancel, and the fewest payments are asked for")
+        void combined() {
+            // 小明 paid 300 for all three; 美香 paid 300 for all three: 大輝 owes 200, each of the others is owed 100
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
+            spent("300", "TWD", mika, ming, "100", mika, "100", daiki, "100");
+
+            assertThat(asked(now())).containsExactlyInAnyOrder(tuple(daiki, ming, "100"), tuple(daiki, mika, "100"));
+        }
+
+        @Test
+        @DisplayName("a payer who has no share of the expense is owed all of it")
+        void payerWithoutShare() {
+            spent("300", "TWD", ming, mika, "200", daiki, "100");
+
+            assertThat(asked(now())).containsExactlyInAnyOrder(tuple(mika, ming, "200"), tuple(daiki, ming, "100"));
+        }
+
+        @Test
+        @DisplayName("no expenses: nothing to pay, nobody has a balance")
+        void nothing() {
+            SettlementResponse settlement = now();
+
+            assertThat(settlement.getSettlements()).isEmpty();
+            assertThat(settlement.getUserBalances()).isEmpty();
+            assertThat(settlement.getTotalExpenses()).isEqualByComparingTo("0");
+            assertThat(settlement.getExpenseCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("a payment that was recorded is no longer owed; the rest still is")
+        void lessPayments() {
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
+            paid(mika, ming, "100");
+
+            SettlementResponse settlement = now();
+
+            assertThat(asked(settlement)).containsExactly(tuple(daiki, ming, "100"));
+            assertThat(settlement.getUserBalances()).doesNotContainKey(mika);
+            assertThat(settlement.getUserBalances().get(ming)).isEqualByComparingTo("100");
+            // The total spent is what was spent, whatever was paid back
+            assertThat(settlement.getTotalExpenses()).isEqualByComparingTo("300");
+        }
+
+        @Test
+        @DisplayName("a payment between two people with nothing directly between them counts all the same")
+        void paymentAcrossTheTable() {
+            // 大輝 owes 小明 100 and 美香 100; the trip asked 大輝 to pay 小明 — say 200 went to 美香 instead:
+            // 美香 now has 100 too much, which she owes 小明
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
+            spent("300", "TWD", mika, ming, "100", mika, "100", daiki, "100");
+            paid(daiki, mika, "200");
+
+            assertThat(asked(now())).containsExactly(tuple(mika, ming, "100"));
+        }
+
+        @Test
+        @DisplayName("everything paid: nothing is asked for, nobody has a balance")
+        void allPaid() {
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
+            paid(mika, ming, "100.00");
+            paid(daiki, ming, "100");
+
+            SettlementResponse settlement = now();
+
+            assertThat(settlement.getSettlements()).isEmpty();
+            assertThat(settlement.getUserBalances()).isEmpty();
+            assertThat(settlement.getExpenseCount()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("an expense deleted after it was paid for: the money is owed back")
+        void paidTooMuch() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
+            paid(mika, ming, "100");
+            paid(mika, ming, "40");
+
+            assertThat(asked(now())).containsExactly(tuple(ming, mika, "40"));
+        }
+
+        @Test
+        @DisplayName("a share once marked as settled counts like any other: what was paid is in the payments")
+        void oldMarkIsNotRead() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
+            splits.forEach(split -> split.setSettled(true));
+
+            assertThat(asked(now())).containsExactly(tuple(mika, ming, "100"));
+        }
+
+        @Test
+        @DisplayName("an expense in another currency counts at the rate fixed on it: nothing is looked up, nothing moves")
+        void fixedRate() {
+            Expense sushi = spent("9000", "JPY", ming, ming, "3000", mika, "3000", daiki, "3000");
+            sushi.setExchangeRate(new BigDecimal("0.215000"));
+
+            SettlementResponse settlement = now();
+
+            assertThat(asked(settlement)).containsExactlyInAnyOrder(tuple(mika, ming, "645"), tuple(daiki, ming, "645"));
+            assertThat(settlement.getTotalExpenses()).isEqualByComparingTo("1935");
+            assertThat(settlement.getCurrencyBreakdown().get("JPY")).isEqualByComparingTo("9000");
+            assertThat(settlement.getConversionWarnings()).isEmpty();
+            verifyNoInteractions(exchangeRateService);
+        }
+
+        @Test
+        @DisplayName("a foreign expense without a fixed rate is converted at today's")
+        void todaysRate() {
+            spent("100", "USD", ming, ming, "50", mika, "50");
+            when(exchangeRateService.convert(any(BigDecimal.class), anyString(), anyString()))
+                    .thenAnswer(asking -> ((BigDecimal) asking.getArgument(0)).multiply(new BigDecimal("32")));
+
+            SettlementResponse settlement = now();
+
+            assertThat(asked(settlement)).containsExactly(tuple(mika, ming, "1600"));
+            assertThat(settlement.getTotalExpenses()).isEqualByComparingTo("3200");
+            assertThat(settlement.getConversionWarnings()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("no rate to be had: the figures are used as they are, and the answer says so")
+        void noRate() {
+            spent("100", "USD", ming, ming, "50", mika, "50");
+            when(exchangeRateService.convert(any(BigDecimal.class), anyString(), anyString()))
+                    .thenThrow(new ExchangeRateException("down"));
+
+            SettlementResponse settlement = now();
+
+            assertThat(asked(settlement)).containsExactly(tuple(mika, ming, "50"));
+            assertThat(settlement.getConversionWarnings()).hasSize(1);
+        }
+
+        @Test
+        @DisplayName("a payment recorded before the trip changed currency is converted")
+        void paymentInAnotherCurrency() {
+            spent("320", "TWD", ming, ming, "160", mika, "160");
+            paid(mika, ming, "5").setCurrency("USD");
+            when(exchangeRateService.convert(new BigDecimal("5"), "USD", "TWD")).thenReturn(new BigDecimal("160.00"));
+
+            assertThat(now().getSettlements()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("someone who may not see the trip is refused")
+        void forbidden() {
+            UUID stranger = UUID.randomUUID();
+
+            assertThatThrownBy(() -> settlementService.calculateSettlement(tripId, stranger))
                     .isInstanceOf(ForbiddenException.class);
+            verify(expenseRepository, never()).findByTripIdOrderByCreatedAtDesc(any());
         }
 
         @Test
-        @DisplayName("should throw ResourceNotFoundException when trip not found")
-        void calculateSettlement_withNonExistentTrip_shouldThrowResourceNotFoundException() {
-            // Given
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+        @DisplayName("a trip that is not there")
+        void tripNotFound() {
             when(tripRepository.findById(tripId)).thenReturn(Optional.empty());
 
-            // When & Then
-            assertThatThrownBy(() -> settlementService.calculateSettlement(tripId, userId))
+            assertThatThrownBy(() -> settlementService.calculateSettlement(tripId, ming))
                     .isInstanceOf(ResourceNotFoundException.class);
         }
 
         @Test
-        @DisplayName("should return empty settlements when no expenses exist")
-        void calculateSettlement_withNoExpenses_shouldReturnEmptySettlements() {
-            // Given
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.emptyList());
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Collections.emptyList());
-            when(debtSimplifier.simplify(anyMap())).thenReturn(Collections.emptyList());
+        @DisplayName("the answer is kept: asking again reads nothing")
+        void kept() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
 
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
+            SettlementResponse first = settlementService.calculateSettlement(tripId, ming);
+            SettlementResponse second = settlementService.calculateSettlement(tripId, ming);
 
-            // Then
-            assertThat(response).isNotNull();
-            assertThat(response.getTotalExpenses()).isEqualByComparingTo(BigDecimal.ZERO);
-            assertThat(response.getSettlements()).isEmpty();
+            assertThat(second).isSameAs(first);
+            verify(expenseRepository, times(1)).findByTripIdOrderByCreatedAtDesc(tripId);
         }
 
         @Test
-        @DisplayName("should handle complex multi-person settlement")
-        void calculateSettlement_withMultiplePeople_shouldReturnSimplifiedSettlements() {
-            // Given
-            // User1 paid 1200 (split 3 ways: 400 each)
-            // User2 paid 600 (split 3 ways: 200 each)
-            // Expected balances: User1: +800, User2: +200, User3: -1000
-            Expense expense1 = Expense.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .amount(new BigDecimal("1200"))
-                    .paidBy(userId)
-                    .build();
-
-            Expense expense2 = Expense.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .amount(new BigDecimal("600"))
-                    .paidBy(user2Id)
-                    .build();
-
-            // Splits for expense1
-            ExpenseSplit split1_1 = ExpenseSplit.builder()
-                    .expenseId(expense1.getId())
-                    .userId(userId)
-                    .amount(new BigDecimal("400"))
-                    .build();
-            ExpenseSplit split1_2 = ExpenseSplit.builder()
-                    .expenseId(expense1.getId())
-                    .userId(user2Id)
-                    .amount(new BigDecimal("400"))
-                    .build();
-            ExpenseSplit split1_3 = ExpenseSplit.builder()
-                    .expenseId(expense1.getId())
-                    .userId(user3Id)
-                    .amount(new BigDecimal("400"))
-                    .build();
-
-            // Splits for expense2
-            ExpenseSplit split2_1 = ExpenseSplit.builder()
-                    .expenseId(expense2.getId())
-                    .userId(userId)
-                    .amount(new BigDecimal("200"))
-                    .build();
-            ExpenseSplit split2_2 = ExpenseSplit.builder()
-                    .expenseId(expense2.getId())
-                    .userId(user2Id)
-                    .amount(new BigDecimal("200"))
-                    .build();
-            ExpenseSplit split2_3 = ExpenseSplit.builder()
-                    .expenseId(expense2.getId())
-                    .userId(user3Id)
-                    .amount(new BigDecimal("200"))
-                    .build();
-
-            Settlement settlement1 = Settlement.builder()
-                    .fromUserId(user3Id)
-                    .toUserId(userId)
-                    .amount(new BigDecimal("600"))
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Arrays.asList(expense1, expense2));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(split1_1, split1_2, split1_3, split2_1, split2_2, split2_3));
-            when(debtSimplifier.simplify(anyMap())).thenReturn(Collections.singletonList(settlement1));
-            when(participantResolver.resolveAll(any())).thenReturn(Map.of(
-                    userId, new ParticipantInfo(userId, "User 1", null, false),
-                    user3Id, new ParticipantInfo(user3Id, "User 3", null, false)));
-
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
-
-            // Then
-            assertThat(response).isNotNull();
-            assertThat(response.getTotalExpenses()).isEqualByComparingTo(new BigDecimal("1800"));
-            assertThat(response.getExpenseCount()).isEqualTo(2);
-        }
-
-        @Test
-        @DisplayName("should convert multi-currency expenses to base currency")
-        void calculateSettlement_withMultipleCurrencies_shouldConvertToBaseCurrency() {
-            // Given
-            // User1 paid 100 USD (= 3150 TWD at rate 31.5)
-            // User2 paid 10000 JPY (= 2100 TWD at rate 0.21)
-            // Trip base currency is TWD
-            // Total in TWD: 3150 + 2100 = 5250
-            UUID expense1Id = UUID.randomUUID();
-            UUID expense2Id = UUID.randomUUID();
-
-            Expense usdExpense = Expense.builder()
-                    .id(expense1Id)
-                    .tripId(tripId)
-                    .description("Hotel")
-                    .amount(new BigDecimal("100.00"))
-                    .currency("USD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            Expense jpyExpense = Expense.builder()
-                    .id(expense2Id)
-                    .tripId(tripId)
-                    .description("Train")
-                    .amount(new BigDecimal("10000"))
-                    .currency("JPY")
-                    .paidBy(user2Id)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            // Splits - in original currency
-            ExpenseSplit split1_1 = ExpenseSplit.builder()
-                    .expenseId(expense1Id)
-                    .userId(userId)
-                    .amount(new BigDecimal("50.00"))
-                    .build();
-            ExpenseSplit split1_2 = ExpenseSplit.builder()
-                    .expenseId(expense1Id)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("50.00"))
-                    .build();
-            ExpenseSplit split2_1 = ExpenseSplit.builder()
-                    .expenseId(expense2Id)
-                    .userId(userId)
-                    .amount(new BigDecimal("5000"))
-                    .build();
-            ExpenseSplit split2_2 = ExpenseSplit.builder()
-                    .expenseId(expense2Id)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("5000"))
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Arrays.asList(usdExpense, jpyExpense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(split1_1, split1_2, split2_1, split2_2));
-
-            // Mock exchange rate conversions
-            when(exchangeRateService.convert(new BigDecimal("100.00"), "USD", "TWD"))
-                    .thenReturn(new BigDecimal("3150.00"));
-            when(exchangeRateService.convert(new BigDecimal("10000"), "JPY", "TWD"))
-                    .thenReturn(new BigDecimal("2100.00"));
-            when(exchangeRateService.convert(new BigDecimal("50.00"), "USD", "TWD"))
-                    .thenReturn(new BigDecimal("1575.00"));
-            when(exchangeRateService.convert(new BigDecimal("5000"), "JPY", "TWD"))
-                    .thenReturn(new BigDecimal("1050.00"));
-
-            // Expected settlements: User2 owes User1
-            // User1: paid 3150, owes 1575 + 1050 = 2625, balance = +525
-            // User2: paid 2100, owes 1575 + 1050 = 2625, balance = -525
-            Settlement settlement = Settlement.builder()
-                    .fromUserId(user2Id)
-                    .toUserId(userId)
-                    .amount(new BigDecimal("525.00"))
-                    .build();
-
-            when(debtSimplifier.simplify(anyMap())).thenReturn(Collections.singletonList(settlement));
-            when(participantResolver.resolveAll(any())).thenReturn(Map.of(
-                    userId, new ParticipantInfo(userId, "User 1", null, false),
-                    user2Id, new ParticipantInfo(user2Id, "User 2", null, false)));
-
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
-
-            // Then
-            assertThat(response).isNotNull();
-            assertThat(response.getBaseCurrency()).isEqualTo("TWD");
-            // Total should be in base currency (TWD)
-            assertThat(response.getTotalExpenses()).isEqualByComparingTo(new BigDecimal("5250.00"));
-            assertThat(response.getExpenseCount()).isEqualTo(2);
-
-            // Currency breakdown should show original amounts
-            assertThat(response.getCurrencyBreakdown()).isNotNull();
-            assertThat(response.getCurrencyBreakdown()).hasSize(2);
-            assertThat(response.getCurrencyBreakdown().get("USD")).isEqualByComparingTo(new BigDecimal("100.00"));
-            assertThat(response.getCurrencyBreakdown().get("JPY")).isEqualByComparingTo(new BigDecimal("10000"));
-        }
-
-        @Test
-        @DisplayName("should have zero balances after all non-payer splits are settled")
-        void calculateSettlement_withAllNonPayerSplitsSettled_shouldHaveZeroBalances() {
-            // Given: User1 paid 1000, split equally with User2
-            // User2's split is SETTLED, User1's self-split is UNSETTLED
-            // Bug scenario: payer's unsettled self-split should NOT create phantom balance
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .description("Dinner")
-                    .amount(new BigDecimal("1000"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            ExpenseSplit payerSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(userId)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(false)
-                    .build();
-
-            ExpenseSplit settledSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(true)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.singletonList(expense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(payerSplit, settledSplit));
-
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<Map<UUID, BigDecimal>> balancesCaptor = ArgumentCaptor.forClass(Map.class);
-            when(debtSimplifier.simplify(balancesCaptor.capture())).thenReturn(Collections.emptyList());
-
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
-
-            // Then: balances should be empty (no phantom positive balance for payer)
-            Map<UUID, BigDecimal> capturedBalances = balancesCaptor.getValue();
-            assertThat(capturedBalances).isEmpty();
-            assertThat(response.getSettlements()).isEmpty();
-        }
-
-        @Test
-        @DisplayName("should show correct balance when only some non-payer splits are settled")
-        void calculateSettlement_withPartialSettlement_shouldShowCorrectBalance() {
-            // Given: User1 paid 900, split equally among User1, User2, User3 (300 each)
-            // User2's split is SETTLED, User3's is NOT
-            UUID expense1Id = UUID.randomUUID();
-
-            Expense expense = Expense.builder()
-                    .id(expense1Id)
-                    .tripId(tripId)
-                    .description("Dinner")
-                    .amount(new BigDecimal("900"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            ExpenseSplit payerSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expense1Id)
-                    .userId(userId)
-                    .amount(new BigDecimal("300"))
-                    .isSettled(false)
-                    .build();
-
-            ExpenseSplit settledSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expense1Id)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("300"))
-                    .isSettled(true)
-                    .build();
-
-            ExpenseSplit unsettledSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expense1Id)
-                    .userId(user3Id)
-                    .amount(new BigDecimal("300"))
-                    .isSettled(false)
-                    .build();
-
-            Settlement expectedSettlement = Settlement.builder()
-                    .fromUserId(user3Id)
-                    .toUserId(userId)
-                    .amount(new BigDecimal("300"))
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.singletonList(expense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(payerSplit, settledSplit, unsettledSplit));
-
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<Map<UUID, BigDecimal>> balancesCaptor = ArgumentCaptor.forClass(Map.class);
-            when(debtSimplifier.simplify(balancesCaptor.capture()))
-                    .thenReturn(Collections.singletonList(expectedSettlement));
-            when(participantResolver.resolveAll(any())).thenReturn(Map.of(
-                    userId, new ParticipantInfo(userId, "User 1", null, false),
-                    user3Id, new ParticipantInfo(user3Id, "User 3", null, false)));
-
-            // When
-            settlementService.calculateSettlement(tripId, userId);
-
-            // Then: payer credit = only user3's unsettled split (300)
-            Map<UUID, BigDecimal> capturedBalances = balancesCaptor.getValue();
-            assertThat(capturedBalances).hasSize(2);
-            assertThat(capturedBalances.get(userId)).isEqualByComparingTo(new BigDecimal("300"));
-            assertThat(capturedBalances.get(user3Id)).isEqualByComparingTo(new BigDecimal("-300"));
-        }
-
-        @Test
-        @DisplayName("should handle expense where payer has no split (custom split)")
-        void calculateSettlement_withPayerNotInSplits_shouldCreditPayerCorrectly() {
-            // Given: User1 paid 600, custom split: User2=400, User3=200 (payer has no split)
-            UUID expense1Id = UUID.randomUUID();
-
-            Expense expense = Expense.builder()
-                    .id(expense1Id)
-                    .tripId(tripId)
-                    .description("Gift")
-                    .amount(new BigDecimal("600"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.CUSTOM)
-                    .build();
-
-            ExpenseSplit split2 = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expense1Id)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("400"))
-                    .isSettled(false)
-                    .build();
-
-            ExpenseSplit split3 = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expense1Id)
-                    .userId(user3Id)
-                    .amount(new BigDecimal("200"))
-                    .isSettled(false)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.singletonList(expense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(split2, split3));
-
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<Map<UUID, BigDecimal>> balancesCaptor = ArgumentCaptor.forClass(Map.class);
-            when(debtSimplifier.simplify(balancesCaptor.capture())).thenReturn(Collections.emptyList());
-
-            // When
-            settlementService.calculateSettlement(tripId, userId);
-
-            // Then: payer credit = 400 + 200 = 600 (all splits belong to others)
-            Map<UUID, BigDecimal> capturedBalances = balancesCaptor.getValue();
-            assertThat(capturedBalances.get(userId)).isEqualByComparingTo(new BigDecimal("600"));
-            assertThat(capturedBalances.get(user2Id)).isEqualByComparingTo(new BigDecimal("-400"));
-            assertThat(capturedBalances.get(user3Id)).isEqualByComparingTo(new BigDecimal("-200"));
-        }
-
-        @Test
-        @DisplayName("should return empty settlements when all splits are settled")
-        void calculateSettlement_withAllSplitsSettled_shouldReturnNoSettlements() {
-            // Given: User1 paid 1000, split with User2, BOTH splits settled
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .description("Dinner")
-                    .amount(new BigDecimal("1000"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            ExpenseSplit payerSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(userId)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(true)
-                    .build();
-
-            ExpenseSplit otherSplit = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(true)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.singletonList(expense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(payerSplit, otherSplit));
-
-            @SuppressWarnings("unchecked")
-            ArgumentCaptor<Map<UUID, BigDecimal>> balancesCaptor = ArgumentCaptor.forClass(Map.class);
-            when(debtSimplifier.simplify(balancesCaptor.capture())).thenReturn(Collections.emptyList());
-
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
-
-            // Then
-            Map<UUID, BigDecimal> capturedBalances = balancesCaptor.getValue();
-            assertThat(capturedBalances).isEmpty();
-            assertThat(response.getSettlements()).isEmpty();
-        }
-
-        @Test
-        @DisplayName("should skip conversion for same currency expenses")
-        void calculateSettlement_withSameCurrency_shouldNotConvert() {
-            // Given - all expenses in TWD (base currency)
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .description("Dinner")
-                    .amount(new BigDecimal("1000"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            ExpenseSplit split1 = ExpenseSplit.builder()
-                    .expenseId(expenseId)
-                    .userId(userId)
-                    .amount(new BigDecimal("500"))
-                    .build();
-            ExpenseSplit split2 = ExpenseSplit.builder()
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(Collections.singletonList(expense));
-            when(expenseSplitRepository.findByTripId(tripId))
-                    .thenReturn(Arrays.asList(split1, split2));
-
-            Settlement settlement = Settlement.builder()
-                    .fromUserId(user2Id)
-                    .toUserId(userId)
-                    .amount(new BigDecimal("500"))
-                    .build();
-
-            when(debtSimplifier.simplify(anyMap())).thenReturn(Collections.singletonList(settlement));
-            when(participantResolver.resolveAll(any())).thenReturn(Map.of(
-                    userId, new ParticipantInfo(userId, "User 1", null, false),
-                    user2Id, new ParticipantInfo(user2Id, "User 2", null, false)));
-
-            // When
-            SettlementResponse response = settlementService.calculateSettlement(tripId, userId);
-
-            // Then
-            assertThat(response.getTotalExpenses()).isEqualByComparingTo(new BigDecimal("1000"));
-            assertThat(response.getCurrencyBreakdown()).hasSize(1);
-            assertThat(response.getCurrencyBreakdown().get("TWD")).isEqualByComparingTo(new BigDecimal("1000"));
-        }
-    }
-
-    @Nested
-    @DisplayName("markAsSettled")
-    class MarkAsSettledTests {
-
-        @Test
-        @DisplayName("should mark split as settled when user has permission")
-        void markAsSettled_withValidPermission_shouldMarkSettled() {
-            // Given
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .id(splitId)
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(false)
-                    .build();
-
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .paidBy(userId)
-                    .build();
-
-            when(expenseSplitRepository.findById(splitId)).thenReturn(Optional.of(split));
-            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
-            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
-            when(expenseSplitRepository.save(any(ExpenseSplit.class)))
-                    .thenAnswer(invocation -> invocation.getArgument(0));
-
-            // When
-            settlementService.markAsSettled(splitId, userId);
-
-            // Then
-            verify(expenseSplitRepository).save(any(ExpenseSplit.class));
-        }
-
-        @Test
-        @DisplayName("should throw ResourceNotFoundException when split not found")
-        void markAsSettled_withNonExistentSplit_shouldThrowResourceNotFoundException() {
-            // Given
-            when(expenseSplitRepository.findById(splitId)).thenReturn(Optional.empty());
-
-            // When & Then
-            assertThatThrownBy(() -> settlementService.markAsSettled(splitId, userId))
-                    .isInstanceOf(ResourceNotFoundException.class);
-        }
-
-        @Test
-        @DisplayName("should throw ForbiddenException when user has no permission")
-        void markAsSettled_withNoPermission_shouldThrowForbiddenException() {
-            // Given
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .id(splitId)
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .build();
-
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .paidBy(userId)
-                    .build();
-
-            when(expenseSplitRepository.findById(splitId)).thenReturn(Optional.of(split));
-            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
-            when(permissionChecker.canEdit(tripId, user3Id)).thenReturn(false);
-
-            // When & Then
-            assertThatThrownBy(() -> settlementService.markAsSettled(splitId, user3Id))
+        @DisplayName("a kept answer is not handed to someone who may not see the trip")
+        void keptAnswerIsStillGuarded() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
+            settlementService.calculateSettlement(tripId, ming);
+            UUID stranger = UUID.randomUUID();
+
+            assertThatThrownBy(() -> settlementService.calculateSettlement(tripId, stranger))
                     .isInstanceOf(ForbiddenException.class);
         }
     }
 
     @Nested
-    @DisplayName("markAsUnsettled")
-    class MarkAsUnsettledTests {
+    @DisplayName("recordPayment")
+    class RecordPayment {
 
-        @Test
-        @DisplayName("should mark split as unsettled when user has permission")
-        void markAsUnsettled_withValidPermission_shouldMarkUnsettled() {
-            // Given
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .id(splitId)
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(true)
-                    .build();
-
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .paidBy(userId)
-                    .build();
-
-            when(expenseSplitRepository.findById(splitId)).thenReturn(Optional.of(split));
-            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
-            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
-            when(expenseSplitRepository.save(any(ExpenseSplit.class)))
-                    .thenAnswer(invocation -> invocation.getArgument(0));
-
-            // When
-            settlementService.markAsUnsettled(splitId, userId);
-
-            // Then
-            verify(expenseSplitRepository).save(any(ExpenseSplit.class));
+        @BeforeEach
+        void aDebt() {
+            spent("300", "TWD", ming, ming, "100", mika, "100", daiki, "100");
         }
 
         @Test
-        @DisplayName("should throw ResourceNotFoundException when split not found")
-        void markAsUnsettled_withNonExistentSplit_shouldThrowResourceNotFoundException() {
-            // Given
-            when(expenseSplitRepository.findById(splitId)).thenReturn(Optional.empty());
+        @DisplayName("the payment the trip asks for is recorded as it is: who, to whom, how much, in the trip's currency, by whom")
+        void recorded() {
+            boolean recorded = settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), ming);
 
-            // When & Then
-            assertThatThrownBy(() -> settlementService.markAsUnsettled(splitId, userId))
+            assertThat(recorded).isTrue();
+            ArgumentCaptor<Payment> saved = ArgumentCaptor.forClass(Payment.class);
+            verify(paymentRepository).save(saved.capture());
+            assertThat(saved.getValue().getTripId()).isEqualTo(tripId);
+            assertThat(saved.getValue().getPayerId()).isEqualTo(mika);
+            assertThat(saved.getValue().getPayeeId()).isEqualTo(ming);
+            assertThat(saved.getValue().getAmount()).isEqualByComparingTo("100");
+            assertThat(saved.getValue().getCurrency()).isEqualTo("TWD");
+            assertThat(saved.getValue().getRecordedBy()).isEqualTo(ming);
+            assertThat(saved.getValue().getCreatedAt()).isNotNull();
+            Announced.changed(events, tripId, TripArea.EXPENSES);
+            // The trip is held while it is read and written
+            verify(tripRepository).findByIdForUpdate(tripId);
+        }
+
+        @Test
+        @DisplayName("afterwards the trip asks for one payment less, and exactly that one")
+        void afterwards() {
+            settlementService.calculateSettlement(tripId, ming);
+
+            settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), ming);
+
+            // not the kept answer from before the payment
+            assertThat(asked(settlementService.calculateSettlement(tripId, ming))).containsExactly(tuple(daiki, ming, "100"));
+            verify(statisticsService).evictCaches(tripId);
+        }
+
+        @Test
+        @DisplayName("the same amount written with other decimals is the same payment")
+        void otherScale() {
+            assertThat(settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100.00"), ming)).isTrue();
+        }
+
+        @Test
+        @DisplayName("the same payment asked for twice is recorded once")
+        void twice() {
+            assertThat(settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), ming)).isTrue();
+            assertThat(settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), ming)).isFalse();
+
+            verify(paymentRepository, times(1)).save(any(Payment.class));
+        }
+
+        @Test
+        @DisplayName("another amount than the trip asks for now (an expense changed since the page was loaded) is not recorded")
+        void otherAmount() {
+            boolean recorded = settlementService.recordPayment(tripId, mika, ming, new BigDecimal("120"), ming);
+
+            assertThat(recorded).isFalse();
+            verify(paymentRepository, never()).save(any(Payment.class));
+            Announced.nothing(events);
+        }
+
+        @Test
+        @DisplayName("a payment between two people the trip does not ask to pay each other is not recorded")
+        void otherPeople() {
+            assertThat(settlementService.recordPayment(tripId, mika, daiki, new BigDecimal("100"), ming)).isFalse();
+            assertThat(settlementService.recordPayment(tripId, ming, mika, new BigDecimal("100"), ming)).isFalse();
+
+            verify(paymentRepository, never()).save(any(Payment.class));
+        }
+
+        @Test
+        @DisplayName("no amount, nothing, less than nothing: not recorded")
+        void noAmount() {
+            assertThat(settlementService.recordPayment(tripId, mika, ming, null, ming)).isFalse();
+            assertThat(settlementService.recordPayment(tripId, mika, ming, BigDecimal.ZERO, ming)).isFalse();
+            assertThat(settlementService.recordPayment(tripId, mika, ming, new BigDecimal("-100"), ming)).isFalse();
+
+            verify(paymentRepository, never()).save(any(Payment.class));
+        }
+
+        @Test
+        @DisplayName("a payment worked out from several debts can be marked like any other")
+        void passedOn() {
+            // 大輝 owes 小明 100 here, and 小明 owes 美香 100 there: the trip asks 大輝 to pay 美香
+            expenses.clear();
+            splits.clear();
+            spent("100", "TWD", ming, daiki, "100");
+            spent("100", "TWD", mika, ming, "100");
+            assertThat(asked(now())).containsExactly(tuple(daiki, mika, "100"));
+
+            assertThat(settlementService.recordPayment(tripId, daiki, mika, new BigDecimal("100"), ming)).isTrue();
+
+            assertThat(now().getSettlements()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("without the right to edit: refused before anything is read")
+        void forbidden() {
+            assertThatThrownBy(() -> settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), mika))
+                    .isInstanceOf(ForbiddenException.class);
+
+            verify(tripRepository, never()).findByIdForUpdate(any());
+            verify(paymentRepository, never()).save(any(Payment.class));
+            Announced.nothing(events);
+        }
+
+        @Test
+        @DisplayName("a trip that is not there")
+        void tripNotFound() {
+            when(tripRepository.findByIdForUpdate(tripId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), ming))
                     .isInstanceOf(ResourceNotFoundException.class);
         }
     }
 
     @Nested
-    @DisplayName("getUserBalance")
-    class GetUserBalanceTests {
+    @DisplayName("removePayment")
+    class RemovePayment {
 
         @Test
-        @DisplayName("should return positive balance when user is owed money (single currency)")
-        void getUserBalance_singleCurrency_creditor() {
-            // Given: User1 paid 1000 TWD, split equally with User2
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+        @DisplayName("the record is deleted, and the money is owed again")
+        void removed() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
+            Payment payment = paid(mika, ming, "100");
+            when(paymentRepository.findByIdAndTripId(payment.getId(), tripId)).thenReturn(Optional.of(payment));
+            assertThat(settlementService.calculateSettlement(tripId, ming).getSettlements()).isEmpty();
 
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .amount(new BigDecimal("1000"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
+            boolean removed = settlementService.removePayment(tripId, payment.getId(), ming);
+            payments.remove(payment);
 
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(false)
-                    .build();
-
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(List.of(expense));
-            when(expenseSplitRepository.findByTripId(tripId)).thenReturn(List.of(split));
-
-            // When
-            BigDecimal balance = settlementService.getUserBalance(tripId, userId);
-
-            // Then: User1 is owed 500
-            assertThat(balance).isEqualByComparingTo(new BigDecimal("500"));
+            assertThat(removed).isTrue();
+            verify(paymentRepository).delete(payment);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
+            assertThat(asked(settlementService.calculateSettlement(tripId, ming))).containsExactly(tuple(mika, ming, "100"));
         }
 
         @Test
-        @DisplayName("should return negative balance when user owes money (single currency)")
-        void getUserBalance_singleCurrency_debtor() {
-            // Given: User1 paid 1000 TWD, User2 owes 500
-            when(permissionChecker.canView(tripId, user2Id)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+        @DisplayName("a record that is not there, or is another trip's: nothing happens")
+        void notThere() {
+            UUID gone = UUID.randomUUID();
+            when(paymentRepository.findByIdAndTripId(gone, tripId)).thenReturn(Optional.empty());
 
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .amount(new BigDecimal("1000"))
-                    .currency("TWD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
+            assertThat(settlementService.removePayment(tripId, gone, ming)).isFalse();
 
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("500"))
-                    .isSettled(false)
-                    .build();
-
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(List.of(expense));
-            when(expenseSplitRepository.findByTripId(tripId)).thenReturn(List.of(split));
-
-            // When
-            BigDecimal balance = settlementService.getUserBalance(tripId, user2Id);
-
-            // Then: User2 owes 500
-            assertThat(balance).isEqualByComparingTo(new BigDecimal("-500"));
+            verify(paymentRepository, never()).delete(any(Payment.class));
+            Announced.nothing(events);
         }
 
         @Test
-        @DisplayName("should convert multi-currency expenses to base currency")
-        void getUserBalance_multiCurrency_shouldConvert() {
-            // Given: User1 paid 100 USD, split equally with User2, base=TWD
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-
-            Expense expense = Expense.builder()
-                    .id(expenseId)
-                    .tripId(tripId)
-                    .amount(new BigDecimal("100"))
-                    .currency("USD")
-                    .paidBy(userId)
-                    .splitType(SplitType.EQUAL)
-                    .build();
-
-            ExpenseSplit split = ExpenseSplit.builder()
-                    .id(UUID.randomUUID())
-                    .expenseId(expenseId)
-                    .userId(user2Id)
-                    .amount(new BigDecimal("50"))
-                    .isSettled(false)
-                    .build();
-
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(List.of(expense));
-            when(expenseSplitRepository.findByTripId(tripId)).thenReturn(List.of(split));
-            // USD 50 → TWD 1600 (rate 32)
-            when(exchangeRateService.convert(new BigDecimal("50"), "USD", "TWD"))
-                    .thenReturn(new BigDecimal("1600.00"));
-
-            // When
-            BigDecimal balance = settlementService.getUserBalance(tripId, userId);
-
-            // Then: User1 is owed 1600 TWD
-            assertThat(balance).isEqualByComparingTo(new BigDecimal("1600.00"));
-        }
-
-        @Test
-        @DisplayName("should return zero when user has no expenses")
-        void getUserBalance_noExpenses_shouldReturnZero() {
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
-            when(expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId)).thenReturn(List.of());
-            when(expenseSplitRepository.findByTripId(tripId)).thenReturn(List.of());
-
-            BigDecimal balance = settlementService.getUserBalance(tripId, userId);
-
-            assertThat(balance).isEqualByComparingTo(BigDecimal.ZERO);
-        }
-
-        @Test
-        @DisplayName("should throw ForbiddenException when user has no view permission")
-        void getUserBalance_noPermission_shouldThrow() {
-            when(permissionChecker.canView(tripId, userId)).thenReturn(false);
-
-            assertThatThrownBy(() -> settlementService.getUserBalance(tripId, userId))
+        @DisplayName("without the right to edit: refused")
+        void forbidden() {
+            assertThatThrownBy(() -> settlementService.removePayment(tripId, UUID.randomUUID(), mika))
                     .isInstanceOf(ForbiddenException.class);
+
+            verify(paymentRepository, never()).findByIdAndTripId(any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getPayments")
+    class GetPayments {
+
+        @Test
+        @DisplayName("every payment in the order the records come (the latest first), with names and placeholders marked")
+        void listed() {
+            Payment later = paid(daiki, ming, "50.5");
+            later.setCreatedAt(Instant.parse("2026-04-12T03:00:00Z"));
+            Payment earlier = paid(mika, ming, "100");
+            earlier.setCreatedAt(Instant.parse("2026-04-11T03:00:00Z"));
+
+            List<PaymentResponse> listed = settlementService.getPayments(tripId, ming);
+
+            assertThat(listed).extracting(PaymentResponse::getId).containsExactly(later.getId(), earlier.getId());
+            PaymentResponse first = listed.get(0);
+            assertThat(first.getFromUserId()).isEqualTo(daiki);
+            assertThat(first.getFromUserName()).isEqualTo("大輝");
+            assertThat(first.isFromIsGhost()).isTrue();
+            assertThat(first.getToUserName()).isEqualTo("小明");
+            assertThat(first.isToIsGhost()).isFalse();
+            assertThat(first.getAmount()).isEqualByComparingTo("50.5");
+            assertThat(first.getCurrency()).isEqualTo("TWD");
+            assertThat(first.getPaidAt()).isEqualTo(Instant.parse("2026-04-12T03:00:00Z"));
+        }
+
+        @Test
+        @DisplayName("someone who is gone from the trip has the name for that")
+        void unknownPerson() {
+            UUID gone = UUID.randomUUID();
+            paid(gone, ming, "10");
+
+            assertThat(settlementService.getPayments(tripId, ming).get(0).getFromUserName())
+                    .isEqualTo(com.wego.domain.TripConstants.UNKNOWN_USER_NAME);
+        }
+
+        @Test
+        @DisplayName("nothing recorded - an empty list; someone who may not see the trip - refused")
+        void emptyAndForbidden() {
+            assertThat(settlementService.getPayments(tripId, ming)).isEmpty();
+            assertThatThrownBy(() -> settlementService.getPayments(tripId, UUID.randomUUID()))
+                    .isInstanceOf(ForbiddenException.class);
+        }
+    }
+
+    @Nested
+    @DisplayName("evictExpenseCaches")
+    class EvictExpenseCaches {
+
+        @Test
+        @DisplayName("what was kept is forgotten at once")
+        void atOnce() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
+            settlementService.calculateSettlement(tripId, ming);
+
+            settlementService.evictExpenseCaches(tripId);
+            settlementService.calculateSettlement(tripId, ming);
+
+            verify(expenseRepository, times(2)).findByTripIdOrderByCreatedAtDesc(tripId);
+            verify(statisticsService).evictCaches(tripId);
+        }
+
+        @Test
+        @DisplayName("inside a transaction it is forgotten again after the commit: an answer worked out in between does not stay")
+        void againAfterCommit() {
+            spent("200", "TWD", ming, ming, "100", mika, "100");
+            TransactionSynchronizationManager.initSynchronization();
+
+            settlementService.evictExpenseCaches(tripId);
+            // someone else asks before the change is committed, and that answer is kept
+            settlementService.calculateSettlement(tripId, ming);
+            List<TransactionSynchronization> registered = TransactionSynchronizationManager.getSynchronizations();
+            assertThat(registered).hasSize(1);
+            registered.forEach(TransactionSynchronization::afterCommit);
+            settlementService.calculateSettlement(tripId, ming);
+
+            verify(expenseRepository, times(2)).findByTripIdOrderByCreatedAtDesc(tripId);
+            verify(statisticsService, times(2)).evictCaches(tripId);
         }
     }
 }

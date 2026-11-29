@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Menu: <wego-menu> (js/elements/wego-menu.js, components/menu.css;
+    docs/ui-design-guide.md, 6.4). A ⋯ button that opens a short list of actions.
+
+    Usage:
+        <wego-menu th:replace="~{fragments/ui/menu :: menu('expense-menu', '更多動作', 'end', ~{::expense-menu-items})}"></wego-menu>
+
+        <th:block th:fragment="expense-menu-items">
+            <button type="button" role="menuitem" data-value="edit">編輯</button>
+            <a role="menuitem" th:href="@{…}">匯出</a>
+            <div class="ui-menu__sep" role="separator"></div>
+            <button type="button" role="menuitem" class="ui-menu__danger" data-value="delete">刪除</button>
+        </th:block>
+
+    Write the items' fragment outside the page's content / overlays / scripts blocks (after
+    them, as templates/dev/ui.html does); inside one of them it would be rendered twice.
+
+    Parameters:
+      id     also the test id; the button is {id}-button, the list {id}-list
+      label  what the button opens, for assistive technology: 「更多動作」
+      align  'start' (left edges aligned) or 'end' (right edges aligned; a ⋯ at a row's end)
+      items  the items, a fragment of the page: elements with role="menuitem"
+
+    Choosing a button item fires `wego-menu:select` on the element with `detail.value`
+    (the item's data-value). A link item navigates.
+*/-->
+<wego-menu th:fragment="menu(id, label, align, items)" th:id="${id}"
+           th:attr="data-align=${align}, data-testid=${id}">
+    <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" aria-haspopup="menu" aria-expanded="false"
+            data-menu-button th:attr="aria-label=${label}, aria-controls=|${id}-list|, data-testid=|${id}-button|">
+        <svg th:replace="~{fragments/ui/icon :: icon('more', 20)}"></svg>
+    </button>
+    <div class="ui-menu" role="menu" hidden th:id="|${id}-list|" th:attr="aria-label=${label}, data-testid=|${id}-list|"
+         th:insert="${items}"></div>
+</wego-menu>
+</html>

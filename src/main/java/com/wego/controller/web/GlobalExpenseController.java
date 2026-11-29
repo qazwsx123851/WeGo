@@ -1,72 +1,52 @@
 package com.wego.controller.web;
 
-import com.wego.dto.response.GlobalExpenseOverviewResponse;
-import com.wego.dto.response.TripExpenseSummaryResponse;
 import com.wego.entity.User;
-import com.wego.service.GlobalExpenseService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.GlobalExpenseService;
+import com.wego.service.GlobalExpenseViewHelper;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
-import java.util.List;
-
 /**
- * Controller for global expense overview page.
+ * The expense page across trips (/expenses): what the signed-in user can get back and has
+ * to pay, trip by trip. Each trip leads to its own expense page; nothing is changed here.
  *
  * @contract
- *   - Handles /expenses route for global expense view
  *   - Requires authentication
- *   - Shows aggregated expense data across all trips
- *   - calledBy: Web browser requests, bottom navigation
- *   - calls: GlobalExpenseService, UserService
+ *   - calledBy: the global navigation
+ *   - calls: GlobalExpenseService, GlobalExpenseViewHelper
  */
 @Controller
 @RequestMapping("/expenses")
 @RequiredArgsConstructor
-@Slf4j
 public class GlobalExpenseController extends BaseWebController {
 
+    static final String VIEW = "expense/global-overview";
+
     private final GlobalExpenseService globalExpenseService;
+    private final GlobalExpenseViewHelper viewHelper;
 
     /**
-     * Shows the global expense overview page.
-     *
      * @contract
-     *   - pre: user is authenticated
-     *   - post: Returns expense overview with aggregated data across all user's trips
-     *   - calls: GlobalExpenseService#getOverview, GlobalExpenseService#getUnsettledTrips
-     *   - calledBy: Web browser request, bottom navigation
+     *   - pre: user is authenticated; otherwise redirects to /login
+     *   - post: model has ledger (GlobalExpenseViewHelper.Ledger)
+     *   - calls: GlobalExpenseService#getTripSummaries, GlobalExpenseViewHelper#ledger
      *
-     * @param principal The authenticated OAuth2 user
-     * @param model The model for view rendering
-     * @return Template name or redirect
+     * @param principal The signed-in user
+     * @param model The view model
+     * @return The page, or the redirect to the sign-in page
      */
     @GetMapping
-    public String showExpenseOverview(@CurrentUser UserPrincipal principal,
-                                       Model model) {
+    public String showExpenseOverview(@CurrentUser UserPrincipal principal, Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        GlobalExpenseOverviewResponse overview = globalExpenseService.getOverview(user.getId());
-        List<TripExpenseSummaryResponse> unsettledTrips =
-                globalExpenseService.getUnsettledTrips(user.getId());
-
-        model.addAttribute("overview", overview);
-        model.addAttribute("unsettledTrips", unsettledTrips);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        log.debug("Showing expense overview for user {}: {} trips, net balance {}",
-                user.getId(), overview.getTripCount(), overview.getNetBalance());
-
-        return "expense/global-overview";
+        model.addAttribute("ledger", viewHelper.ledger(globalExpenseService.getTripSummaries(user.getId())));
+        return VIEW;
     }
-
 }

@@ -1,45 +1,65 @@
 package com.wego.controller.web;
 
-import com.wego.dto.request.CreateActivityRequest;
-import com.wego.dto.request.UpdateActivityRequest;
+import com.wego.dto.request.ReorderActivitiesRequest;
+import com.wego.dto.request.StopForm;
 import com.wego.dto.response.ActivityResponse;
+import com.wego.dto.response.ExpenseResponse;
+import com.wego.dto.response.PlaceResponse;
+import com.wego.dto.response.RecalculationResult;
+import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.dto.response.TripResponse;
-import com.wego.entity.TransportMode;
+import com.wego.dto.response.WeatherResponse;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
-import com.wego.service.ActivityService;
-import com.wego.service.ActivityViewHelper;
-import com.wego.service.ExpenseService;
-import com.wego.service.PlaceService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.ActivityService;
+import com.wego.service.ExpenseService;
+import com.wego.service.PlaceService;
+import com.wego.service.RateLimitService;
+import com.wego.service.RouteViewHelper;
+import com.wego.service.WeatherService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
-import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Controller for Activity-related web pages within a Trip.
+ * The route of a trip: its stops, one day at a time (templates/activity/list.html).
+ *
+ * The page is the list of a day. A stop's details, the form that adds or edits one and the
+ * preview of a shorter order open in the page's sheet, each at its own address
+ * (docs/CONTRIB.md, 「抽屜有網址」): an htmx request gets the sheet's content alone, any
+ * other request gets the list with the sheet open. What changes the route — adding,
+ * editing, deleting, a new order, recalculated travel times — answers an htmx request with
+ * the day again (activity/fragments :: day-update) and any other request with a redirect to
+ * the list.
  *
  * @contract
- *   - Handles activity CRUD, listing, and transport recalculation
- *   - Requires authentication for all endpoints
- *   - calledBy: Web browser requests
- *   - calls: TripService, UserService, ActivityService, PlaceService, ExpenseService
+ *   - pre: the user is signed in (others are redirected to /login)
+ *   - invariant: a trip the user cannot see is answered like one that does not exist
+ *   - invariant: a stop of another trip is answered like one that does not exist
+ *   - invariant: every write needs the right to edit the trip (403 otherwise)
+ *   - calls: ActivityService, PlaceService, ExpenseService, WeatherService, RouteViewHelper
+ *   - calledBy: the browser
  */
 @Controller
 @RequestMapping("/trips/{tripId}")
@@ -47,688 +67,650 @@ import java.util.UUID;
 @Slf4j
 public class ActivityWebController extends BaseWebController {
 
+    static final String LIST_VIEW = "activity/list";
+    static final String DAY_FRAGMENT = "activity/fragments :: day";
+    static final String DAY_UPDATE_FRAGMENT = "activity/fragments :: day-update";
+    static final String FORM_FRAGMENT = "activity/fragments :: stop-form";
+    static final String DETAIL_FRAGMENT = "activity/fragments :: detail";
+    static final String SHORTER_FRAGMENT = "activity/fragments :: shorter";
+    static final String WEATHER_FRAGMENT = "activity/fragments :: weather";
+
+    private static final String NEW_TITLE = "新增一站";
+    private static final String EDIT_TITLE = "編輯這一站";
+    private static final String SHORTER_TITLE = "最短的順序";
+
+    /** Where places are searched for while the trip has no stop with a position: Taipei. */
+    static final double DEFAULT_SEARCH_LAT = 25.0330;
+    static final double DEFAULT_SEARCH_LNG = 121.5654;
+
+    /** How many routes one recalculation may look up (the rest keep their estimate). */
+    private static final int RECALCULATION_LOOKUPS = 50;
+
+    /** How many forecasts a person may ask for in a minute. */
+    private static final int WEATHER_PER_MINUTE = 30;
+
     private final ActivityService activityService;
-    private final ActivityViewHelper activityViewHelper;
     private final PlaceService placeService;
     private final ExpenseService expenseService;
+    private final WeatherService weatherService;
+    private final RateLimitService rateLimitService;
+    private final RouteViewHelper routeViewHelper;
+    private final ViewerTime viewerTime;
 
     /**
-     * Show trip activities page (timeline view).
+     * The route page, showing one day.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - post: Returns activity list view with activities grouped by date
-     *   - calls: TripService#getTrip, ActivityService#getActivitiesByTrip
-     *   - calledBy: Web browser requests
+     *   - post: the day asked for, brought into the trip's days; without one, today's day
+     *           during the trip, else day 1. A day that is not a number counts as none.
+     *   - post: an htmx request (the day tabs) gets the day alone
+     *   - post: an open page asking again (X-WeGo-Refresh) gets the day and the tabs
+     *   - calls: ActivityService#getActivitiesByTrip
      */
     @GetMapping("/activities")
-    public String showActivities(@PathVariable UUID tripId,
-                                  @RequestParam(required = false) Integer day,
-                                  @CurrentUser UserPrincipal principal,
-                                  Model model) {
+    public String listActivities(@PathVariable UUID tripId,
+                                 @RequestParam(required = false) String day,
+                                 @CurrentUser UserPrincipal principal,
+                                 HttpServletRequest request,
+                                 Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Find current member's role
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        boolean canEdit = canEdit(currentMember);
-
-        // Get all activities for the trip
-        List<ActivityResponse> activities =
-                activityService.getActivitiesByTrip(tripId, user.getId());
-
-        // Group activities by date
-        List<LocalDate> dates = activityViewHelper.generateTripDates(trip);
-        Map<LocalDate, List<ActivityResponse>> activitiesByDate =
-                activityViewHelper.groupActivitiesByDate(trip, activities);
-
-        // Calculate total activity count
-        int totalActivityCount = activities.size();
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("dates", dates);
-        model.addAttribute("activitiesByDate", activitiesByDate);
-        model.addAttribute("allActivities", activities);
-        model.addAttribute("totalActivityCount", totalActivityCount);
-        model.addAttribute("currentDay", day != null ? day : 1);
-        model.addAttribute("currentMember", currentMember);
-        model.addAttribute("canEdit", canEdit);
-        model.addAttribute("isOwner", isOwner(currentMember));
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "activity/list";
+        addRoute(trip, user, parseDay(day), request, model);
+        if (isRefresh(request)) {
+            return DAY_UPDATE_FRAGMENT;
+        }
+        return isHtmx(request) ? DAY_FRAGMENT : LIST_VIEW;
     }
 
     /**
-     * Show activity detail page.
+     * The form that adds a stop, in the sheet.
      *
      * @contract
-     *   - pre: tripId != null, activityId != null, principal != null
-     *   - post: Returns activity detail view
-     *   - calls: TripService#getTrip, ActivityService#getActivity
-     *   - calledBy: Web browser requests
-     */
-    @GetMapping("/activities/{activityId}")
-    public String showActivityDetail(@PathVariable UUID tripId,
-                                      @PathVariable UUID activityId,
-                                      @CurrentUser UserPrincipal principal,
-                                      Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
-        }
-
-        // Get activity details
-        ActivityResponse activity;
-        try {
-            activity = activityService.getActivity(activityId, user.getId());
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to get activity {}: {}", activityId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities?error=activity_not_found";
-        } catch (ForbiddenException e) {
-            log.warn("Failed to get activity {}: {}", activityId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities?error=activity_not_found";
-        }
-
-        // Find current member's role
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        boolean canEdit = canEdit(currentMember);
-
-        // Get next activity for navigation (if exists)
-        List<ActivityResponse> allActivities =
-                activityService.getActivitiesByTrip(tripId, user.getId());
-        ActivityResponse nextActivity = null;
-        for (int i = 0; i < allActivities.size() - 1; i++) {
-            if (allActivities.get(i).getId().equals(activityId)) {
-                nextActivity = allActivities.get(i + 1);
-                break;
-            }
-        }
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("activity", activity);
-        model.addAttribute("nextActivity", nextActivity);
-        model.addAttribute("currentMember", currentMember);
-        model.addAttribute("canEdit", canEdit);
-        model.addAttribute("isOwner", isOwner(currentMember));
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        // Get related expenses for this activity
-        List<com.wego.dto.response.ExpenseResponse> relatedExpenses = List.of();
-        try {
-            relatedExpenses = expenseService.getExpensesByActivity(tripId, activityId, user.getId());
-        } catch (Exception e) {
-            log.warn("Failed to load related expenses for activity {}: {}", activityId, e.getMessage());
-        }
-        model.addAttribute("relatedExpenses", relatedExpenses);
-
-        return "activity/detail";
-    }
-
-    /**
-     * Show create activity form.
-     *
-     * @contract
-     *   - pre: tripId != null, principal != null, user has OWNER or EDITOR role
-     *   - post: Returns activity create form
-     *   - calls: TripService#getTrip
-     *   - calledBy: Web browser requests
+     *   - pre: the user may edit the trip
+     *   - post: the form's day is the one in the address (the day the page was showing)
      */
     @GetMapping("/activities/new")
-    public String showActivityCreateForm(@PathVariable UUID tripId,
-                                          @RequestParam(required = false) Integer day,
-                                          @CurrentUser UserPrincipal principal,
-                                          Model model) {
+    public String newStop(@PathVariable UUID tripId,
+                          @RequestParam(required = false) String day,
+                          @CurrentUser UserPrincipal principal,
+                          HttpServletRequest request,
+                          Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Check permission
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        if (!canEdit(currentMember)) {
-            return "redirect:/trips/" + tripId + "?error=access_denied";
-        }
-
-        List<LocalDate> dates = activityViewHelper.generateTripDates(trip);
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("dates", dates);
-        model.addAttribute("selectedDay", day != null ? day : 1);
-        model.addAttribute("canEdit", true);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        // Add default coordinates for place search (from first activity or default to Taipei)
-        addSearchCoordinatesToModel(tripId, user.getId(), model);
-
-        return "activity/create";
+        requireEdit(trip, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
+        model.addAttribute("stopForm", StopForm.forDay(routeViewHelper.dateOf(trip, shown)));
+        return form(trip, user, activities, null, NEW_TITLE, shown, request, model);
     }
 
     /**
-     * Handle create activity form submission.
+     * Adds a stop.
      *
      * @contract
-     *   - pre: tripId != null, principal != null, user has OWNER or EDITOR role
-     *   - post: Activity is created, redirects to activities list
+     *   - pre: the user may edit the trip
+     *   - post: with something wrong, 200 and the form again, holding what was typed
+     *   - post: saved: the stop's day (htmx) or a redirect to it
      *   - calls: PlaceService#findOrCreate, ActivityService#createActivity
-     *   - calledBy: Web browser form submission
      */
     @PostMapping("/activities")
-    public String createActivity(@PathVariable UUID tripId,
-                                  @RequestParam String placeName,
-                                  @RequestParam(required = false) String address,
-                                  @RequestParam(required = false) String placeId,
-                                  @RequestParam(required = false) Double latitude,
-                                  @RequestParam(required = false) Double longitude,
-                                  @RequestParam String activityDate,
-                                  @RequestParam(required = false) String startTime,
-                                  @RequestParam(required = false) String endTime,
-                                  @RequestParam(required = false) Integer durationMinutes,
-                                  @RequestParam(required = false) String notes,
-                                  @RequestParam(required = false, defaultValue = "ATTRACTION") String type,
-                                  @RequestParam(required = false, defaultValue = "WALKING") String transportMode,
-                                  @RequestParam(required = false) Integer manualTransportMinutes,
-                                  @CurrentUser UserPrincipal principal,
-                                  Model model) {
+    public String createStop(@PathVariable UUID tripId,
+                             @Valid @ModelAttribute("stopForm") StopForm stopForm,
+                             BindingResult binding,
+                             @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
+                             HttpServletResponse response,
+                             Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        try {
-            // Get trip to verify permission and calculate day
-            TripResponse trip = loadTrip(tripId, user.getId());
-            if (trip == null) {
-                return "redirect:/dashboard?error=trip_not_found";
-            }
-
-            // Check permission
-            TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-            if (!canEdit(currentMember)) {
-                return "redirect:/trips/" + tripId + "?error=access_denied";
-            }
-
-            // Find or create Place via PlaceService
-            UUID placeUuid = placeService.findOrCreate(placeId, placeName, address, latitude, longitude, type);
-
-            // Calculate day from activityDate
-            LocalDate selectedDate = LocalDate.parse(activityDate);
-            int day = (int) ChronoUnit.DAYS.between(trip.getStartDate(), selectedDate) + 1;
-
-            // Parse times
-            LocalTime parsedStartTime = (startTime != null && !startTime.isEmpty())
-                    ? LocalTime.parse(startTime)
-                    : null;
-
-            // Validate transport input
-            ActivityViewHelper.TransportValidationResult transportResult =
-                    activityViewHelper.validateTransportInput(transportMode, manualTransportMinutes);
-            if (!transportResult.isValid()) {
-                model.addAttribute("error", transportResult.errorMessage());
-                return "redirect:/trips/" + tripId + "/activities/new?error=manual_time_required";
-            }
-
-            // Build request
-            CreateActivityRequest request = CreateActivityRequest.builder()
-                    .placeId(placeUuid)
-                    .day(day)
-                    .startTime(parsedStartTime)
-                    .durationMinutes(durationMinutes)
-                    .note(notes)
-                    .transportMode(transportResult.transportMode())
-                    .manualTransportMinutes(transportResult.manualMinutes())
-                    .build();
-
-            // Create activity
-            activityService.createActivity(tripId, request, user.getId());
-            log.info("Created activity for trip {} on day {}", tripId, day);
-
-            return "redirect:/trips/" + tripId + "/activities";
-
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to create activity: {}", e.getMessage());
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
-        } catch (ForbiddenException e) {
-            log.warn("Failed to create activity: {}", e.getMessage());
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
-        } catch (IllegalArgumentException e) {
-            log.warn("Failed to create activity: {}", e.getMessage());
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
-        } catch (Exception e) {
-            log.error("Failed to create activity: {}", e.getMessage(), e);
-            model.addAttribute("error", "新增景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/new?error=create_failed";
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
         }
+        requireEdit(trip, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        Integer day = check(stopForm, binding, trip, activities, model);
+        if (day == null) {
+            int shown = routeViewHelper.dayToShow(dayOf(trip, stopForm.getActivityDate()), trip, activities,
+                    viewerTime.today(request));
+            return form(trip, user, activities, null, NEW_TITLE, shown, request, model);
+        }
+        UUID place = placeService.findOrCreate(stopForm.getPlaceId(), stopForm.getPlaceName().trim(),
+                blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
+                stopForm.getType());
+        ActivityResponse stop = activityService.createActivity(tripId, stopForm.toCreateRequest(place, day), user.getId());
+        log.info("Stop {} added to day {} of trip {} by user {}", stop.getId(), day, tripId, user.getId());
+        return saved(trip, user, day, "已加入路線", request, response, model);
     }
 
     /**
-     * Show edit activity form.
+     * A stop's details, in the sheet.
      *
      * @contract
-     *   - pre: tripId != null, activityId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role
-     *   - post: Returns activity edit form with existing data
-     *   - calls: TripService#getTrip, ActivityService#getActivity
-     *   - calledBy: Web browser requests
+     *   - post: the list underneath shows the stop's day
+     *   - calls: ActivityService#getActivity, ExpenseService#getExpensesByActivity
+     */
+    @GetMapping("/activities/{activityId}")
+    public String showStop(@PathVariable UUID tripId,
+                           @PathVariable UUID activityId,
+                           @CurrentUser UserPrincipal principal,
+                           HttpServletRequest request,
+                           Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        ActivityResponse stop = stopOf(tripId, activityId, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        List<ExpenseResponse> expenses = expenseService.getExpensesByActivity(tripId, activityId, user.getId());
+        String base = tripBase(tripId);
+        RouteViewHelper.StopDetail detail = routeViewHelper.detail(trip, stop, activities, expenses, base);
+        model.addAttribute("stop", detail);
+        model.addAttribute("tripBase", base);
+        model.addAttribute("canEdit", canEdit(findCurrentMember(trip, user.getId())));
+        openSheet(model, DETAIL_FRAGMENT, detail.name(), detail.listHref());
+        if (isHtmx(request)) {
+            return DETAIL_FRAGMENT;
+        }
+        addRoute(trip, user, activities, stop.getDay(), request, model);
+        return LIST_VIEW;
+    }
+
+    /**
+     * The form that edits a stop, in the sheet.
+     *
+     * @contract
+     *   - pre: the user may edit the trip
+     *   - calls: ActivityService#getActivity
      */
     @GetMapping("/activities/{activityId}/edit")
-    public String showActivityEditForm(@PathVariable UUID tripId,
-                                        @PathVariable UUID activityId,
-                                        @CurrentUser UserPrincipal principal,
-                                        Model model) {
+    public String editStop(@PathVariable UUID tripId,
+                           @PathVariable UUID activityId,
+                           @CurrentUser UserPrincipal principal,
+                           HttpServletRequest request,
+                           Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Check permission
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        if (!canEdit(currentMember)) {
-            return "redirect:/trips/" + tripId + "?error=access_denied";
-        }
-
-        // Get activity details
-        ActivityResponse activity;
-        try {
-            activity = activityService.getActivity(activityId, user.getId());
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to get activity {}: {}", activityId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities?error=activity_not_found";
-        } catch (ForbiddenException e) {
-            log.warn("Failed to get activity {}: {}", activityId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities?error=activity_not_found";
-        }
-
-        List<LocalDate> dates = activityViewHelper.generateTripDates(trip);
-
-        // Calculate selected date from activity's day
-        LocalDate selectedDate = trip.getStartDate().plusDays(activity.getDay() - 1);
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("activity", activity);
-        model.addAttribute("dates", dates);
-        model.addAttribute("selectedDay", activity.getDay());
-        model.addAttribute("selectedDate", selectedDate);
-        model.addAttribute("isEdit", true);
-        model.addAttribute("canEdit", true);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        // Add default coordinates for place search
-        addSearchCoordinatesToModel(tripId, user.getId(), model);
-
-        return "activity/create";
+        requireEdit(trip, user);
+        ActivityResponse stop = stopOf(tripId, activityId, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        model.addAttribute("stopForm", StopForm.from(stop, routeViewHelper.dateOf(trip, stop.getDay())));
+        return form(trip, user, activities, activityId, EDIT_TITLE, stop.getDay(), request, model);
     }
 
     /**
-     * Handle update activity form submission.
+     * Saves a stop.
      *
      * @contract
-     *   - pre: tripId != null, activityId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role
-     *   - post: Activity is updated, transport recalculated if mode/place changed
-     *   - post: redirects to activities list with success message
+     *   - pre: the user may edit the trip
+     *   - post: with something wrong, 200 and the form again, holding what was typed
+     *   - post: a place left as it was stays the same place; a changed one is found or
+     *           created
+     *   - post: a time or a duration left empty is cleared
      *   - calls: PlaceService#findOrCreate, ActivityService#updateActivity
-     *   - calledBy: Web browser form submission
      */
     @PostMapping("/activities/{activityId}")
-    public String updateActivity(@PathVariable UUID tripId,
-                                  @PathVariable UUID activityId,
-                                  @RequestParam String placeName,
-                                  @RequestParam(required = false) String address,
-                                  @RequestParam(required = false) String placeId,
-                                  @RequestParam(required = false) Double latitude,
-                                  @RequestParam(required = false) Double longitude,
-                                  @RequestParam String activityDate,
-                                  @RequestParam(required = false) String startTime,
-                                  @RequestParam(required = false) String endTime,
-                                  @RequestParam(required = false) Integer durationMinutes,
-                                  @RequestParam(required = false) String notes,
-                                  @RequestParam(required = false, defaultValue = "WALKING") String transportMode,
-                                  @RequestParam(required = false) Integer manualTransportMinutes,
-                                  @RequestParam(required = false, defaultValue = "ATTRACTION") String type,
-                                  @CurrentUser UserPrincipal principal,
-                                  RedirectAttributes redirectAttributes) {
+    public String updateStop(@PathVariable UUID tripId,
+                             @PathVariable UUID activityId,
+                             @Valid @ModelAttribute("stopForm") StopForm stopForm,
+                             BindingResult binding,
+                             @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
+                             HttpServletResponse response,
+                             Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        try {
-            // Get trip to verify permission and calculate day
-            TripResponse trip = loadTrip(tripId, user.getId());
-            if (trip == null) {
-                return "redirect:/dashboard?error=trip_not_found";
-            }
-
-            // Check permission
-            TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-            if (!canEdit(currentMember)) {
-                return "redirect:/trips/" + tripId + "?error=access_denied";
-            }
-
-            // Find or create Place via PlaceService
-            UUID placeUuid = placeService.findOrCreate(placeId, placeName, address, latitude, longitude, type);
-
-            // Calculate day from activityDate
-            LocalDate selectedDate = LocalDate.parse(activityDate);
-            int day = (int) ChronoUnit.DAYS.between(trip.getStartDate(), selectedDate) + 1;
-
-            // Parse times
-            LocalTime parsedStartTime = (startTime != null && !startTime.isEmpty())
-                    ? LocalTime.parse(startTime)
-                    : null;
-
-            // Validate transport input
-            ActivityViewHelper.TransportValidationResult transportResult =
-                    activityViewHelper.validateTransportInput(transportMode, manualTransportMinutes);
-            if (!transportResult.isValid()) {
-                redirectAttributes.addFlashAttribute("error", transportResult.errorMessage());
-                return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=manual_time_required";
-            }
-
-            // Build update request
-            UpdateActivityRequest request = UpdateActivityRequest.builder()
-                    .placeId(placeUuid)
-                    .day(day)
-                    .startTime(parsedStartTime)
-                    .durationMinutes(durationMinutes)
-                    .note(notes)
-                    .transportMode(transportResult.transportMode())
-                    .manualTransportMinutes(transportResult.manualMinutes())
-                    .build();
-
-            // Update activity (this will recalculate transport if needed)
-            activityService.updateActivity(activityId, request, user.getId());
-            log.info("Updated activity {} for trip {} on day {}", activityId, tripId, day);
-
-            redirectAttributes.addFlashAttribute("success", "景點已更新，交通時間已重新計算");
-            return "redirect:/trips/" + tripId + "/activities";
-
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to update activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
-        } catch (ForbiddenException e) {
-            log.warn("Failed to update activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
-        } catch (IllegalArgumentException e) {
-            log.warn("Failed to update activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
-        } catch (Exception e) {
-            log.error("Failed to update activity: {}", e.getMessage(), e);
-            redirectAttributes.addFlashAttribute("error", "更新景點失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "/edit?error=update_failed";
-        }
-    }
-
-    /**
-     * Delete an activity from a trip.
-     *
-     * @contract
-     *   - pre: tripId != null, activityId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role
-     *   - post: Activity is deleted
-     *   - post: Redirects to activities list with success message
-     *   - calls: ActivityService#deleteActivity
-     *   - calledBy: Web browser form submission (delete confirmation dialog)
-     */
-    @PostMapping("/activities/{activityId}/delete")
-    public String deleteActivity(@PathVariable UUID tripId,
-                                 @PathVariable UUID activityId,
-                                 @CurrentUser UserPrincipal principal,
-                                 RedirectAttributes redirectAttributes) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-
-        try {
-            activityService.deleteActivity(activityId, user.getId());
-            redirectAttributes.addFlashAttribute("success", "景點已刪除");
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to delete activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "刪除失敗：" + e.getMessage());
-        } catch (ForbiddenException e) {
-            log.warn("Failed to delete activity: {}", e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "刪除失敗：" + e.getMessage());
-        } catch (Exception e) {
-            log.error("Failed to delete activity: {}", e.getMessage(), e);
-            redirectAttributes.addFlashAttribute("error", "刪除失敗：" + e.getMessage());
-        }
-
-        return "redirect:/trips/" + tripId + "/activities";
-    }
-
-    /**
-     * Show activity duplicate form (pre-filled create form from existing activity).
-     *
-     * @contract
-     *   - pre: tripId != null, activityId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role on the trip
-     *   - post: Returns activity create form pre-filled with source activity data
-     *   - post: Activity id is null so form creates a new activity
-     *   - calls: TripService#getTrip, ActivityService#getActivity
-     *   - calledBy: Web browser GET /trips/{tripId}/activities/{activityId}/duplicate
-     */
-    @GetMapping("/activities/{activityId}/duplicate")
-    public String duplicateActivity(@PathVariable UUID tripId,
-                                     @PathVariable UUID activityId,
-                                     @CurrentUser UserPrincipal principal,
-                                     Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Check permission
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        if (!canEdit(currentMember)) {
-            return "redirect:/trips/" + tripId + "?error=access_denied";
+        requireEdit(trip, user);
+        ActivityResponse stop = stopOf(tripId, activityId, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        Integer day = check(stopForm, binding, trip, activities, model);
+        if (day == null) {
+            return form(trip, user, activities, activityId, EDIT_TITLE, stop.getDay(), request, model);
         }
-
-        // Get source activity
-        ActivityResponse sourceActivity;
-        try {
-            sourceActivity = activityService.getActivity(activityId, user.getId());
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to get activity {} for duplication: {}", activityId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "?error=activity_not_found";
-        } catch (ForbiddenException e) {
-            log.warn("Failed to get activity {} for duplication: {}", activityId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities/" + activityId + "?error=activity_not_found";
-        }
-
-        // Create a copy with id set to null so the form creates a new activity
-        ActivityResponse duplicated = ActivityResponse.builder()
-                .id(null)
-                .tripId(tripId)
-                .place(sourceActivity.getPlace())
-                .day(sourceActivity.getDay())
-                .sortOrder(0)
-                .startTime(sourceActivity.getStartTime())
-                .endTime(sourceActivity.getEndTime())
-                .durationMinutes(sourceActivity.getDurationMinutes())
-                .note(sourceActivity.getNote())
-                .transportMode(sourceActivity.getTransportMode())
-                .build();
-
-        List<LocalDate> dates = activityViewHelper.generateTripDates(trip);
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("dates", dates);
-        model.addAttribute("selectedDay", sourceActivity.getDay());
-        model.addAttribute("activity", duplicated);
-        model.addAttribute("canEdit", true);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        addSearchCoordinatesToModel(tripId, user.getId(), model);
-
-        return "activity/create";
+        UUID place = samePlace(stop.getPlace(), stopForm)
+                ? stop.getPlace().getId()
+                : placeService.findOrCreate(stopForm.getPlaceId(), stopForm.getPlaceName().trim(),
+                        blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
+                        stopForm.getType());
+        activityService.updateActivity(activityId, stopForm.toUpdateRequest(place, day), user.getId());
+        log.info("Stop {} of trip {} edited by user {}", activityId, tripId, user.getId());
+        return saved(trip, user, day, "已儲存這一站", request, response, model);
     }
 
     /**
-     * Recalculate all transport times for a trip.
-     *
-     * Uses Google Maps API with rate limiting. Falls back to Haversine when API fails.
-     * Manual inputs (FLIGHT/HIGH_SPEED_RAIL) are preserved.
+     * Deletes a stop.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role
-     *   - post: AJAX: fires async recalculation and returns 202 Accepted immediately
-     *   - post: Form: waits for result and redirects with message
-     *   - calls: ActivityService#recalculateAllTransportAsync (AJAX), ActivityService#recalculateAllTransport (form)
-     *   - calledBy: Web browser POST request
+     *   - pre: the user may edit the trip (checked by the service)
+     *   - post: the day the stop was on (htmx) or a redirect to it
+     *   - calls: ActivityService#deleteActivity
      */
-    @PostMapping("/recalculate-transport")
-    public Object recalculateTransport(@PathVariable UUID tripId,
-                                        @CurrentUser UserPrincipal principal,
-                                        RedirectAttributes redirectAttributes,
-                                        HttpServletRequest request) {
-        boolean isAjax = "XMLHttpRequest".equals(request.getHeader("X-Requested-With"));
+    @PostMapping("/activities/{activityId}/delete")
+    public String deleteStop(@PathVariable UUID tripId,
+                             @PathVariable UUID activityId,
+                             @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
+                             HttpServletResponse response,
+                             Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
-            if (isAjax) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body(Map.of("success", false, "message", "請先登入", "errorCode", "UNAUTHORIZED"));
-            }
             return "redirect:/login";
         }
-
-        try {
-            // Check permission eagerly (before async dispatch)
-            activityService.checkTransportRecalculatePermission(tripId, user.getId());
-
-            if (isAjax) {
-                // Async: fire and return immediately for AJAX requests
-                activityService.recalculateAllTransportAsync(tripId, user.getId(), 50);
-                return ResponseEntity.accepted().body(Map.of(
-                        "success", true,
-                        "message", "交通時間重新計算中，完成後請重新整理頁面查看結果",
-                        "async", true
-                ));
-            }
-
-            // Sync: traditional form submission waits for result
-            var result = activityService.recalculateAllTransport(tripId, user.getId(), 50);
-            String message = result.getSuccessMessage();
-
-            log.info("Transport recalculation completed for trip {}: total={}, api={}, fallback={}",
-                    tripId, result.getTotalActivities(), result.getApiSuccessCount(), result.getFallbackCount());
-
-            redirectAttributes.addFlashAttribute("success", message);
-            return "redirect:/trips/" + tripId + "/activities";
-
-        } catch (ForbiddenException e) {
-            log.warn("User {} not authorized to recalculate transport for trip {}", user.getId(), tripId);
-            if (isAjax) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                        .body(Map.of("success", false, "message", "您沒有權限重新計算此行程的交通時間", "errorCode", "FORBIDDEN"));
-            }
-            redirectAttributes.addFlashAttribute("error", "您沒有權限重新計算此行程的交通時間");
-            return "redirect:/trips/" + tripId + "/activities";
-        } catch (ResourceNotFoundException e) {
-            log.warn("Failed to recalculate transport for trip {}: {}", tripId, e.getMessage());
-            if (isAjax) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(Map.of("success", false, "message", "找不到相關行程資料", "errorCode", "NOT_FOUND"));
-            }
-            redirectAttributes.addFlashAttribute("error", "重新計算交通時間失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities";
-        } catch (Exception e) {
-            log.error("Failed to recalculate transport for trip {}: {}", tripId, e.getMessage(), e);
-            if (isAjax) {
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .body(Map.of("success", false, "message", "重新計算交通時間時發生錯誤，請稍後再試", "errorCode", "SERVER_ERROR"));
-            }
-            redirectAttributes.addFlashAttribute("error", "重新計算交通時間失敗：" + e.getMessage());
-            return "redirect:/trips/" + tripId + "/activities";
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
         }
+        ActivityResponse stop = stopOf(tripId, activityId, user);
+        activityService.deleteActivity(activityId, user.getId());
+        log.info("Stop {} of trip {} deleted by user {}", activityId, tripId, user.getId());
+        return saved(trip, user, stop.getDay(), "已刪除這一站", request, response, model);
     }
 
     /**
-     * Adds default search coordinates for place search functionality.
+     * The form that adds a stop, filled in like an existing one.
      *
      * @contract
-     *   - pre: tripId != null, userId != null, model != null
-     *   - post: Adds searchLat, searchLng, searchRadius to model
-     *   - post: Coordinates come from first activity's place, or default to Taipei (25.0330, 121.5654)
-     *   - calls: ActivityService#getActivitiesByTrip
-     *   - calledBy: showActivityCreateForm, showActivityEditForm, duplicateActivity
+     *   - pre: the user may edit the trip
+     *   - post: nothing is saved until the form is sent; it is sent as a new stop
+     *   - calls: ActivityService#getActivity
      */
-    private void addSearchCoordinatesToModel(UUID tripId, UUID userId, Model model) {
-        // Default coordinates (Taipei)
-        double defaultLat = 25.0330;
-        double defaultLng = 121.5654;
-        int searchRadius = 50000; // 50km
-
-        try {
-            // Try to get coordinates from existing activities
-            List<ActivityResponse> activities =
-                    activityService.getActivitiesByTrip(tripId, userId);
-
-            activities.stream()
-                    .filter(a -> a.getPlace() != null &&
-                            a.getPlace().getLatitude() != 0 &&
-                            a.getPlace().getLongitude() != 0)
-                    .findFirst()
-                    .ifPresent(activity -> {
-                        model.addAttribute("searchLat", activity.getPlace().getLatitude());
-                        model.addAttribute("searchLng", activity.getPlace().getLongitude());
-                    });
-
-            // Set defaults if not set from activities
-            if (!model.containsAttribute("searchLat")) {
-                model.addAttribute("searchLat", defaultLat);
-                model.addAttribute("searchLng", defaultLng);
-            }
-        } catch (Exception e) {
-            log.warn("Failed to get search coordinates for trip {}: {}", tripId, e.getMessage());
-            model.addAttribute("searchLat", defaultLat);
-            model.addAttribute("searchLng", defaultLng);
+    @GetMapping("/activities/{activityId}/duplicate")
+    public String duplicateStop(@PathVariable UUID tripId,
+                                @PathVariable UUID activityId,
+                                @CurrentUser UserPrincipal principal,
+                                HttpServletRequest request,
+                                Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
         }
-
-        model.addAttribute("searchRadius", searchRadius);
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        requireEdit(trip, user);
+        ActivityResponse stop = stopOf(tripId, activityId, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        model.addAttribute("stopForm", StopForm.from(stop, routeViewHelper.dateOf(trip, stop.getDay())));
+        model.addAttribute("copiedFrom", stop.getPlace() != null ? stop.getPlace().getName() : null);
+        return form(trip, user, activities, null, NEW_TITLE, stop.getDay(), request, model);
     }
 
+    /**
+     * Puts the stops of a day in a new order.
+     *
+     * @contract
+     *   - pre: the user may edit the trip (checked by the service); ids are all the stops
+     *          of the day (400 otherwise: the day changed meanwhile)
+     *   - post: the day again, with the travel times of the new order (the page takes the
+     *           travel times out of it and leaves the stops where the person put them)
+     *   - calls: ActivityService#reorderActivities
+     */
+    @PostMapping("/activities/reorder")
+    public String reorder(@PathVariable UUID tripId,
+                          @RequestParam int day,
+                          @RequestParam List<UUID> ids,
+                          @CurrentUser UserPrincipal principal,
+                          HttpServletRequest request,
+                          Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        activityService.reorderActivities(tripId, new ReorderActivitiesRequest(day, ids), user.getId());
+        log.info("Day {} of trip {} reordered by user {}", day, tripId, user.getId());
+        if (!isHtmx(request)) {
+            return "redirect:" + routeViewHelper.listHref(tripBase(tripId), day);
+        }
+        addRoute(trip, user, day, request, model);
+        return DAY_FRAGMENT;
+    }
+
+    /**
+     * The preview of a shorter order for a day, in the sheet. Nothing changes until it is
+     * applied.
+     *
+     * @contract
+     *   - pre: the user may edit the trip
+     *   - calls: ActivityService#getOptimizedRoute
+     */
+    @GetMapping("/activities/optimize")
+    public String previewShorter(@PathVariable UUID tripId,
+                                 @RequestParam(required = false) String day,
+                                 @CurrentUser UserPrincipal principal,
+                                 HttpServletRequest request,
+                                 Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        requireEdit(trip, user);
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
+        RouteOptimizationResponse result = activityService.getOptimizedRoute(tripId, shown, user.getId());
+        String base = tripBase(tripId);
+        model.addAttribute("shorter", routeViewHelper.shorter(result, activities, shown));
+        model.addAttribute("tripBase", base);
+        openSheet(model, SHORTER_FRAGMENT, SHORTER_TITLE, routeViewHelper.listHref(base, shown));
+        if (isHtmx(request)) {
+            return SHORTER_FRAGMENT;
+        }
+        addRoute(trip, user, activities, shown, request, model);
+        return LIST_VIEW;
+    }
+
+    /**
+     * Applies the order the preview showed.
+     *
+     * @contract
+     *   - pre: the user may edit the trip (checked by the service); ids are all the stops
+     *          of the day (400 otherwise: the day changed since the preview)
+     *   - calls: ActivityService#applyOptimizedRoute
+     */
+    @PostMapping("/activities/optimize")
+    public String applyShorter(@PathVariable UUID tripId,
+                               @RequestParam int day,
+                               @RequestParam List<UUID> ids,
+                               @CurrentUser UserPrincipal principal,
+                               HttpServletRequest request,
+                               HttpServletResponse response,
+                               Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        activityService.applyOptimizedRoute(tripId, day, ids, user.getId());
+        log.info("Shorter order applied to day {} of trip {} by user {}", day, tripId, user.getId());
+        return saved(trip, user, day, "已換成比較短的順序", request, response, model);
+    }
+
+    /**
+     * Works out the travel times of the whole trip again.
+     *
+     * @contract
+     *   - pre: the user may edit the trip (checked by the service)
+     *   - post: the day the page was showing (htmx) or a redirect to it, with a message
+     *           saying how many legs are still estimates
+     *   - calls: ActivityService#recalculateAllTransport
+     */
+    @PostMapping("/recalculate-transport")
+    public String recalculateTransport(@PathVariable UUID tripId,
+                                       @RequestParam(required = false) String day,
+                                       @CurrentUser UserPrincipal principal,
+                                       HttpServletRequest request,
+                                       HttpServletResponse response,
+                                       Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        RecalculationResult result = activityService.recalculateAllTransport(tripId, user.getId(), RECALCULATION_LOOKUPS);
+        log.info("Travel times of trip {} recalculated by user {}: {} stops, {} looked up, {} estimated",
+                tripId, user.getId(), result.getTotalActivities(), result.getApiSuccessCount(), result.getFallbackCount());
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
+        return saved(trip, user, shown, recalculated(result), request, response, model);
+    }
+
+    /**
+     * The forecast for a day, at its first stop with a position. The day asks for it after
+     * the page has loaded, so a slow forecast does not hold the page back.
+     *
+     * @contract
+     *   - post: `weather` is null when there is no forecast to show (no stop with a
+     *           position, a date no forecast reaches, too many requests, the service did
+     *           not answer); the fragment then says so
+     *   - post: a request that is not from htmx is redirected to the day
+     *   - calls: WeatherService#getWeatherForDate
+     */
+    @GetMapping("/activities/weather")
+    public String weather(@PathVariable UUID tripId,
+                          @RequestParam(required = false) String day,
+                          @CurrentUser UserPrincipal principal,
+                          HttpServletRequest request,
+                          Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
+        int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
+        if (!isHtmx(request)) {
+            return "redirect:" + routeViewHelper.listHref(tripBase(tripId), shown);
+        }
+        model.addAttribute("weather", forecast(trip, activities, shown, user));
+        return WEATHER_FRAGMENT;
+    }
+
+    private RouteViewHelper.Weather forecast(TripResponse trip, List<ActivityResponse> activities, int day, User user) {
+        RouteViewHelper.Spot spot = routeViewHelper.spotOf(activities, day);
+        LocalDate date = routeViewHelper.dateOf(trip, day);
+        if (spot == null || date == null) {
+            return null;
+        }
+        if (!rateLimitService.isAllowed("weather:user:" + user.getId(), WEATHER_PER_MINUTE)) {
+            log.warn("Too many forecast requests by user {}", user.getId());
+            return null;
+        }
+        try {
+            WeatherResponse answer = weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date);
+            return answer != null && answer.isAvailable()
+                    ? routeViewHelper.weather(answer.getForecast(), spot.name())
+                    : null;
+        } catch (RuntimeException e) {
+            // The forecast is an extra: without it the page says so and goes on
+            log.warn("No forecast for day {} of trip {}: {}", day, trip.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    private static String recalculated(RecalculationResult result) {
+        StringBuilder message = new StringBuilder("交通時間已重新計算。");
+        if (result.getFallbackCount() > 0) {
+            message.append("有 ").append(result.getFallbackCount()).append(" 段查不到路線，用直線距離估算。");
+        }
+        if (result.isRateLimitReached()) {
+            message.append("這次能查的路線數到上限了，其餘的維持原本的時間。");
+        }
+        return message.toString();
+    }
+
+    private static String tripBase(UUID tripId) {
+        return "/trips/" + tripId;
+    }
+
+    /** A day in the address: a whole number, or nothing. */
+    private static Integer parseDay(String day) {
+        if (day == null || day.isBlank()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(day.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private static Integer dayOf(TripResponse trip, LocalDate date) {
+        if (date == null || trip.getStartDate() == null) {
+            return null;
+        }
+        return (int) ChronoUnit.DAYS.between(trip.getStartDate(), date) + 1;
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.trim();
+    }
+
+    private void requireEdit(TripResponse trip, User user) {
+        if (!canEdit(findCurrentMember(trip, user.getId()))) {
+            throw new ForbiddenException("No permission to edit this trip");
+        }
+    }
+
+    /** The stop, when it is one of this trip's. */
+    private ActivityResponse stopOf(UUID tripId, UUID activityId, User user) {
+        ActivityResponse stop = activityService.getActivity(activityId, user.getId());
+        if (!tripId.equals(stop.getTripId())) {
+            throw new ResourceNotFoundException("Activity", activityId.toString());
+        }
+        return stop;
+    }
+
+    /** True when the form names the place the stop already has: nothing to find or create. */
+    private static boolean samePlace(PlaceResponse place, StopForm form) {
+        if (place == null || place.getId() == null) {
+            return false;
+        }
+        return Objects.equals(place.getName(), form.getPlaceName().trim())
+                && Objects.equals(blankToNull(place.getAddress()), blankToNull(form.getAddress()))
+                && Objects.equals(blankToNull(place.getGooglePlaceId()), blankToNull(form.getPlaceId()))
+                && StopForm.typeOf(place.getCategory()).equals(StopForm.typeOf(PlaceService.mapTypeToCategory(form.getType())));
+    }
+
+    /**
+     * Checks what the annotations cannot: the day is one of the trip's, and a journey with
+     * no route to look up has a time. Puts each field's message in the model.
+     *
+     * @return the stop's day, or null when something is wrong
+     */
+    private Integer check(StopForm form, BindingResult binding, TripResponse trip,
+                          List<ActivityResponse> activities, Model model) {
+        Integer day = dayOf(trip, form.getActivityDate());
+        if (!binding.hasFieldErrors("activityDate")
+                && (day == null || day < 1 || day > routeViewHelper.dayCount(trip, activities))) {
+            binding.rejectValue("activityDate", "outside", "請選行程期間內的一天。");
+        }
+        if (!binding.hasFieldErrors("transportMode") && !binding.hasFieldErrors("manualTransportMinutes")
+                && form.lacksManualTime()) {
+            binding.rejectValue("manualTransportMinutes", "required", "飛機和高鐵查不到路線，請填預估的交通時間（分鐘）。");
+        }
+        if (!binding.hasErrors()) {
+            return day;
+        }
+        for (FieldError error : binding.getFieldErrors()) {
+            String key = error.getField() + "Error";
+            if (model.containsAttribute(key)) {
+                continue;
+            }
+            String message = switch (error.getField()) {
+                case "activityDate" -> error.isBindingFailure() ? "請重新選一天。" : error.getDefaultMessage();
+                case "startTime" -> "時間請用 24 小時制填寫，例如 09:30。";
+                case "transportMode" -> "請從清單裡重新選一種交通方式。";
+                case "latitude", "longitude", "placeId" -> "這個地點的位置無法辨識，請重新搜尋或直接輸入名稱。";
+                default -> error.isBindingFailure() ? "這一欄請填數字。" : error.getDefaultMessage();
+            };
+            model.addAttribute(key, message);
+        }
+        if (model.containsAttribute("latitudeError") || model.containsAttribute("longitudeError")
+                || model.containsAttribute("placeIdError")) {
+            model.addAttribute("placeNameError", "這個地點的位置無法辨識，請重新搜尋或直接輸入名稱。");
+        }
+        return null;
+    }
+
+    private void addRoute(TripResponse trip, User user, Integer day, HttpServletRequest request, Model model) {
+        List<ActivityResponse> activities = activityService.getActivitiesByTrip(trip.getId(), user.getId());
+        addRoute(trip, user, activities, day, request, model);
+    }
+
+    /** What the list needs, for the page and for every answer that renders the day again. */
+    private void addRoute(TripResponse trip, User user, List<ActivityResponse> activities, Integer day,
+                          HttpServletRequest request, Model model) {
+        LocalDate today = viewerTime.today(request);
+        int shown = routeViewHelper.dayToShow(day, trip, activities, today);
+        String base = tripBase(trip.getId());
+        boolean canEdit = canEdit(findCurrentMember(trip, user.getId()));
+        model.addAttribute("trip", trip);
+        model.addAttribute("route", routeViewHelper.route(trip, activities, shown, today, base));
+        model.addAttribute("canEdit", canEdit);
+        model.addAttribute("canSort", canEdit);
+        model.addAttribute("tripBase", base);
+    }
+
+    private String form(TripResponse trip, User user, List<ActivityResponse> activities, UUID activityId,
+                        String title, int day, HttpServletRequest request, Model model) {
+        String base = tripBase(trip.getId());
+        String list = routeViewHelper.listHref(base, day);
+        RouteViewHelper.Spot near = activities.stream()
+                .map(ActivityResponse::getDay).distinct().sorted()
+                .map(number -> routeViewHelper.spotOf(activities, number))
+                .filter(Objects::nonNull)
+                .findFirst().orElse(null);
+        model.addAttribute("formAction", activityId == null ? base + "/activities" : base + "/activities/" + activityId);
+        model.addAttribute("editingId", activityId);
+        model.addAttribute("dayOptions", routeViewHelper.dayOptions(trip, activities));
+        model.addAttribute("searchLat", near != null ? near.latitude() : DEFAULT_SEARCH_LAT);
+        model.addAttribute("searchLng", near != null ? near.longitude() : DEFAULT_SEARCH_LNG);
+        model.addAttribute("listHref", list);
+        model.addAttribute("tripBase", base);
+        openSheet(model, FORM_FRAGMENT, title, list);
+        if (isHtmx(request)) {
+            return FORM_FRAGMENT;
+        }
+        addRoute(trip, user, activities, day, request, model);
+        return LIST_VIEW;
+    }
+
+    private String saved(TripResponse trip, User user, int day, String message,
+                         HttpServletRequest request, HttpServletResponse response, Model model) {
+        if (!isHtmx(request)) {
+            return redirectWithSuccess(routeViewHelper.listHref(tripBase(trip.getId()), day), message);
+        }
+        addRoute(trip, user, day, request, model);
+        response.setHeader("HX-Retarget", "#route-day");
+        response.setHeader("HX-Reswap", "outerHTML");
+        sheetDone(response, message);
+        return DAY_UPDATE_FRAGMENT;
+    }
 }

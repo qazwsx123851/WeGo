@@ -1,0 +1,354 @@
+/*
+ * The map of the route page (templates/activity/list.html, js/pages/route-map.js and
+ * js/map.entry.js; docs/ui-design-guide.md, section 5).
+ *
+ *   .route-map          the block: a heading that opens it, and the map
+ *   .route-map__frame   the map itself with what it says in words on top
+ *   .route-map__pin     a stop on the map: the number it has in the list
+ *   .route-map__leg     the line from a stop to the next; --walk is dashed, as in the list
+ *   .route-map__note    what the reader should know about the picture
+ *
+ * Below 1280px the block is closed until the reader opens it ([data-open]). From 1280px it
+ * stands at the right edge, as wide as the panel a stop's details open in (sheet.css): the
+ * page leaves that room free all the time, so the list does not move when the panel comes
+ * to stand in front of the map.
+ *
+ * Leaflet brings its own stylesheet, adopted by the document when the first map is made
+ * (map.entry.js) into a layer under this one. So the rules under "Leaflet" below — its
+ * fonts, colours and sizes replaced with the app's — win whatever their selectors weigh.
+ */
+.route-map {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+
+/* The map needs scripts: without them the list is the whole page */
+@media (scripting: none) {
+  .route-map {
+    display: none;
+  }
+}
+
+.route-map__head {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.route-map__toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-card);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.route-map__toggle > .ui-icon:first-child {
+  color: var(--accent-ink);
+}
+
+.route-map__toggle > .ui-icon:last-child {
+  margin-left: auto;
+  color: var(--ink-2);
+  transition: rotate var(--t2) var(--ease);
+}
+
+.route-map__toggle[aria-expanded='true'] > .ui-icon:last-child {
+  rotate: 180deg;
+}
+
+.route-map__body {
+  display: none;
+  gap: 8px;
+  padding: 0 10px 12px;
+}
+
+.route-map[data-open] .route-map__body {
+  display: grid;
+}
+
+.route-map__frame {
+  position: relative;
+  height: min(320px, 50vh);
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--sunken);
+}
+
+/* Leaflet numbers its layers up to 1000: they stay inside the map */
+.route-map__canvas {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+}
+
+/* What the map says in words: loading, failed, nothing to draw */
+.route-map__say {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  text-align: center;
+  pointer-events: none;
+}
+
+.route-map__say > * {
+  margin: 0;
+  pointer-events: auto;
+}
+
+.route-map__say > p {
+  max-width: 28ch;
+  padding: 8px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+
+.route-map__note {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+/* Only while no tile has arrived (data-tiles is set by map.entry.js) */
+.route-map__note--tiles {
+  display: none;
+  color: var(--ink);
+}
+
+/* About the lines, so only where one is drawn (data-legs is set by pages/route-map.js) */
+.route-map__note--lines {
+  display: none;
+}
+
+.route-map[data-legs]:not([data-legs='0']) .route-map__note--lines {
+  display: block;
+}
+
+.route-map__frame:has([data-tiles='failed']) ~ .route-map__note--tiles {
+  display: block;
+}
+
+.route-map__missing {
+  padding: 0 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+.route-map__missing > p {
+  margin: 0;
+}
+
+.route-map__missing > ul {
+  margin: 2px 0 0;
+  padding: 0;
+  color: var(--ink);
+  list-style: none;
+}
+
+/* ---------- Stops and lines ---------- */
+
+/* Leaflet moves the pin with `transform`; what is scaled is the face inside it */
+.route-map__pin {
+  cursor: pointer;
+}
+
+.route-map__pin > span {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: var(--e2);
+  color: var(--on-accent);
+  font-family: var(--f-cond);
+  font-size: var(--text-base);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  place-items: center;
+  transition:
+    scale var(--spring-t) var(--spring),
+    background-color var(--t1) var(--ease);
+}
+
+.route-map__pin:hover > span,
+.route-map__pin.is-active > span {
+  background: var(--signal);
+  color: var(--on-signal);
+  scale: 1.22;
+}
+
+.route-map .route-map__leg {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-opacity: 0.9;
+  stroke-width: 4;
+}
+
+.route-map .route-map__leg--walk {
+  stroke-dasharray: 1 9;
+}
+
+/* ---------- Leaflet ---------- */
+.route-map .leaflet-container {
+  background: var(--sunken);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-xs);
+}
+
+.route-map .leaflet-container:focus-visible {
+  outline: 3px solid var(--accent-ink);
+  outline-offset: -3px;
+}
+
+/* A dark page: the tiles are turned dark with it; pins and lines keep their colours */
+.dark .route-map .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+}
+
+.route-map .leaflet-bar {
+  overflow: hidden;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-ctl);
+  box-shadow: var(--e1);
+}
+
+.route-map .leaflet-bar a,
+.route-map .leaflet-bar a.leaflet-disabled {
+  width: 44px;
+  height: 44px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 var(--text-2xl) / 44px var(--f-ui);
+  text-indent: 0;
+}
+
+.route-map .leaflet-bar a:last-child {
+  border-bottom: 0;
+}
+
+.route-map .leaflet-bar a:hover {
+  background: var(--raised);
+}
+
+.route-map .leaflet-bar a.leaflet-disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.route-map__fit {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  box-shadow: var(--e1);
+  color: var(--ink);
+  font: 700 var(--text-sm) / 1 var(--f-ui);
+  cursor: pointer;
+}
+
+.route-map__fit:hover {
+  background: var(--raised);
+}
+
+.route-map .leaflet-control-attribution {
+  padding: 2px 8px;
+  border-radius: 8px 0 0;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: 1.6;
+}
+
+.route-map .leaflet-control-attribution a {
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+
+/* ---------- From 1280px: at the side of the page ---------- */
+@media (min-width: 1280px) {
+  /* The same room the panel takes when it stands beside the page (sheet.css), kept all
+     the time; with a layer open, the room of the scrollbar too (base.css) */
+  html[data-page='route'] body {
+    padding-right: calc(400px + var(--scrollbar-gap, 0px));
+  }
+
+  /* Notifications stand beside the map, as they do beside a panel (toast.css) */
+  html[data-page='route'] wego-toast-region {
+    right: calc(400px + 16px);
+  }
+
+  .route-map {
+    position: fixed;
+    inset: 0 0 0 auto;
+    grid-template-rows: minmax(0, 1fr);
+    width: 400px;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .route-map__head {
+    display: none;
+  }
+
+  .route-map__body,
+  .route-map[data-open] .route-map__body {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    gap: 0;
+    padding: 0;
+  }
+
+  .route-map__frame {
+    height: auto;
+    border-radius: 0;
+  }
+
+  /* Each keeps its own room, so the map reaches the bottom when none of them is shown */
+  .route-map__note,
+  .route-map__missing {
+    padding: 8px 16px;
+  }
+
+  @media (scripting: none) {
+    html[data-page='route'] body {
+      padding-right: 0;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-map__toggle > .ui-icon:last-child,
+  .route-map__pin > span {
+    transition: none;
+  }
+}

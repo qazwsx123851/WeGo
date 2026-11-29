@@ -1,123 +1,98 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<!--
-    WeGo Layout Templates
-    Common page layouts for consistent structure across the application.
+<!--/*
+    WeGo page layout — the one shell every page uses.
 
-    Note: The head fragment has been moved to fragments/head.html to avoid circular references.
+    The layout owns what must appear exactly once per page: <html>, <head>, <body>, the skip
+    link and notification region, the navigation bar and the assistant. A page supplies its
+    own content and scripts.
 
-    Usage:
-    - For head: th:replace="~{fragments/head :: head(title='Page Title')}"
-    - For layouts: th:replace="~{fragments/layout :: app-layout(title='Page Title')}"
--->
+    Usage (the page keeps its <!DOCTYPE>; its <html> element is replaced by this one):
 
-<!-- Main App Layout (with bottom navigation) -->
-<th:block th:fragment="app-layout(title)">
-<!DOCTYPE html>
-<html lang="zh-TW" class="scroll-smooth">
+        <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+              th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen …',
+                           nav='trip', navItem='overview', tripId=${trip.id}, assistant=true,
+                           content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+        <body>
+        <th:block th:fragment="content"> …header, main… </th:block>
+        <th:block th:fragment="overlays"> …dialogs… </th:block>
+        <th:block th:fragment="scripts"> …<script> tags… </th:block>
+        </body>
+        </html>
+
+    Parameters (all optional except title and content):
+      title      page title; " - WeGo" is appended
+      bodyClass  classes for <body>
+      nav        'global' (行程／花費／文件／我的), 'trip' (總覽／路線／花費／文件／待辦, inside a
+                 trip) or omitted for none. Every page inside a trip uses 'trip'.
+      navItem    the item this page belongs to; it is marked as the current one.
+                 global: trips | expenses | documents | profile
+                 trip:   overview | activities | expenses | documents | todos
+                 A sub-page names its parent: settlement → expenses, members → overview
+      tripId     required when nav='trip' outside the demo, and for the assistant
+      demo       true on demo pages: the trip bar links to /demo/… and the assistant is the demo one
+      assistant  true to include the AI assistant
+      content    the page body
+      overlays   dialogs, menus and full-screen overlays
+      scripts    script tags placed last
+      serverMessages  false when the page shows the server's `success` / `error` message in
+                 its own place (a form error next to the field, a full-page error state)
+      pageId     names the page for its own script: <html data-page="todos"> switches on
+                 js/pages/todos.js. Leave it out when the page has no script of its own.
+      demoNote   false to leave out the 「這是範例行程」 note on a page that passes demo=true
+                 but is not part of the demo trip (the component page)
+
+    Server messages: a controller's `success` and `error` attributes (flash or model) are
+    shown in the notification region on every page, so a redirect never loses its message.
+
+    Room for the navigation (at the bottom below 1024px, on the left from 1024px) is kept
+    by the layout: components/nav.css reads data-nav on <body>. A page does not add bottom
+    padding for it.
+
+    Demo: with demo=true the body carries data-demo, which switches on js/lib/demo.js (a
+    write is answered with the sign-in prompt instead of being sent), and the page starts
+    with the note that this is a sample trip and the way to sign up.
+
+    Order inside <body>: skip link and notifications, live region, navigation, demo note,
+    content, assistant, overlays, the route sheet, scripts. The skip link jumps over the
+    navigation.
+*/-->
+<html th:fragment="page" lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:attr="data-page=${pageId}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<body data-testid="app-shell" th:class="${bodyClass}"
+      th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}"
+      th:attr="data-nav=${nav ?: 'none'}, data-demo=${demo == true} ? 'true'">
+    <!--/* Skip link and notification region */-->
+    <th:block th:replace="~{fragments/components :: toast-container}"></th:block>
+    <!--/* What scripts announce to screen readers (lib/announce.js). data-layer-keep: stays
+           readable while a sheet or dialog makes the rest of the page inert. */-->
+    <div id="live-region" class="sr-only" aria-live="polite" aria-atomic="true" data-layer-keep></div>
 
-    <!-- Header -->
-    <header th:replace="~{fragments/components :: header(title=${title})}"></header>
+    <th:block th:if="${nav == 'global' or nav == 'trip'}">
+    <wego-nav th:replace="~{fragments/nav :: nav(kind=${nav}, current=${navItem}, tripId=${tripId}, demo=${isDemo})}"></wego-nav>
+    </th:block>
 
-    <!-- Main Content -->
-    <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <!-- Content slot - use th:insert to add content -->
-        <div>
-            <!-- Page content here -->
-        </div>
-    </main>
+    <!--/* The demo trip says what it is on every page, with the way out of the demo */-->
+    <aside th:if="${isDemo and demoNote != false}" class="ui-demo-note" data-testid="demo-note" aria-label="範例行程">
+        <p>這是範例行程，可以隨意看，內容不會被更改。</p>
+        <a class="ui-btn ui-btn--accent ui-btn--sm" th:href="@{/login}" data-testid="demo-signup">
+            <span class="ui-btn__label">免費註冊</span>
+        </a>
+    </aside>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
+    <th:block th:replace="${content}"></th:block>
 
-    <!-- Scripts -->
-    <script th:src="@{/js/app.js}" defer></script>
+    <!--/* The assistant's sheet. The button that opens it is in the page header
+           (fragments/ui/page-header.html reads hasAssistant). */-->
+    <th:block th:if="${hasAssistant}">
+    <wego-sheet th:replace="~{fragments/assistant :: assistant(${tripId}, ${isDemo})}"></wego-sheet>
+    </th:block>
+
+    <th:block th:replace="${overlays} ?: ~{}"></th:block>
+
+    <!--/* The sheet whose content has an address (lib/sheet-route.js) */-->
+    <wego-sheet th:replace="~{fragments/ui/sheet :: route-sheet}"></wego-sheet>
+
+    <th:block th:replace="${scripts} ?: ~{}"></th:block>
 </body>
-</html>
-</th:block>
-
-<!-- Simple Page Layout (no bottom navigation) -->
-<th:block th:fragment="simple-layout(title)">
-<!DOCTYPE html>
-<html lang="zh-TW" class="scroll-smooth">
-<head th:replace="~{fragments/head :: head(title=${title})}"></head>
-<body class="min-h-screen bg-gradient-to-br from-primary-50 via-white to-sky-100">
-    <!-- Main Content -->
-    <main id="main-content" class="flex items-center justify-center min-h-screen p-6">
-        <!-- Content slot -->
-        <div>
-            <!-- Page content here -->
-        </div>
-    </main>
-</body>
-</html>
-</th:block>
-
-<!-- Dashboard Layout (specialized for dashboard) -->
-<th:block th:fragment="dashboard-layout">
-<!DOCTYPE html>
-<html lang="zh-TW" class="scroll-smooth">
-<head th:replace="~{fragments/head :: head(title='我的行程')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
-
-    <!-- Header with logo -->
-    <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
-                   border-b border-gray-100 dark:border-gray-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <!-- Logo -->
-                <a th:href="@{/dashboard}" class="flex items-center gap-2">
-                    <span class="text-h4 text-primary-600 dark:text-primary-400 font-heading font-bold">WeGo</span>
-                </a>
-
-                <!-- User Avatar/Menu -->
-                <div class="flex items-center gap-2">
-                    <!-- Dark Mode Toggle -->
-                    <div th:replace="~{fragments/components :: dark-mode-toggle}"></div>
-
-                    <button aria-label="通知"
-                            class="p-2 text-gray-500 hover:text-gray-700 dark:hover:text-gray-200
-                                   hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full
-                                   transition-colors duration-200 cursor-pointer">
-                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                  d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-                        </svg>
-                    </button>
-                    <a th:href="@{/profile}"
-                       class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30
-                              flex items-center justify-center
-                              text-primary-600 dark:text-primary-400 font-medium
-                              hover:ring-2 hover:ring-primary-500/50
-                              transition-all duration-200 cursor-pointer">
-                        <span th:if="${#authentication != null and #authentication.principal != null}"
-                              th:text="${#authentication.principal.name?.length() > 0 ? #strings.substring(#authentication.principal.name, 0, 1) : 'U'}">U</span>
-                    </a>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Content -->
-    <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div>
-            <!-- Dashboard content here -->
-        </div>
-    </main>
-
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
-    <!-- Scripts -->
-    <script th:src="@{/js/app.js}" defer></script>
-</body>
-</html>
-</th:block>
-
 </html>

@@ -1,11 +1,12 @@
 package com.wego.controller.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.ChatRequest;
 import com.wego.dto.response.ChatResponse;
 import com.wego.entity.User;
-import com.wego.exception.BusinessException;
+import com.wego.exception.AssistantUnavailableException;
 import com.wego.exception.ForbiddenException;
+import com.wego.exception.RateLimitedException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ChatService;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,8 +14,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -22,6 +23,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
@@ -31,6 +34,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -46,7 +50,7 @@ class ChatApiControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private ChatService chatService;
 
     private UUID tripId;
@@ -153,10 +157,10 @@ class ChatApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 400 when rate limited")
-        void shouldReturn400WhenRateLimited() throws Exception {
+        @DisplayName("should return 429 when rate limited")
+        void shouldReturn429WhenRateLimited() throws Exception {
             when(chatService.chat(eq(tripId), eq(userId), any(), any(), anyBoolean()))
-                    .thenThrow(new BusinessException("RATE_LIMITED", "請求太頻繁，請稍後再試"));
+                    .thenThrow(new RateLimitedException("請求太頻繁，請稍後再試"));
 
             mockMvc.perform(post("/api/trips/{tripId}/chat", tripId)
                             .with(oauth2Login().oauth2User(userPrincipal))
@@ -164,8 +168,45 @@ class ChatApiControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(
                                     ChatRequest.builder().message("test").build())))
-                    .andExpect(status().isBadRequest())
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.success").value(false))
                     .andExpect(jsonPath("$.errorCode").value("RATE_LIMITED"));
+        }
+
+        @Test
+        @DisplayName("should return 503, without the cause, when the assistant fails")
+        void shouldReturn503WhenAssistantFails() throws Exception {
+            when(chatService.chat(eq(tripId), eq(userId), any(), any(), anyBoolean()))
+                    .thenThrow(new AssistantUnavailableException(false,
+                            new IllegalStateException("key=secret-detail")));
+
+            mockMvc.perform(post("/api/trips/{tripId}/chat", tripId)
+                            .with(oauth2Login().oauth2User(userPrincipal))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    ChatRequest.builder().message("test").build())))
+                    .andExpect(status().isServiceUnavailable())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorCode").value("ASSISTANT_UNAVAILABLE"))
+                    .andExpect(jsonPath("$.data").doesNotExist())
+                    .andExpect(content().string(not(containsString("secret-detail"))));
+        }
+
+        @Test
+        @DisplayName("should return 504 when the assistant times out")
+        void shouldReturn504WhenAssistantTimesOut() throws Exception {
+            when(chatService.chat(eq(tripId), eq(userId), any(), any(), anyBoolean()))
+                    .thenThrow(new AssistantUnavailableException(true, new IllegalStateException("slow")));
+
+            mockMvc.perform(post("/api/trips/{tripId}/chat", tripId)
+                            .with(oauth2Login().oauth2User(userPrincipal))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(
+                                    ChatRequest.builder().message("test").build())))
+                    .andExpect(status().isGatewayTimeout())
+                    .andExpect(jsonPath("$.errorCode").value("ASSISTANT_TIMEOUT"));
         }
 
         @Test

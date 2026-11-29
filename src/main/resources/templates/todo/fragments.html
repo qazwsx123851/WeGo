@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Todo fragments: the pieces of the todo page that change when a todo changes, and the
+    form that opens in the page's sheet.
+
+    The list page (todo/list.html) includes them when it renders. TodoWebController returns
+    `board-update` to an htmx request after a todo was ticked, added, edited or deleted, and
+    `form` when the sheet asks for it (docs/CONTRIB.md, 「抽屜有網址」).
+
+      list                      the todos, or what the page says when there are none
+      progress(oob)             how many are done, with the bar
+      count(key, value, oob)    the number on a filter tab; key: all, pending, in-progress, completed
+      board-update              the list and every counter
+      form                      add or edit a todo (expects todoForm, formAction, sheetTitle,
+                                editingId, members, tripBase)
+
+    oob=true adds hx-swap-oob, which tells htmx to replace the element with the same id
+    wherever it is on the page, not at the request's target.
+
+    Expects: board (TodoViewHelper.TodoBoard), canEdit, tripBase.
+*/-->
+<body>
+
+<!--/*
+    The todos. The element is replaced as a whole after every change, so the empty state
+    comes and goes with the first and the last todo.
+*/-->
+<div th:fragment="list" id="todo-list" data-testid="todo-list" data-live-area="todos members"
+     th:attr="data-total=${board.total}, data-live-href=|${tripBase}/todos|">
+    <ul th:if="${board.total > 0}" class="ui-todos" aria-label="待辦">
+        <th:block th:each="row : ${board.rows}">
+        <li th:replace="~{fragments/ui/list :: todo(id=${row.id}, title=${row.title}, note=${row.note},
+                done=${row.done}, status=${row.status}, due=${row.due}, overdue=${row.overdue},
+                assignee=${row.assignee}, assigneeTone=${row.assigneeTone},
+                state=${row.status.name() == 'IN_PROGRESS'} ? '進行中',
+                toggle=${canEdit} ? |${tripBase}/todos/${row.id}/status|,
+                toggleTo=${row.done} ? 'PENDING' : 'COMPLETED', toggleTarget='#todo-list',
+                href=${canEdit} ? |${tripBase}/todos/${row.id}/edit|,
+                readonly=${!canEdit}, testid='todo-row')}"></li>
+        </th:block>
+    </ul>
+    <!--/* Shown by the board when the chosen tab has nothing (components/list.css) */-->
+    <p th:if="${board.total > 0}" class="ui-todo-board__none" data-testid="todo-none">這個分類裡沒有待辦。</p>
+
+    <th:block th:if="${board.total == 0 and canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有待辦', '把出發前要準備的事記下來：訂票、換錢、買保險。可以指定誰負責、什麼時候要完成。', ~{todo/fragments :: add-first})}"></div>
+    </th:block>
+    <th:block th:if="${board.total == 0 and !canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有待辦', '行程的編輯者加了待辦之後，會出現在這裡。', null)}"></div>
+    </th:block>
+</div>
+
+<th:block th:fragment="add-first">
+    <a class="ui-btn ui-btn--accent" th:href="|${tripBase}/todos/new|" data-sheet-link data-testid="todo-add-first">
+        <th:block th:replace="~{fragments/ui/button :: content('新增第一項待辦', 'plus')}"></th:block>
+    </a>
+</th:block>
+
+<!--/* How many are done. */-->
+<div th:fragment="progress(oob)" id="todo-progress" class="ui-todo-progress" data-needs-todos data-testid="todo-progress"
+     th:attr="hx-swap-oob=${oob} ? 'true'">
+    <p class="m-0 flex items-baseline gap-2 text-ink-2">
+        <span class="ui-num text-2xl text-ink" data-testid="todo-progress-count" th:text="|${board.completed}/${board.total}|">3/10</span>
+        <span th:text="${board.total > 0 and board.completed == board.total} ? '全部完成了' : '已完成'">已完成</span>
+    </p>
+    <div class="ui-meter" role="progressbar" aria-label="待辦完成進度" aria-valuemin="0"
+         th:attr="aria-valuemax=${board.total}, aria-valuenow=${board.completed}, aria-valuetext=|${board.total} 項裡完成了 ${board.completed} 項|">
+        <i th:style="|--p: ${board.share}|"></i>
+    </div>
+</div>
+
+<!--/* The number on a filter tab. */-->
+<span th:fragment="count(key, value, oob)" th:id="'todo-count-' + ${key}" class="ui-tabs__count ui-num"
+      th:attr="hx-swap-oob=${oob} ? 'true'" th:text="${value}">0</span>
+
+<!--/*
+    The answer to a change: the list goes to the request's target (#todo-list); the counters
+    carry hx-swap-oob and go to their own places.
+*/-->
+<th:block th:fragment="board-update">
+<div th:replace="~{todo/fragments :: list}"></div>
+<div th:replace="~{todo/fragments :: progress(oob=true)}"></div>
+<span th:replace="~{todo/fragments :: count(key='all', value=${board.total}, oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='pending', value=${board.pending}, oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='in-progress', value=${board.inProgress}, oob=true)}"></span>
+<span th:replace="~{todo/fragments :: count(key='completed', value=${board.completed}, oob=true)}"></span>
+</th:block>
+
+<!--/*
+    Add or edit a todo, in the page's sheet. Sent with htmx the answer comes back into the
+    sheet (the form again, with what is wrong) or closes it; without JavaScript it is an
+    ordinary form post. data-sheet-title is what the sheet is called while this is in it.
+*/-->
+<div th:fragment="editor" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="todo-form-box">
+    <form id="todo-form" class="grid gap-3.5" method="post" novalidate data-testid="todo-form"
+          th:action="${formAction}" th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <div th:replace="~{fragments/ui/form :: text(id='todo-title', name='title', label='要做什麼', value=${todoForm.title},
+                maxlength=200, required=true, autocomplete='off', invalid=${titleError}, focus=true, testid='todo-title')}"></div>
+        <div th:replace="~{fragments/ui/form :: dropdown(id='todo-assignee', name='assigneeId', label='誰負責',
+                options=~{todo/fragments :: assignee-options}, invalid=${assigneeError}, testid='todo-assignee')}"></div>
+        <div th:replace="~{fragments/ui/form :: text(id='todo-due', name='dueDate', label='什麼時候要完成', type='date',
+                value=${todoForm.dueDate},
+                invalid=${dueDateError}, testid='todo-due')}"></div>
+        <div th:if="${editingId != null}" class="grid justify-items-start gap-1.5">
+            <span class="text-md font-bold" aria-hidden="true">進度</span>
+            <wego-segmented th:replace="~{fragments/ui/segmented :: choice('todo-status', '進度', 'status', ${todoForm.status ?: 'PENDING'}, ~{todo/fragments :: status-options})}"></wego-segmented>
+        </div>
+        <div th:replace="~{fragments/ui/form :: multiline(id='todo-description', name='description', label='備註', value=${todoForm.description},
+                rows=3, maxlength=1000, invalid=${descriptionError}, testid='todo-description')}"></div>
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="|${tripBase}/todos|" data-sheet-close data-testid="todo-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label=${editingId != null} ? '儲存' : '新增待辦', variant='accent', type='submit', testid='todo-save')}"></button>
+        </div>
+    </form>
+
+    <!--/* Deleting asks first (hx-confirm, shown as the page's dialog: js/htmx-setup.js) */-->
+    <form th:if="${editingId != null}" method="post" data-testid="todo-delete-form"
+          th:action="|${formAction}/delete|" th:attr="hx-post=|${formAction}/delete|" hx-swap="none"
+          hx-confirm="刪除這項待辦？" data-confirm-text="刪除之後無法復原。" data-confirm-label="刪除" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除這項待辦', variant='ghost', type='submit', icon='trash', block=true, testid='todo-delete')}"></button>
+    </form>
+</div>
+
+<th:block th:fragment="assignee-options">
+    <option value="" th:selected="${todoForm.assigneeId == null}">還沒決定</option>
+    <option th:each="member : ${members}" th:value="${member.userId}" th:text="${member.nickname}"
+            th:selected="${member.userId == todoForm.assigneeId}">小美</option>
+</th:block>
+
+<th:block th:fragment="status-options">
+    <button type="button" role="radio" data-value="PENDING" data-testid="todo-status-pending">還沒開始</button>
+    <button type="button" role="radio" data-value="IN_PROGRESS" data-testid="todo-status-in-progress">進行中</button>
+    <button type="button" role="radio" data-value="COMPLETED" data-testid="todo-status-completed">已完成</button>
+</th:block>
+
+</body>
+</html>

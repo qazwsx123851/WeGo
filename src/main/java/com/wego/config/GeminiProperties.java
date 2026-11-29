@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
  * @contract
  *   - apiKey: Gemini API Key for authentication
  *   - enabled: Whether the Gemini integration is enabled
- *   - model: Gemini model to use (default: gemini-2.5-flash)
+ *   - model: Gemini model to use (default: gemini-4-hydrogen)
  *   - connectTimeoutMs: Connection timeout in milliseconds (default: 5000)
  *   - readTimeoutMs: Read timeout in milliseconds (default: 30000)
  *
@@ -27,7 +27,7 @@ public class GeminiProperties {
 
     private boolean enabled = false;
 
-    private String model = "gemini-2.5-flash";
+    private String model = "gemini-4-hydrogen";
 
     private int maxOutputTokens = 1500;
 

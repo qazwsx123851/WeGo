@@ -1,7 +1,8 @@
 package com.wego.controller.web;
 
-import com.wego.dto.response.UserProfileResponse;
 import com.wego.entity.User;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.wego.security.CurrentUser;
@@ -12,15 +13,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Controller for user profile pages.
+ * 「我的」 (/profile): who is signed in, how the product looks on this device, signing out.
+ * The name is changed in the page's sheet (/profile/edit).
  *
  * @contract
- *   - Handles /profile routes for profile view and edit
  *   - Requires authentication
- *   - calledBy: Web browser requests, header avatar link, bottom navigation
+ *   - calledBy: the global navigation
  *   - calls: UserService
  */
 @Controller
@@ -29,18 +29,26 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @Slf4j
 public class ProfileController extends BaseWebController {
 
+    static final String VIEW = "profile/index";
+    static final String FORM_FRAGMENT = "profile/fragments :: editor";
+    static final String SAVED_FRAGMENT = "profile/fragments :: saved";
+    static final String EDIT_TITLE = "修改暱稱";
+    static final String SAVED = "已更新暱稱";
+    static final String NAME_NEEDED = "寫上暱稱。";
+    static final String NAME_TOO_LONG = "暱稱最多 50 個字。";
+    static final int NAME_MAX = 50;
+
+    private static final String HOME = "/profile";
+
     /**
-     * Shows the user profile page.
-     *
      * @contract
-     *   - pre: user is authenticated
-     *   - post: Returns profile page with user info and statistics
+     *   - pre: user is authenticated; otherwise redirects to /login
+     *   - post: model has profile (UserProfileResponse)
      *   - calls: UserService#getUserProfile
-     *   - calledBy: Web browser request, header avatar link, bottom navigation
      *
-     * @param principal The authenticated OAuth2 user
-     * @param model The model for view rendering
-     * @return Template name or redirect
+     * @param principal The signed-in user
+     * @param model The view model
+     * @return The page, or the redirect to the sign-in page
      */
     @GetMapping
     public String showProfile(@CurrentUser UserPrincipal principal, Model model) {
@@ -48,90 +56,97 @@ public class ProfileController extends BaseWebController {
         if (user == null) {
             return "redirect:/login";
         }
-
-        UserProfileResponse profile = userService.getUserProfile(user);
-
-        model.addAttribute("profile", profile);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "profile/index";
+        model.addAttribute("profile", userService.getUserProfile(user));
+        return VIEW;
     }
 
     /**
-     * Shows the profile edit form.
+     * The form that changes the name.
      *
      * @contract
-     *   - pre: user is authenticated
-     *   - post: Returns profile edit form
-     *   - calledBy: Profile page edit button
+     *   - pre: user is authenticated; otherwise redirects to /login
+     *   - post: htmx: the form alone. Otherwise the page with the form in its open sheet
+     *   - post: model has nickname, the name as it is now
      *
-     * @param principal The authenticated OAuth2 user
-     * @param model The model for view rendering
-     * @return Template name or redirect
+     * @param principal The signed-in user
+     * @param request The current request
+     * @param model The view model
+     * @return The form, the page, or the redirect to the sign-in page
      */
     @GetMapping("/edit")
-    public String showEditForm(@CurrentUser UserPrincipal principal, Model model) {
+    public String showEditForm(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        model.addAttribute("user", user);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "profile/edit";
+        model.addAttribute("nickname", user.getNickname());
+        return form(user, request, model);
     }
 
     /**
-     * Handles profile update form submission.
+     * Changes the name.
      *
      * @contract
-     *   - pre: user is authenticated
-     *   - pre: nickname is not blank and <= 50 chars
-     *   - post: User profile is updated
+     *   - pre: user is authenticated; otherwise redirects to /login
+     *   - post: a name that is blank once markup is taken out, or longer than 50
+     *           characters: nothing is changed; the form again (status 200) with what was
+     *           typed and the reason at the field
+     *   - post: saved: the user kept in the session has the new name too
+     *   - post: saved, htmx: the page's content with the new name replaces #main-content,
+     *           the sheet closes and 「已更新暱稱」 is shown. Otherwise redirects to /profile
+     *           with the same message
      *   - calls: UserService#updateNickname
-     *   - calledBy: Profile edit form submission
      *
-     * @param nickname The new nickname
-     * @param principal The authenticated OAuth2 user
-     * @param model The model for view rendering
-     * @param redirectAttributes For flash messages
-     * @return Redirect to profile or edit form with errors
+     * @param nickname The new name
+     * @param principal The signed-in user
+     * @param request The current request
+     * @param response The current response
+     * @param model The view model
+     * @return The form, the page's content, or a redirect
      */
     @PostMapping("/edit")
-    public String updateProfile(@RequestParam String nickname,
-                                 @CurrentUser UserPrincipal principal,
-                                 Model model,
-                                 RedirectAttributes redirectAttributes) {
+    public String updateProfile(@RequestParam(required = false) String nickname,
+                                @CurrentUser UserPrincipal principal,
+                                HttpServletRequest request,
+                                HttpServletResponse response,
+                                Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
 
-        // Validate nickname
-        if (nickname == null || nickname.trim().isEmpty()) {
-            model.addAttribute("error", "暱稱不可為空");
-            model.addAttribute("user", user);
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            return "profile/edit";
+        // The service takes markup out of a name; judge what will be left of it
+        String name = nickname != null ? nickname.replaceAll("<[^>]*>", "").strip() : "";
+        String problem = name.isEmpty() ? NAME_NEEDED : name.length() > NAME_MAX ? NAME_TOO_LONG : null;
+        if (problem != null) {
+            model.addAttribute("nickname", nickname);
+            model.addAttribute("nicknameError", problem);
+            return form(user, request, model);
         }
 
-        String trimmedNickname = nickname.trim();
-        if (trimmedNickname.length() > 50) {
-            model.addAttribute("error", "暱稱不可超過 50 字");
-            model.addAttribute("user", user);
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            return "profile/edit";
+        userService.updateNickname(user.getId(), name);
+        // The signed-in user is kept in the session, not read again on each request: without
+        // this the pages go on showing the old name until the next sign-in
+        user.setNickname(name);
+        log.info("User {} changed their nickname", user.getId());
+
+        if (!isHtmx(request)) {
+            return redirectWithSuccess(HOME, SAVED);
         }
-
-        userService.updateNickname(user.getId(), trimmedNickname);
-        log.info("User {} updated nickname to: {}", user.getId(), trimmedNickname);
-
-        return "redirect:/profile?success=profile_updated";
+        model.addAttribute("profile", userService.getUserProfile(user));
+        response.setHeader("HX-Retarget", "#main-content");
+        response.setHeader("HX-Reswap", "outerHTML");
+        sheetDone(response, SAVED);
+        return SAVED_FRAGMENT;
     }
 
+    /** The form: alone for htmx, otherwise in the open sheet of the page. */
+    private String form(User user, HttpServletRequest request, Model model) {
+        openSheet(model, FORM_FRAGMENT, EDIT_TITLE, HOME);
+        if (isHtmx(request)) {
+            return FORM_FRAGMENT;
+        }
+        model.addAttribute("profile", userService.getUserProfile(user));
+        return VIEW;
+    }
 }

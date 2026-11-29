@@ -1,0 +1,117 @@
+/*
+ * Menu: <wego-menu> (templates/fragments/ui/menu.html, js/elements/wego-menu.js;
+ * docs/ui-design-guide.md, section 6.4).
+ *
+ * The list hangs below the button, left edges aligned. `data-align="end"` aligns the right
+ * edges (a ⋯ at the end of a row); the script adds `data-up` when there is no room below.
+ */
+wego-menu {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.ui-menu {
+  --menu-origin-x: 24px;
+
+  position: absolute;
+  z-index: var(--z-overlay);
+  top: calc(100% + 6px);
+  left: 0;
+  display: grid;
+  min-width: 200px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--e3);
+  opacity: 0;
+  transform: scale(0.9);
+  transform-origin: var(--menu-origin-x) 0;
+  pointer-events: none;
+  /* Leaving: quick and plain */
+  transition:
+    opacity var(--t2) var(--ease),
+    transform var(--t2) var(--ease-in);
+}
+
+.ui-menu[hidden] {
+  display: none;
+}
+
+wego-menu[data-align='end'] .ui-menu {
+  --menu-origin-x: calc(100% - 22px);
+
+  right: 0;
+  left: auto;
+}
+
+wego-menu[data-up] .ui-menu {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: var(--menu-origin-x) 100%;
+}
+
+/* Arriving: grows out of the button */
+wego-menu[data-open] .ui-menu {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition:
+    opacity var(--t2) var(--ease),
+    transform var(--spring-soft-t) var(--spring-soft);
+}
+
+.ui-menu [role='menuitem'] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font: 500 var(--text-base) / 1.3 var(--f-ui);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ui-menu [role='menuitem']:hover,
+.ui-menu [role='menuitem']:focus-visible {
+  background: var(--sunken);
+}
+
+.ui-menu [role='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+
+.ui-menu [role='menuitem'][aria-disabled='true'] {
+  color: var(--ink-3);
+  cursor: not-allowed;
+}
+
+.ui-menu [role='menuitem'][aria-disabled='true']:hover {
+  background: none;
+}
+
+.ui-menu [role='menuitem'].ui-menu__danger {
+  color: var(--neg);
+}
+
+.ui-menu__sep {
+  height: 1px;
+  margin: 6px 4px;
+  background: var(--line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-menu,
+  wego-menu[data-open] .ui-menu {
+    transform: none;
+    transition: none;
+  }
+}

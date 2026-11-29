@@ -1,0 +1,96 @@
+/*
+ * Other people's changes on an open page (js/lib/live.js; docs/ui-design-guide.md,
+ * section 6): the note that says someone changed the page while the reader is in the
+ * middle of something, with the button that brings the page up to date.
+ *
+ *   .ui-live-note        the row it stands in: across the bottom of the page's own room
+ *   .ui-live-note__box   the note itself
+ *   [data-inline]        where it stands in the text, for /dev/ui
+ *
+ * The note that says the page is being read without a connection (.ui-offline-note,
+ * components/offline.css) stands in the same place and looks the same; the two are never
+ * shown together, since nothing arrives while there is no connection.
+ *
+ * It stands where the page's content ends at the bottom: above the floating bar on a
+ * phone, clear of the rail and of whatever stands at the right (a docked panel, the map)
+ * on wider windows. Under sheets and dialogs: while one is open the page waits without
+ * saying anything.
+ */
+.ui-live-note,
+.ui-offline-note {
+  position: fixed;
+  z-index: var(--z-fab);
+  right: 0;
+  bottom: calc(var(--nav-bar) + 20px + env(safe-area-inset-bottom, 0px));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+  pointer-events: none;
+}
+
+.ui-live-note__box,
+.ui-offline-note__box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  box-shadow: var(--e2);
+  color: var(--ink);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  pointer-events: auto;
+}
+
+.ui-live-note__text,
+.ui-offline-note__text {
+  min-width: 0;
+  margin: 0;
+}
+
+.ui-live-note .ui-btn,
+.ui-offline-note .ui-btn {
+  flex: none;
+  min-height: 44px;
+}
+
+/* Shown where it stands in the text (/dev/ui) */
+.ui-live-note[data-inline] {
+  position: static;
+  justify-content: flex-start;
+  padding-inline: 0;
+}
+
+@media (min-width: 1024px) {
+  .ui-live-note,
+  .ui-offline-note {
+    bottom: 24px;
+    left: var(--nav-rail);
+  }
+}
+
+@media (min-width: 1280px) {
+  /* The room at the right is taken (components/sheet.css, components/map.css) */
+  body:has(wego-sheet[data-dock][data-open], wego-sheet[data-dock][open]) :is(.ui-live-note, .ui-offline-note),
+  html[data-page='route'] :is(.ui-live-note, .ui-offline-note) {
+    right: 400px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ui-live-note__box,
+  .ui-offline-note__box {
+    animation: ui-live-note-in var(--t3) var(--ease-out);
+  }
+}
+
+@keyframes ui-live-note-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

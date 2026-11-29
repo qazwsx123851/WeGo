@@ -24,6 +24,10 @@ public class DocumentWithTripResponse {
     private UUID id;
     private String fileName;
     private String originalFileName;
+    /** The name the document was given when it was uploaded; may be null. */
+    private String description;
+    /** tickets, receipts, reservations or other; may be null. */
+    private String category;
     private String fileUrl;
     private long fileSize;
     private String mimeType;

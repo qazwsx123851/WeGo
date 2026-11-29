@@ -20,7 +20,7 @@ import java.util.UUID;
  * @contract
  *   - pre: User must be authenticated
  *   - pre: User must have view permission on trip
- *   - calledBy: Frontend JavaScript (expense-statistics.js)
+ *   - calledBy: API clients (the pages render their statistics on the server: ExpenseChartViewHelper)
  */
 @Slf4j
 @RestController
@@ -37,7 +37,7 @@ public class StatisticsApiController {
      *   - pre: tripId is valid UUID
      *   - pre: user has view permission on trip
      *   - post: Returns category breakdown with percentages
-     *   - calledBy: expense-statistics.js#loadCategoryChart
+     *   - calledBy: API clients
      *
      * @param tripId The trip ID
      * @param currentUser The authenticated user
@@ -63,7 +63,7 @@ public class StatisticsApiController {
      *   - pre: tripId is valid UUID
      *   - pre: user has view permission on trip
      *   - post: Returns daily expense trend
-     *   - calledBy: expense-statistics.js#loadTrendChart
+     *   - calledBy: API clients
      *
      * @param tripId The trip ID
      * @param currentUser The authenticated user
@@ -89,7 +89,7 @@ public class StatisticsApiController {
      *   - pre: tripId is valid UUID
      *   - pre: user has view permission on trip
      *   - post: Returns member statistics with balances
-     *   - calledBy: expense-statistics.js#loadMemberChart
+     *   - calledBy: API clients
      *
      * @param tripId The trip ID
      * @param currentUser The authenticated user

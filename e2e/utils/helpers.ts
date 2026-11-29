@@ -31,11 +31,11 @@ export async function loginWithMockSession(page: Page, userId: string): Promise<
 }
 
 /**
- * Check if user is logged in by looking for dashboard elements
+ * Check if user is logged in by looking for elements of a signed-in page
  */
 export async function isLoggedIn(page: Page): Promise<boolean> {
   try {
-    await page.waitForSelector('[data-testid="user-menu"]', { timeout: 3000 });
+    await page.waitForSelector('[data-testid="header-profile"], [data-testid="nav-global-profile"]', { timeout: 3000 });
     return true;
   } catch {
     return false;
@@ -46,9 +46,9 @@ export async function isLoggedIn(page: Page): Promise<boolean> {
  * Logout the current user
  */
 export async function logout(page: Page): Promise<void> {
-  // Click user menu, then logout button
-  await page.click('[data-testid="user-menu"]');
-  await page.click('[data-testid="logout-button"]');
+  // The logout form lives on the profile page
+  await page.goto('/profile');
+  await page.click('[data-testid="auth-logout"]');
   await page.waitForURL('**/login**');
 }
 
@@ -65,10 +65,10 @@ export async function goToTrip(page: Page, tripId: string): Promise<void> {
 }
 
 /**
- * Navigate to dashboard
+ * Navigate to the trip list (the signed-in home)
  */
 export async function goToDashboard(page: Page): Promise<void> {
-  await page.goto('/dashboard');
+  await page.goto('/trips');
   await page.waitForLoadState('networkidle');
 }
 
@@ -100,7 +100,9 @@ export async function waitForApiCall(page: Page, urlPattern: string | RegExp): P
  * Wait for toast notification to appear
  */
 export async function waitForToast(page: Page, text?: string): Promise<void> {
-  const toastSelector = '[data-testid="toast"]';
+  // Notifications are tagged toast-success / toast-error / toast-warning / toast-info
+  // (their parts — toast-title, toast-message, toast-close — are not notifications)
+  const toastSelector = ['success', 'error', 'warning', 'info'].map((type) => `[data-testid="toast-${type}"]`).join(', ');
   await page.waitForSelector(toastSelector, { state: 'visible' });
 
   if (text) {
@@ -112,7 +114,7 @@ export async function waitForToast(page: Page, text?: string): Promise<void> {
  * Wait for loading indicator to disappear
  */
 export async function waitForLoadingComplete(page: Page): Promise<void> {
-  const loadingSelector = '[data-testid="loading"], .spinner, .loading';
+  const loadingSelector = '[data-testid="skeleton"], #wego-loading-bar';
   try {
     await page.waitForSelector(loadingSelector, { state: 'hidden', timeout: 30000 });
   } catch {

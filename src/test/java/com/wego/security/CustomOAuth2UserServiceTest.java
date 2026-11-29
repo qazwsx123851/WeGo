@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
  *
  * Test cases:
  * - U-001: First OAuth login creates new user
- * - U-002: Returning user login retrieves existing user
+ * - U-002: Returning user keeps their nickname; only the avatar follows Google
  * - U-003: Missing email throws exception
  * - U-004: Missing name uses email prefix
  * - U-005: Unsupported provider throws exception
@@ -127,8 +127,8 @@ class CustomOAuth2UserServiceTest {
     class ExistingUserTests {
 
         @Test
-        @DisplayName("U-002: Should update and return existing user on returning login")
-        void loadUser_withExistingUser_shouldUpdateAndReturnUser() {
+        @DisplayName("U-002: A returning user keeps their nickname and gets the current avatar")
+        void loadUser_withExistingUser_keepsNicknameAndRefreshesAvatar() {
             // Arrange
             OAuth2UserRequest userRequest = createUserRequest("google");
             OAuth2User mockOAuth2User = createMockOAuth2User(googleAttributes);
@@ -147,11 +147,36 @@ class CustomOAuth2UserServiceTest {
             assertThat(result).isInstanceOf(UserPrincipal.class);
             UserPrincipal principal = (UserPrincipal) result;
             assertThat(principal.getId()).isEqualTo(existingUser.getId());
-            // Name and avatar should be updated
-            assertThat(principal.getNickname()).isEqualTo("Test User");
+            // The nickname is the user's own: Google's "Test User" must not replace it
+            assertThat(principal.getNickname()).isEqualTo("Old Name");
             assertThat(principal.getAvatarUrl()).isEqualTo("https://example.com/avatar.jpg");
 
             verify(userRepository).save(existingUser);
+        }
+
+        @Test
+        @DisplayName("U-002b: A new account's nickname is cut to the column length")
+        void loadUser_withNewUser_cutsALongName() {
+            // Arrange: 49 letters, then an emoji (two UTF-16 units) straddling the limit
+            String longName = "a".repeat(49) + "\uD83D\uDE00" + "tail";
+            googleAttributes.put("name", longName);
+            OAuth2UserRequest userRequest = createUserRequest("google");
+
+            TestableOAuth2UserService testableService = new TestableOAuth2UserService(userRepository);
+            testableService.setMockOAuth2User(createMockOAuth2User(googleAttributes));
+
+            when(userRepository.findByProviderAndProviderId("google", "google-123456"))
+                    .thenReturn(Optional.empty());
+            when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            UserPrincipal principal = (UserPrincipal) testableService.loadUser(userRequest);
+
+            // Assert: no half emoji at the end, and it fits users.nickname
+            assertThat(principal.getNickname()).isEqualTo("a".repeat(49));
+            assertThat(CustomOAuth2UserService.firstNickname("  " + "b".repeat(60)))
+                    .hasSize(CustomOAuth2UserService.NICKNAME_MAX);
+            assertThat(CustomOAuth2UserService.firstNickname(" Mia ")).isEqualTo("Mia");
         }
 
         @Test

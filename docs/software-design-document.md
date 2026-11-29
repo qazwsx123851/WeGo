@@ -6,7 +6,7 @@
 |------|------|
 | 專案名稱 | WeGo - 旅遊規劃協作平台 |
 | 版本 | 1.0.0 |
-| 最後更新 | 2026-02-20 |
+| 最後更新 | 2026-11-28 |
 | 狀態 | Draft |
 
 ---
@@ -154,8 +154,9 @@ com.wego
 │   ├── StatisticsService.java
 │   ├── ExchangeRateService.java
 │   ├── PlaceService.java
-│   ├── ActivityViewHelper.java       # Activity 顯示邏輯（從 Controller 提取）
-│   ├── ExpenseViewHelper.java        # Expense 顯示邏輯（從 Controller 提取）
+│   ├── RouteViewHelper.java          # 路線頁的顯示邏輯（一天的站、站點細節、最短順序、天氣）
+│   ├── RouteText.java                # 站點與交通的文字（總覽與路線頁共用）
+│   ├── ExpenseViewHelper.java        # 花費頁的顯示邏輯（摘要、分組、細節、表單裡的人）
 │   └── external/                     # 外部服務整合 (4 個，各有 Mock 實作)
 │       ├── GoogleMapsService.java
 │       ├── WeatherService.java
@@ -225,6 +226,45 @@ com.wego
     ├── ExpenseCategory.java
     └── TodoStatus.java
 ```
+
+---
+
+### 2.4 前端架構
+
+頁面由伺服器渲染（Thymeleaf），瀏覽器端只做三件事：讓伺服器送來的 HTML 可以操作（自訂元素）、把寫入之後受影響的區塊換掉（htmx）、以及三個可以關掉的加值功能（即時更新、離線可讀、助手串流）。沒有前端框架，沒有前端的資料層。決策在 ADR-004～009。
+
+```
+ src/main/frontend/src/                          src/main/resources/static/        瀏覽器
+┌──────────────────────────────┐   npm run build  ┌───────────────────────┐
+│ tokens.css   設計 token       │ ───────────────▶ │ css/styles.css        │ ◀── 每一頁
+│ components/  每種元件的樣式   │   Tailwind 4      └───────────────────────┘
+│ input.css    進入點           │
+├──────────────────────────────┤   esbuild         ┌───────────────────────┐
+│ js/app.entry.js              │ ───────────────▶ │ js/dist/app.js        │ ◀── 每一頁（ES module）
+│   htmx-setup.js  htmx 4       │                  │ js/dist/first-paint.js│ ◀── 每一頁，同步：主題、換頁方向
+│   elements/      10 個自訂元素│                  ├───────────────────────┤
+│   lib/           共用工具     │                  │ js/dist/sortable.js   │ ◀── 頁面上有 <wego-sortable> 才下載
+│   pages/         頁面的行為   │                  │ js/dist/date-range.js │ ◀── 有 <wego-date-range> 才下載
+│ js/sortable.entry.js   ┐      │                  │ js/dist/map.js        │ ◀── 路線頁的地圖出現在畫面上才下載
+│ js/date-range.entry.js │ 各自 │                  │ js/dist/dev-ui.js     │ ◀── 只有 /dev/ui
+│ js/map.entry.js        │ 一檔 │                  ├───────────────────────┤
+│ js/dev-ui.entry.js     ┘      │                  │ js/dist/sw.js         │ ◀── /sw.js（ServiceWorkerController）
+│ js/sw.entry.js、sw-off.entry.js│                 │ js/dist/sw-off.js     │ ◀── 離線功能關掉時的版本
+└──────────────────────────────┘                  └───────────────────────┘
+        建置輸出進版控；Maven 建置可以不裝 Node（-Dskip.frontend=true），CI 檢查輸出是不是最新
+```
+
+| 部分 | 內容 | 規則 |
+|------|------|------|
+| 樣式 | `tokens.css` 是顏色、字級、圓角、陰影、動效的唯一來源；`components/` 一種元件一個檔案；Tailwind 4 的 `@theme` 引用 token | 模板不寫色碼、不寫 `dark:`；亮暗主題只重新定義 token |
+| 自訂元素（`elements/`） | `wego-sheet`、`wego-dialog`、`wego-menu`、`wego-toast-region`、`wego-nav`、`wego-segmented`、`wego-amount`、`wego-date-range`、`wego-sortable`、`wego-flap`。不使用 Shadow DOM，直接接在伺服器輸出的 HTML 上 | 一種浮動層只有一個實作；htmx 換進來的片段自動啟用 |
+| 共用工具（`lib/`） | 焦點與鍵盤（`focus`）、播報（`announce`）、動效（`motion`、`slide`）、抽屜的網址（`sheet-route`）、停靠的面板（`dock`）、片段的取得（`fragment`）、CSRF、上傳、功能開關（`features`）、即時更新（`live`、`sse`）、離線（`offline*`） | 沒有狀態的模組才可以被「需要時才下載」的進入點匯入，其餘透過 `WeGo.ui` |
+| 頁面的行為（`pages/`） | 路線（排序、地圖）、花費、結算、待辦、文件（有進度的上傳）、助手（串流） | 以頁面的 `pageId` 啟用；頁面沒有 JavaScript 時仍然完整 |
+| 局部更新 | htmx 4：表單與連結上的 `hx-*` 屬性，伺服器回片段（`*-update`） | 不用 `hx-on:*`、`js:`（CSP）；不用 `location.reload()` |
+| 第三方套件 | htmx、Cally（日曆）、SortableJS、Leaflet，全部 npm 安裝、由 esbuild 打包 | 沒有 CDN；CSP 的腳本與連線都只允許本站 |
+| 測試 | JS 單元測試（Node 內建的測試執行器，`npm test`）、E2E（Playwright，五個引擎）、無障礙（`@axe-core/playwright`）、截圖比對 | 見 `docs/testing-guide.md` |
+
+瀏覽器下限：Safari 16.4、Chrome 111、Firefox 128。
 
 ---
 
@@ -377,10 +417,13 @@ RouteOptimizer 使用貪婪最近鄰居演算法（Greedy Nearest Neighbor）優
 │ SettlementService   │
 ├─────────────────────┤
 │ - expenseRepo       │
+│ - paymentRepo       │
 │ - debtSimplifier    │
 ├─────────────────────┤
 │ + calculateSettlement()│
-│ + markAsSettled()   │
+│ + recordPayment()   │
+│ + removePayment()   │
+│ + getPayments()     │
 └─────────────────────┘
            │
            ▼
@@ -398,7 +441,7 @@ RouteOptimizer 使用貪婪最近鄰居演算法（Greedy Nearest Neighbor）優
 
 DebtSimplifier 使用貪婪演算法簡化債務關係，以最小化交易次數為目標。演算法流程：
 
-1. **計算淨額**：根據所有支出分攤記錄與實際付款金額，計算每位成員的淨額（正數表示應收款，負數表示應付款）。
+1. **計算淨額**（`domain/settlement/Balances`）：每位成員的淨額＝別人在他付的花費裡該出的 − 他在別人付的花費裡該出的 + 他付出去的付款紀錄 − 他收到的付款紀錄（正數表示應收款，負數表示應付款）。外幣花費用記帳當下固定在那筆花費上的匯率換算（ADR-010）。
 2. **分離債權人與債務人**：使用優先佇列（PriorityQueue）分別存放債權人（按應收金額降序）和債務人（按應付金額降序）。
 3. **貪婪配對**：每次從兩個佇列中各取出最大金額的債權人與債務人進行配對，取兩者金額中的較小值作為本次結算金額，並將剩餘金額放回對應的佇列。重複此過程直到所有債務結清。
 
@@ -680,7 +723,8 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 | `expense` | `idx_expense_trip` | (trip_id, created_at DESC) | INDEX | 行程支出時間排序 |
 | `expense_split` | `idx_split_expense` | (expense_id) | INDEX | 支出明細查詢 |
 | `expense_split` | `idx_split_expense_user` | (expense_id, user_id) | INDEX | 支出分帳複合查詢 |
-| `expense_split` | `idx_split_user` | (user_id, is_settled) | INDEX | 用戶待結清查詢 |
+| `expense_split` | `idx_split_user` | (user_id, is_settled) | INDEX | 2026-11 起不再使用：`is_settled` 已經不讀（ADR-010），欄位與索引留到之後的 schema 變更再移除 |
+| `payments` | `idx_payment_trip_id` | (trip_id) | INDEX | 行程的付款紀錄（結算） |
 | `document` | `idx_document_trip` | (trip_id) | INDEX | 行程檔案查詢 |
 | `document` | `idx_document_activity` | (related_activity_id) | INDEX | 景點關聯檔案 |
 | `todo` | `idx_todo_trip_status` | (trip_id, status, due_date) | INDEX | 代辦清單排序（部分索引，僅索引未完成項目） |
@@ -801,6 +845,263 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 
 ---
 
+> ADR-004 至 ADR-009 來自介面重構（`openspec/changes/ui-refactor/`），方向於 2026-11-18 定案，2026-11-28 全部實作完成。完整的背景與取捨見該目錄的 `design.md`，每一批實際做了什麼、和原本的設想差在哪裡見 `baseline.md`。各 ADR 的「實際結果」寫的是和當初決策不同、或當初沒有想到的地方。
+
+### ADR-004: 保留伺服器渲染，以 htmx 做局部更新
+
+**狀態**: 已採納，已實作（2026-11-28）。htmx 版本於 2026-11-18 在待辦頁驗證後決定（見下方「htmx 版本」）。`location.reload()` 從 22 處到 0
+
+**背景**: 前端 JS 有 22 處 `location.reload()`（模板內嵌的腳本另有 2 處）、5 套通知實作、26 則 flash 訊息沒有任何頁面會顯示。需要決定是改寫成前端框架，還是在伺服器渲染的基礎上解決。
+
+**決策**: 維持 ADR-001 的 Thymeleaf 伺服器渲染。導入 htmx：同一個 controller 方法依請求決定回整頁或回模板片段，寫入後只置換受影響的區塊。
+
+**理由**:
+- 產品以內容和表單為主；改成 SPA 要重寫 12,371 行模板與整套登入流程
+- 現有的整頁重載都是「送出後重畫一塊」，是 htmx 直接處理的情況
+- 整頁與片段共用同一份模板，沒有第二套渲染邏輯
+
+**替代方案**:
+- React／Vue SPA - 重寫成本高，登入、權限、SEO 都要重做
+- Alpine - 不改變「伺服器是資料來源」的問題
+- 維持 `fetch` + 手動改 DOM - 就是現況
+
+**後果**:
+- 每個寫入端點要多一種片段回應，並補對應的權限測試
+
+**htmx 版本：採用 htmx 4，鎖定 4.0.1**
+
+第 1 階段把待辦頁的「切換狀態」從整頁重載改成局部置換，逐項驗證（`e2e/tests/todo-htmx.spec.ts`，Chromium、WebKit、Firefox）：
+
+| 驗證項目 | 結果 |
+|----------|------|
+| 片段置換後焦點與捲動位置不變 | 通過。被置換的元素要有 `id`，htmx 才會把焦點放回去 |
+| 一次回應更新多個位置 | 通過，用 `hx-swap-oob` |
+| 4xx／5xx 有錯誤回饋 | 通過。htmx 4 預設連錯誤回應也會置換，要把 `4xx`、`5xx` 加進 `noSwap` |
+| 登入過期不會把登入頁塞進頁面 | 通過。伺服器回 302，`fetch` 自動跟隨；檢查 `response.redirected` 後改成整頁導向 |
+| 沒有 CSP 違規 | 通過，前提見下方規則 |
+| 返回鍵 | 通過，局部置換不新增歷史紀錄 |
+| 沒有 JavaScript | 通過。觸發元素是真的表單，controller 對一般請求回轉向 |
+
+選 4 而不是 2.0.x 的理由：
+- 驗證項目全部通過，沒有遇到要繞路的問題
+- 用 `fetch`，轉向、逾時、取消都是標準 API，登入過期的處理只要幾行
+- 屬性預設不繼承，「這個元素送什麼、換哪裡」都寫在元素本身，讀模板不用往上找
+
+已知的風險與對應：
+- **還很新**：4.0.0 在 2026-08-28 發佈，npm 的 `latest` 標籤到 2026-11-18 仍指向 2.0.11，4.x 在 `next`。所以用確切版本安裝（`--save-exact`），升級是有意識的動作，並且不採用發佈未滿兩週的版本
+- **退路**：和 htmx 版本有關的程式全部在 `src/main/frontend/src/js/htmx-setup.js` 一個檔案（事件名稱、標頭、`noSwap`、轉向判斷）。模板只用 2.x 與 4 都有的屬性，所以退回 2.0.x 只需要改寫那一個檔案。第 3 階段開始前重新評估一次
+
+第 3 階段開始前的重新評估（2026-11-21）：**維持 4.0.1**。4.0.2 在 2026-11-18 發佈，還沒滿兩週；待辦頁改寫成抽屜與整份清單置換之後，上面七項與下面新增的用法在五個引擎都通過（`todo-htmx.spec.ts`、`sheet-route.spec.ts`），沒有遇到需要新版才能解決的問題。npm 的 `latest` 仍是 2.0.11。
+
+使用規則（寫模板時遵守）：
+- 只用 `hx-get`／`hx-post`／`hx-put`／`hx-delete`、`hx-target`、`hx-swap`、`hx-swap-oob`、`hx-trigger`（不帶條件運算式）、`hx-confirm`（純文字）、`hx-encoding="multipart/form-data"`（表單裡有檔案、又不需要上傳進度時：行程的封面）。要用其他屬性先更新這份清單
+- `hx-confirm` 的問題由頁面自己的對話框顯示，不是瀏覽器的 `confirm()`（`htmx-setup.js` 接 `htmx:confirm`）。補充說明與按鈕文字寫在同一個元素的 `data-confirm-text`、`data-confirm-label`；不可復原的動作加 `data-confirm-danger`
+- 不用 `hx-on:*`、`js:` 值、觸發條件運算式：htmx 用 `new Function` 執行它們，CSP 不允許 `unsafe-eval`
+- 回應裡的 `<title>` 會被 htmx 拿去換掉分頁標題（htmx 的預設行為）。整個主要內容被換掉、標題也該跟著變的時候才放（行程設定存檔後的 `trip/fragments :: saved`）；其他片段不要帶 `<title>`
+- 不用 `<hx-partial>`（htmx 4 才有），多處更新一律用 `hx-swap-oob`
+- 屬性寫在元素本身，不靠繼承
+- 觸發元素用真的 `<form>` 或 `<a>`，controller 依 `HX-Request` 標頭回片段或轉向，沒有 JS 時功能照常
+- 被置換的互動元素給固定的 `id`，鍵盤使用者的焦點才不會掉
+- CSRF 標頭、錯誤通知、轉向處理由 `htmx-setup.js` 統一處理，模板與 controller 不用各自處理
+- **驗證沒過回 200**，內容是帶錯誤訊息的表單片段（輸入的內容留著）。4xx／5xx 不置換，只會顯示通用的錯誤通知，所以「使用者可以修正的錯誤」不用 4xx 回
+- controller 可以用四個回應標頭：`HX-Retarget` 與 `HX-Reswap`（表單送進抽屜，成功時改成更新頁面上的清單）、`HX-Trigger`（告訴頁面發生了什麼事；值是 JSON，非 ASCII 字元要跳脫。事件有兩個：`wego:sheet-done` 關閉抽屜並顯示訊息，用 `BaseWebController#sheetDone`；`wego:notice` 只顯示訊息、抽屜留著，用 `BaseWebController#notice`）、`HX-Redirect`（做完要到另一頁，2026-11-22 加入）。`HX-Redirect` 不直接寫：controller 照常呼叫 `redirectWithSuccess`／`redirectWithError`，htmx 請求時這兩個方法回 200、`HX-Redirect` 與存好的 flash 訊息。原因是 htmx 用 `fetch`，302 會在背景被跟著走，下一頁在那個看不到的請求裡就把 flash 訊息用掉了。其他 `HX-*` 回應標頭要用先更新這份清單
+- **htmx 的歷史功能是關掉的**（`fragments/head.html` 的 `<meta name="htmx-config">`；htmx 在載入時就讀設定，寫在腳本裡來不及）。不用 `hx-push-url`、`hx-replace-url`：按返回鍵時 htmx 會重新抓整頁。需要網址的地方只有抽屜，由 `lib/sheet-route.js` 自己管 `pushState`／`popstate`
+- 腳本裡呼叫 htmx 的地方只有 `htmx-setup.js`、`lib/sheet-route.js` 與 `lib/fragment.js`（`htmx.ajax`）；頁面的腳本聽事件，不直接呼叫 htmx。頁面需要「不是點連結也要載入片段」時（路線頁用方向鍵切換日期）呼叫 `lib/fragment.js` 的 `replaceWithFragment(address, target)`。頁面必須自己送請求時（文件的上傳要顯示進度，用 `XMLHttpRequest`）把回應交給同一個檔案的 `placeAnswer({ text, header, target })`：它用 `htmx.swap` 與 `htmx.trigger` 照 htmx 的方式處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob`、`HX-Trigger`，伺服器端因此只有一種回應
+- `hx-trigger="load"` 用在「頁面出來之後再補上」的區塊（路線頁的天氣）：元素本身帶 `hx-get` 與骨架，回應用 `outerHTML` 換掉整個元素，所以只會載入一次
+- **沒有 settle 步驟**（`htmx-setup.js` 設 `htmx.config.defaultSettleDelay = 0`，2026-11-22）。有延遲時，htmx 會在新內容放進頁面後把「`id` 與標籤都跟舊元素一樣」的新元素的屬性先改回舊的、再改回新的，讓 CSS 轉場有起點；這會蓋掉自訂元素在 `connectedCallback` 裡對子元素做的修改（`<wego-amount>` 把 `name` 搬到隱藏欄位，結果驗證沒過之後再送出時金額被送兩次）。專案不靠這個做轉場，所以關掉；需要「置換時的轉場」時用 CSS 的 `@starting-style` 或頁面自己的動畫
+
+---
+
+### ADR-005: 設計 token 為唯一來源，Tailwind 升級到 4
+
+**狀態**: 已採納，已實作（2026-11-28）
+
+**背景**: 顏色散落在 Tailwind 色名、`dark:` 變體、組件類別與行內樣式；按鈕有 136 種 class 寫法；`theme-engine.js` 負責切換主題。
+
+**決策**: 所有顏色、字級、圓角、陰影、動效、層級定義為 CSS 變數（`src/main/frontend/src/tokens.css`）。Tailwind 升級到 4，以 `@theme` 引用這些變數。亮暗主題只重新定義變數。
+
+**理由**:
+- 模板不需要寫 `dark:` 變體，主題切換不需要 JS 引擎
+- 設計提案頁與產品共用同一組數值
+- Tailwind 4 的 token 本來就是 CSS 變數，可以逐頁搬遷
+
+**後果**:
+- 瀏覽器下限提高到 Safari 16.4、Chrome 111、Firefox 128
+- 過渡期間新舊色名並存，第 5 階段移除舊色名
+
+**實際結果**:
+- 舊色名、舊的 `@theme` 與組件類別、`theme-engine.js`、`legacy-palette.css`、頁面上的 `data-ui` 標記都已移除；token 定義在 `:root` 與 `.dark`
+- 主題在第一次繪製前就要決定，所以還是有一小段腳本：`first-paint.js`（同步載入的外部檔案，不是行內腳本）
+- 第三方套件的樣式（Leaflet）包進 `@layer components.vendor`：不在層裡的樣式會贏過專案所有樣式
+
+---
+
+### ADR-006: 以自訂元素取代全域 JS 物件
+
+**狀態**: 已採納，已實作（2026-11-28）
+
+**背景**: `static/js/` 有 20 支檔案、9,906 行，靠全域 `WeGo` 物件互相呼叫；通知、對話框、取資料的邏輯在多支檔案裡重複；約 12 個對話框只有 2 個鎖住焦點。
+
+**決策**: 約 10 個自訂元素（不使用 Shadow DOM）加上三支共用工具（動效、焦點、播報），以 ES module 撰寫、esbuild 打包。移除 anime.js、Lottie、Chart.js、flatpickr；SortableJS 與 Cally 包在自訂元素內。圖表改由伺服器輸出 SVG。
+
+**理由**:
+- 自訂元素直接接在伺服器輸出的 HTML 上，htmx 換進來的片段會自動啟用
+- 鎖焦點、Esc、焦點返回等行為只實作一次
+- 所有 JS 由本站提供，CSP 可以移除三個 CDN 網域
+
+**替代方案**:
+- 導入元件框架 - 與 ADR-004 的方向衝突
+- 維持全域物件並逐支整理 - 重複的根源（沒有元件邊界）還在
+
+**後果**:
+- 前端多一個打包步驟（esbuild），整合進 Maven 建置
+- 需要決定 JS 單元測試的做法
+
+**實際結果**:
+- 10 個自訂元素；`static/js/` 只剩建置輸出（`dist/`），舊的 20 支檔案全部移除
+- JS 單元測試用 Node 內建的測試執行器（`npm test`），不引入測試框架；規則寫成純函式來測，元素的行為由 E2E 在元件頁 `/dev/ui` 上測
+- 不開 esbuild 的 `splitting`（會切出共用的小檔、首次載入變成兩層請求）。帶重套件的元素（SortableJS、Cally、Leaflet）各自一個進入點，頁面上出現那個元素才下載；載入失敗時元素維持原生的樣子
+- CSP 最後是 `script-src 'self'`、`connect-src 'self'`：沒有任何 CDN，也沒有行內腳本
+- 架構見 2.4 節
+
+---
+
+### ADR-007: 兩條導覽、抽屜保留網址、demo 共用模板
+
+**狀態**: 已採納，已實作（2026-11-28）
+
+**背景**: 全站導覽與行程導覽混掛，行程內 11 個頁面只有 3 個掛行程導覽；9 個新增／編輯頁沒有導覽；demo 是 10 個複製出來的模板。
+
+**決策**:
+- 全站導覽固定四項（行程、花費、文件、我的），行程內導覽固定五項（總覽、路線、花費、文件、待辦），由單一版面片段掛載
+- 新增與編輯在抽屜完成，原網址保留，直接開啟網址會顯示清單並打開抽屜
+- 顯示文字改名（景點→路線、分帳→花費、代辦→待辦），URL 與程式命名不變
+- demo 路徑回傳正式模板，寫入由攔截器統一攔下
+
+**理由**:
+- 五項以內才放得進拇指範圍；成員、設定、結算屬於偶爾使用，放頁首或併入所屬頁面
+- 保留網址，書籤、分享連結、E2E、瀏覽器返回鍵都照常運作
+- demo 不再需要和正式模板手動同步
+
+**後果**:
+- `/dashboard` 轉向 `/trips`
+- 進行中的 `demo-full-session`（鏡像複本）需先收尾並封存
+
+**實際結果**:
+- `demo-full-session` 已封存（`openspec/changes/archive/2026-11-18-demo-full-session`）；`templates/demo/` 已刪除，demo 的寫入由 `DemoWriteFilter` 攔下
+- 抽屜的網址由 `lib/sheet-route.js` 管理：開抽屜新增一筆歷史紀錄，返回鍵關抽屜；直接開啟網址時伺服器回整頁並把抽屜的內容放在頁面裡
+- 桌機 ≥ 1280px 時，有網址的抽屜與助手是停靠在右側的面板（不鎖頁面、面板開著時點另一筆是取代而不是新增歷史）；1024～1279px 仍然是蓋住頁面的右側面板。這是實作時加的（當初寫的門檻是 1024px，但導覽加面板之後內容只剩約 448px）
+- 成員、行程設定、結算不在導覽上：成員與設定是行程總覽上的抽屜，結算從花費頁的按鈕進去（自己一頁）
+
+### ADR-008: 別人修改時用 SSE 通知，頁面自己重新取
+
+**狀態**: 已採納，已實作（2026-11-28，介面重構 4.2）；Railway 上的行為待上線後確認
+
+**背景**: 一個行程是幾個人一起排的。別人新增了一站、記了一筆花費，開著的頁面要等重新整理才看得到；兩個人同時排同一天時，後存的人看到的是舊的清單。
+
+**決策**:
+- 伺服器到瀏覽器用 **SSE**（瀏覽器的 `EventSource`、Spring 的 `SseEmitter`），一個行程一個串流：`GET /trips/{id}/events`
+- 事件**只說「哪一區被誰改了」**（`{"area":"route","by":"阿哲","at":"k3f9-13"}`），不帶內容。收到的頁面用自己的登入身分，把顯示那一區的片段重新取一次（頁面自己的網址加 `X-WeGo-Refresh` 標頭，回的是存檔後用的同一個片段）
+- 事件**從 service 發出**（`ApplicationEventPublisher` 發 `TripChanged`），web 層在**交易提交之後**轉交給記憶體裡的 `TripEventHub`
+- 每個分頁有一個隨機代號（`X-WeGo-Tab`），發出修改的那個分頁不會收到自己的事件
+- 每次連上先送「行程現在的位置」（這次啟動的隨機代號加修改次數）；和頁面知道的不同就重新取一次。**不重播事件**
+
+**理由**:
+- 只需要單向通知。SSE 就是一個一直開著的 HTTP 回應：沿用現有的登入與權限檢查，瀏覽器自己會重連，不需要另一套協定與函式庫
+- 事件不帶內容，所以沒有第二條會洩漏資料的路：每個人看到什麼，仍然只由頁面的 controller 與 `PermissionChecker` 決定；檢視者與編輯者拿到的片段本來就不同，不必在事件裡分版本
+- 重新取片段用的是既有的 `*-update` 片段，沒有第二套渲染；頁面的狀態（篩選、開著的那一天、捲動位置）留在原地
+- 從 service 發，所有寫入的路都涵蓋：頁面的表單、沒有 JavaScript 的表單、REST API。提交之後才送，別人重新取時一定讀得到新資料；回滾的修改不會送出
+- 「位置」讓補抓不需要保存事件：頁面產生到連上之間、背景分頁、斷線、伺服器重啟，都是同一個判斷
+
+**替代方案**:
+- WebSocket／STOMP - 雙向，這裡用不到；要另外處理登入、CSRF、重連與代理
+- 定時輪詢 - 每一頁每隔幾秒一個請求，多數是白問；延遲與負擔只能二選一
+- 事件帶資料或 HTML - 少一次請求，但要依每個收件人的權限各產生一份，是第二套渲染與第二個權限檢查點
+- 從 controller 發事件 - 各 controller 的 `saved()` 是各自的私有方法，會漏掉待辦勾選、路線排序、REST 端點與沒有 JavaScript 的寫入
+
+**後果與限制**:
+- **只支援單一執行個體**：hub 在記憶體裡。Railway 目前是一個執行個體。要開第二個之前，得把 `TripChangeRelay` 交給 hub 的那一步換成跨執行個體的通知（PostgreSQL 的 `LISTEN/NOTIFY` 或 Redis）；其餘不用動，因為事件本來就不帶內容
+- 每個開著的行程頁佔一條連線：每人最多 4 條，分頁到背景 60 秒後斷線，一條連線 10 分鐘後正常結束、瀏覽器重連（重連的間隔 3～7 秒隨機，部署後不會同時湧回來）。瀏覽器對同一個網站的連線數有上限（HTTP/1.1 是 6 條），所以才要有這些限制，上限也才訂得比 6 小——全部佔滿的話，這個網站在那個瀏覽器裡什麼都載不了；HTTP/2 之下沒有這個問題
+- 送事件與心跳（25 秒一次，讓代理不把閒置的連線切掉）用自己的執行緒，不佔寫入請求；佇列滿了就丟掉那一次通知，頁面下次連上時靠「位置」補回來
+- 每 10 分鐘的重連是一個請求，會延長登入的有效期：行程頁開著就不會登入逾時
+- `PermissionChecker` 原本把結果記 5 秒；即時更新讓被移除的成員在一秒內重新取頁面，所以成員變動後要立刻忘掉（`PermissionChecker#forget`）
+- 只換「清單那一區」。頁面上其他跟著權限變的東西（角色被改之後頁首的按鈕）要等下次載入
+- 可以關掉：`wego.features.live-updates=false`（頁面不連線、端點回 404）
+- 上線後要在 Railway 上確認：事件有沒有被代理緩衝（已送 `X-Accel-Buffering: no`）、閒置多久會被切斷（心跳 25 秒）
+
+### ADR-009: 離線可讀用 service worker，存什麼由伺服器標示
+
+**狀態**: 已採納，已實作（2026-11-28，介面重構 4.3）；Safari 的行為待實機確認
+
+**背景**: 行程是出門在外看的：飛機上、國外沒有網路、收訊只有一格。這時候打開行程，看到的是瀏覽器的「沒有連線」。
+
+**決策**:
+- 用 **service worker**（`/sw.js`）把開過的行程頁存在裝置上（Cache Storage），連不上伺服器時拿出來顯示。範圍是使用者 2026-11-23 定的：**開過的行程頁都能看，含花費；文件只有清單，不存檔案**
+- **存什麼由伺服器決定**：回應帶 `X-WeGo-Offline` 的才存（`OfflineReading`）。行程的頁面、行程清單、以及頁面自己取的片段（另一天、一站的細節）會帶；表單、帶一次性訊息的頁面、不是 200 的回應不帶
+- **策略**：頁面與片段「先連線」，連不上才用存的；手上有存的那一份時，連線只等 4 秒。帶版本雜湊的靜態檔案「先用存的」。寫入、`/api/**`、登入登出、事件串流、其他網域一律不經過它
+- **誰的**：標頭的值是使用者 id 的摘要。存的頁面一次只屬於一個人——收到另一個人的回應、或看到登出（`POST /logout`），就把前一個人的全部丟掉。被帶到登入頁**不丟**
+- **期限**：頁面 14 天；靜態檔案在 21 天沒有任何頁面用到之後丟掉（比頁面久，所以舊版本的檔案活得比用它的頁面長）
+- 從裝置拿出來的頁面在 `<html>` 上標記時間（`data-offline`），頁面據此顯示「離線中，這是 11/22 10:00 的內容」、擋下所有寫入；連線恢復後不自動重新開放，給一個「載入最新內容」的連結
+
+**理由**:
+- 伺服器知道一個回應是什麼（表單、帶訊息、是誰的）；在瀏覽器裡只能從網址猜。用標頭，新增一個頁面不用改 worker
+- 先連線：有網路時永遠是最新的，worker 出錯的最壞結果是「離線時看不到」，不會讓人看到舊資料還以為是新的
+- 等 4 秒：收訊很差時請求不會失敗，只會一直不回來——這正是最需要存檔的時候
+- 被帶到登入頁不清：登入每 7 天過期一次是常態，在那時候清掉，隔天出門就什麼都沒有。換人與登出才是「這台裝置不再是這個人的」的訊號
+- 存的頁面裡的 CSRF token 會過期，內容也可能是舊的，所以恢復連線後仍然唯讀，由使用者按一下換成新的頁面
+
+**替代方案**:
+- 預先下載整個行程 - 要一個「下載這個行程」的動作與同步的機制；使用者要的是「開過的就能看」
+- 存 JSON、在瀏覽器裡組頁面 - 專案是伺服器渲染，沒有第二套樣板；存 HTML 就是存結果
+- `Clear-Site-Data` 清除 - 會連主題設定與 worker 本身一起清掉，Safari 17 才支援
+- 在 worker 裡用網址規則決定存不存 - 表單與帶訊息的頁面和一般頁面的網址可以一樣（存檔後的那一次載入）
+
+**後果與限制**:
+- **登入過期後，存的頁面在這台裝置上仍然讀得到**（最多 14 天，或到登出、換人登入為止）。這是這個功能的本意，也是它的代價：在共用的裝置上要登出，不能只是關掉分頁
+- 被移出行程之後，已經存在裝置上的那個行程的頁面，離線時還看得到，直到到期；連線時打開它（回 403／404）會立刻清掉那個行程的全部
+- 只存「開過的」：沒開過的那一天、那一筆細節，離線時會說明「還沒在這台裝置上開過」
+- 字型來自 Google Fonts，不在存的範圍；離線時用系統字型
+- 地圖的底圖來自開放街圖，離線時站點與連線畫在空白底上（批 6 已經這樣處理）
+- 可以關掉：`wego.features.offline=false`。`/sw.js` 改送一支「丟掉所有存的東西、註銷自己」的 worker，瀏覽器下次開頁面時就會換上；所以 `/sw.js` 是公開路徑——登入過期的裝置也要拿得到
+- worker 的新版本立刻接手（`skipWaiting`、`clients.claim`）：它不在記憶體裡放任何頁面依賴的狀態
+- E2E 全域擋掉 service worker（它會搶在 `page.route` 前面回應，存的東西也會在測試之間留下來），只有 `offline.spec.ts` 打開，而且只在 Chromium 上跑；Safari 與 Firefox 靠實機驗收
+
+---
+
+### ADR-010: 付款是獨立的紀錄，結算＝分攤 − 付款；外幣花費的匯率在記帳時固定
+
+**狀態**：已採納（2026-11-28，change `openspec/changes/payment-records/`）
+
+**背景**
+
+結算頁上的一筆轉帳是所有人的帳互相抵銷之後的結果（ADR-003），但「標記已付」原本是把兩個人之間每一筆分攤打勾（`expense_splits.is_settled`）。兩者不是同一件事：金額可能不同（轉帳裡含有替第三個人轉付的部分）、兩個人之間沒有直接花費時根本沒有東西可以打勾、編輯花費重建分攤時勾會消失。
+
+**決定**
+
+- 新增 `payments` 表。每個人的淨額＝全部分攤算出的欠款 − 付款紀錄，由純函式 `Balances` 計算，結算頁、花費摘要、總覽、統計共用。`is_settled` 不再讀取。
+- 「標記已付」只能記目前結算結果裡的那一筆：`SettlementService#recordPayment` 在交易裡鎖住行程那一列、重算、確認 from → to、金額都相同才寫入，否則回 `false`（頁面顯示最新結果與原因）。「改回未付」刪除那一筆。
+- 外幣花費在建立（或改幣別）時把匯率存進 `expenses.exchange_rate`，之後換算都用它（`Expense#atFixedRate`）。沒有固定匯率的才用當天的。
+- 結算結果的快取：權限檢查在讀快取之前（原本 `@Cacheable` 命中時會跳過整個方法，包含權限檢查）；清除在交易提交後再做一次。
+- 舊資料由 `PaymentBackfill` 在啟動時轉換：打過勾的分攤依兩個人合計成付款後取消打勾，轉換前後每個人的淨額相同（有測試）。
+
+**考慮過的做法**
+
+| 做法 | 為什麼沒選 |
+|------|------------|
+| 把轉帳拆回各筆分攤去打勾 | 要記「這一份的這一部分付了」，而且編輯花費會重建分攤 |
+| 讓使用者輸入付款金額 | 這次要修的是「記下的和畫面不同」；自訂金額是另一個功能 |
+| 匯率照舊每次用當天的 | 付款是固定金額，欠款每天變動的話，結清的行程隔天會冒出零頭 |
+| 用 SQL 腳本轉換舊資料 | 要換算匯率、要抵銷，而且專案沒有執行 migration 的機制；寫成程式可以測試、可以重跑 |
+
+**後果**
+
+- 新增資料表：正式環境是 `ddl-auto: validate`，部署前要手動執行 `payments.sql`（`docs/RUNBOOK.md`「資料庫維運」）。
+- 付款之後又刪除或改小花費，多付的錢會以反方向的轉帳出現。
+- 行程的幣別在記過外幣花費之後被改掉（目前只有 API 能改），固定的匯率是對舊幣別的——已知的限制，記在 `ui-refactor/tasks.md` 的附錄。
+- 四個標記分攤的 API 端點移除；回應裡分攤的 `isSettled`、`settledAt` 移除。
+
+---
+
 ## 9. 附錄
 
 ### 9.1 名詞解釋
@@ -813,26 +1114,29 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 | Expense | 一筆支出記錄 |
 | ExpenseSplit | 單筆支出的分攤明細 |
 | Settlement | 結算後的債務關係（誰付給誰多少） |
+| Payment | 一筆記下的付款（誰付給誰多少、什麼幣別、誰記的）。結算＝分攤 − 付款 |
 
 ### 9.2 專案統計
 
+2026-11-28 的數字（`grep`／`find` 算出來的；會隨開發改變，這裡只是量級）。
+
 | 項目 | 數量 |
 |------|------|
-| 單元測試 | 1152 個測試方法，86 個測試檔案 |
-| E2E 測試 | 12 個 spec 檔案 |
-| REST API 端點 | 64 個 |
-| Web 端點 | 40 個 |
-| Service 類別 | 22 個 (含 2 個 ViewHelper) |
-| Entity 類別 | 11 個 |
-| Enum 類別 | 6 個 |
-| Repository | 11 個 |
-| HTML 模板 | 34 個 |
-| JS 模組 | 15 個 (含 common.js 共用工具) |
-| Domain 元件 | 5 個 (含 TripConstants) |
-| 外部服務整合 | 4 個 |
+| Java 測試 | 2033 個，143 個測試檔案 |
+| JS 單元測試 | 155 個 |
+| E2E 測試 | 32 個 spec 檔案；五個 project（Chromium、桌機與手機的 WebKit、Firefox、手機 Chromium）合計 1437 個 |
+| REST API 端點（`controller/api`） | 67 個 |
+| Web 端點（`controller/web`，含片段） | 87 個 |
+| Service 類別 | 44 個（其中 12 個 ViewHelper） |
+| Entity 類別 | 13 個 |
+| Repository | 13 個 |
+| HTML 模板 | 44 個 |
+| JS 模組（`src/main/frontend/src/js`） | 61 個，約 7,700 行；建置輸出 8 個檔案 |
+| 自訂元素 | 10 個 |
+| 外部服務整合 | 5 個（Google Maps、OpenWeatherMap、ExchangeRate-API、Gemini、Supabase Storage） |
 
 ### 9.3 參考文件
 
-- [Spring Boot Reference](https://docs.spring.io/spring-boot/docs/current/reference/html/)
+- [Spring Boot Reference](https://docs.spring.io/spring-boot/reference/)
 - [Spring Security OAuth2](https://docs.spring.io/spring-security/reference/servlet/oauth2/index.html)
 - [Google Maps Platform](https://developers.google.com/maps/documentation)

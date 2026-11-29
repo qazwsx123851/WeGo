@@ -1,0 +1,1 @@
+(()=>{self.addEventListener("install",()=>{self.skipWaiting()});self.addEventListener("activate",t=>{t.waitUntil((async()=>{for(let e of await self.caches.keys())e.startsWith("wego-")&&await self.caches.delete(e);await self.registration.unregister()})())});})();

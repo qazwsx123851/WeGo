@@ -1,0 +1,202 @@
+/*
+ * WeGo design tokens — the single source for colour, type, shape, elevation, motion and layers.
+ *
+ * Design language: 航廈 (docs/ui-design-guide.md v3). Values come from the proposal page
+ * (docs/design-system/wego-ui-kit.html); change them here, never in a template or component.
+ *
+ * How it is used
+ * - input.css imports this file and maps the tokens to Tailwind utilities in `@theme inline`
+ *   (bg-paper, text-ink, rounded-card, shadow-e2, …).
+ * - Dark theme redefines the same variables under `.dark` on <html>, the class the app already
+ *   toggles (fragments/head.html). Components never need a `dark:` variant.
+ *
+ * - The type scale and the easing curves share their names with Tailwind's defaults
+ *   (--text-sm, --ease-out …) and replace them: `text-sm` is 13px here.
+ */
+
+:root {
+  /* Surfaces and text */
+  --paper: #F1F4F9;
+  --surface: #FFFFFF;
+  --sunken: #E6EBF3;
+  --raised: #F8FAFD;
+  --ink: #0E1B3D;
+  --ink-2: #44506C;
+  --ink-3: #5E6983;
+  --line: #D7DEEA;
+  --line-2: #B7C1D3;
+  --line-ctl: #717E9A;
+
+  /* Brand: cobalt for primary actions, signal yellow for the one call to action */
+  --accent: #1F47E6;
+  --accent-hover: #1838C2;
+  --accent-soft: #E4EAFF;
+  --on-accent: #FFFFFF;
+  --accent-ink: #1F47E6;
+  --signal: #FFC629;
+  --signal-hover: #F4B700;
+  --signal-soft: #FFF3C7;
+  --on-signal: #0E1B3D;
+
+  /* Meaning */
+  --pos: #086B4B;
+  --pos-soft: #D9F3E8;
+  --on-pos: #FFFFFF;
+  --neg: #B3261C;
+  --neg-soft: #FBE3E0;
+  --on-neg: #FFFFFF;
+  --warn: #934900;
+  --warn-soft: #FFE8CC;
+
+  /* Line colours (categories) */
+  --l-sight: #0A84CF;
+  --l-food: #E8591F;
+  --l-stay: #7648D1;
+  --l-move: #0C9A78;
+  --l-shop: #D6397A;
+  --l-fun: #96633A;
+  --l-health: #3A9A49;
+  --l-other: #6B7690;
+
+  /* Departure board: a physical object, dark in both themes */
+  --board: #0A1126;
+  --board-cell: #18233F;
+  --board-seam: #050917;
+  --board-ink: #F4F6FB;
+  --board-dim: #8B99BA;
+  --board-signal: #FFCE3A;
+  --board-line: #1F2C52;
+
+  /* Floating layers */
+  --glass: rgb(255 255 255 / 0.74);
+  --glass-line: rgb(255 255 255 / 0.7);
+  --scrim: rgb(14 27 61 / 0.44);
+  --knob: #FFFFFF;
+
+  /* Elevation */
+  --e1: 0 1px 2px rgb(14 27 61 / 0.08), 0 0 0 1px rgb(14 27 61 / 0.04);
+  --e2: 0 10px 22px -8px rgb(14 27 61 / 0.2), 0 2px 4px rgb(14 27 61 / 0.06);
+  --e3: 0 28px 56px -16px rgb(14 27 61 / 0.36), 0 8px 16px -8px rgb(14 27 61 / 0.16);
+
+  /* Type families */
+  --f-ui: "Sofia Sans", "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --f-cond: "Sofia Sans Condensed", "Sofia Sans", "Noto Sans TC", system-ui, sans-serif;
+
+  /* Shape, by role */
+  --r-ctl: 12px;
+  --r-card: 20px;
+  --r-sheet: 28px;
+  --r-pill: 999px;
+
+  /* Motion: durations and springs */
+  --t1: 90ms;
+  --t2: 160ms;
+  --t3: 240ms;
+  --t4: 360ms;
+  --t5: 520ms;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-t: 420ms;
+  --spring-soft: cubic-bezier(0.22, 1.15, 0.36, 1);
+  --spring-soft-t: 380ms;
+
+  /* Layers */
+  --z-sticky: 20;
+  --z-nav: 30;
+  --z-fab: 40;
+  --z-overlay: 50;
+  --z-sheet: 60;
+  --z-toast: 70;
+
+  /* Spacing unit */
+  --space: 4px;
+}
+
+/* Dark theme: same names, other values */
+:root.dark {
+  --paper: #060B1C;
+  --surface: #0E1730;
+  --sunken: #0A1228;
+  --raised: #16224A;
+  --ink: #EEF2FB;
+  --ink-2: #B2BDD8;
+  --ink-3: #8D9BBB;
+  --line: #23325A;
+  --line-2: #3A4B7C;
+  --line-ctl: #6F80B3;
+
+  --accent: #8499FF;
+  --accent-hover: #9DAEFF;
+  --accent-soft: #1A2759;
+  --on-accent: #0A1126;
+  --accent-ink: #9DAEFF;
+  --signal: #FFCE3A;
+  --signal-hover: #FFD95E;
+  --signal-soft: #3D3210;
+  --on-signal: #0E1B3D;
+
+  --pos: #4FD8A4;
+  --pos-soft: #0D3A2C;
+  --on-pos: #04231A;
+  --neg: #FF8175;
+  --neg-soft: #4A1A19;
+  --on-neg: #2A0907;
+  --warn: #FFB25E;
+  --warn-soft: #45290A;
+
+  --l-sight: #4DB5F5;
+  --l-food: #FF8A57;
+  --l-stay: #A98BFF;
+  --l-move: #3FD0AC;
+  --l-shop: #FF74AC;
+  --l-fun: #CF9A6B;
+  --l-health: #6FCB7C;
+  --l-other: #93A0BF;
+
+  --board: #0B132B;
+  --board-cell: #1A2646;
+  --board-seam: #050917;
+  --board-ink: #F4F6FB;
+  --board-dim: #8B99BA;
+  --board-signal: #FFCE3A;
+  --board-line: #24335C;
+
+  --glass: rgb(22 33 68 / 0.7);
+  --glass-line: rgb(255 255 255 / 0.12);
+  --scrim: rgb(2 5 14 / 0.62);
+  --knob: #EEF2FB;
+
+  --e1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --e2: 0 10px 24px -6px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.07);
+  --e3: 0 28px 60px -12px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+/*
+ * Tokens that share a name with a Tailwind default (see the file comment): `text-sm` is
+ * 13px and `ease-out` is the WeGo curve. Not in a cascade layer, so they win over the
+ * values Tailwind writes in its `theme` layer. Sizes are in rem so they follow the reader's
+ * font-size setting.
+ */
+:root {
+  /* Type scale, nine steps: 12 13 14 16 18 20 24 28 34 px */
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.75rem;
+  --text-4xl: 2.125rem;
+
+  /* Easing */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.5, 0, 0.9, 0.3);
+
+  /* Native controls and scrollbars follow the theme */
+  color-scheme: light;
+}
+
+:root.dark {
+  color-scheme: dark;
+}

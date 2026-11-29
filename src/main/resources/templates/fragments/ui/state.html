@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    What a list or a summary shows when it has no data to show (components/state.css;
+    docs/ui-design-guide.md, 6.6). Every list defines all three, next to its content.
+
+    Usage:
+        <div th:replace="~{fragments/ui/state :: empty('這天還沒排景點', '加第一站，到下一站的交通時間會自動算好。', ~{::add-first-stop})}"></div>
+        <div th:replace="~{fragments/ui/state :: skeleton(3, 'row')}"></div>
+        <div th:replace="~{fragments/ui/state :: error('load-expenses', '花費沒有載入', '連線中斷了。你的資料沒有變。', @{/trips/{id}/expenses(id=${trip.id})})}"></div>
+
+    empty(title, text, action)
+      title   what is missing, plainly: 「這天還沒排景點」
+      text    what will be here and what to do first
+      action  null, or a fragment with the button that adds the first one
+    Test id: empty-state.
+
+    skeleton(count, shape)
+      count  how many shapes
+      shape  'row' (a list row), 'card' (a trip card) or 'line' (a line of text)
+    It is hidden from assistive technology; put aria-busy="true" on the region it stands in
+    (an element with a role and a name: <section aria-labelledby=…>, role="region" …).
+    Test id: skeleton.
+
+    error(id, title, text, retryHref)
+      id         also the test id; the retry button is {id}-retry
+      title      which part failed: 「花費沒有載入」
+      text       what happened and what is still fine; no technical detail
+      retryHref  where 「再試一次」 leads: the page itself, or the fragment's URL. null for
+                 a button the page wires up itself (hx-get on a wrapper, a script).
+    The rest of the page stays usable.
+*/-->
+
+<div th:fragment="empty(title, text, action)" class="ui-empty" data-testid="empty-state">
+    <svg class="ui-empty__art" viewBox="0 0 200 76" aria-hidden="true" focusable="false">
+        <path class="ui-empty__path" d="M12 62 C 50 10, 110 10, 150 44 S 190 60, 188 30"/>
+        <circle class="ui-empty__dot" cx="12" cy="62" r="5"/>
+        <circle class="ui-empty__dot" cx="188" cy="30" r="5"/>
+        <g class="ui-empty__plane"><svg class="ui-icon" x="-10" y="-10" width="20" height="20"><use th:href="@{/images/icons.svg} + '#i-plane'"></use></svg></g>
+    </svg>
+    <p class="ui-empty__title" th:text="${title}">這天還沒排景點</p>
+    <p class="ui-empty__text" th:text="${text}">加第一站，到下一站的交通時間會自動算好。</p>
+    <th:block th:if="${action != null}"><th:block th:insert="${action}"></th:block></th:block>
+</div>
+
+<div th:fragment="skeleton(count, shape)" class="ui-skeleton" aria-hidden="true" data-testid="skeleton">
+    <i th:each="n : ${#numbers.sequence(1, count)}" th:attr="data-shape=${shape}"></i>
+</div>
+
+<div th:fragment="error(id, title, text, retryHref)" class="ui-error" role="group"
+     th:attr="aria-labelledby=|${id}-title|, data-testid=${id}">
+    <svg th:replace="~{fragments/ui/icon :: icon('alert', 24)}"></svg>
+    <p class="ui-error__title" th:id="|${id}-title|" th:text="${title}">花費沒有載入</p>
+    <p class="ui-error__text" th:text="${text}">連線中斷了。你的資料沒有變。</p>
+    <a th:if="${retryHref != null}" th:href="${retryHref}" class="ui-btn ui-btn--sm" th:attr="data-testid=|${id}-retry|">再試一次</a>
+    <button th:if="${retryHref == null}" type="button" class="ui-btn ui-btn--sm" data-retry th:attr="data-testid=|${id}-retry|">再試一次</button>
+</div>
+<!--/* The body of an answer whose headers say everything (BaseWebController.NOTHING). */-->
+<th:block th:fragment="nothing"></th:block>
+</html>

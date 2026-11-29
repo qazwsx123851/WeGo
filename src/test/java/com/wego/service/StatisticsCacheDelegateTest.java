@@ -15,6 +15,7 @@ import com.wego.entity.TripMember;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
@@ -58,6 +59,9 @@ class StatisticsCacheDelegateTest {
 
     @Mock
     private ExpenseSplitRepository expenseSplitRepository;
+
+    @Mock
+    private PaymentRepository paymentRepository;
 
     @Mock
     private TripRepository tripRepository;
@@ -239,7 +243,7 @@ class StatisticsCacheDelegateTest {
                     .thenReturn(List.of());
             when(participantResolver.resolveAll(Set.of(userId)))
                     .thenReturn(Map.of(userId, new ParticipantInfo(userId, "Alice", null, false)));
-            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyMap()))
+            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyList(), anyMap()))
                     .thenReturn(List.of());
 
             MemberStatisticsResponse response = cacheDelegate.getMemberStatistics(tripId);
@@ -259,7 +263,7 @@ class StatisticsCacheDelegateTest {
             when(ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId))
                     .thenReturn(List.of());
             when(participantResolver.resolveAll(Set.of())).thenReturn(Map.of());
-            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyMap()))
+            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyList(), anyMap()))
                     .thenReturn(List.of());
 
             MemberStatisticsResponse response = cacheDelegate.getMemberStatistics(tripId);
@@ -296,7 +300,7 @@ class StatisticsCacheDelegateTest {
                     .thenReturn(new BigDecimal("22"));
             when(exchangeRateService.convert(new BigDecimal("50"), "JPY", "TWD"))
                     .thenReturn(new BigDecimal("11"));
-            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyMap()))
+            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyList(), anyMap()))
                     .thenReturn(List.of());
 
             cacheDelegate.getMemberStatistics(tripId);
@@ -325,7 +329,7 @@ class StatisticsCacheDelegateTest {
             when(participantResolver.resolveAll(any())).thenReturn(Map.of());
             when(exchangeRateService.convert(any(), any(), any()))
                     .thenThrow(new RuntimeException("API error"));
-            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyMap()))
+            when(expenseAggregator.aggregateByMember(anyList(), anyList(), anyList(), anyMap()))
                     .thenReturn(List.of());
 
             // Should not throw - graceful fallback

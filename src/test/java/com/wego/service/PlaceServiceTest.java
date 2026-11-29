@@ -7,6 +7,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -84,6 +85,26 @@ class PlaceServiceTest {
             assertThat(result).isEqualTo(placeId);
             verify(placeRepository, never()).findByGooglePlaceId(any());
             verify(placeRepository).save(any(Place.class));
+        }
+
+        @Test
+        @DisplayName("should store a blank googlePlaceId as null so hand-typed places do not collide")
+        void findOrCreate_blankGooglePlaceId_shouldStoreNull() {
+            Place savedPlace = Place.builder()
+                    .id(placeId)
+                    .name("Test Place")
+                    .build();
+            when(placeRepository.save(any(Place.class))).thenReturn(savedPlace);
+            ArgumentCaptor<Place> captor = ArgumentCaptor.forClass(Place.class);
+
+            placeService.findOrCreate("", "First", null, null, null, "ATTRACTION");
+            placeService.findOrCreate("   ", "Second", null, null, null, "ATTRACTION");
+
+            verify(placeRepository, times(2)).save(captor.capture());
+            assertThat(captor.getAllValues())
+                    .extracting(Place::getGooglePlaceId)
+                    .containsOnlyNulls();
+            verify(placeRepository, never()).findByGooglePlaceId(any());
         }
 
         @Test

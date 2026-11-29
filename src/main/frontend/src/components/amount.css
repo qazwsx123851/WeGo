@@ -1,0 +1,74 @@
+/*
+ * The amount field (docs/ui-design-guide.md, section 6.2; templates/fragments/ui/amount.html;
+ * elements/wego-amount.js): the number is the largest thing in an expense form.
+ */
+wego-amount {
+  display: block;
+  min-width: 0;
+}
+
+.ui-amount {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  transition:
+    border-color var(--t2) var(--ease),
+    box-shadow var(--t2) var(--ease);
+}
+
+.ui-amount:focus-within {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.ui-amount[data-invalid] {
+  border-color: var(--neg);
+}
+
+.ui-amount__symbol {
+  display: inline-block;
+  flex: none;
+  min-width: 1.2em;
+  color: var(--ink-3);
+  font: 700 var(--text-2xl) / 1.2 var(--f-cond);
+}
+
+.ui-amount__input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: 700 var(--text-4xl) / 1.2 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The box shows the focus (above); a second outline around the bare input adds nothing */
+:root .ui-amount__input:focus-visible,
+.ui-amount__input:focus {
+  outline: 0;
+  box-shadow: none;
+}
+
+.ui-amount__input::placeholder {
+  color: var(--ink-3);
+  opacity: 1;
+}
+
+.ui-amount__aside {
+  flex: none;
+  align-self: center;
+}
+
+.ui-amount__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--text-md);
+  font-weight: 700;
+}

@@ -2,103 +2,80 @@ package com.wego.controller.web;
 
 import com.wego.dto.DocumentFilter;
 import com.wego.dto.response.GlobalDocumentOverviewResponse;
-import com.wego.dto.response.TripSummary;
 import com.wego.entity.User;
-import com.wego.service.GlobalDocumentService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.PageRequest;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.DocumentViewHelper;
+import com.wego.service.GlobalDocumentService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.util.List;
-import java.util.UUID;
-
 /**
- * Controller for global document overview page.
+ * The document page across trips (/documents): the documents of all the signed-in user's
+ * trips, trip by trip, and a search by name. A document leads to its trip's document page;
+ * nothing is changed here.
  *
  * @contract
- *   - Handles /documents route for global document view
  *   - Requires authentication
- *   - Shows all documents across all trips with filtering
- *   - calledBy: Web browser requests, bottom navigation
- *   - calls: GlobalDocumentService, UserService
+ *   - calledBy: the global navigation
+ *   - calls: GlobalDocumentService, DocumentViewHelper
  */
 @Controller
 @RequestMapping("/documents")
 @RequiredArgsConstructor
-@Slf4j
 public class GlobalDocumentController extends BaseWebController {
 
-    private static final int PAGE_SIZE = 20;
+    static final String VIEW = "document/global-overview";
+
+    /** The most documents one page reads. Past this a trip only shows the link to its own page. */
+    static final int LIMIT = 300;
+
+    /** A search term longer than this is cut: a name is at most this long. */
+    static final int SEARCH_MAX = 100;
 
     private final GlobalDocumentService globalDocumentService;
+    private final DocumentViewHelper viewHelper;
 
     /**
-     * Shows the global document overview page.
-     *
      * @contract
-     *   - pre: user is authenticated
-     *   - post: Returns document overview with all accessible documents
-     *   - calls: GlobalDocumentService#getOverview
-     *   - calledBy: Web browser request, bottom navigation
+     *   - pre: user is authenticated; otherwise redirects to /login
+     *   - post: model has library (DocumentViewHelper.Library)
+     *   - post: a blank search counts as none
+     *   - calls: GlobalDocumentService#getOverview, #getUserTripsWithDocuments,
+     *            DocumentViewHelper#library
      *
-     * @param principal The authenticated OAuth2 user
-     * @param search Search term for filename/description
-     * @param tripId Filter by specific trip
-     * @param type File type filter (image, pdf, all)
-     * @param page Page number (0-based)
-     * @param model The model for view rendering
-     * @return Template name or redirect
+     * @param principal The signed-in user
+     * @param search Part of a document's name or of its file's name; may be absent
+     * @param model The view model
+     * @return The page, or the redirect to the sign-in page
      */
     @GetMapping
-    public String showDocumentOverview(
-            @CurrentUser UserPrincipal principal,
-            @RequestParam(required = false) String search,
-            @RequestParam(required = false) UUID tripId,
-            @RequestParam(required = false, defaultValue = "all") String type,
-            @RequestParam(defaultValue = "0") int page,
-            Model model) {
-
+    public String showDocumentOverview(@CurrentUser UserPrincipal principal,
+                                       @RequestParam(required = false) String search,
+                                       Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
 
-        // Validate page parameter
-        int validPage = Math.max(0, page);
-
-        DocumentFilter filter = DocumentFilter.builder()
-                .search(search)
-                .tripId(tripId)
-                .fileType(type)
-                .build();
-
+        String asked = search != null && !search.isBlank() ? search.strip() : null;
+        if (asked != null && asked.length() > SEARCH_MAX) {
+            asked = asked.substring(0, SEARCH_MAX);
+        }
         GlobalDocumentOverviewResponse overview = globalDocumentService.getOverview(
-                user.getId(), filter, PageRequest.of(validPage, PAGE_SIZE));
+                user.getId(), DocumentFilter.builder().search(asked).fileType("all").build(), PageRequest.of(0, LIMIT));
 
-        List<TripSummary> userTrips = globalDocumentService
-                .getUserTripsWithDocuments(user.getId());
-
-        model.addAttribute("overview", overview);
-        model.addAttribute("userTrips", userTrips);
-        model.addAttribute("filter", filter);
-        model.addAttribute("currentPage", validPage);
-        model.addAttribute("search", search);
-        model.addAttribute("selectedTripId", tripId);
-        model.addAttribute("selectedType", type);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        log.debug("Showing document overview for user {}: {} documents, page {}",
-                user.getId(), overview.getTotalDocuments(), page);
-
-        return "document/global-overview";
+        model.addAttribute("library", viewHelper.library(
+                overview.getDocuments(),
+                globalDocumentService.getUserTripsWithDocuments(user.getId()),
+                overview.getTotalDocuments(),
+                overview.getTotalStorageBytes(),
+                asked));
+        return VIEW;
     }
-
 }

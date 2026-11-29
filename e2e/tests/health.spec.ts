@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures/test';
 
 /**
  * Health Check and Basic Smoke Tests
@@ -37,8 +37,9 @@ test.describe('Basic Page Loading', () => {
     const heroSection = page.locator('body');
     await expect(heroSection).toBeVisible();
 
-    // Check for WeGo branding
-    await expect(page.locator('h1:has-text("WeGo")')).toBeVisible();
+    // The name on the board, and what the app is
+    await expect(page.getByTestId('home-brand').locator('wego-flap')).toHaveAttribute('value', 'WEGO');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
   test('Login page loads successfully', async ({ page }) => {

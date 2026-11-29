@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Buttons (components/button.css; docs/ui-design-guide.md, 6.1).
+
+    Usage:
+        <button th:replace="~{fragments/ui/button :: btn(label='儲存行程', variant='accent', type='submit', testid='trip-save')}"></button>
+        <a th:replace="~{fragments/ui/button :: link-btn(label='建立行程', href=@{/trips/create}, variant='signal', icon='plus', testid='trip-create')}"></a>
+        <button th:replace="~{fragments/ui/button :: icon-btn(icon='x', label='關閉', testid='panel-close')}"></button>
+
+    The fragments are btn (a <button>), link-btn (an <a> that looks like one), icon-btn (a
+    round button with one icon) and content (the inside of a button you write yourself).
+    None is called "button" or "link": a fragment selector also matches elements by tag
+    name, so `:: button` would bring in every <button> of this file.
+
+    Parameters are passed by name; only `label` (and `href`, `icon` where the fragment is
+    about them) is required. Leave the others out for the default.
+      label    the text. Write the result of the action: 「儲存行程」, not 「送出」.
+               For icon-btn: the accessible name.
+      variant  (none) an action among others · 'accent' the main action of a sheet, dialog or
+               form · 'signal' the one action the whole screen is about · 'ghost' a quiet
+               text action · 'danger' deletes or removes, inside a confirmation only
+      size     'sm' 36px · (none) 44px · 'lg' 52px
+      icon     name of an icon shown before the label
+      type     'button' (default) or 'submit'
+      block    true: takes the full width
+      disabled true: cannot be used
+      testid   data-testid
+
+    Anything else on the element (name, value, form, hx-*, data-sheet-open …): write the
+    <button class="ui-btn ui-btn--accent"> yourself and take only the inside from here, so
+    the sending and done states still work:
+        <button type="submit" class="ui-btn ui-btn--accent" name="action" value="settle">
+            <th:block th:replace="~{fragments/ui/button :: content('標記已付', null)}"></th:block>
+        </button>
+
+    Sending and done: a submit button goes busy by itself when its form is sent as a page
+    load. For a request made in script: `WeGo.ui.busy(button, promise)` — spinner while it
+    runs, a tick when it succeeds. The button keeps its width throughout.
+
+    Because the parameters are named and optional, a model attribute called `variant`,
+    `size`, `icon`, `block`, `disabled` or `testid` would be picked up by mistake. Do not
+    name model attributes that way.
+*/-->
+
+<button th:fragment="btn" th:type="${type} ?: 'button'" class="ui-btn"
+        th:classappend="|${variant != null ? 'ui-btn--' + variant : ''} ${size != null ? 'ui-btn--' + size : ''} ${block == true ? 'ui-btn--block' : ''}|"
+        th:disabled="${disabled == true}" th:attr="data-testid=${testid}">
+    <th:block th:replace="~{fragments/ui/button :: content(${label}, ${icon})}"></th:block>
+</button>
+
+<a th:fragment="link-btn" th:href="${href}" class="ui-btn"
+   th:classappend="|${variant != null ? 'ui-btn--' + variant : ''} ${size != null ? 'ui-btn--' + size : ''} ${block == true ? 'ui-btn--block' : ''}|"
+   th:attr="data-testid=${testid}">
+    <span class="ui-btn__label"><th:block th:if="${icon != null}"><svg th:replace="~{fragments/ui/icon :: icon(${icon}, ${size == 'sm'} ? 16 : 20)}"></svg></th:block><th:block th:text="${label}">建立行程</th:block></span>
+</a>
+
+<button th:fragment="icon-btn" type="button" class="ui-btn ui-btn--icon"
+        th:classappend="|ui-btn--${variant ?: 'ghost'} ${size != null ? 'ui-btn--' + size : ''}|"
+        th:disabled="${disabled == true}" th:attr="aria-label=${label}, data-testid=${testid}">
+    <svg th:replace="~{fragments/ui/icon :: icon(${icon}, ${size == 'sm'} ? 16 : 20)}"></svg>
+</button>
+
+<!--/* The inside of a .ui-btn: the label, and the spinner and tick that take its place */-->
+<th:block th:fragment="content(text, icon)">
+    <span class="ui-btn__label"><th:block th:if="${icon != null}"><svg th:replace="~{fragments/ui/icon :: icon(${icon}, 20)}"></svg></th:block><th:block th:text="${text}">儲存</th:block></span>
+    <svg class="ui-btn__spin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9" pathLength="100"/></svg>
+    <svg class="ui-btn__check" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+</th:block>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Rows of the lists (components/list.css; docs/ui-design-guide.md, 6.3). Each fragment is
+    one row; the page writes the list around them:
+
+        <wego-sortable data-unit="站" data-testid="route">
+            <ol class="ui-route" data-sortable-list>
+                <th:block th:each="stop : ${stops}"><li th:replace="~{fragments/ui/list :: stop(…)}"></li></th:block>
+            </ol>
+        </wego-sortable>
+        <ul class="ui-rows"> <li th:each=…><a th:replace="~{fragments/ui/list :: expense(…)}"></a></li> </ul>
+        <ul class="ui-todos"> <li th:replace="~{fragments/ui/list :: todo(…)}"></li> </ul>
+        <ul class="ui-settles"> <li th:replace="~{fragments/ui/list :: settle(…)}"></li> </ul>
+
+    th:each goes on an element around the th:replace, never on the same element: the
+    replacement happens first and the loop would be lost.
+
+    Parameters are passed by name; the optional ones can be left out. Do not give a model
+    attribute the name of an optional parameter.
+
+    stop — one stop of a day's route, with the way to the next one.
+      id        the stop's id (data-id; what a reorder reports)
+      name      「淺草寺・雷門」
+      time      「11:30」 (optional)  stay   「停留 60 分」 (optional)
+      icon      the category's icon  line   its line colour: sight, food, stay, move, shop …
+      href      where the stop opens (optional: without it the row is not a link)
+      sheet     true: the link opens in the page's sheet (data-sheet-link)
+      legMode   how to get to the next stop: 'walk', 'train' … (the icon's name); leave out
+                on the last stop
+      legText   「步行 5 分，400 m」  legEstimated  true: marks the leg 「估算」
+      sortable  true: the row gets a handle and 上移／下移 buttons (inside <wego-sortable>)
+      testid    data-testid
+
+    expense — a row of the expense list. The whole row is one link.
+      href, title 「淺草寺周邊午餐」, sub 「小明付　04/10」, amount 「¥4,500」,
+      icon, line (the category), testid
+      Optional: id (written as data-id), sheet (true: the link opens in the page's sheet),
+      fresh (true: the row was just saved, and the page points it out once).
+
+    doc — a row of the document list: href, title, sub 「PDF　1.2 MB　小美上傳」, icon, testid
+      Optional: id (written as data-id), sheet (true: the link opens in the page's sheet),
+      fresh (true: it was added just now and arrives with a movement)
+
+    total — the figure a page is about.
+      label 「這趟旅程的花費」, figure 「¥149,400」, parts (optional): a fragment of
+      <div><dt>…</dt><dd>…</dd></div> pairs
+
+    budget — how much of a budget is used. label (for assistive technology), percent 0 … 100 (may exceed
+      100), level: null, 'warn' or 'over', message (optional) 「還剩 ¥12,600」
+
+    todo — a task.
+      id, title, done (true/false), due 「04/08」 (optional), overdue (true: the date is
+      shown in red), assignee (a name, optional), assigneeTone, testid
+      Optional: note (a second line), state (a tag before the date: 「進行中」), status (written
+      as data-status, for filtering), href (the title becomes a link that opens the editing
+      sheet; test id todo-edit).
+      The tick: with `toggle` (the address to post to), `toggleTo` (the status to send) and
+      `toggleTarget` (where the answer goes, a selector) it is a form with a submit button
+      (test id todo-toggle, id todo-toggle-{id}), as templates/todo/fragments.html uses it.
+      Without `toggle` it is a plain button the page wires up itself, or — with
+      readonly=true — only shows the state (a Viewer).
+
+    settle — who pays whom.
+      from, to (names), fromTone, toTone, amount 「¥12,400」, paid (true/false),
+      note 「第 1 筆，共 3 筆」 (optional), action: a fragment with the button (標記已付／復原)
+*/-->
+
+<li th:fragment="stop" class="ui-stop" data-sortable-item
+    th:attr="data-id=${id}, data-name=${name}, data-line=${line} ?: 'other', data-testid=${testid},
+             data-lat=${lat}, data-lng=${lng}">
+    <span class="ui-stop__rail ui-stop__rail--node"><i class="ui-stop__node" aria-hidden="true"></i></span>
+    <div class="ui-stop__card">
+        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon} ?: 'pin', 20)}"></svg></span>
+        <a th:if="${href != null}" class="ui-stop__text" th:href="${href}" th:attr="data-sheet-link=${sheet == true} ? 'true'">
+            <span class="ui-stop__name" th:text="${name}">淺草寺・雷門</span>
+            <span class="ui-stop__when"><span th:if="${time != null}" class="ui-num" th:text="${time}">11:30</span><th:block th:if="${stay != null}" th:text="${time != null} ? |　${stay}| : ${stay}">　停留 60 分</th:block></span>
+        </a>
+        <div th:if="${href == null}" class="ui-stop__text">
+            <span class="ui-stop__name" th:text="${name}">淺草寺・雷門</span>
+            <span class="ui-stop__when"><span th:if="${time != null}" class="ui-num" th:text="${time}">11:30</span><th:block th:if="${stay != null}" th:text="${time != null} ? |　${stay}| : ${stay}">　停留 60 分</th:block></span>
+        </div>
+        <th:block th:if="${sortable == true}">
+            <span class="ui-sort__move">
+                <button type="button" data-sortable-up th:attr="aria-label=|上移：${name}|"><svg th:replace="~{fragments/ui/icon :: icon('down', 20)}"></svg></button>
+                <button type="button" data-sortable-down th:attr="aria-label=|下移：${name}|"><svg th:replace="~{fragments/ui/icon :: icon('down', 20)}"></svg></button>
+            </span>
+            <button type="button" class="ui-sort__grip" data-sortable-handle aria-pressed="false" th:attr="aria-label=|調整順序：${name}|">
+                <svg th:replace="~{fragments/ui/icon :: icon('grip', 20)}"></svg>
+            </button>
+        </th:block>
+    </div>
+    <span class="ui-stop__rail ui-stop__rail--leg" th:attr="data-mode=${legMode}"></span>
+    <div class="ui-stop__leg">
+        <th:block th:if="${legMode != null}">
+            <svg th:replace="~{fragments/ui/icon :: icon(${legMode}, 16)}"></svg>
+            <span th:text="${legText}">步行 5 分，400 m</span>
+            <span th:if="${legEstimated == true}" class="ui-tag ui-tag--dash">估算</span>
+        </th:block>
+    </div>
+</li>
+
+<a th:fragment="expense" class="ui-row" th:href="${href}"
+   th:attr="data-line=${line} ?: 'other', data-testid=${testid}, data-id=${id},
+            data-sheet-link=${sheet == true} ? 'true', data-fresh=${fresh == true} ? 'true'">
+    <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon} ?: 'receipt', 20)}"></svg></span>
+    <span class="ui-row__text">
+        <span class="ui-row__title" th:text="${title}">淺草寺周邊午餐</span>
+        <span class="ui-row__sub" th:text="${sub}">小明付　04/10</span>
+    </span>
+    <span class="ui-row__end"><span class="ui-row__amount" th:text="${amount}">¥4,500</span></span>
+</a>
+
+<a th:fragment="doc" class="ui-row" data-line="accent" th:href="${href}"
+   th:attr="data-testid=${testid}, data-id=${id},
+            data-sheet-link=${sheet == true} ? 'true', data-fresh=${fresh == true} ? 'true'">
+    <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon} ?: 'file', 20)}"></svg></span>
+    <span class="ui-row__text">
+        <span class="ui-row__title" th:text="${title}">機票：TPE → NRT</span>
+        <span class="ui-row__sub" th:text="${sub}">PDF　1.2 MB　小美上傳</span>
+    </span>
+    <span class="ui-row__end"><svg th:replace="~{fragments/ui/icon :: icon('right', 20)}"></svg></span>
+</a>
+
+<div th:fragment="total" class="ui-card ui-summary" th:attr="data-testid=${testid}">
+    <div class="ui-summary__top">
+        <span class="ui-summary__label" th:text="${label}">這趟旅程的花費</span>
+        <span class="ui-summary__figure" th:text="${figure}">¥149,400</span>
+    </div>
+    <th:block th:if="${parts != null}"><dl class="ui-summary__parts" th:insert="${parts}"></dl></th:block>
+</div>
+
+<div th:fragment="budget" class="grid gap-2" th:attr="data-testid=${testid}">
+    <div class="ui-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+         th:attr="aria-label=${label}, aria-valuenow=${percent > 100 ? 100 : percent}, aria-valuetext=${message}, data-level=${level}">
+        <i th:style="|--p: ${percent / 100.0}|"></i>
+    </div>
+    <p th:if="${message != null}" class="ui-meter__msg" th:attr="data-level=${level}" th:text="${message}">還剩 ¥12,600</p>
+</div>
+
+<li th:fragment="todo" class="ui-todo"
+    th:attr="data-done=${done == true} ? 'true', data-id=${id}, data-status=${status}, data-testid=${testid}">
+    <!--/* The tick. With `toggle` it is a real form (works without JavaScript); the page
+           decides where the answer goes (toggleTarget). */-->
+    <form th:if="${toggle != null}" class="ui-todo__form" method="post" th:action="${toggle}"
+          th:attr="hx-post=${toggle}, hx-target=${toggleTarget}, hx-swap=${toggleTarget != null} ? 'outerHTML'">
+        <input type="hidden" name="status" th:value="${toggleTo}">
+        <button type="submit" class="ui-todo__check" role="checkbox" data-testid="todo-toggle"
+                th:id="|todo-toggle-${id}|" th:attr="aria-checked=${done == true}, aria-label=${title}">
+            <i><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>
+        </button>
+    </form>
+    <button th:if="${toggle == null and readonly != true}" type="button" class="ui-todo__check" role="checkbox"
+            th:attr="aria-checked=${done == true}, aria-label=${title}">
+        <i><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>
+    </button>
+    <span th:if="${toggle == null and readonly == true}" class="ui-todo__check ui-todo__check--static" role="img"
+          th:attr="aria-label=${done == true} ? '已完成' : '還沒完成'">
+        <i><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></i>
+    </span>
+    <a th:if="${href != null}" class="ui-todo__title" th:href="${href}" data-sheet-link data-testid="todo-edit"
+       th:text="${title}">預訂晴空塔門票</a>
+    <span th:if="${href == null}" class="ui-todo__title" th:text="${title}">預訂晴空塔門票</span>
+    <span class="ui-todo__meta">
+        <span th:if="${state != null}" class="ui-tag ui-tag--accent" th:text="${state}">進行中</span>
+        <span th:if="${due != null}" class="ui-tag" th:classappend="${overdue == true} ? 'ui-tag--neg'" th:text="${overdue == true ? '過期 ' + due : due}">04/08</span>
+        <!--/* Who does it: the initial for the eye, the whole name for a screen reader */-->
+        <th:block th:if="${assignee != null}"><span class="sr-only" th:text="|負責：${assignee}|">負責：小美</span><span aria-hidden="true" class="inline-flex"><span th:replace="~{fragments/ui/card :: avatar(${assignee}, ${assigneeTone}, 24)}"></span></span></th:block>
+    </span>
+    <span th:if="${note != null}" class="ui-todo__note" th:text="${note}">線上買比現場便宜</span>
+</li>
+
+<li th:fragment="settle" class="ui-settle" th:attr="data-paid=${paid == true} ? 'true', data-testid=${testid}">
+    <div class="ui-settle__who"><span th:replace="~{fragments/ui/card :: avatar(${from}, ${fromTone}, 40)}"></span><span th:text="${from}">小美</span></div>
+    <div class="ui-settle__flow">
+        <span class="ui-settle__amount" th:text="${amount}">¥12,400</span>
+        <span class="ui-settle__line" aria-hidden="true"></span>
+        <span class="sr-only" th:text="${paid == true ? '已付給' : '付給'}">付給</span>
+    </div>
+    <div class="ui-settle__who"><span th:replace="~{fragments/ui/card :: avatar(${to}, ${toTone}, 40)}"></span><span th:text="${to}">小明</span></div>
+    <div class="ui-settle__act">
+        <span th:text="${note}">第 1 筆，共 3 筆</span>
+        <th:block th:if="${action != null}"><th:block th:insert="${action}"></th:block></th:block>
+    </div>
+    <span class="ui-settle__stamp" aria-hidden="true">結清</span>
+</li>
+</html>

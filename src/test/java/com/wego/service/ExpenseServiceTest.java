@@ -14,12 +14,14 @@ import com.wego.entity.User;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
+import com.wego.exception.ValidationException;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -70,6 +72,9 @@ class ExpenseServiceTest {
     private ExpenseSplitRepository expenseSplitRepository;
 
     @Mock
+    private ExchangeRateService exchangeRateService;
+
+    @Mock
     private TripRepository tripRepository;
 
     @Mock
@@ -89,6 +94,9 @@ class ExpenseServiceTest {
 
     @Mock
     private SettlementService settlementService;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private ExpenseService expenseService;
@@ -214,6 +222,7 @@ class ExpenseServiceTest {
             verify(expenseRepository).save(any(Expense.class));
             verify(expenseSplitRepository).saveAll(any());
             verify(settlementService).evictExpenseCaches(tripId);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test
@@ -233,6 +242,7 @@ class ExpenseServiceTest {
             assertThatThrownBy(() -> expenseService.createExpense(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessageContaining("permission");
+            Announced.nothing(events);
         }
 
         @Test
@@ -415,6 +425,91 @@ class ExpenseServiceTest {
     }
 
     @Nested
+    @DisplayName("the rate of an expense in another currency")
+    class FixedRateTests {
+
+        private Expense saved;
+
+        @BeforeEach
+        void aTrip() {
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+            when(tripMemberRepository.findByTripId(tripId)).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(userId).role(Role.OWNER).build()));
+            when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
+                saved = invocation.getArgument(0);
+                if (saved.getId() == null) {
+                    saved.setId(expenseId);
+                }
+                return saved;
+            });
+            when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
+            when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
+            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
+        }
+
+        private CreateExpenseRequest spending(String currency) {
+            return CreateExpenseRequest.builder().description("壽司").amount(new BigDecimal("9000")).currency(currency)
+                    .paidBy(userId).splitType(SplitType.EQUAL).build();
+        }
+
+        @Test
+        @DisplayName("recorded in another currency than the trip's: today's rate is fixed on it")
+        void create_foreign() {
+            when(exchangeRateService.rateToFix("JPY", "TWD")).thenReturn(new BigDecimal("0.215000"));
+
+            expenseService.createExpense(tripId, spending("JPY"), userId);
+
+            assertThat(saved.getCurrency()).isEqualTo("JPY");
+            assertThat(saved.getExchangeRate()).isEqualByComparingTo("0.215");
+        }
+
+        @Test
+        @DisplayName("recorded in the trip's currency, or without one: no rate")
+        void create_own() {
+            expenseService.createExpense(tripId, spending("TWD"), userId);
+            assertThat(saved.getExchangeRate()).isNull();
+
+            expenseService.createExpense(tripId, spending(null), userId);
+            assertThat(saved.getCurrency()).isEqualTo("TWD");
+            assertThat(saved.getExchangeRate()).isNull();
+        }
+
+        @Test
+        @DisplayName("no rate to be had now: the expense is recorded all the same, without one")
+        void create_noRate() {
+            when(exchangeRateService.rateToFix("JPY", "TWD")).thenReturn(null);
+
+            expenseService.createExpense(tripId, spending("JPY"), userId);
+
+            assertThat(saved.getCurrency()).isEqualTo("JPY");
+            assertThat(saved.getExchangeRate()).isNull();
+        }
+
+        @Test
+        @DisplayName("changing the amount keeps the rate; changing the currency fixes a new one, or none for the trip's own")
+        void update() {
+            Expense sushi = Expense.builder().id(expenseId).tripId(tripId).description("壽司").amount(new BigDecimal("9000"))
+                    .currency("JPY").exchangeRate(new BigDecimal("0.215000")).paidBy(userId).splitType(SplitType.EQUAL)
+                    .createdBy(userId).build();
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(sushi));
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().amount(new BigDecimal("9900")).currency("JPY").build(), userId);
+            assertThat(sushi.getExchangeRate()).isEqualByComparingTo("0.215");
+            verify(exchangeRateService, never()).rateToFix(any(), any());
+
+            when(exchangeRateService.rateToFix("USD", "TWD")).thenReturn(new BigDecimal("32.100000"));
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().currency("USD").build(), userId);
+            assertThat(sushi.getCurrency()).isEqualTo("USD");
+            assertThat(sushi.getExchangeRate()).isEqualByComparingTo("32.1");
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().currency("TWD").build(), userId);
+            assertThat(sushi.getCurrency()).isEqualTo("TWD");
+            assertThat(sushi.getExchangeRate()).isNull();
+        }
+    }
+
+    @Nested
     @DisplayName("updateExpense")
     class UpdateExpenseTests {
 
@@ -444,6 +539,7 @@ class ExpenseServiceTest {
             assertThat(response.getDescription()).isEqualTo("Updated Dinner");
             assertThat(response.getAmount()).isEqualByComparingTo(new BigDecimal("1500"));
             verify(settlementService).evictExpenseCaches(tripId);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test
@@ -476,6 +572,7 @@ class ExpenseServiceTest {
             // When & Then
             assertThatThrownBy(() -> expenseService.updateExpense(expenseId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
 
         @Test
@@ -505,6 +602,146 @@ class ExpenseServiceTest {
         }
     }
 
+    /**
+     * When an edit works the shares out again, and when it leaves them alone (a share that
+     * was paid back is forgotten whenever they are worked out again).
+     */
+    @Nested
+    @DisplayName("updateExpense: the shares")
+    class UpdateExpenseSplitTests {
+
+        private UUID otherId;
+
+        @BeforeEach
+        void aTripOfTwo() {
+            otherId = testUser2.getId();
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(tripMemberRepository.findByTripId(tripId)).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(userId).role(Role.OWNER).build(),
+                    TripMember.builder().tripId(tripId).userId(otherId).role(Role.EDITOR).build()));
+            when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(List.of(
+                    ExpenseSplit.builder().expenseId(expenseId).userId(userId).amount(new BigDecimal("500")).build(),
+                    ExpenseSplit.builder().expenseId(expenseId).userId(otherId).amount(new BigDecimal("500")).build()));
+        }
+
+        @SuppressWarnings("unchecked")
+        private List<ExpenseSplit> savedSplits() {
+            ArgumentCaptor<List<ExpenseSplit>> saved = ArgumentCaptor.forClass(List.class);
+            verify(expenseSplitRepository).saveAll(saved.capture());
+            return saved.getValue();
+        }
+
+        private CreateExpenseRequest.SplitRequest of(UUID person) {
+            return CreateExpenseRequest.SplitRequest.builder().userId(person).build();
+        }
+
+        @Test
+        @DisplayName("neither an amount nor shares - the shares are left alone")
+        void update_wordsOnly_leavesTheShares() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .description("改了名字").category("FOOD").note("").build(), userId);
+
+            verify(expenseSplitRepository, never()).deleteByExpenseId(any());
+            verify(expenseSplitRepository, never()).saveAll(any());
+        }
+
+        @Test
+        @DisplayName("equally, shares without an amount - shared again among the people named")
+        void update_equal_newPeople() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .splitType(SplitType.EQUAL).splits(List.of(of(otherId))).build(), userId);
+
+            verify(expenseSplitRepository).deleteByExpenseId(expenseId);
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(otherId);
+            assertThat(splits.get(0).getAmount()).isEqualByComparingTo("1000");
+        }
+
+        @Test
+        @DisplayName("equally, an amount without shares - shared again among the people who share it now")
+        void update_equal_newAmount() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().amount(new BigDecimal("3000")).build(), userId);
+
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(userId, otherId);
+            assertThat(splits).extracting(ExpenseSplit::getAmount).allSatisfy(
+                    amount -> assertThat((BigDecimal) amount).isEqualByComparingTo("1500"));
+        }
+
+        @Test
+        @DisplayName("equally, an amount and shares - the new amount among the people named")
+        void update_equal_newAmountAndPeople() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .amount(new BigDecimal("900")).splitType(SplitType.EQUAL).splits(List.of(of(userId))).build(), userId);
+
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(userId);
+            assertThat(splits.get(0).getAmount()).isEqualByComparingTo("900");
+        }
+
+        @Test
+        @DisplayName("equally, someone who is not on the trip - refused")
+        void update_equal_outsider() {
+            UpdateExpenseRequest request = UpdateExpenseRequest.builder()
+                    .splitType(SplitType.EQUAL).splits(List.of(of(UUID.randomUUID()))).build();
+
+            assertThatThrownBy(() -> expenseService.updateExpense(expenseId, request, userId))
+                    .isInstanceOf(ValidationException.class);
+        }
+
+        @Test
+        @DisplayName("by amount, shares without an amount - the new shares, checked against the amount it has")
+        void update_custom_newShares() {
+            testExpense.setSplitType(SplitType.CUSTOM);
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .splitType(SplitType.CUSTOM)
+                    .splits(List.of(
+                            CreateExpenseRequest.SplitRequest.builder().userId(userId).amount(new BigDecimal("700")).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(otherId).amount(new BigDecimal("300")).build()))
+                    .build(), userId);
+
+            verify(expenseSplitRepository).deleteByExpenseId(expenseId);
+            assertThat(savedSplits()).extracting(ExpenseSplit::getAmount).satisfiesExactly(
+                    first -> assertThat((BigDecimal) first).isEqualByComparingTo("700"),
+                    second -> assertThat((BigDecimal) second).isEqualByComparingTo("300"));
+
+            UpdateExpenseRequest short200 = UpdateExpenseRequest.builder()
+                    .splits(List.of(CreateExpenseRequest.SplitRequest.builder().userId(userId).amount(new BigDecimal("800")).build()))
+                    .build();
+            assertThatThrownBy(() -> expenseService.updateExpense(expenseId, short200, userId))
+                    .isInstanceOf(ValidationException.class);
+        }
+
+        @Test
+        @DisplayName("by amount, neither an amount nor shares - the shares are left alone")
+        void update_custom_wordsOnly() {
+            testExpense.setSplitType(SplitType.CUSTOM);
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().description("藥妝").build(), userId);
+
+            verify(expenseSplitRepository, never()).deleteByExpenseId(any());
+        }
+
+        @Test
+        @DisplayName("from equally to by percentage - the type changes and the shares follow the percentages")
+        void update_changeOfType() {
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder()
+                    .splitType(SplitType.PERCENTAGE)
+                    .splits(List.of(
+                            CreateExpenseRequest.SplitRequest.builder().userId(userId).percentage(new BigDecimal("60")).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(otherId).percentage(new BigDecimal("40")).build()))
+                    .build(), userId);
+
+            assertThat(testExpense.getSplitType()).isEqualTo(SplitType.PERCENTAGE);
+            assertThat(savedSplits()).extracting(ExpenseSplit::getAmount).satisfiesExactly(
+                    first -> assertThat((BigDecimal) first).isEqualByComparingTo("600"),
+                    second -> assertThat((BigDecimal) second).isEqualByComparingTo("400"));
+        }
+    }
+
     @Nested
     @DisplayName("deleteExpense")
     class DeleteExpenseTests {
@@ -523,6 +760,7 @@ class ExpenseServiceTest {
             verify(expenseSplitRepository).deleteByExpenseId(expenseId);
             verify(expenseRepository).delete(testExpense);
             verify(settlementService).evictExpenseCaches(tripId);
+            Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
         @Test

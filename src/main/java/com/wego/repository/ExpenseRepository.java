@@ -80,6 +80,20 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     long countByTripId(UUID tripId);
 
     /**
+     * Expenses in another currency than their trip's that have no rate fixed yet: recorded
+     * before the rate was fixed when an expense is recorded (PaymentBackfill fixes it).
+     *
+     * @contract
+     *   - post: empty once every such expense has a rate
+     *   - calledBy: PaymentBackfill
+     *
+     * @return those expenses
+     */
+    @Query("SELECT e FROM Expense e JOIN Trip t ON e.tripId = t.id "
+            + "WHERE e.exchangeRate IS NULL AND e.currency <> t.baseCurrency")
+    List<Expense> findForeignWithoutRate();
+
+    /**
      * Deletes all expenses for a trip.
      *
      * @param tripId The trip ID
@@ -111,23 +125,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
     List<Expense> findByTripIdAndActivityIdOrderByCreatedAtDesc(UUID tripId, UUID activityId);
 
     // ========== Global Expense Methods ==========
-
-    /**
-     * Sums total amount paid by user across multiple trips.
-     *
-     * @contract
-     *   - pre: userId != null, tripIds not empty
-     *   - post: Returns sum of amounts, 0 if none found
-     *   - calledBy: GlobalExpenseService#getOverview
-     *
-     * @param userId The user ID
-     * @param tripIds List of trip IDs
-     * @return Total amount paid
-     */
-    @Query("SELECT COALESCE(SUM(e.amount), 0) FROM Expense e " +
-           "WHERE e.paidBy = :userId AND e.tripId IN :tripIds")
-    BigDecimal sumAmountPaidByUser(@Param("userId") UUID userId,
-                                    @Param("tripIds") List<UUID> tripIds);
 
     /**
      * Counts expenses created by a user.

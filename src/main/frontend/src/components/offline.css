@@ -1,0 +1,34 @@
+/*
+ * A page read without a connection (js/lib/offline.js; docs/ui-design-guide.md, section 6).
+ *
+ *   html[data-offline]      the page cannot reach the server: it came from the device
+ *                           (the attribute then holds the time it was kept, and is there
+ *                           before the first frame), or it lost its connection
+ *   .ui-offline-note        the note that says so; where it stands and how it looks is
+ *                           live.css's, shared with the note about other people's changes
+ *   [data-state='back']     the connection is back: the note offers the latest content
+ *   [data-inline]           where it stands in the text, for /dev/ui
+ *
+ * Nothing can be changed in this state. Forms and links to forms answer with an
+ * explanation (js/lib/block-writes.js); what would change something without either of
+ * those — moving a row — is not offered at all.
+ */
+html[data-offline] :is([data-sortable-handle], [data-sortable-up], [data-sortable-down]) {
+  display: none;
+}
+
+.ui-offline-note__box {
+  padding-block: 12px;
+  padding-right: 16px;
+}
+
+/* With the link: the same room as the other note gives its button */
+.ui-offline-note[data-state='back'] .ui-offline-note__box {
+  padding: 8px 8px 8px 16px;
+}
+
+.ui-offline-note[data-inline] {
+  position: static;
+  justify-content: flex-start;
+  padding-inline: 0;
+}

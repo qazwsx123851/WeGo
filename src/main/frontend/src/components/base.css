@@ -1,0 +1,73 @@
+/*
+ * Base: what every page starts from. The selectors carry `:root` on purpose — it gives
+ * them the weight a component's own rule is written against (a component that draws its
+ * own focus says so with `:root .ui-…:focus-visible`).
+ */
+
+:root {
+  font-family: var(--f-ui);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    scroll-behavior: smooth;
+  }
+}
+
+html:root body {
+  background: var(--paper);
+  color: var(--ink);
+  font-size: var(--text-base);
+  line-height: 1.6;
+}
+
+html:root :is(h1, h2) {
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  text-wrap: balance;
+}
+
+/* Focus: one visible outline in the ink of the accent colour */
+:root:focus-visible,
+:root :focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* The column a rebuilt page is laid out in: its header, then its content */
+.ui-page {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+}
+
+.ui-page__main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  padding: 8px 16px 32px;
+}
+
+/* Codes, amounts, times: condensed face with digits of equal width, so columns line up */
+.ui-num {
+  font-family: var(--f-cond);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/*
+ * A layer is open (lib/focus.js): the page behind it does not scroll. The room of the
+ * scrollbar is kept so nothing shifts sideways.
+ */
+html[data-layer-open] {
+  overflow: hidden;
+}
+
+html[data-layer-open] body {
+  padding-right: var(--scrollbar-gap, 0px);
+}

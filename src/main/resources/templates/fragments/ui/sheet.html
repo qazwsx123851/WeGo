@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Sheet: <wego-sheet> (js/elements/wego-sheet.js, components/sheet.css;
+    docs/ui-design-guide.md, 6.4). Adding and editing happen here: a sheet from the bottom
+    below 1024px, a panel on the right from 1024px. Put it in the page's `overlays` block.
+
+    Usage:
+        <wego-sheet th:replace="~{fragments/ui/sheet :: sheet('add-stop', '新增一站', ~{::add-stop-form})}"></wego-sheet>
+
+        <button type="button" data-sheet-open="add-stop">新增一站</button>
+
+        <form th:fragment="add-stop-form" …>…</form>
+
+    Write the body's fragment outside the page's content / overlays / scripts blocks (after
+    them, as templates/dev/ui.html does); inside one of them it would be rendered twice.
+
+    Parameters:
+      id     also the test id; the ✕ is {id}-close
+      title  what the sheet is for: 「新增一站」「編輯花費」
+      body   the content, a fragment of the page
+
+    Inside the body:
+      data-sheet-focus   on the element that should get focus when the sheet opens (the
+                         first field). Without it the panel itself takes focus.
+      data-sheet-close   on a 取消 button
+      .ui-sheet__actions the row with 取消 and the main action
+
+    Events on the element: `wego-sheet:open`, `wego-sheet:close`.
+
+    route-sheet — the one sheet whose content has an address (js/lib/sheet-route.js;
+    docs/CONTRIB.md, 「抽屜有網址」). The layout places it on every rebuilt page; a page does
+    not include it. A link marked `data-sheet-link` opens its address in it. When that
+    address is opened directly the controller names what to show (BaseWebController
+    #openSheet: sheetView, sheetTitle, sheetCloseHref) and the sheet is rendered open — so
+    it also works without JavaScript, where ✕ and 取消 are links back to the page.
+    `data-dock`: from 1280px it stands beside the page instead of over it (js/lib/dock.js);
+    the assistant's sheet is the other one that does.
+*/-->
+<wego-sheet th:fragment="sheet(id, title, body)" th:id="${id}" hidden th:attr="data-testid=${id}">
+    <div class="ui-sheet__scrim" data-sheet-close></div>
+    <div class="ui-sheet__panel" role="dialog" aria-modal="true" tabindex="-1" th:attr="aria-labelledby=|${id}-title|">
+        <div class="ui-sheet__head" data-sheet-grab>
+            <h2 class="ui-sheet__title" th:id="|${id}-title|" th:text="${title}">新增一站</h2>
+            <button type="button" class="ui-btn ui-btn--icon ui-btn--ghost" data-sheet-close aria-label="關閉"
+                    th:attr="data-testid=|${id}-close|">
+                <svg th:replace="~{fragments/ui/icon :: icon('x', 20)}"></svg>
+            </button>
+        </div>
+        <div class="ui-sheet__body" th:insert="${body}"></div>
+    </div>
+</wego-sheet>
+
+<wego-sheet th:fragment="route-sheet" id="route-sheet" data-testid="route-sheet" data-dock
+            th:hidden="${sheetView == null}"
+            th:attr="open=${sheetView != null} ? 'open', data-close-href=${sheetCloseHref}">
+    <div class="ui-sheet__scrim" data-sheet-close></div>
+    <div class="ui-sheet__panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="route-sheet-title">
+        <div class="ui-sheet__head" data-sheet-grab>
+            <h2 class="ui-sheet__title" id="route-sheet-title" th:text="${sheetTitle}">新增待辦</h2>
+            <a class="ui-btn ui-btn--icon ui-btn--ghost" data-sheet-close aria-label="關閉" data-testid="route-sheet-close"
+               th:href="${sheetCloseHref} ?: '#'">
+                <svg th:replace="~{fragments/ui/icon :: icon('x', 20)}"></svg>
+            </a>
+        </div>
+        <div class="ui-sheet__body" id="route-sheet-body"><th:block th:if="${sheetView != null}"><th:block th:insert="~{__${sheetView}__}"></th:block></th:block></div>
+    </div>
+</wego-sheet>
+</html>

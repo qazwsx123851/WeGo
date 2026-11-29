@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Icon from the sprite (static/images/icons.svg). See docs/ui-design-guide.md, 6.7.
+
+    Usage:
+        <svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg>
+
+    Parameters:
+      name  the symbol id without the "i-" prefix (plane, pin, receipt, file, list, user …);
+            /dev/ui shows all of them
+      size  16, 20 or 24 — the only sizes the design uses
+
+    The icon is decorative (aria-hidden). A button that shows only an icon needs its own
+    aria-label.
+*/-->
+<svg th:fragment="icon(name, size)" th:class="|ui-icon ui-icon--${size}|" aria-hidden="true" focusable="false"><use th:href="@{/images/icons.svg} + '#i-' + ${name}"></use></svg>
+</html>

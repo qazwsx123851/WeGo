@@ -13,6 +13,7 @@ import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -68,6 +69,9 @@ class TodoServiceTest {
 
     @Mock
     private PermissionChecker permissionChecker;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private TodoService todoService;
@@ -149,6 +153,7 @@ class TodoServiceTest {
             assertThat(response.getCreatedByName()).isEqualTo("Test User");
 
             verify(todoRepository).save(any(Todo.class));
+            Announced.changed(events, tripId, TripArea.TODOS);
         }
 
         @Test
@@ -194,6 +199,7 @@ class TodoServiceTest {
             assertThatThrownBy(() -> todoService.createTodo(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessageContaining("permission");
+            Announced.nothing(events);
         }
 
         @Test
@@ -394,6 +400,7 @@ class TodoServiceTest {
             assertThat(response).isNotNull();
             assertThat(response.getTitle()).isEqualTo("Updated Title");
             assertThat(response.getDescription()).isEqualTo("Updated Description");
+            Announced.changed(events, tripId, TripArea.TODOS);
         }
 
         @Test
@@ -515,6 +522,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.updateTodo(tripId, todoId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
+            Announced.nothing(events);
         }
 
         @Test
@@ -577,6 +585,7 @@ class TodoServiceTest {
 
             // Then
             verify(todoRepository).delete(testTodo);
+            Announced.changed(events, tripId, TripArea.TODOS);
         }
 
         @Test
@@ -590,6 +599,7 @@ class TodoServiceTest {
                     .isInstanceOf(ForbiddenException.class);
 
             verify(todoRepository, never()).delete(any());
+            Announced.nothing(events);
         }
 
         @Test

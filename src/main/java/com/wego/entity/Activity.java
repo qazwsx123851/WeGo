@@ -66,7 +66,9 @@ public class Activity {
     @Builder.Default
     private int sortOrder = 0;
 
-    @Column(name = "start_time")
+    // secondPrecision: the column is time(6) in the database (made by Hibernate 6); Hibernate 7
+    // would otherwise describe it as time(0)
+    @Column(name = "start_time", secondPrecision = 6)
     private LocalTime startTime;
 
     @Column(name = "duration_minutes")

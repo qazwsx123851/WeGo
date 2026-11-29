@@ -1,534 +1,578 @@
-import { test, expect } from '@playwright/test';
-import { authenticateTestUser, isTestAuthAvailable } from '../fixtures/auth-helper';
-import { apiPost, apiDelete, createTestTrip, ApiResponse } from '../fixtures/test-setup';
+import type { Page } from '@playwright/test';
+import { test, expect, prepareContext } from '../fixtures/test';
+import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
+import {
+  addExpenseThroughApi,
+  addPersonWithoutAccount,
+  apiPost,
+  createTripThroughApi,
+  localDay,
+  type ApiResponse,
+  transitionOver,
+} from '../fixtures/test-setup';
 
 /**
- * Personal Expense Feature E2E Tests
+ * The page of a person's own spending (UI refactor 3.3.7, 3.3.8, 3.3.10): what they recorded
+ * for themselves together with their part of the trip's shared expenses, against a budget.
+ *
+ * How the sheet and its address behave in general is in sheet-route.spec.ts; every message
+ * of the forms and every state of the page are checked on the server
+ * (PersonalExpenseWebControllerTest, PersonalExpenseViewHelperTest, PersonalExpenseFormTest).
  *
  * Test ID mapping:
- * - E2E-PE-001: Tab switching — click "個人記帳" tab, verify personal content shows
- * - E2E-PE-002: Add manual expense — fill form, submit, verify item in personal list
- * - E2E-PE-003: Set personal budget — enter budget, confirm, verify progress bar appears
- * - E2E-PE-004: Expand AUTO item — click AUTO expense row, verify inline detail card
- * - E2E-PE-005: Delete manual expense — click delete, confirm, verify item removed
- * - E2E-PE-006: Chart toggle — switch between "每日趨勢" and "類別分布" chart tabs
+ * - E2E-PE-001: nothing yet: the empty state; the first expense is recorded in the sheet and the page follows
+ * - E2E-PE-002: something wrong: the form stays in the sheet with what was typed, the message at its field
+ * - E2E-PE-003: the budget: set in the sheet, the bar and the sentence follow; near the limit and over it are said in words
+ * - E2E-PE-004: a part of a shared expense is listed with who paid, counts in the total, and leads to that expense
+ * - E2E-PE-005: editing an expense, another currency, deleting it after a confirmation
+ * - E2E-PE-006: the pictures are drawn by the server: where the money went, day by day; nothing older is loaded
+ * - E2E-PE-007: the sheet's addresses: opened directly, reloaded, the back button closes
+ * - E2E-PE-008: without JavaScript: the forms are pages, saving redirects
+ * - E2E-PE-009: demo: reading works, recording and the budget ask to sign in and send nothing
+ * - E2E-PE-010: on a phone nothing scrolls sideways and the buttons are large enough
  */
 
-interface PersonalExpenseItem {
-  id: string;
-  description: string;
-  amount: number;
-  source: 'MANUAL' | 'AUTO';
+interface Trip {
+  tripId: string;
+  /** The person signed in, 小明 */
+  me: string;
+  mika: string;
 }
 
-test.describe('Personal Expense Feature', () => {
-  let tripId: string;
+/** Signs in as 小明 and makes a four-day trip in JPY, under way (today is its second day), with 美香 on it. */
+async function makeTrip(page: Page): Promise<Trip> {
+  const user = await authenticateTestUser(page, { email: uniqueEmail('personal'), name: '小明' });
+  await page.goto('/trips');
+  const tripId = await createTripThroughApi(page, { title: '東京四天', startOffset: -1, endOffset: 2, baseCurrency: 'JPY' });
+  const mika = await addPersonWithoutAccount(page, tripId, '美香');
+  return { tripId, me: user.userId, mika };
+}
 
-  test.beforeEach(async ({ page }) => {
-    const isAvailable = await isTestAuthAvailable(page);
-    if (!isAvailable) {
-      test.skip(true, 'Test auth endpoint not available');
+/** Records a personal expense without the page. */
+async function record(
+  page: Page,
+  tripId: string,
+  expense: { description: string; amount: number; currency?: string; category?: string; dayOffset?: number }
+): Promise<string> {
+  const { dayOffset, ...rest } = expense;
+  const result = await apiPost<ApiResponse<{ id: string }>>(page, `/api/trips/${tripId}/personal-expenses`, {
+    currency: 'JPY',
+    category: 'OTHER',
+    ...rest,
+    expenseDate: localDay(dayOffset ?? 0).iso,
+  });
+  if (result.status >= 300 || !result.data.data) {
+    throw new Error(`Failed to record ${expense.description}: status=${result.status}, body=${JSON.stringify(result.data)}`);
+  }
+  return result.data.data.id;
+}
+
+const personalPath = (tripId: string) => `/trips/${tripId}/expenses?tab=personal`;
+
+async function openPersonal(page: Page, tripId: string): Promise<void> {
+  await page.goto(personalPath(tripId));
+  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+}
+
+const sheet = (page: Page) => page.getByTestId('route-sheet');
+const expectOpen = (page: Page) => expect(sheet(page)).toHaveAttribute('data-open', /.*/);
+const expectClosed = (page: Page) => expect(sheet(page)).not.toHaveAttribute('data-open', /.*/);
+const rows = (page: Page) => page.getByTestId('personal-row');
+const sharedRows = (page: Page) => page.getByTestId('personal-row-shared');
+const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
+const titles = (page: Page) => page.getByTestId('personal-list').locator('.ui-row__title').allTextContents();
+const total = (page: Page) => page.getByTestId('personal-total');
+const budget = (page: Page) => page.getByTestId('personal-budget');
+const meter = (page: Page) => page.getByTestId('personal-budget-meter').getByRole('progressbar');
+const amount = (page: Page) => page.getByTestId('personal-amount');
+const toasts = (page: Page) => page.getByTestId('toast-region');
+/** A choice drawn as a chip: the radio button itself is one pixel, its label is what is pressed. */
+const chip = (page: Page, testId: string) => page.locator('label').filter({ has: page.getByTestId(testId) });
+const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search;
+
+async function markDocument(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
+  });
+}
+const isSameDocument = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
+
+async function setBudget(page: Page, value: string): Promise<void> {
+  await page.getByTestId('personal-budget-edit').click();
+  await expectOpen(page);
+  await page.getByTestId('budget-amount').fill(value);
+  await page.getByTestId('budget-save').click();
+}
+
+test.describe('Personal spending page', () => {
+  test('E2E-PE-001: nothing yet: the empty state; the first expense is recorded in the sheet and the page follows', async ({ page }) => {
+    const { tripId } = await makeTrip(page);
+    await openPersonal(page, tripId);
+    await markDocument(page);
+
+    await expect(page.locator('html')).toHaveAttribute('data-page', 'expenses');
+    await expect(page.getByTestId('expense-tab-personal')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('empty-state')).toContainText('還沒有自己的花費');
+    await expect(total(page)).toHaveText('¥0');
+    await expect(page.getByTestId('personal-budget-none')).toBeVisible();
+    await expect(page.getByTestId('personal-add')).toHaveCount(0);
+    await expect(page.getByTestId('personal-charts')).toHaveCount(0);
+
+    // The first one: the sheet opens on the form, with an address of its own
+    await page.getByTestId('personal-add-first').click();
+    await expectOpen(page);
+    await expect.poll(() => path(page)).toBe(`/trips/${tripId}/personal-expenses/create`);
+    await expect(page.locator('#route-sheet-title')).toHaveText('記一筆自己的');
+    await expect(amount(page)).toBeFocused();
+    // Today, inside the trip's days; the trip's own currency; nobody else to choose
+    const date = page.getByTestId('personal-date');
+    await expect(date).toHaveValue(localDay(0).iso);
+    await expect(date).toHaveAttribute('min', localDay(-1).iso);
+    await expect(date).toHaveAttribute('max', localDay(2).iso);
+    await expect(page.getByTestId('personal-currency')).toHaveValue('JPY');
+    await expect(page.getByTestId('expense-payer')).toHaveCount(0);
+
+    await amount(page).fill('1500');
+    await page.getByTestId('personal-description').fill('一蘭拉麵');
+    await chip(page, 'expense-category-food').click();
+    await page.getByTestId('personal-save').click();
+
+    // The sheet closes; the row, the total and the pictures are there without a reload
+    await expectClosed(page);
+    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rowOf(page, '一蘭拉麵')).toContainText('¥1,500');
+    await expect(rowOf(page, '一蘭拉麵')).toContainText('自己記的');
+    await expect(rowOf(page, '一蘭拉麵')).toHaveAttribute('data-fresh', 'true');
+    await expect(total(page)).toHaveText('¥1,500');
+    await expect(page.getByTestId('personal-group-date')).toContainText(localDay(0).shown);
+    await expect(page.getByTestId('personal-group-subtotal')).toHaveText('¥1,500');
+    await expect(page.getByTestId('personal-share')).toContainText('餐飲');
+    await expect(page.getByTestId('empty-state')).toHaveCount(0);
+    await expect(toasts(page)).toContainText('已記一筆：一蘭拉麵 ¥1,500');
+    expect(await isSameDocument(page)).toBe(true);
+
+    // From now on the way to record one is in the summary
+    await page.getByTestId('personal-add').click();
+    await expectOpen(page);
+    await amount(page).fill('320');
+    await chip(page, 'expense-category-transport').click();
+    await page.getByTestId('personal-save').click();
+    await expectClosed(page);
+    // Without a name the expense is called after its category
+    await expect.poll(() => titles(page)).toEqual(['一蘭拉麵', '交通']);
+    await expect(total(page)).toHaveText('¥1,820');
+    expect(await isSameDocument(page)).toBe(true);
+
+    // It is still there after a reload
+    await page.reload();
+    await expect(rows(page)).toHaveCount(2);
+    await expect(total(page)).toHaveText('¥1,820');
+  });
+
+  test('E2E-PE-002: something wrong: the form stays in the sheet with what was typed, the message at its field', async ({ page }) => {
+    const { tripId } = await makeTrip(page);
+    await openPersonal(page, tripId);
+    await page.getByTestId('personal-add-first').click();
+    await expectOpen(page);
+
+    // No amount
+    await page.getByTestId('personal-description').fill('藥妝');
+    await page.getByTestId('personal-notes').fill('送人的');
+    await chip(page, 'expense-category-shopping').click();
+    await page.getByTestId('personal-save').click();
+    await expect(page.getByTestId('personal-amount-field')).toContainText('請輸入金額。');
+    await expect(amount(page)).toHaveAttribute('aria-invalid', 'true');
+    await expectOpen(page);
+    await expect(page.getByTestId('personal-description')).toHaveValue('藥妝');
+    await expect(page.getByTestId('personal-notes')).toHaveValue('送人的');
+    await expect(page.getByTestId('expense-category-shopping')).toBeChecked();
+    await expect.poll(() => path(page)).toBe(`/trips/${tripId}/personal-expenses/create`);
+
+    // A day outside the trip (typed past the picker's limits)
+    await amount(page).fill('9000');
+    await page.getByTestId('personal-date').fill(localDay(9).iso);
+    await page.getByTestId('personal-save').click();
+    const dateField = page.locator('.ui-field', { has: page.getByTestId('personal-date') });
+    await expect(dateField).toContainText('日期要在行程期間內');
+    await expect(amount(page)).toHaveValue(/9,?000/);
+    await expect(rows(page)).toHaveCount(0);
+
+    // Put right: saved
+    await page.getByTestId('personal-date').fill(localDay(1).iso);
+    await page.getByTestId('personal-save').click();
+    await expectClosed(page);
+    await expect(rowOf(page, '藥妝')).toContainText('¥9,000');
+    await expect(page.getByTestId('personal-group-date')).toContainText(localDay(1).shown);
+
+    // Cancel leaves everything as it was
+    await page.getByTestId('personal-add').click();
+    await expectOpen(page);
+    await amount(page).fill('1');
+    await page.getByTestId('personal-cancel').click();
+    await expectClosed(page);
+    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect(rows(page)).toHaveCount(1);
+  });
+
+  test('E2E-PE-003: the budget: set in the sheet, the bar and the sentence follow; near the limit and over it are said in words', async ({ page }) => {
+    const { tripId } = await makeTrip(page);
+    await record(page, tripId, { description: '一蘭拉麵', amount: 4500, category: 'FOOD' });
+    await openPersonal(page, tripId);
+    await markDocument(page);
+
+    await expect(budget(page)).toHaveAttribute('data-level', 'none');
+    await expect(page.getByTestId('personal-budget-edit')).toHaveText('設定預算');
+    await expect(page.getByTestId('personal-budget-meter')).toHaveCount(0);
+
+    // The sheet, with its own address; something that is not a number comes back with what to do
+    await page.getByTestId('personal-budget-edit').click();
+    await expectOpen(page);
+    await expect.poll(() => path(page)).toBe(`/trips/${tripId}/personal-expenses/budget/edit`);
+    await expect(page.locator('#route-sheet-title')).toHaveText('個人預算');
+    await page.getByTestId('budget-save').click();
+    await expect(page.getByTestId('budget-amount-field')).toContainText('請輸入預算。');
+    await page.getByTestId('budget-amount').fill('0');
+    await page.getByTestId('budget-save').click();
+    await expect(page.getByTestId('budget-amount-field')).toContainText('預算要大於 0。');
+    await expectOpen(page);
+
+    // Well inside
+    await page.getByTestId('budget-amount').fill('50000');
+    await page.getByTestId('budget-save').click();
+    await expectClosed(page);
+    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect(budget(page)).toHaveAttribute('data-level', 'ok');
+    await expect(page.getByTestId('personal-budget-amount')).toHaveText('¥50,000');
+    await expect(budget(page)).toContainText('已使用 9%，還剩 ¥45,500。');
+    await expect(meter(page)).toHaveAttribute('aria-valuenow', '9');
+    await expect(meter(page)).toHaveAttribute('aria-valuetext', '已使用 9%，還剩 ¥45,500。');
+    await expect(page.getByTestId('personal-budget-edit')).toHaveText('調整預算');
+    await expect(toasts(page)).toContainText('預算設成 ¥50,000');
+
+    // The form holds the budget as it is; lowered so that the limit is near
+    await page.getByTestId('personal-budget-edit').click();
+    await expectOpen(page);
+    await expect(page.getByTestId('budget-amount')).toHaveValue(/50,?000/);
+    await page.getByTestId('budget-amount').fill('5000');
+    await page.getByTestId('budget-save').click();
+    await expectClosed(page);
+    await expect(budget(page)).toHaveAttribute('data-level', 'warn');
+    await expect(budget(page)).toContainText('快到預算上限了：已使用 90%，還剩 ¥500。');
+
+    // Spending more goes over it: the summary follows the list
+    await page.getByTestId('personal-add').click();
+    await expectOpen(page);
+    await amount(page).fill('2000');
+    await page.getByTestId('personal-save').click();
+    await expectClosed(page);
+    await expect(budget(page)).toHaveAttribute('data-level', 'over');
+    await expect(budget(page)).toContainText('已超出預算 ¥1,500。');
+    await expect(meter(page)).toHaveAttribute('aria-valuenow', '100');
+    expect(await isSameDocument(page)).toBe(true);
+  });
+
+  test('E2E-PE-004: a part of a shared expense is listed with who paid, counts in the total, and leads to that expense', async ({ page }) => {
+    const { tripId, me, mika } = await makeTrip(page);
+    // 美香 paid ¥60,000 for the two; 小明 paid ¥9,000 for the two
+    await addExpenseThroughApi(page, tripId, { description: '飯店', amount: 60000, paidBy: mika, category: 'ACCOMMODATION', dayOffset: -1 });
+    await addExpenseThroughApi(page, tripId, { description: '成田特快', amount: 9000, paidBy: me, category: 'TRANSPORT', dayOffset: -1 });
+    await record(page, tripId, { description: '伴手禮', amount: 5400, category: 'SHOPPING', dayOffset: 0 });
+    await openPersonal(page, tripId);
+
+    await expect(total(page)).toHaveText('¥39,900');
+    await expect(rows(page)).toHaveCount(1);
+    await expect(sharedRows(page)).toHaveCount(2);
+    // Newest day first
+    await expect.poll(() => titles(page)).toEqual(['伴手禮', '飯店', '成田特快']);
+    const hotel = sharedRows(page).filter({ hasText: '飯店' });
+    await expect(hotel).toContainText('¥30,000');
+    // A person without an account who paid is named too
+    await expect(hotel).toContainText('美香先付，你的部分');
+    await expect(sharedRows(page).filter({ hasText: '成田特快' })).toContainText('小明先付，你的部分');
+    await expect(page.getByTestId('personal-group-subtotal').last()).toHaveText('¥34,500');
+
+    // It cannot be edited here: the row leads to the expense on the team's side
+    await expect(hotel).not.toHaveAttribute('data-sheet-link', /.*/);
+    await hotel.click();
+    await page.waitForURL(new RegExp(`/trips/${tripId}/expenses/[0-9a-f-]{36}$`));
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await expectOpen(page);
+    await expect(sheet(page)).toContainText('飯店');
+    await expect(sheet(page)).toContainText('¥60,000');
+  });
+
+  test('E2E-PE-005: editing an expense, another currency, deleting it after a confirmation', async ({ page }) => {
+    const { tripId } = await makeTrip(page);
+    await record(page, tripId, { description: '一蘭拉麵', amount: 1500, category: 'FOOD' });
+    await record(page, tripId, { description: '藥妝', amount: 9000, category: 'SHOPPING' });
+    await openPersonal(page, tripId);
+    await markDocument(page);
+
+    // The row opens the form holding the expense
+    await rowOf(page, '一蘭拉麵').click();
+    await expectOpen(page);
+    await expect.poll(() => path(page)).toMatch(new RegExp(`^/trips/${tripId}/personal-expenses/[0-9a-f-]{36}/edit$`));
+    await expect(page.locator('#route-sheet-title')).toHaveText('編輯花費');
+    await expect(amount(page)).toHaveValue(/1,?500/);
+    await expect(page.getByTestId('personal-description')).toHaveValue('一蘭拉麵');
+    await expect(page.getByTestId('expense-category-food')).toBeChecked();
+
+    await amount(page).fill('1800');
+    await page.getByTestId('personal-description').fill('一蘭拉麵 加麵');
+    await page.getByTestId('personal-save').click();
+    await expectClosed(page);
+    await expect(rowOf(page, '一蘭拉麵 加麵')).toContainText('¥1,800');
+    await expect(total(page)).toHaveText('¥10,800');
+    await expect(toasts(page)).toContainText('已更新：一蘭拉麵 加麵 ¥1,800');
+    await expect(rows(page)).toHaveCount(2);
+
+    // Another currency: the row shows the amount in the trip's currency and what was typed
+    await rowOf(page, '藥妝').click();
+    await expectOpen(page);
+    await page.getByTestId('personal-currency').selectOption('USD');
+    await amount(page).fill('60');
+    await page.getByTestId('personal-save').click();
+    await expectClosed(page);
+    await expect(rowOf(page, '藥妝')).toContainText('自己記的，原本是 $60.00');
+    await expect(rowOf(page, '藥妝').locator('.ui-row__amount')).toHaveText(/^¥[\d,]+$/);
+
+    // Deleting asks first; cancelled, nothing happens
+    await rowOf(page, '藥妝').click();
+    await expectOpen(page);
+    await page.getByTestId('personal-delete').click();
+    const dialog = page.getByTestId('confirm-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('刪除這筆花費？');
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(dialog).toBeHidden();
+    await expectOpen(page);
+
+    await page.getByTestId('personal-delete').click();
+    await page.getByTestId('confirm-dialog-confirm').click();
+    await expectClosed(page);
+    await expect(rows(page)).toHaveCount(1);
+    await expect(rowOf(page, '藥妝')).toHaveCount(0);
+    await expect(total(page)).toHaveText('¥1,800');
+    await expect(toasts(page)).toContainText('已刪除：藥妝');
+    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    expect(await isSameDocument(page)).toBe(true);
+
+    // The last one deleted: the empty state is back
+    await rowOf(page, '一蘭拉麵 加麵').click();
+    await expectOpen(page);
+    await page.getByTestId('personal-delete').click();
+    await page.getByTestId('confirm-dialog-confirm').click();
+    await expectClosed(page);
+    await expect(page.getByTestId('empty-state')).toBeVisible();
+    await expect(total(page)).toHaveText('¥0');
+    await expect(page.getByTestId('personal-add')).toHaveCount(0);
+  });
+
+  test('E2E-PE-006: the pictures are drawn by the server: where the money went, day by day; nothing older is loaded', async ({ page }) => {
+    const { tripId } = await makeTrip(page);
+    await record(page, tripId, { description: '飯店', amount: 30000, category: 'ACCOMMODATION', dayOffset: -1 });
+    await record(page, tripId, { description: '一蘭拉麵', amount: 10000, category: 'FOOD', dayOffset: 0 });
+    const loaded: string[] = [];
+    page.on('request', (request) => loaded.push(request.url()));
+    await openPersonal(page, tripId);
+
+    // By category: each with its name, its amount and its part, not only a colour
+    const shares = page.getByTestId('personal-share');
+    await expect(shares).toHaveCount(2);
+    await expect(shares.nth(0)).toContainText('住宿');
+    await expect(shares.nth(0)).toContainText('¥30,000');
+    await expect(shares.nth(0)).toContainText('75%');
+    await expect(shares.nth(1)).toContainText('餐飲');
+    await expect(shares.nth(1)).toContainText('25%');
+
+    // Day by day: up to today, today marked, the average and the highest day in words
+    const chart = page.getByTestId('daily-chart');
+    await expect(chart.locator('svg.ui-bars__plot')).toHaveAttribute('role', 'img');
+    await expect(chart.locator('svg.ui-bars__plot')).toHaveAttribute('aria-label', /每天花多少|平均|最多/);
+    await expect(chart.locator('rect.ui-bars__bar')).toHaveCount(2);
+    await expect(chart.locator('.ui-bars__days > span')).toHaveCount(2);
+    await expect(chart.locator('.ui-bars__days > span[data-today]')).toHaveText(localDay(0).shown);
+    await expect(page.getByTestId('daily-average')).toContainText('¥20,000');
+    await expect(page.getByTestId('daily-peak')).toContainText('¥30,000');
+
+    // No canvas, no chart library, none of the older scripts, no inline handlers
+    await expect(page.locator('canvas')).toHaveCount(0);
+    const old = loaded.filter((url) => /chart|personal-expense\.js|common\.js|\/js\/app\.js|animejs|flatpickr|cdn\.|cdnjs|unpkg|jsdelivr/i.test(url));
+    expect(old).toEqual([]);
+    expect(await page.locator('[onclick], [onchange], [onsubmit]').count()).toBe(0);
+    // The only inline styles: where the tabs' indicator stands (its script places it) and
+    // the length of the budget's bar
+    expect(await page.locator('main [style]:not(.ui-tabs__thumb):not(.ui-meter > i)').count()).toBe(0);
+    await expect(page.locator('body')).not.toContainText('分帳');
+  });
+
+  test('E2E-PE-007: the sheet\'s addresses: opened directly, reloaded, the back button closes', async ({ page }) => {
+    const { tripId } = await makeTrip(page);
+    const id = await record(page, tripId, { description: '一蘭拉麵', amount: 1500, category: 'FOOD' });
+
+    // Opened directly: the page with the sheet open on the form
+    for (const [address, testId] of [
+      [`/trips/${tripId}/personal-expenses/create`, 'personal-form'],
+      [`/trips/${tripId}/personal-expenses/${id}/edit`, 'personal-form'],
+      [`/trips/${tripId}/personal-expenses/budget/edit`, 'budget-form'],
+    ] as const) {
+      await page.goto(address);
+      await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+      await expectOpen(page);
+      await expect(page.getByTestId(testId)).toBeVisible();
+      await expect(rows(page)).toHaveCount(1);
+      // Closing leads to the page
+      await page.getByTestId('route-sheet-close').click();
+      await expectClosed(page);
+      await expect.poll(() => path(page)).toBe(personalPath(tripId));
     }
-    await authenticateTestUser(page);
-    tripId = await createTestTrip(page);
+
+    // Opened from the page: reload keeps it, back closes it, forward opens it again
+    await rowOf(page, '一蘭拉麵').click();
+    await expectOpen(page);
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await expectOpen(page);
+    await expect(page.getByTestId('personal-description')).toHaveValue('一蘭拉麵');
+
+    await openPersonal(page, tripId);
+    await page.getByTestId('personal-add').click();
+    await expectOpen(page);
+    await page.goBack();
+    await expectClosed(page);
+    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await page.goForward();
+    await expectOpen(page);
+    await expect(page.getByTestId('personal-form')).toBeVisible();
+
+    // The address the demo uses for the page leads to it
+    await page.goto(`/trips/${tripId}/personal-expenses`);
+    await expect.poll(() => path(page)).toBe(personalPath(tripId));
   });
 
-  // =========================================================================
-  // E2E-PE-001: Tab Switching
-  // =========================================================================
-  test.describe('E2E-PE-001: Tab Switching', () => {
-    test('clicking 個人記帳 tab reveals personal content panel', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses`);
-      await page.waitForLoadState('networkidle');
+  test('E2E-PE-008: without JavaScript: the forms are pages, saving redirects', async ({ page, browser, baseURL }) => {
+    const { tripId } = await makeTrip(page);
+    const plain = await browser.newContext({ baseURL, javaScriptEnabled: false, storageState: await page.context().storageState() });
+    await prepareContext(plain);
+    try {
+      const noJs = await plain.newPage();
+      await noJs.goto(personalPath(tripId));
+      await expect(noJs.getByTestId('empty-state')).toBeVisible();
+      await transitionOver(noJs);
 
-      // By default the team tab is active; personal content should be hidden or not active
-      const personalTabBtn = page.locator('button#tab-personal');
-      await expect(personalTabBtn).toBeVisible();
+      // 記第一筆 is a page with the form in the open sheet
+      await noJs.getByTestId('personal-add-first').click();
+      await noJs.waitForURL(/\/personal-expenses\/create$/);
+      await expect(noJs.getByTestId('personal-form')).toBeVisible();
+      await expect(noJs.getByTestId('personal-cancel')).toHaveAttribute('href', personalPath(tripId));
+      await transitionOver(noJs);
 
-      // Click the personal tab
-      await personalTabBtn.click();
+      // Nothing typed: the same page again, with the message
+      await noJs.getByTestId('personal-save').click();
+      await expect(noJs.getByTestId('personal-amount-field')).toContainText('請輸入金額。');
+      await transitionOver(noJs);
 
-      // After clicking, the personal content div should become visible
-      const personalContent = page.locator('div#content-personal');
-      await expect(personalContent).toBeVisible({ timeout: 5000 });
+      await amount(noJs).fill('1500');
+      await noJs.getByTestId('personal-description').fill('一蘭拉麵');
+      await noJs.getByTestId('personal-save').click();
+      await noJs.waitForURL(/\/expenses\?tab=personal$/);
+      await expect(rows(noJs)).toHaveCount(1);
+      await expect(total(noJs)).toHaveText('¥1,500');
+      await expect(toasts(noJs)).toContainText('已記一筆：一蘭拉麵 ¥1,500');
+      await transitionOver(noJs);
 
-      // Team content should be hidden
-      const teamContent = page.locator('div#content-team');
-      const teamContentClass = await teamContent.getAttribute('class');
-      const isTeamHidden =
-        (teamContentClass ?? '').includes('hidden') ||
-        !(await teamContent.isVisible());
-      expect(isTeamHidden).toBe(true);
-    });
+      // The budget
+      await noJs.getByTestId('personal-budget-edit').click();
+      await noJs.waitForURL(/\/personal-expenses\/budget\/edit$/);
+      await transitionOver(noJs);
+      await noJs.getByTestId('budget-amount').fill('3000');
+      await noJs.getByTestId('budget-save').click();
+      await noJs.waitForURL(/\/expenses\?tab=personal$/);
+      await expect(budget(noJs)).toContainText('已使用 50%，還剩 ¥1,500。');
+      await transitionOver(noJs);
 
-    test('personal tab button has correct text label', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses`);
-      await page.waitForLoadState('networkidle');
-
-      const personalTabBtn = page.locator('button#tab-personal');
-      await expect(personalTabBtn).toContainText('個人記帳');
-    });
-
-    test('visiting expenses page with ?tab=personal pre-selects personal tab', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // Personal content should be visible without clicking
-      const personalContent = page.locator('div#content-personal');
-      await expect(personalContent).toBeVisible({ timeout: 5000 });
-    });
+      // Editing and deleting: the row is a link to the form; deleting goes straight through
+      await rows(noJs).first().click();
+      await noJs.waitForURL(/\/personal-expenses\/[0-9a-f-]{36}\/edit$/);
+      await expect(amount(noJs)).toHaveValue(/1,?500/);
+      await transitionOver(noJs);
+      await noJs.getByTestId('personal-delete').click();
+      await noJs.waitForURL(/\/expenses\?tab=personal$/);
+      await expect(rows(noJs)).toHaveCount(0);
+      await expect(toasts(noJs)).toContainText('已刪除：一蘭拉麵');
+    } finally {
+      await plain.close();
+    }
   });
 
-  // =========================================================================
-  // E2E-PE-002: Add Manual Expense
-  // =========================================================================
-  test.describe('E2E-PE-002: Add Manual Expense', () => {
-    test('can navigate to personal expense create form from personal tab', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // Find the "+ 新增" link inside the personal content area
-      const addLink = page.locator('div#content-personal a:has-text("新增")').first();
-      if (await addLink.count() > 0) {
-        await addLink.click();
-        await page.waitForURL(/personal-expenses\/create/, { timeout: 10000 });
-        await expect(page).toHaveURL(new RegExp(`trips/${tripId}/personal-expenses/create`));
-      }
+  test('E2E-PE-009: demo: reading works, recording and the budget ask to sign in and send nothing', async ({ page }) => {
+    const writes: string[] = [];
+    const formLoads: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`);
+      if (/personal-expenses\/(create|budget)/.test(request.url())) formLoads.push(request.url());
     });
+    await page.goto('/demo/trip/expenses');
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await page.getByTestId('expense-tab-personal').click();
+    await page.waitForURL(/\/demo\/trip\/personal-expenses$/);
+    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
-    test('submitting form creates manual expense that appears in personal list', async ({ page }) => {
-      const expenseDescription = `E2E 個人費用 ${Date.now()}`;
+    await expect(page.getByTestId('demo-note')).toContainText('這是範例行程');
+    await expect(page.getByTestId('expense-tab-personal')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('expense-tab-team')).toHaveAttribute('href', '/demo/trip/expenses');
+    expect(await rows(page).count() + await sharedRows(page).count()).toBeGreaterThan(0);
+    await expect(meter(page)).toBeVisible();
+    await expect(page.getByTestId('personal-share').first()).toBeVisible();
+    await expect(page.getByTestId('daily-chart')).toBeVisible();
+    await expect(page.locator('canvas')).toHaveCount(0);
 
-      // Navigate directly to create form
-      await page.goto(`/trips/${tripId}/personal-expenses/create`);
-      await page.waitForLoadState('networkidle');
+    const prompt = page.getByTestId('confirm-dialog');
+    await page.getByTestId('personal-add').click();
+    await expect(prompt).toBeVisible();
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(prompt).toBeHidden();
 
-      // Fill amount
-      const amountInput = page.locator('input#amount');
-      await expect(amountInput).toBeVisible();
-      await amountInput.fill('350');
+    await page.getByTestId('personal-budget-edit').click();
+    await expect(prompt).toBeVisible();
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(prompt).toBeHidden();
 
-      // Fill description
-      const descriptionInput = page.locator('input#description');
-      await expect(descriptionInput).toBeVisible();
-      await descriptionInput.fill(expenseDescription);
-
-      // Submit
-      const submitBtn = page.locator('button[type="submit"]:has-text("新增費用"), button[type="submit"]').first();
-      await submitBtn.click();
-
-      // Should redirect to expenses page with personal tab
-      await page.waitForURL(/expenses(\?tab=personal)?/, { timeout: 15000 });
-
-      // Navigate to personal tab to verify the expense appears
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // The new expense should be visible in the personal list
-      const expenseElement = page.locator(`text=${expenseDescription}`);
-      await expect(expenseElement).toBeVisible({ timeout: 5000 });
-    });
-
-    test('manual expense item shows edit icon (pencil)', async ({ page }) => {
-      const expenseDescription = `手動費用圖示測試 ${Date.now()}`;
-
-      // Create via API for speed
-      const result = await apiPost<ApiResponse<PersonalExpenseItem>>(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: expenseDescription, amount: 150, currency: 'TWD' }
-      );
-      expect([200, 201]).toContain(result.status);
-
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // MANUAL items have an edit anchor (pencil icon link)
-      const editLink = page.locator(`a[href*="personal-expenses"][href*="edit"]`).first();
-      const hasEditLink = await editLink.count() > 0;
-
-      // Also check for the orange icon that marks manual items
-      const orangeIcon = page.locator('.bg-orange-100, .bg-orange-900').first();
-      const hasOrangeIcon = await orangeIcon.count() > 0;
-
-      expect(hasEditLink || hasOrangeIcon).toBe(true);
-    });
+    expect(writes).toEqual([]);
+    expect(formLoads).toEqual([]);
+    await expect.poll(() => path(page)).toBe('/demo/trip/personal-expenses');
   });
 
-  // =========================================================================
-  // E2E-PE-003: Set Personal Budget
-  // =========================================================================
-  test.describe('E2E-PE-003: Set Personal Budget', () => {
-    test('clicking 設定預算 button opens budget modal', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // The "設定預算" button is visible when no budget is set
-      const budgetBtn = page.locator('button:has-text("設定預算")').first();
-      if (await budgetBtn.count() > 0) {
-        await budgetBtn.click();
-
-        // Budget modal should appear
-        const budgetModal = page.locator('div#budget-modal');
-        await expect(budgetModal).toBeVisible({ timeout: 3000 });
-
-        // Input field should be visible
-        const budgetInput = page.locator('input#budget-input');
-        await expect(budgetInput).toBeVisible();
-      }
-    });
-
-    test('submitting budget amount shows progress bar in personal summary', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      const budgetBtn = page.locator('button:has-text("設定預算")').first();
-      if (await budgetBtn.count() > 0) {
-        await budgetBtn.click();
-
-        // Enter a budget amount
-        const budgetInput = page.locator('input#budget-input');
-        await expect(budgetInput).toBeVisible();
-        await budgetInput.fill('5000');
-
-        // Click confirm
-        const confirmBtn = page.locator('button:has-text("確定")').first();
-        await confirmBtn.click();
-
-        // Wait for the page to update (modal closes, page reloads or updates)
-        await page.waitForTimeout(1500);
-
-        // After reload, a progress bar should be present
-        await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-        await page.waitForLoadState('networkidle');
-
-        const progressBar = page.locator('div.rounded-full.h-2').first();
-        const hasProgressBar = await progressBar.count() > 0;
-
-        // Also accept that budget section is now showing
-        const budgetSection = page.locator('text=/預算進度|5,000|5000/').first();
-        const hasBudgetSection = await budgetSection.count() > 0;
-
-        expect(hasProgressBar || hasBudgetSection).toBe(true);
-      }
-    });
-
-    test('budget modal input has correct placeholder and type', async ({ page }) => {
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      const budgetBtn = page.locator('button:has-text("設定預算")').first();
-      if (await budgetBtn.count() > 0) {
-        await budgetBtn.click();
-
-        const budgetInput = page.locator('input#budget-input');
-        await expect(budgetInput).toBeVisible();
-        await expect(budgetInput).toHaveAttribute('type', 'number');
-        await expect(budgetInput).toHaveAttribute('min', '1');
-      }
-    });
-  });
-
-  // =========================================================================
-  // E2E-PE-004: Expand AUTO Item
-  // =========================================================================
-  test.describe('E2E-PE-004: Expand AUTO Item', () => {
-    test('clicking an AUTO expense row reveals inline detail with original amount and paidBy', async ({ page }) => {
-      // First create a team expense via the team expense API so that an AUTO item gets generated
-      const teamExpenseResult = await apiPost<ApiResponse<{ id: string }>>(
-        page,
-        `/api/trips/${tripId}/expenses`,
-        {
-          title: 'E2E 團隊費用',
-          amount: 1200,
-          currency: 'TWD',
-          category: 'FOOD',
-          splitType: 'EQUAL',
-        }
-      );
-
-      // If team expense creation succeeds, check that AUTO items appear
-      if (teamExpenseResult.status === 201 || teamExpenseResult.status === 200) {
-        await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-        await page.waitForLoadState('networkidle');
-
-        // Find any AUTO item (has data-expense-id and onclick="toggleAutoItem...")
-        const autoItemRow = page.locator('[onclick*="toggleAutoItem"]').first();
-        const hasAutoItem = await autoItemRow.count() > 0;
-
-        if (hasAutoItem) {
-          await autoItemRow.click();
-
-          // The inline expanded detail div should become visible
-          // It has id "auto-detail-{tripExpenseId}"
-          const autoDetail = page.locator('[id^="auto-detail-"]').first();
-          await expect(autoDetail).toBeVisible({ timeout: 3000 });
-
-          // Should contain "原始金額" and "付款人" labels
-          await expect(autoDetail).toContainText('原始金額');
-          await expect(autoDetail).toContainText('付款人');
-        } else {
-          // AUTO items may not appear if split service is not enabled in e2e profile
-          // This is an acceptable skip condition
-          test.skip(true, 'No AUTO items found — shared expense split not active in E2E profile');
-        }
-      } else {
-        // Team expense endpoint may require different payload; skip gracefully
-        test.skip(true, `Team expense creation returned ${teamExpenseResult.status}; skipping AUTO item test`);
-      }
-    });
-
-    test('AUTO item row has 自動同步 label indicating it is read-only', async ({ page }) => {
-      // Try to create team expense; regardless of outcome check page structure
-      await apiPost(
-        page,
-        `/api/trips/${tripId}/expenses`,
-        {
-          title: 'E2E 同步標籤測試',
-          amount: 800,
-          currency: 'TWD',
-          category: 'TRANSPORT',
-          splitType: 'EQUAL',
-        }
-      );
-
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // If there are any AUTO items on the page, they should show "自動同步"
-      const autoSyncLabel = page.locator('text=自動同步');
-      const hasAutoSync = await autoSyncLabel.count() > 0;
-
-      // If no AUTO items, just verify the personal content panel is visible
-      const personalContent = page.locator('div#content-personal');
-      const hasPersonalContent = await personalContent.count() > 0;
-
-      expect(hasAutoSync || hasPersonalContent).toBe(true);
-    });
-  });
-
-  // =========================================================================
-  // E2E-PE-005: Delete Manual Expense
-  // =========================================================================
-  test.describe('E2E-PE-005: Delete Manual Expense', () => {
-    test('deleting a MANUAL expense removes it from the personal list', async ({ page }) => {
-      const expenseDescription = `刪除測試費用 ${Date.now()}`;
-
-      // Create manual expense via API
-      const createResult = await apiPost<ApiResponse<PersonalExpenseItem>>(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: expenseDescription, amount: 200, currency: 'TWD' }
-      );
-      expect([200, 201]).toContain(createResult.status);
-      const expenseId = createResult.data?.data?.id;
-      expect(expenseId).toBeTruthy();
-
-      // Navigate to personal tab
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // Verify the expense is visible before deleting
-      const expenseEl = page.locator(`text=${expenseDescription}`);
-      await expect(expenseEl).toBeVisible({ timeout: 5000 });
-
-      // Find the delete button for this expense (button[data-expense-id])
-      const deleteBtn = page.locator(`button[data-expense-id="${expenseId}"]`);
-      if (await deleteBtn.count() > 0) {
-        // Set up dialog handler to confirm any browser confirm() dialog
-        page.on('dialog', async (dialog) => {
-          await dialog.accept();
-        });
-
-        await deleteBtn.click();
-
-        // Wait for network idle after deletion
-        await page.waitForTimeout(1500);
-
-        // Reload to confirm item is gone
-        await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-        await page.waitForLoadState('networkidle');
-
-        const deletedEl = page.locator(`text=${expenseDescription}`);
-        expect(await deletedEl.count()).toBe(0);
-      } else {
-        // If button not found by data-expense-id, try deleting via API and verify UI
-        const deleteResult = await apiDelete(
-          page,
-          `/api/trips/${tripId}/personal-expenses/${expenseId}`
-        );
-        expect([200, 204]).toContain(deleteResult.status);
-
-        await page.reload();
-        await page.waitForLoadState('networkidle');
-
-        const deletedEl = page.locator(`text=${expenseDescription}`);
-        expect(await deletedEl.count()).toBe(0);
-      }
-    });
-
-    test('delete button is present for MANUAL expense items', async ({ page }) => {
-      const expenseDescription = `刪除按鈕測試 ${Date.now()}`;
-
-      // Create manual expense via API
-      const createResult = await apiPost<ApiResponse<PersonalExpenseItem>>(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: expenseDescription, amount: 100, currency: 'TWD' }
-      );
-      expect([200, 201]).toContain(createResult.status);
-
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // MANUAL items should have a delete button with data-expense-id attribute
-      const deleteBtn = page.locator('button[data-expense-id]').first();
-      await expect(deleteBtn).toBeVisible({ timeout: 5000 });
-    });
-
-    test('deleted expense removed via API no longer appears on personal tab', async ({ page }) => {
-      const expenseDescription = `API 刪除驗證 ${Date.now()}`;
-
-      // Create manual expense via API
-      const createResult = await apiPost<ApiResponse<PersonalExpenseItem>>(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: expenseDescription, amount: 75, currency: 'TWD' }
-      );
-      expect([200, 201]).toContain(createResult.status);
-      const expenseId = createResult.data?.data?.id;
-      expect(expenseId).toBeTruthy();
-
-      // Verify it shows on page
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-      await expect(page.locator(`text=${expenseDescription}`)).toBeVisible();
-
-      // Delete via API
-      const deleteResult = await apiDelete(
-        page,
-        `/api/trips/${tripId}/personal-expenses/${expenseId}`
-      );
-      expect([200, 204]).toContain(deleteResult.status);
-
-      // Reload and confirm gone
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-
-      const deletedEl = page.locator(`text=${expenseDescription}`);
-      expect(await deletedEl.count()).toBe(0);
-    });
-  });
-
-  // =========================================================================
-  // E2E-PE-006: Chart Toggle
-  // =========================================================================
-  test.describe('E2E-PE-006: Chart Toggle', () => {
-    test('每日趨勢 tab click makes daily chart area visible', async ({ page }) => {
-      // Create an expense first so charts render (personalSummary != null)
-      await apiPost(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: '圖表測試費用', amount: 500, currency: 'TWD' }
-      );
-
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      // Charts are only rendered when personalSummary != null
-      const dailyTabBtn = page.locator('button#chart-tab-daily');
-      const hasChartTabs = await dailyTabBtn.count() > 0;
-
-      if (hasChartTabs) {
-        // Click 每日趨勢 tab
-        await dailyTabBtn.click();
-
-        // The daily chart container should become visible
-        const dailyChart = page.locator('div#chart-daily');
-        await expect(dailyChart).toBeVisible({ timeout: 3000 });
-        await expect(dailyChart).not.toHaveClass(/hidden/);
-
-        // Category chart should become hidden
-        const categoryChart = page.locator('div#chart-category');
-        const categoryClass = await categoryChart.getAttribute('class');
-        const isCategoryHidden =
-          (categoryClass ?? '').includes('hidden') ||
-          !(await categoryChart.isVisible());
-        expect(isCategoryHidden).toBe(true);
-      } else {
-        // No expenses yet so charts are not rendered; verify personal content exists
-        const personalContent = page.locator('div#content-personal');
-        await expect(personalContent).toBeVisible();
-      }
-    });
-
-    test('類別分布 tab click makes category chart visible after switching to daily', async ({ page }) => {
-      // Create an expense so the chart section renders
-      await apiPost(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: '類別圖表測試', amount: 300, currency: 'TWD' }
-      );
-
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      const dailyTabBtn = page.locator('button#chart-tab-daily');
-      const categoryTabBtn = page.locator('button#chart-tab-category');
-      const hasChartTabs = await dailyTabBtn.count() > 0 && await categoryTabBtn.count() > 0;
-
-      if (hasChartTabs) {
-        // First switch to daily
-        await dailyTabBtn.click();
-
-        // Then switch back to category
-        await categoryTabBtn.click();
-
-        // Category chart should be visible
-        const categoryChart = page.locator('div#chart-category');
-        await expect(categoryChart).toBeVisible({ timeout: 3000 });
-
-        // Daily chart should be hidden again
-        const dailyChart = page.locator('div#chart-daily');
-        await expect(dailyChart).toHaveClass(/hidden/);
-      } else {
-        // Charts only render with data; skip gracefully
-        const personalContent = page.locator('div#content-personal');
-        await expect(personalContent).toBeVisible();
-      }
-    });
-
-    test('chart canvas elements exist when personal expenses are present', async ({ page }) => {
-      // Create an expense
-      await apiPost(
-        page,
-        `/api/trips/${tripId}/personal-expenses`,
-        { description: 'Canvas 存在測試', amount: 250, currency: 'TWD' }
-      );
-
-      await page.goto(`/trips/${tripId}/expenses?tab=personal`);
-      await page.waitForLoadState('networkidle');
-
-      const categoryCanvas = page.locator('canvas#personal-category-chart');
-      const dailyCanvas = page.locator('canvas#personal-daily-chart');
-
-      const hasCategoryCanvas = await categoryCanvas.count() > 0;
-      const hasDailyCanvas = await dailyCanvas.count() > 0;
-
-      // If charts rendered, both canvases should be present
-      if (hasCategoryCanvas || hasDailyCanvas) {
-        expect(hasCategoryCanvas && hasDailyCanvas).toBe(true);
-      } else {
-        // Charts may not render if backend returns empty summary; check page structure
-        const personalContent = page.locator('div#content-personal');
-        await expect(personalContent).toBeVisible();
-      }
-    });
+  test('E2E-PE-010: on a phone nothing scrolls sideways and the buttons are large enough', async ({ page }) => {
+    const { tripId, mika } = await makeTrip(page);
+    await addExpenseThroughApi(page, tripId, { description: '飯店 三晚 含早餐 雙人房 淺草雷門前', amount: 96000, paidBy: mika, category: 'ACCOMMODATION', dayOffset: -1 });
+    await record(page, tripId, { description: '很長很長的品項名稱'.repeat(6), amount: 1234567, category: 'SHOPPING' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openPersonal(page, tripId);
+    await setBudget(page, '100000');
+    await expectClosed(page);
+
+    const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    for (const testId of ['personal-add', 'personal-budget-edit']) {
+      const box = await page.getByTestId(testId).boundingBox();
+      expect(box!.height, testId).toBeGreaterThanOrEqual(36);
+    }
+    const row = await rows(page).first().boundingBox();
+    expect(row!.height).toBeGreaterThanOrEqual(44);
+
+    await page.getByTestId('personal-add').click();
+    await expectOpen(page);
+    expect(await sideways()).toBeLessThanOrEqual(0);
+    const save = await page.getByTestId('personal-save').boundingBox();
+    expect(save!.height).toBeGreaterThanOrEqual(44);
   });
 });
 
 // =============================================================================
-// Personal Expense API Authentication Tests
+// The API behind the page still needs a signed-in user
 // =============================================================================
 test.describe('Personal Expense API Authentication', () => {
   test('GET /api/trips/{id}/personal-expenses requires authentication', async ({ request }) => {

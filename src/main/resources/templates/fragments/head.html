@@ -15,28 +15,45 @@
     <meta name="description" content="WeGo - 協作旅遊規劃平台">
     <meta name="theme-color" content="#0EA5E9">
 
-    <!-- View Transitions API for smooth page navigation (Chrome 111+, graceful fallback) -->
-    <meta name="view-transition" content="same-origin">
+    <!--/* The one script here without `defer`: it must run before the page is first drawn.
+         It puts the chosen theme on <html> (so a dark page never flashes light) and sets up
+         page transitions (js/first-paint.entry.js). It is a file, not an inline script, so
+         the Content-Security-Policy can refuse every inline script. */-->
+    <script th:src="@{/js/dist/first-paint.js}"></script>
 
-    <!-- Dark Mode FOUC Prevention (must be inline and before styles) -->
-    <script>
-        (function() {
-            var theme = localStorage.getItem('theme');
-            var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-            if (theme === 'dark' || (!theme && prefersDark)) {
-                document.documentElement.classList.add('dark');
-            }
-        })();
-    </script>
-
-    <!-- CSRF Token for AJAX requests -->
+    <!--/* CSRF token for requests made in script. A request that failed before it reached
+         the security filters has none: the error page must still render. */-->
+    <th:block th:if="${_csrf != null}">
     <meta name="_csrf" th:content="${_csrf.token}"/>
     <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    </th:block>
 
     <title th:text="${title} + ' - WeGo'">WeGo</title>
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+
+    <!-- Icon sprite address for icons created in script (lib/icon.js); the URL carries a content hash -->
+    <meta name="wego-icons" th:content="@{/images/icons.svg}">
+
+    <!--/* Where the files of the elements that are fetched on demand are (js/lib/lazy-elements.js);
+         the URLs carry a content hash, so they cannot be written in the script */-->
+    <meta name="wego-module-sortable" th:content="@{/js/dist/sortable.js}">
+    <meta name="wego-module-date-range" th:content="@{/js/dist/date-range.js}">
+    <!--/* The route page's map: fetched when the map is first on screen (js/pages/route-map.js) */-->
+    <meta name="wego-module-map" th:content="@{/js/dist/map.js}">
+    <!--/* Where an open page hears that its trip was changed, and where the trip stood when
+         this page was made (LiveUpdatesAdvice; js/lib/live.js). Only on a trip's pages, and
+         only while live updates are turned on. */-->
+    <meta name="wego-live" th:if="${liveEvents != null}" th:content="@{${liveEvents}}" th:attr="data-at=${liveAt}">
+
+    <!--/* The service worker a signed-in page registers, so that trips opened before can be
+         read without a connection (OfflineReading; js/lib/offline.js). Only while the
+         feature is turned on. */-->
+    <meta name="wego-offline" th:if="${offlineWorker != null}" th:content="${offlineWorker}">
+
+    <!--/* The features that are on (FeatureFlags; read by js/lib/features.js) */-->
+    <meta name="wego-features" th:content="${@featureFlags.enabledNames}">
 
     <!-- Styles -->
     <link rel="stylesheet" th:href="@{/css/styles.css}">
@@ -44,20 +61,16 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Sofia Sans and Sofia Sans Condensed are the faces of the UI (--f-ui, --f-cond), Noto
+         Sans TC the one for Chinese; a browser only downloads a face a page actually uses. -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700;900&family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Condensed:wght@500;600;700;800&display=swap" rel="stylesheet">
 
-    <!-- Anime.js v4 for stagger, timeline, scroll-triggered animations -->
-    <script src="https://cdn.jsdelivr.net/npm/animejs@4.0.2/lib/anime.umd.min.js"
-            integrity="sha256-eYoXzWhAlC04pvV6/3nbaIRPo+LrT85bQ89TJbyOygQ="
-            crossorigin="anonymous" defer></script>
+    <!--/* htmx reads this when it starts, which is before any of our code can set it: its own
+         history handling is off (js/htmx-setup.js says why). */-->
+    <meta name="htmx-config" content='{"history": false}'>
 
-<!-- Flatpickr Date Picker -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/l10n/zh-tw.js" defer></script>
-
-    <!-- WeGo Common Utilities (must load before page-specific JS) -->
-    <script th:src="@{/js/common.js}" defer></script>
+    <!-- Bundled modules (src/main/frontend/src/js, built by esbuild) -->
+    <script type="module" th:src="@{/js/dist/app.js}"></script>
 </head>
 
 </html>

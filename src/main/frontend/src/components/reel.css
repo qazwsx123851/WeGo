@@ -1,0 +1,1689 @@
+/*
+ * The landing page's film (templates/index.html, templates/fragments/reel.html,
+ * js/pages/home.js): what a trip holds, shown as five scenes on a screen in the terminal.
+ *
+ *   .reel            the film and its chapters. Without script it is the list it always was
+ *                    (.home-in in public.css); `.js` on <html> (first-paint.entry.js) lays
+ *                    it out as a film before anything is drawn, [data-ready] is set once
+ *                    it runs, [data-playing] while it goes from scene to scene by itself
+ *   .reel__stage     the screen: dark in both themes, like the board beside it
+ *   .reel-scene      one scene (an <svg>, 360 by 220): [data-on] the one showing,
+ *                    [data-out] the one leaving
+ *   .reel__tab       a chapter: its tile, its name, and the line that fills while it plays
+ *   .reel__pause     stops and starts the going-on by itself
+ *   .rl-…            what the scenes are drawn with (colours from the board's tokens)
+ *   .rs-…            the parts of one scene that move
+ *
+ * How the movement is written. The drawing is the END of each scene, so reduced motion and
+ * a failed script both show a finished picture. Under `prefers-reduced-motion:
+ * no-preference` each part gets an animation that says where it comes FROM:
+ *   - a part that only arrives uses a shared keyframe (rl-up, rl-pop, rl-draw …) and a delay;
+ *   - a part that does several things in a row has keyframes of its own on a clock of six
+ *     seconds (1% = 60ms), so the percentages of two parts can be read against each other.
+ * Every scene is over within five seconds and nothing loops: stopped, the page is still.
+ */
+
+/* ---------- Head: the title and the pause button ---------- */
+.reel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 28px;
+  margin-bottom: 10px;
+}
+
+.reel__head > .home-h {
+  margin: 0;
+}
+
+.reel__pause {
+  position: relative;
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--sunken);
+  color: var(--ink-2);
+  cursor: pointer;
+  place-items: center;
+  transition: background-color var(--t2) var(--ease), color var(--t2) var(--ease);
+}
+
+/* As large to press as any other control */
+.reel__pause::after {
+  position: absolute;
+  inset: -8px;
+  content: '';
+}
+
+.reel__pause:hover {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+/* Two bars; a triangle once it is stopped */
+.reel__pause-icon {
+  width: 10px;
+  height: 10px;
+  background: linear-gradient(to right, currentColor 0 3.5px, transparent 3.5px 6.5px, currentColor 6.5px);
+}
+
+.reel__pause[data-state='paused'] .reel__pause-icon {
+  background: currentColor;
+  clip-path: polygon(12% 0, 100% 50%, 12% 100%);
+}
+
+/* ---------- The screen ---------- */
+.reel__stage {
+  position: relative;
+  display: none;
+  overflow: hidden;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: var(--board);
+  box-shadow: inset 0 0 0 1px var(--board-line);
+  aspect-ratio: 360 / 220;
+}
+
+.js .reel__stage {
+  display: block;
+}
+
+/* The light that passes over the screen when the scene changes (still unless it moves) */
+.reel__stage::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 2;
+  width: 18%;
+  /* A thin bright line with a short glow trailing behind it */
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--board-signal) 16%, transparent) calc(100% - 2px),
+    var(--board-signal) calc(100% - 2px)
+  );
+  content: '';
+  opacity: 0;
+  pointer-events: none;
+}
+
+.reel-scene {
+  position: absolute;
+  inset: 0;
+  display: none;
+  width: 100%;
+  height: 100%;
+  fill: var(--board-ink);
+  font-family: var(--f-ui);
+}
+
+.reel-scene[data-on],
+.reel-scene[data-out] {
+  display: block;
+}
+
+.reel-scene[data-out] {
+  z-index: 1;
+}
+
+/* Every part turns and grows around its own middle, wherever it is drawn */
+.reel-scene * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.reel-scene [pathLength] {
+  stroke-dasharray: 1;
+}
+
+/* ---------- The chapters ---------- */
+.js .reel .home-in {
+  position: relative;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  /* The sentence of the chapter that is showing: two lines */
+  padding-bottom: calc(2.9rem + 12px);
+}
+
+.js .reel .home-in > li {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.reel:not([data-ready]) .reel__tab {
+  display: contents;
+}
+
+.js .reel .reel__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  padding: 4px 2px 0;
+  border: 0;
+  border-radius: var(--r-ctl);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.js .reel .reel__tab > .ui-tile {
+  width: 36px;
+  height: 36px;
+  transition: background-color var(--t3) var(--ease), color var(--t3) var(--ease), transform var(--spring-t) var(--spring);
+}
+
+.js .reel .reel__tab > .home-in__name {
+  font-size: var(--text-sm);
+  line-height: 1.3;
+}
+
+.js .reel__tab[aria-current='true'],
+.js .reel:not([data-ready]) li:first-child > .reel__tab {
+  color: var(--ink);
+}
+
+.js .reel__tab[aria-current='true'] > .ui-tile,
+.js .reel:not([data-ready]) li:first-child > .reel__tab > .ui-tile {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.reel__track {
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--line);
+}
+
+.reel__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.reel__tab[aria-current='true'] .reel__fill {
+  transform: scaleX(1);
+}
+
+.js .reel .home-in__text {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2.9rem;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t3) var(--ease);
+}
+
+.js .reel .home-in > li[data-on] > .home-in__text,
+.js .reel:not([data-ready]) .home-in > li:first-child > .home-in__text {
+  opacity: 1;
+}
+
+/* Beside the board the column is wide enough for every sentence to fit on one line */
+@media (min-width: 1024px) {
+  .js .reel .home-in {
+    padding-bottom: calc(1.45rem + 12px);
+  }
+
+  .js .reel .home-in__text {
+    height: 1.45rem;
+  }
+}
+
+/* ---------- What the scenes are drawn with ---------- */
+.rl-t {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rl-t--sm {
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.rl-t--say {
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.rl-s,
+.rl-xs {
+  fill: var(--board-dim);
+  font-size: 9px;
+  font-weight: 500;
+}
+
+.rl-xs {
+  font-size: 8.5px;
+}
+
+.rl-xs--ink {
+  fill: var(--board-ink);
+  font-weight: 700;
+}
+
+.rl-xs--soon {
+  fill: var(--board-signal);
+  font-weight: 700;
+}
+
+.rl-n {
+  font: 700 13px var(--f-cond);
+  letter-spacing: 0.01em;
+}
+
+.rl-sig {
+  fill: var(--board-signal);
+}
+
+.rl-end {
+  text-anchor: end;
+}
+
+.rl-mid,
+.rl-flapc,
+.rl-pin text,
+.rl-order text,
+.rl-av text {
+  text-anchor: middle;
+}
+
+.rl-flapc,
+.rl-pin text,
+.rl-order text,
+.rl-av text {
+  dominant-baseline: central;
+}
+
+/* The chapter's number, on two cells of the board */
+.rl-flap {
+  fill: var(--board-cell);
+}
+
+.rl-flapc {
+  fill: var(--board-signal);
+  font: 800 12px var(--f-cond);
+}
+
+.rl-seam {
+  fill: none;
+  stroke: var(--board-seam);
+}
+
+.rl-slate__name {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.rl-panel {
+  fill: color-mix(in srgb, var(--board-cell) 62%, var(--board));
+  stroke: var(--board-line);
+}
+
+.rl-card {
+  fill: var(--board-cell);
+}
+
+.rl-road {
+  fill: none;
+  stroke: var(--board-line);
+  stroke-width: 5;
+}
+
+.rl-water {
+  fill: none;
+  stroke: color-mix(in srgb, var(--l-sight) 34%, var(--board-cell));
+  stroke-width: 9;
+}
+
+.rl-pin circle {
+  fill: var(--board-signal);
+  stroke: var(--board);
+  stroke-width: 2;
+}
+
+.rl-pin text {
+  fill: var(--board);
+  font: 800 11px var(--f-cond);
+}
+
+.rl-order circle {
+  fill: var(--board);
+  stroke: var(--board-signal);
+  stroke-width: 1.5;
+}
+
+.rl-order text {
+  fill: var(--board-signal);
+  font: 800 10px var(--f-cond);
+}
+
+.rl-grip {
+  fill: none;
+  stroke: var(--board-dim);
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+
+.rl-touch > circle {
+  fill: color-mix(in srgb, var(--board-ink) 20%, transparent);
+  stroke: var(--board-ink);
+  stroke-width: 1.5;
+}
+
+.rl-touch > .rl-touch__dot {
+  fill: var(--board-ink);
+  stroke: none;
+}
+
+/* A person: the first character of the name on the person's colour */
+.rl-av {
+  --c: var(--l-other);
+}
+
+.rl-av--a {
+  --c: var(--l-shop);
+}
+
+.rl-av--b {
+  --c: var(--l-sight);
+}
+
+.rl-av--c {
+  --c: var(--l-move);
+}
+
+.rl-av circle {
+  fill: color-mix(in srgb, var(--c) 38%, var(--board));
+}
+
+.rl-av text {
+  fill: color-mix(in srgb, var(--c) 34%, var(--board-ink));
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.rl-av--sm text {
+  font-size: 9px;
+}
+
+.rl-axis {
+  fill: none;
+  stroke: var(--board-line);
+  stroke-width: 1.5;
+}
+
+.rl-arrow {
+  fill: none;
+  stroke: var(--board-dim);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.rl-ok {
+  fill: var(--l-move);
+}
+
+.rl-ok--paper {
+  stroke: var(--board-ink);
+  stroke-width: 2.5;
+}
+
+.rl-tick {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.rl-open {
+  fill: none;
+  stroke: var(--board-dim);
+  stroke-dasharray: 2.5 2.5;
+  stroke-width: 1.2;
+}
+
+.rl-ripple {
+  fill: none;
+  opacity: 0;
+  stroke: var(--board-signal);
+  stroke-width: 1.5;
+}
+
+.rl-halo {
+  fill: none;
+  stroke: var(--board-signal);
+  stroke-width: 1.5;
+}
+
+.rl-chip {
+  fill: var(--board);
+}
+
+.rl-chip--soon {
+  fill: color-mix(in srgb, var(--board-signal) 18%, var(--board));
+}
+
+.rl-chip--place {
+  fill: none;
+  stroke: color-mix(in srgb, var(--board-signal) 60%, transparent);
+}
+
+.rl-new {
+  fill: var(--l-food);
+}
+
+.rl-new__plus {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+/* Paper: light on the dark screen, printed in the screen's colour */
+.rl-paper {
+  fill: var(--board-ink);
+}
+
+.rl-hole {
+  fill: var(--board);
+}
+
+.rl-perf {
+  fill: none;
+  stroke: color-mix(in srgb, var(--board) 36%, transparent);
+  stroke-dasharray: 2.5 2.5;
+  stroke-width: 1.2;
+}
+
+.rl-perf--fly {
+  stroke: color-mix(in srgb, var(--board) 62%, transparent);
+  stroke-dasharray: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rl-code {
+  fill: var(--board);
+  font: 800 17px var(--f-cond);
+}
+
+.rl-pt {
+  fill: color-mix(in srgb, var(--board) 72%, transparent);
+  font-size: 8px;
+  font-weight: 500;
+}
+
+.rl-pt--b {
+  fill: var(--board);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+.rl-pt--lg {
+  font-size: 11px;
+}
+
+.rl-stamp {
+  fill: var(--l-stay);
+}
+
+.rl-stamp__mark {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.rl-rule {
+  fill: color-mix(in srgb, var(--board) 15%, transparent);
+}
+
+.rl-band {
+  fill: var(--board-signal);
+}
+
+.rl-qr {
+  fill: var(--board);
+}
+
+.rl-scan {
+  fill: var(--l-food);
+}
+
+.rl-scan__glow {
+  fill: color-mix(in srgb, var(--l-food) 22%, transparent);
+}
+
+.rl-ring {
+  fill: none;
+  stroke: var(--board-line);
+  stroke-width: 3;
+}
+
+.rl-ring--on {
+  stroke: var(--l-move);
+  stroke-linecap: round;
+}
+
+.rl-box {
+  fill: var(--l-move);
+  stroke: var(--l-move);
+  stroke-width: 1.3;
+}
+
+.rl-box--open {
+  fill: none;
+  stroke: var(--board-dim);
+}
+
+.rl-done {
+  opacity: 0.5;
+}
+
+.rl-strike {
+  fill: none;
+  stroke: var(--board-dim);
+  stroke-width: 1.2;
+}
+
+.rl-me {
+  fill: var(--accent);
+}
+
+.rl-me__t {
+  fill: var(--on-accent);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.rl-go {
+  fill: var(--board-signal);
+}
+
+.rl-go__t {
+  fill: var(--board);
+  font-size: 9.5px;
+  font-weight: 700;
+}
+
+/* ---------- Where each scene ends (what the keyframes below lead to) ---------- */
+.rs-route__way {
+  fill: none;
+  stroke: var(--board-ink);
+  stroke-linecap: round;
+  stroke-width: 2.2;
+}
+
+.rs-route__way--old,
+.rs-route__leg.is-old,
+.rl-pin .is-old,
+.rs-route__touch,
+.rs-doc__scan,
+.rs-todo__n--0,
+.rs-todo__n--1,
+.rs-todo__n--2,
+.rs-todo__nobody {
+  opacity: 0;
+}
+
+.rs-route__row--c > .rl-card {
+  stroke: var(--board-signal);
+  stroke-opacity: 0;
+  stroke-width: 1.5;
+}
+
+.rs-exp__bar--up {
+  fill: var(--l-move);
+  transform-origin: left center;
+}
+
+.rs-exp__bar--down {
+  fill: var(--l-food);
+  transform-origin: right center;
+}
+
+.rs-exp__strip {
+  fill: color-mix(in srgb, var(--board-signal) 9%, var(--board-cell));
+  stroke: color-mix(in srgb, var(--board-signal) 32%, transparent);
+}
+
+.rs-exp__sum--1 {
+  opacity: 0.45;
+}
+
+.rs-doc__pass {
+  opacity: 0.55;
+  transform: rotate(-9deg) scale(0.86);
+}
+
+.rs-doc__stay {
+  opacity: 0.55;
+  transform: rotate(8deg) scale(0.86);
+}
+
+.rs-todo__ring {
+  stroke-dashoffset: 0.25;
+}
+
+.rs-ai__ask {
+  transform-origin: right bottom;
+}
+
+.rs-ai__answer {
+  transform-origin: left top;
+}
+
+.rs-ai__place {
+  transform-origin: left center;
+}
+
+.rs-ai__typing,
+.rs-ai__cover {
+  transform: scaleX(0);
+  transform-origin: right center;
+}
+
+/* ---------- Movement ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .reel__tab[aria-current='true'] .reel__fill {
+    animation: reel-fill var(--reel-ms, 7500ms) linear both;
+  }
+
+  .reel:not([data-playing]) .reel__fill {
+    animation-play-state: paused;
+  }
+
+  .js .reel .reel__tab:hover > .ui-tile {
+    transform: translateY(-2px);
+  }
+
+  .reel-scene[data-out] {
+    animation: reel-out 220ms var(--ease-in) both;
+  }
+
+  .reel__stage[data-cut='a']::after {
+    animation: reel-cut-a 520ms cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  .reel__stage[data-cut='b']::after {
+    animation: reel-cut-b 520ms cubic-bezier(0.45, 0, 0.55, 1);
+  }
+
+  .reel[data-ready] .reel__tab[aria-current='true'] > .ui-tile {
+    animation: reel-tab-on var(--spring-t) var(--spring);
+  }
+
+  .reel[data-ready] .home-in > li[data-on] > .home-in__text {
+    animation: reel-say 340ms var(--ease-out);
+  }
+
+  /* The chapter's number flips onto its cells, as on the board */
+  [data-on] .rl-flap {
+    animation: rl-flip 280ms 40ms var(--ease-out) both;
+  }
+
+  [data-on] .rl-flap + .rl-flap {
+    animation-delay: 120ms;
+  }
+
+  [data-on] .rl-flapc,
+  [data-on] .rl-seam {
+    animation: rl-fade 160ms 260ms both;
+  }
+
+  [data-on] .rl-slate__name {
+    animation: rl-left 360ms 240ms var(--ease-out) both;
+  }
+
+  /* 01 路線 */
+  [data-on] .rs-route__map {
+    animation: rl-up 460ms 150ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-route__pin--a {
+    animation: rl-drop 480ms 600ms var(--spring) both;
+  }
+
+  [data-on] .rs-route__pin--b {
+    animation: rl-drop 480ms 800ms var(--spring) both, rs-bump 420ms 4150ms var(--ease-out);
+  }
+
+  [data-on] .rs-route__pin--c {
+    animation: rl-drop 480ms 1000ms var(--spring) both, rs-bump 420ms 4150ms var(--ease-out);
+  }
+
+  [data-on] .rs-route__way--old {
+    animation: rs-way-old 6s linear both;
+  }
+
+  [data-on] .rs-route__way--new {
+    animation: rs-way-new 6s linear both;
+  }
+
+  [data-on] .rl-pin .is-old,
+  [data-on] .rs-route__leg.is-old {
+    animation: rs-swap-out 6s linear both;
+  }
+
+  [data-on] .rl-pin .is-new {
+    animation: rs-swap-in 6s linear both;
+  }
+
+  [data-on] .rs-route__leg.is-old {
+    animation-name: rs-leg-old;
+  }
+
+  [data-on] .rs-route__leg.is-new {
+    animation: rs-leg-new 6s linear both;
+  }
+
+  [data-on] .rs-route__row--a {
+    animation: rl-left 450ms 700ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-route__row--b {
+    animation: rs-row-b 6s linear both;
+  }
+
+  [data-on] .rs-route__row--c {
+    animation: rs-row-c 6s linear both;
+  }
+
+  [data-on] .rs-route__row--c > .rl-card {
+    animation: rs-lift 6s linear both;
+  }
+
+  [data-on] .rs-route__order--1 {
+    animation: rl-pop 380ms 900ms var(--spring) both;
+  }
+
+  [data-on] .rs-route__order--2 {
+    animation: rl-pop 380ms 1100ms var(--spring) both;
+  }
+
+  [data-on] .rs-route__order--3 {
+    animation: rl-pop 380ms 1300ms var(--spring) both;
+  }
+
+  [data-on] .rs-route__touch {
+    animation: rs-touch 6s linear both;
+  }
+
+  /* 02 花費 */
+  [data-on] .rs-exp__row--1 {
+    animation: rl-down 450ms 500ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__row--2 {
+    animation: rl-down 450ms 750ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__row--3 {
+    animation: rl-down 450ms 1000ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__even {
+    animation: rl-up 450ms 1700ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__each {
+    animation: rl-fade 300ms 1950ms both;
+  }
+
+  [data-on] .rs-exp__axis {
+    animation: rl-draw 320ms 2000ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__who--1 {
+    animation: rl-pop 380ms 2100ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__who--2 {
+    animation: rl-pop 380ms 2300ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__who--3 {
+    animation: rl-pop 380ms 2500ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__bar--1 {
+    animation: rs-grow 620ms 2200ms var(--spring-soft) both;
+  }
+
+  [data-on] .rs-exp__bar--2 {
+    animation: rs-grow 620ms 2400ms var(--spring-soft) both;
+  }
+
+  [data-on] .rs-exp__bar--3 {
+    animation: rs-grow 620ms 2600ms var(--spring-soft) both;
+  }
+
+  [data-on] .rs-exp__gap--1 {
+    animation: rl-fade 300ms 2600ms both;
+  }
+
+  [data-on] .rs-exp__gap--2 {
+    animation: rl-fade 300ms 2800ms both;
+  }
+
+  [data-on] .rs-exp__gap--3 {
+    animation: rl-fade 300ms 3000ms both;
+  }
+
+  [data-on] .rs-exp__settle {
+    animation: rl-up 460ms 3300ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__from--1 {
+    animation: rl-pop 360ms 3500ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__arrow--1 {
+    animation: rl-draw 300ms 3650ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__to--1 {
+    animation: rl-pop 360ms 3800ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__sum--1 {
+    animation: rs-sum-paid 6s linear both;
+  }
+
+  [data-on] .rs-exp__from--2 {
+    animation: rl-pop 360ms 3950ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__arrow--2 {
+    animation: rl-draw 300ms 4100ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__to--2 {
+    animation: rl-pop 360ms 4250ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__sum--2 {
+    animation: rl-up 320ms 4350ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-exp__due {
+    animation: rl-fade 300ms 4450ms both;
+  }
+
+  [data-on] .rs-exp__tap {
+    animation: rl-ripple 520ms 4620ms var(--ease-out);
+  }
+
+  [data-on] .rs-exp__paid {
+    animation: rl-pop 420ms 4740ms var(--spring) both;
+  }
+
+  [data-on] .rs-exp__tick {
+    animation: rl-draw 240ms 4860ms var(--ease-out) both;
+  }
+
+  /* 03 文件 */
+  [data-on] .rs-doc__pass {
+    animation: rs-doc-pass 6s linear both;
+  }
+
+  [data-on] .rs-doc__stay {
+    animation: rs-doc-stay 6s linear both;
+  }
+
+  [data-on] .rs-doc__ticket {
+    animation: rs-doc-ticket 6s linear both;
+  }
+
+  [data-on] .rs-doc__here {
+    animation: rl-drop 480ms 2400ms var(--spring) both;
+  }
+
+  [data-on] .rs-doc__scan {
+    animation: rs-scan 6s linear both;
+  }
+
+  [data-on] .rs-doc__read {
+    animation: rl-pop 420ms 4600ms var(--spring) both;
+  }
+
+  [data-on] .rs-doc__tick {
+    animation: rl-draw 240ms 4740ms var(--ease-out) both;
+  }
+
+  /* 04 待辦 */
+  [data-on] .rs-todo__head {
+    animation: rl-up 400ms 300ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--1 {
+    animation: rl-up 400ms 600ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--2 {
+    animation: rl-up 400ms 750ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--3 {
+    animation: rl-up 400ms 900ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--4 {
+    animation: rl-up 400ms 1050ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__ring {
+    animation: rs-ring 6s var(--ease) both;
+  }
+
+  [data-on] .rs-todo__n--0 {
+    animation: rs-n0 6s linear both;
+  }
+
+  [data-on] .rs-todo__n--1 {
+    animation: rs-n1 6s linear both;
+  }
+
+  [data-on] .rs-todo__n--2 {
+    animation: rs-n2 6s linear both;
+  }
+
+  [data-on] .rs-todo__n--3 {
+    animation: rs-n3 6s linear both;
+  }
+
+  /* A tick: the press, the box, the mark, the line through the words */
+  [data-on] .rs-todo__row--1 > .rl-ripple {
+    animation: rl-ripple 500ms 1750ms var(--ease-out);
+  }
+
+  [data-on] .rs-todo__row--1 > .rl-box {
+    animation: rl-check 200ms 1880ms both;
+  }
+
+  [data-on] .rs-todo__row--1 > .rl-tick {
+    animation: rl-draw 240ms 1940ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--1 > .rl-strike {
+    animation: rl-draw 300ms 1980ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--1 > .rl-done {
+    animation: rl-dim 300ms 1980ms both;
+  }
+
+  [data-on] .rs-todo__row--2 > .rl-ripple {
+    animation: rl-ripple 500ms 2550ms var(--ease-out);
+  }
+
+  [data-on] .rs-todo__row--2 > .rl-box {
+    animation: rl-check 200ms 2680ms both;
+  }
+
+  [data-on] .rs-todo__row--2 > .rl-tick {
+    animation: rl-draw 240ms 2740ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--2 > .rl-strike {
+    animation: rl-draw 300ms 2780ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--2 > .rl-done {
+    animation: rl-dim 300ms 2780ms both;
+  }
+
+  [data-on] .rs-todo__row--4 > .rl-ripple {
+    animation: rl-ripple 500ms 3350ms var(--ease-out);
+  }
+
+  [data-on] .rs-todo__nobody {
+    animation: rl-gone 200ms 3420ms both;
+  }
+
+  [data-on] .rs-todo__given {
+    animation: rl-pop 450ms 3460ms var(--spring) both;
+  }
+
+  [data-on] .rs-todo__row--3 > .rl-ripple {
+    animation: rl-ripple 500ms 4150ms var(--ease-out);
+  }
+
+  [data-on] .rs-todo__row--3 > .rl-box {
+    animation: rl-check 200ms 4280ms both;
+  }
+
+  [data-on] .rs-todo__row--3 > .rl-tick {
+    animation: rl-draw 240ms 4340ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--3 > .rl-strike {
+    animation: rl-draw 300ms 4380ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-todo__row--3 > .rl-done {
+    animation: rl-dim 300ms 4380ms both;
+  }
+
+  /* 05 助手 */
+  [data-on] .rs-ai__route {
+    animation: rl-up 400ms 300ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-ai__stop--1 {
+    animation: rl-pop 360ms 450ms var(--spring) both;
+  }
+
+  [data-on] .rs-ai__stop--2 {
+    animation: rl-pop 360ms 560ms var(--spring) both;
+  }
+
+  [data-on] .rs-ai__stop--3 {
+    animation: rl-pop 360ms 670ms var(--spring) both;
+  }
+
+  [data-on] .rs-ai__name--1 {
+    animation: rl-fade 260ms 520ms both;
+  }
+
+  [data-on] .rs-ai__name--2 {
+    animation: rl-fade 260ms 630ms both;
+  }
+
+  [data-on] .rs-ai__name--3 {
+    animation: rl-fade 260ms 740ms both;
+  }
+
+  [data-on] .rs-ai__line {
+    animation: rl-draw 420ms 640ms var(--ease-out) both;
+  }
+
+  [data-on] .rs-ai__ask {
+    animation: rs-bubble 380ms 1000ms var(--spring-soft) both;
+  }
+
+  [data-on] .rs-ai__typing {
+    animation: rl-reveal 620ms 1150ms steps(9, end) both;
+  }
+
+  [data-on] .rs-ai__spark {
+    animation: rl-pop 380ms 1900ms var(--spring) both, rs-think 720ms 2150ms var(--ease);
+  }
+
+  [data-on] .rs-ai__halo {
+    animation: rl-pop 420ms 2200ms var(--spring) both;
+  }
+
+  [data-on] .rs-ai__answer {
+    animation: rs-bubble 380ms 2500ms var(--spring-soft) both;
+  }
+
+  [data-on] .rs-ai__cover--1 {
+    animation: rl-reveal 420ms 2650ms linear both;
+  }
+
+  [data-on] .rs-ai__cover--2 {
+    animation: rl-reveal 400ms 3070ms linear both;
+  }
+
+  [data-on] .rs-ai__cover--3 {
+    animation: rl-reveal 380ms 3470ms linear both;
+  }
+
+  [data-on] .rs-ai__place {
+    animation: rl-pop 400ms 3950ms var(--spring) both;
+  }
+
+  [data-on] .rs-ai__add {
+    animation: rl-pop 400ms 4100ms var(--spring) both, rs-press 280ms 4500ms var(--ease);
+  }
+
+  [data-on] .rs-ai__tap {
+    animation: rl-ripple 520ms 4500ms var(--ease-out);
+  }
+
+  [data-on] .rs-ai__added {
+    animation: rl-pop 460ms 4700ms var(--spring) both;
+  }
+}
+
+/* ---------- Keyframes: one arrival each ---------- */
+@keyframes reel-fill {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes reel-cut-a {
+  from {
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(560%);
+  }
+}
+
+@keyframes reel-cut-b {
+  from {
+    opacity: 1;
+    transform: translateX(-100%);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(560%);
+  }
+}
+
+@keyframes reel-tab-on {
+  from {
+    transform: scale(0.8);
+  }
+}
+
+@keyframes reel-say {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes reel-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+}
+
+@keyframes rl-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rl-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes rl-down {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes rl-left {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+}
+
+@keyframes rl-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+}
+
+@keyframes rl-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes rl-flip {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+
+@keyframes rl-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes rl-ripple {
+  from {
+    opacity: 0.85;
+    transform: scale(0.3);
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+
+@keyframes rl-gone {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes rl-dim {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes rl-check {
+  from {
+    fill: transparent;
+    stroke: var(--board-dim);
+  }
+}
+
+@keyframes rl-reveal {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes rs-bump {
+  40% {
+    transform: scale(1.3);
+  }
+}
+
+@keyframes rs-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes rs-bubble {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes rs-think {
+  50% {
+    transform: rotate(90deg) scale(1.3);
+  }
+
+  to {
+    transform: rotate(180deg) scale(1);
+  }
+}
+
+@keyframes rs-press {
+  50% {
+    transform: scale(0.93);
+  }
+}
+
+/* ---------- Keyframes on the six-second clock (1% = 60ms) ---------- */
+
+/* 路線: the line is drawn 0.9–1.9s; the third stop is picked up at 3.2s, carried up
+   3.4–4.1s and let go at 4.3s; the line is drawn again 4.3–5.0s */
+@keyframes rs-way-old {
+  0%, 15% {
+    opacity: 1;
+    stroke-dashoffset: 1;
+    animation-timing-function: var(--ease);
+  }
+
+  31.67%, 63% {
+    opacity: 1;
+    stroke-dashoffset: 0;
+  }
+
+  69%, 100% {
+    opacity: 0;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rs-way-new {
+  0%, 71.67% {
+    stroke-dashoffset: 1;
+    animation-timing-function: var(--ease);
+  }
+
+  84%, 100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rs-swap-out {
+  0%, 68% {
+    opacity: 1;
+  }
+
+  71%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rs-swap-in {
+  0%, 68% {
+    opacity: 0;
+  }
+
+  71%, 100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rs-leg-old {
+  0%, 27% {
+    opacity: 0;
+  }
+
+  31%, 53% {
+    opacity: 1;
+  }
+
+  56%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rs-leg-new {
+  0%, 73% {
+    opacity: 0;
+  }
+
+  78%, 100% {
+    opacity: 1;
+  }
+}
+
+@keyframes rs-row-b {
+  0%, 15% {
+    opacity: 0;
+    transform: translate(20px, -54px) scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+
+  22.5%, 59% {
+    opacity: 1;
+    transform: translate(0, -54px) scale(1);
+    animation-timing-function: var(--ease);
+  }
+
+  69%, 100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes rs-row-c {
+  0%, 18.33% {
+    opacity: 0;
+    transform: translate(20px, 54px) scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+
+  25.83%, 53.33% {
+    opacity: 1;
+    transform: translate(0, 54px) scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+
+  56.67% {
+    opacity: 1;
+    transform: translate(0, 54px) scale(1.035);
+    animation-timing-function: var(--ease);
+  }
+
+  68.33% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.035);
+    animation-timing-function: var(--ease-out);
+  }
+
+  71.67%, 100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes rs-lift {
+  0%, 53.33% {
+    stroke-opacity: 0;
+  }
+
+  56.67%, 68.33% {
+    stroke-opacity: 1;
+  }
+
+  73%, 100% {
+    stroke-opacity: 0;
+  }
+}
+
+@keyframes rs-touch {
+  0%, 45% {
+    opacity: 0;
+    transform: translate(10px, 66px) scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translate(0, 54px) scale(1);
+  }
+
+  53.33%, 56.67% {
+    opacity: 1;
+    transform: translate(0, 54px) scale(0.78);
+    animation-timing-function: var(--ease);
+  }
+
+  68.33% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.78);
+  }
+
+  72% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+
+  77%, 100% {
+    opacity: 0;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+/* 花費: the first amount arrives at 3.9s and is marked paid at 4.75s */
+@keyframes rs-sum-paid {
+  0%, 65% {
+    opacity: 0;
+    transform: translateY(8px);
+    animation-timing-function: var(--ease-out);
+  }
+
+  70%, 80% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  85%, 100% {
+    opacity: 0.45;
+    transform: translateY(0);
+  }
+}
+
+/* 文件: dealt 0.5–1.4s, fanned until 2.9s; the ticket comes forward 2.9–3.5s and is read
+   3.7–4.5s */
+@keyframes rs-doc-pass {
+  0%, 8% {
+    opacity: 0;
+    transform: translate(26px, 76px) rotate(-22deg) scale(1);
+    animation-timing-function: var(--spring-soft);
+  }
+
+  17%, 48% {
+    opacity: 1;
+    transform: translate(26px, 14px) rotate(-7deg) scale(1);
+    animation-timing-function: var(--ease);
+  }
+
+  59%, 100% {
+    opacity: 0.55;
+    transform: translate(0, 0) rotate(-9deg) scale(0.86);
+  }
+}
+
+@keyframes rs-doc-stay {
+  0%, 15% {
+    opacity: 0;
+    transform: translate(-22px, 70px) rotate(20deg) scale(1);
+    animation-timing-function: var(--spring-soft);
+  }
+
+  24%, 48% {
+    opacity: 1;
+    transform: translate(-22px, 8px) rotate(6deg) scale(1);
+    animation-timing-function: var(--ease);
+  }
+
+  59%, 100% {
+    opacity: 0.55;
+    transform: translate(0, 0) rotate(8deg) scale(0.86);
+  }
+}
+
+@keyframes rs-doc-ticket {
+  0%, 11.5% {
+    opacity: 0;
+    transform: translate(0, 64px) scale(0.74);
+    animation-timing-function: var(--spring-soft);
+  }
+
+  21%, 48% {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.74);
+    animation-timing-function: var(--spring-soft);
+  }
+
+  59%, 100% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+}
+
+@keyframes rs-scan {
+  0%, 61% {
+    opacity: 0;
+    transform: translateY(0);
+  }
+
+  63% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  75% {
+    opacity: 1;
+    transform: translateY(53px);
+  }
+
+  77%, 100% {
+    opacity: 0;
+    transform: translateY(53px);
+  }
+}
+
+/* 待辦: ticks at 1.9s, 2.7s and 4.3s */
+@keyframes rs-ring {
+  0%, 31% {
+    stroke-dashoffset: 1;
+  }
+
+  35%, 44.5% {
+    stroke-dashoffset: 0.75;
+  }
+
+  48.5%, 71% {
+    stroke-dashoffset: 0.5;
+  }
+
+  75%, 100% {
+    stroke-dashoffset: 0.25;
+  }
+}
+
+@keyframes rs-n0 {
+  0%, 31.5% {
+    opacity: 1;
+  }
+
+  33%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rs-n1 {
+  0%, 31.5% {
+    opacity: 0;
+  }
+
+  33%, 45% {
+    opacity: 1;
+  }
+
+  46.5%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rs-n2 {
+  0%, 45% {
+    opacity: 0;
+  }
+
+  46.5%, 71.5% {
+    opacity: 1;
+  }
+
+  73%, 100% {
+    opacity: 0;
+  }
+}
+
+@keyframes rs-n3 {
+  0%, 71.5% {
+    opacity: 0;
+  }
+
+  73%, 100% {
+    opacity: 1;
+  }
+}

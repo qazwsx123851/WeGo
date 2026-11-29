@@ -91,8 +91,10 @@ yarn-error.log*
 .npm/
 .pnpm-store/
 
-# Tailwind CSS 輸出
+# 建置輸出
 dist/
+# 打包後的 JS 要進版控（沒有 Node 的建置也要能用），見 src/main/frontend/build.mjs
+!src/main/resources/static/js/dist/
 
 # ============================================================
 # Java 執行時期
@@ -158,3 +160,6 @@ application-dev.properties
 # 影片檔案
 # ============================================================
 my-video/
+
+# Visual baseline screenshots (regenerate with VISUAL_BASELINE=1, see e2e/tests/visual-baseline.spec.ts)
+e2e/tests/*-snapshots/

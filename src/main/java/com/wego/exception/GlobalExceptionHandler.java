@@ -1,5 +1,6 @@
 package com.wego.exception;
 
+import jakarta.servlet.http.HttpServletResponse;
 import com.wego.dto.ApiResponse;
 import com.wego.service.external.ExchangeRateException;
 import com.wego.service.external.GoogleMapsException;
@@ -8,8 +9,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -74,6 +77,36 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * Too many requests from this caller.
+     *
+     * @contract
+     *   - post: Returns 429 TOO_MANY_REQUESTS with the message written for the user
+     */
+    @ExceptionHandler(RateLimitedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleRateLimited(RateLimitedException ex) {
+        log.warn("Rate limited: {}", ex.getMessage());
+        return ResponseEntity
+            .status(HttpStatus.TOO_MANY_REQUESTS)
+            .body(ApiResponse.error(ex.getErrorCode(), ex.getMessage()));
+    }
+
+    /**
+     * The assistant did not answer.
+     *
+     * @contract
+     *   - post: Returns 504 GATEWAY_TIMEOUT when the model took too long, 503 SERVICE_UNAVAILABLE otherwise
+     *   - post: The body never carries the underlying error
+     */
+    @ExceptionHandler(AssistantUnavailableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAssistantUnavailable(AssistantUnavailableException ex) {
+        return ex.isTimedOut()
+            ? ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                .body(ApiResponse.error("ASSISTANT_TIMEOUT", "助手等了很久都沒有回覆，等一下再試。"))
+            : ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.error("ASSISTANT_UNAVAILABLE", "助手現在沒辦法回答，等一下再試。"));
+    }
+
+    /**
      * Handles BusinessException.
      *
      * @contract
@@ -121,6 +154,22 @@ public class GlobalExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.BAD_REQUEST)
             .body(ApiResponse.error("VALIDATION_ERROR", message));
+    }
+
+    /**
+     * The body of a request could not be read: it is not JSON, it is empty, or a field has
+     * a value of the wrong kind. That is the sender's mistake, not a failure here.
+     *
+     * @contract
+     *   - post: 400 BAD_REQUEST, VALIDATION_ERROR; the message says nothing of the parser
+     *   - post: logged as a warning with the reason, without a stack trace
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnreadableBody(HttpMessageNotReadableException ex) {
+        log.warn("Unreadable request body: {}", ex.getMostSpecificCause().getClass().getSimpleName());
+        return ResponseEntity
+            .status(HttpStatus.BAD_REQUEST)
+            .body(ApiResponse.error("VALIDATION_ERROR", "The request body could not be read"));
     }
 
     /**
@@ -224,14 +273,40 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * A stream (the assistant's answer) ran into its time limit.
+     *
+     * @contract
+     *   - post: nothing is written when the stream has started: it just ends
+     *   - post: 503 when nothing was sent yet
+     */
+    @ExceptionHandler(AsyncRequestTimeoutException.class)
+    public ResponseEntity<ApiResponse<Void>> handleAsyncTimeout(AsyncRequestTimeoutException ex,
+                                                                HttpServletResponse response) {
+        if (response.isCommitted()) {
+            return null;
+        }
+        return ResponseEntity
+            .status(HttpStatus.SERVICE_UNAVAILABLE)
+            .body(ApiResponse.error("TIMEOUT", "等了很久都沒有結果，等一下再試。"));
+    }
+
+    /**
      * Handles all other unexpected exceptions.
      *
      * @contract
      *   - post: Returns 500 INTERNAL_SERVER_ERROR with generic message
      *   - post: Logs full stack trace for debugging
+     *   - post: when the response has already started (a stream whose browser went away:
+     *           the container reports the failed write here), nothing is written and
+     *           nothing is logged as an error — an error body cannot be added to a
+     *           response that is half sent
      */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex) {
+    public ResponseEntity<ApiResponse<Void>> handleGenericException(Exception ex, HttpServletResponse response) {
+        if (response.isCommitted()) {
+            log.debug("A response that had started ended early: {}", ex.toString());
+            return null;
+        }
         log.error("Unexpected error occurred", ex);
         return ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)

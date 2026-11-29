@@ -1,0 +1,97 @@
+/*
+ * Confirmation dialog: <wego-dialog> (templates/fragments/ui/dialog.html,
+ * js/elements/wego-dialog.js; docs/ui-design-guide.md, section 6.4).
+ *
+ * It sits above sheets — a sheet can ask for confirmation — and below notifications.
+ */
+wego-dialog {
+  position: fixed;
+  z-index: calc(var(--z-sheet) + 5);
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  /* Short screens, long texts: the whole dialog scrolls rather than being cut off */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+wego-dialog[hidden] {
+  display: none;
+}
+
+.ui-dialog__scrim {
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  opacity: 0;
+  transition: opacity var(--t3) var(--ease);
+}
+
+.ui-dialog__card {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  width: min(100%, 380px);
+  padding: 24px;
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--e3);
+  color: var(--ink);
+  opacity: 0;
+  transform: scale(0.8);
+  /* Leaving: quick and plain */
+  transition:
+    transform var(--t2) var(--ease-in),
+    opacity var(--t2);
+}
+
+/* The card takes focus only so that Tab has somewhere to start; no outline for that */
+.ui-dialog__card:focus-visible {
+  outline: none;
+}
+
+wego-dialog[data-state='open'] .ui-dialog__scrim {
+  opacity: 1;
+}
+
+/* Arriving: grows out of the button that was pressed (the script sets transform-origin) */
+wego-dialog[data-state='open'] .ui-dialog__card {
+  opacity: 1;
+  transform: none;
+  transition:
+    transform var(--spring-soft-t) var(--spring-soft),
+    opacity var(--t2);
+}
+
+.ui-dialog__title {
+  font: 900 var(--text-xl) / 1.35 var(--f-ui);
+  text-wrap: balance;
+}
+
+.ui-dialog__text {
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  line-height: 1.6;
+}
+
+.ui-dialog__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.ui-dialog__actions .ui-btn {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-dialog__scrim,
+  .ui-dialog__card,
+  wego-dialog[data-state='open'] .ui-dialog__card {
+    transform: none;
+    transition: none;
+  }
+}

@@ -12,11 +12,13 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,8 +53,10 @@ public class GhostMemberService {
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final PaymentRepository paymentRepository;
     private final PermissionChecker permissionChecker;
     private final CacheManager cacheManager;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new ghost member in a trip.
@@ -107,6 +111,7 @@ public class GhostMemberService {
 
         GhostMember saved = ghostMemberRepository.save(ghost);
         log.info("Created ghost member {} '{}' in trip {}", saved.getId(), sanitizedName, tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
         return saved;
     }
 
@@ -127,7 +132,7 @@ public class GhostMemberService {
      *
      * @contract
      *   - pre: ownerId must have OWNER role
-     *   - pre: ghost must have no expenses (paidBy) or splits (userId) in the trip
+     *   - pre: ghost must have no expenses (paidBy), splits (userId) or payments in the trip
      *   - post: GhostMember deleted from database
      *   - throws: BusinessException if ghost has existing expenses/splits
      *
@@ -150,14 +155,17 @@ public class GhostMemberService {
 
         boolean hasExpenses = expenseRepository.existsByTripIdAndPaidBy(tripId, ghostId);
         boolean hasSplits = expenseSplitRepository.existsByUserIdAndTripId(ghostId, tripId);
+        // Someone who paid or was paid is part of the trip's accounts as well
+        boolean hasPayments = paymentRepository.existsByTripIdAndPerson(tripId, ghostId);
 
-        if (hasExpenses || hasSplits) {
+        if (hasExpenses || hasSplits || hasPayments) {
             throw new BusinessException("GHOST_HAS_EXPENSES",
                     "此虛擬成員已參與分帳，請先移除相關支出或將其合併到真實成員");
         }
 
         ghostMemberRepository.delete(ghost);
         log.info("Removed ghost member {} '{}' from trip {}", ghostId, ghost.getDisplayName(), tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
     }
 
     /**
@@ -175,7 +183,7 @@ public class GhostMemberService {
      *   - pre: targetUserId must be a real TripMember
      *   - post: All expense FKs transferred, duplicate splits consolidated
      *   - post: Ghost soft-deleted with mergedToUserId set
-     *   - post: Consolidated splits marked as unsettled (conservative)
+     *   - post: the placeholder's payments are the member's; a payment between the two is deleted
      *   - throws: BusinessException if ghost already merged
      *   - throws: ValidationException if target is not a trip member
      *
@@ -213,6 +221,13 @@ public class GhostMemberService {
         // 3. Consolidate duplicate splits (same expense + same user after merge)
         consolidateDuplicateSplits(targetUserId, tripId);
 
+        // 3b. What the placeholder paid or received is the member's now; a payment between
+        // the two of them is one person paying themselves, and goes
+        int movedPayments = paymentRepository.updatePayerForTrip(tripId, ghostId, targetUserId)
+                + paymentRepository.updatePayeeForTrip(tripId, ghostId, targetUserId);
+        int droppedPayments = paymentRepository.deleteSelfPaymentsByTripId(tripId);
+        log.debug("Merge of ghost {}: {} payments moved, {} dropped", ghostId, movedPayments, droppedPayments);
+
         // 4. Soft-delete ghost
         ghost.setMergedToUserId(targetUserId);
         ghost.setMergedAt(Instant.now());
@@ -223,6 +238,8 @@ public class GhostMemberService {
 
         log.info("Merged ghost {} '{}' to user {} in trip {}. Updated {} expenses, {} splits.",
                 ghostId, ghost.getDisplayName(), targetUserId, tripId, updatedExpenses, updatedSplits);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, ownerId));
     }
 
     /**
@@ -230,7 +247,6 @@ public class GhostMemberService {
      * When a ghost and a real user both had splits on the same expense,
      * after the userId update there will be two splits with the same (expenseId, userId).
      * This method sums their amounts into one split and deletes the duplicate.
-     * Consolidated splits are marked as unsettled (conservative strategy).
      */
     private void consolidateDuplicateSplits(UUID userId, UUID tripId) {
         List<ExpenseSplit> duplicates = expenseSplitRepository.findDuplicateSplitsByUserIdAndTripId(userId, tripId);
@@ -263,8 +279,6 @@ public class GhostMemberService {
             }
 
             keeper.setAmount(totalAmount);
-            // Conservative: mark as unsettled after merge
-            keeper.markAsUnsettled();
             expenseSplitRepository.save(keeper);
         }
 

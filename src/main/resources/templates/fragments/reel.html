@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<!--/*
+    The landing page's film: five scenes, one for each part of a trip (templates/index.html;
+    components/reel.css; js/pages/home.js).
+
+    Each scene is one drawing, 360 by 220, of how the scene ends: with reduced motion, and
+    in a screenshot, that is what shows. The movement is all in components/reel.css, written
+    as "where this comes from" on a clock of six seconds.
+
+    The scenes are decoration (aria-hidden): what they show is said in words beside them.
+    Colours come from classes only (rl-…), the board's tokens, so a scene looks the same in
+    the light and the dark theme: the stage is a screen in the terminal.
+
+    Coordinates are written out, not transformed: an element's `transform` belongs to the
+    stylesheet (reel.css gives every element its own box as the origin).
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* ---------- 01 路線: three stops, a line through them; the third is dragged before the second ---------- */-->
+<svg th:fragment="route" class="reel-scene rs-route" data-scene="route" viewBox="0 0 360 220" aria-hidden="true" focusable="false">
+    <g class="rl-slate">
+        <rect class="rl-flap" x="16" y="14" width="13" height="18" rx="3"/><rect class="rl-flap" x="31" y="14" width="13" height="18" rx="3"/>
+        <text class="rl-flapc" x="22.5" y="23.5">0</text><text class="rl-flapc" x="37.5" y="23.5">1</text>
+        <path class="rl-seam" d="M16 23h28"/>
+        <text class="rl-slate__name" x="52" y="27">路線</text>
+    </g>
+
+    <g class="rs-route__map">
+        <rect class="rl-panel" x="16" y="44" width="134" height="164" rx="12"/>
+        <path class="rl-water" d="M16 132 C 52 118 70 150 104 138 S 138 112 150 118"/>
+        <path class="rl-road" d="M16 98 L150 78 M16 190 L150 170 M58 44 L46 208 M112 44 L100 208"/>
+        <path class="rs-route__way rs-route__way--old" pathLength="1" d="M48 172 Q 104 174 116 130 Q 114 92 70 86"/>
+        <path class="rs-route__way rs-route__way--new" pathLength="1" d="M48 172 Q 34 118 70 86 Q 110 94 116 130"/>
+        <g class="rl-pin rs-route__pin--a"><circle cx="48" cy="172" r="10"/><text x="48" y="172.5">1</text></g>
+        <g class="rl-pin rs-route__pin--b"><circle cx="116" cy="130" r="10"/><text class="is-old" x="116" y="130.5">2</text><text class="is-new" x="116" y="130.5">3</text></g>
+        <g class="rl-pin rs-route__pin--c"><circle cx="70" cy="86" r="10"/><text class="is-old" x="70" y="86.5">3</text><text class="is-new" x="70" y="86.5">2</text></g>
+    </g>
+
+    <g class="rs-route__row rs-route__row--a">
+        <rect class="rl-card" x="162" y="46" width="182" height="40" rx="10"/>
+        <text class="rl-t" x="198" y="63">淺草寺</text><text class="rl-s" x="198" y="77">寺院 · 停留 90 分</text>
+        <path class="rl-grip" d="M328 60h.01M333 60h.01M328 66h.01M333 66h.01M328 72h.01M333 72h.01"/>
+    </g>
+    <g class="rs-route__row rs-route__row--b">
+        <rect class="rl-card" x="162" y="154" width="182" height="40" rx="10"/>
+        <text class="rl-t" x="198" y="171">晴空塔</text><text class="rl-s" x="198" y="185">展望台 · 停留 120 分</text>
+        <path class="rl-grip" d="M328 168h.01M333 168h.01M328 174h.01M333 174h.01M328 180h.01M333 180h.01"/>
+    </g>
+    <g class="rs-route__row rs-route__row--c">
+        <rect class="rl-card" x="162" y="100" width="182" height="40" rx="10"/>
+        <text class="rl-t" x="198" y="117">上野公園</text><text class="rl-s" x="198" y="131">公園 · 停留 60 分</text>
+        <path class="rl-grip" d="M328 114h.01M333 114h.01M328 120h.01M333 120h.01M328 126h.01M333 126h.01"/>
+    </g>
+
+    <g class="rl-order rs-route__order--1"><circle cx="180" cy="66" r="9"/><text x="180" y="66.5">1</text></g>
+    <g class="rl-order rs-route__order--2"><circle cx="180" cy="120" r="9"/><text x="180" y="120.5">2</text></g>
+    <g class="rl-order rs-route__order--3"><circle cx="180" cy="174" r="9"/><text x="180" y="174.5">3</text></g>
+
+    <g class="rs-route__leg is-old"><text class="rl-xs" x="198" y="96">步行 12 分</text><text class="rl-xs" x="198" y="150">電車 8 分</text></g>
+    <g class="rs-route__leg is-new"><text class="rl-xs" x="198" y="96">電車 9 分</text><text class="rl-xs" x="198" y="150">步行 14 分</text></g>
+
+    <g class="rl-touch rs-route__touch"><circle cx="330" cy="120" r="9"/><circle class="rl-touch__dot" cx="330" cy="120" r="3"/></g>
+</svg>
+
+<!--/* ---------- 02 花費: who paid what; who is ahead and behind; who gives whom how much ---------- */-->
+<svg th:fragment="expense" class="reel-scene rs-exp" data-scene="expense" viewBox="0 0 360 220" aria-hidden="true" focusable="false">
+    <g class="rl-slate">
+        <rect class="rl-flap" x="16" y="14" width="13" height="18" rx="3"/><rect class="rl-flap" x="31" y="14" width="13" height="18" rx="3"/>
+        <text class="rl-flapc" x="22.5" y="23.5">0</text><text class="rl-flapc" x="37.5" y="23.5">2</text>
+        <path class="rl-seam" d="M16 23h28"/>
+        <text class="rl-slate__name" x="52" y="27">花費</text>
+    </g>
+
+    <g class="rs-exp__row rs-exp__row--1">
+        <rect class="rl-card" x="16" y="46" width="180" height="34" rx="9"/>
+        <g class="rl-av rl-av--a"><circle cx="34" cy="63" r="10"/><text x="34" y="63.5">美</text></g>
+        <text class="rl-t" x="50" y="60">飯店三晚</text><text class="rl-xs" x="50" y="72.5">小美先付</text>
+        <text class="rl-n rl-end" x="188" y="67.5">¥96,000</text>
+    </g>
+    <g class="rs-exp__row rs-exp__row--2">
+        <rect class="rl-card" x="16" y="86" width="180" height="34" rx="9"/>
+        <g class="rl-av rl-av--b"><circle cx="34" cy="103" r="10"/><text x="34" y="103.5">哲</text></g>
+        <text class="rl-t" x="50" y="100">晴空塔門票</text><text class="rl-xs" x="50" y="112.5">阿哲先付</text>
+        <text class="rl-n rl-end" x="188" y="107.5">¥9,300</text>
+    </g>
+    <g class="rs-exp__row rs-exp__row--3">
+        <rect class="rl-card" x="16" y="126" width="180" height="34" rx="9"/>
+        <g class="rl-av rl-av--c"><circle cx="34" cy="143" r="10"/><text x="34" y="143.5">安</text></g>
+        <text class="rl-t" x="50" y="140">拉麵</text><text class="rl-xs" x="50" y="152.5">小安先付</text>
+        <text class="rl-n rl-end" x="188" y="147.5">¥4,500</text>
+    </g>
+
+    <g class="rs-exp__even">
+        <rect class="rl-panel" x="208" y="46" width="136" height="114" rx="12"/>
+        <text class="rl-xs rs-exp__each" x="220" y="64">每人 ¥36,600</text>
+        <path class="rl-axis rs-exp__axis" pathLength="1" d="M286 74v78"/>
+        <g class="rl-av rl-av--sm rl-av--a rs-exp__who--1"><circle cx="228" cy="88" r="8"/><text x="228" y="88.5">美</text></g>
+        <g class="rl-av rl-av--sm rl-av--b rs-exp__who--2"><circle cx="228" cy="112" r="8"/><text x="228" y="112.5">哲</text></g>
+        <g class="rl-av rl-av--sm rl-av--c rs-exp__who--3"><circle cx="228" cy="136" r="8"/><text x="228" y="136.5">安</text></g>
+        <rect class="rs-exp__bar rs-exp__bar--up rs-exp__bar--1" x="286" y="83" width="48" height="10" rx="3"/>
+        <rect class="rs-exp__bar rs-exp__bar--down rs-exp__bar--2" x="264" y="107" width="22" height="10" rx="3"/>
+        <rect class="rs-exp__bar rs-exp__bar--down rs-exp__bar--3" x="260" y="131" width="26" height="10" rx="3"/>
+        <text class="rl-xs rl-end rs-exp__gap rs-exp__gap--1" x="281" y="91">+59,400</text>
+        <text class="rl-xs rs-exp__gap rs-exp__gap--2" x="291" y="115">−27,300</text>
+        <text class="rl-xs rs-exp__gap rs-exp__gap--3" x="291" y="139">−32,100</text>
+    </g>
+
+    <g class="rs-exp__settle">
+        <rect class="rs-exp__strip" x="16" y="170" width="328" height="38" rx="11"/>
+        <path class="rl-axis" d="M180 179v20"/>
+        <g class="rl-av rl-av--sm rl-av--b rs-exp__from--1"><circle cx="36" cy="189" r="9"/><text x="36" y="189.5">哲</text></g>
+        <path class="rl-arrow rs-exp__arrow--1" pathLength="1" d="M50 189h20m-4 -4l4 4l-4 4"/>
+        <g class="rl-av rl-av--sm rl-av--a rs-exp__to--1"><circle cx="84" cy="189" r="9"/><text x="84" y="189.5">美</text></g>
+        <text class="rl-n rl-sig rs-exp__sum--1" x="100" y="193.5">¥27,300</text>
+        <circle class="rl-ripple rs-exp__tap" cx="161" cy="189" r="15"/>
+        <g class="rs-exp__paid"><circle class="rl-ok" cx="161" cy="189" r="8.5"/><path class="rl-tick rs-exp__tick" pathLength="1" d="M157 189.2l2.8 2.8l5.2 -5.6"/></g>
+
+        <g class="rl-av rl-av--sm rl-av--c rs-exp__from--2"><circle cx="198" cy="189" r="9"/><text x="198" y="189.5">安</text></g>
+        <path class="rl-arrow rs-exp__arrow--2" pathLength="1" d="M212 189h20m-4 -4l4 4l-4 4"/>
+        <g class="rl-av rl-av--sm rl-av--a rs-exp__to--2"><circle cx="246" cy="189" r="9"/><text x="246" y="189.5">美</text></g>
+        <text class="rl-n rl-sig rs-exp__sum--2" x="262" y="193.5">¥32,100</text>
+        <circle class="rl-open rs-exp__due" cx="325" cy="189" r="8"/>
+    </g>
+</svg>
+
+<!--/* ---------- 03 文件: the papers of a trip; on the spot, the ticket comes forward and is read ---------- */-->
+<svg th:fragment="document" class="reel-scene rs-doc" data-scene="document" viewBox="0 0 360 220" aria-hidden="true" focusable="false">
+    <g class="rl-slate">
+        <rect class="rl-flap" x="16" y="14" width="13" height="18" rx="3"/><rect class="rl-flap" x="31" y="14" width="13" height="18" rx="3"/>
+        <text class="rl-flapc" x="22.5" y="23.5">0</text><text class="rl-flapc" x="37.5" y="23.5">3</text>
+        <path class="rl-seam" d="M16 23h28"/>
+        <text class="rl-slate__name" x="52" y="27">文件</text>
+    </g>
+
+    <g class="rs-doc__here">
+        <rect class="rl-card" x="258" y="14" width="86" height="20" rx="10"/>
+        <path class="rl-sig" d="M272 18.6a4 4 0 0 1 4 4c0 3-4 6.4-4 6.4s-4-3.4-4-6.4a4 4 0 0 1 4-4z"/>
+        <text class="rl-t rl-t--sm" x="281" y="27.5">到了現場</text>
+    </g>
+
+    <g class="rs-doc__pass">
+        <rect class="rl-paper" x="18" y="81" width="132" height="62" rx="9"/>
+        <path class="rl-perf" d="M112 87v50"/>
+        <circle class="rl-hole" cx="112" cy="81" r="4.5"/><circle class="rl-hole" cx="112" cy="143" r="4.5"/>
+        <text class="rl-code" x="29" y="107">TPE</text>
+        <path class="rl-perf rl-perf--fly" d="M61 101h10m-3.5 -3l3.5 3l-3.5 3"/>
+        <text class="rl-code" x="76" y="107">NRT</text>
+        <text class="rl-pt" x="29" y="129">BR 198 · 09:10 登機</text>
+        <text class="rl-code rl-mid" x="131" y="110">12A</text><text class="rl-pt rl-mid" x="131" y="126">座位</text>
+    </g>
+
+    <g class="rs-doc__stay">
+        <rect class="rl-paper" x="234" y="62" width="80" height="108" rx="8"/>
+        <rect class="rl-stamp" x="242" y="70" width="18" height="18" rx="5"/>
+        <path class="rl-stamp__mark" d="M246 82v-6m0 3h10v3m-10 0h10"/>
+        <text class="rl-pt rl-pt--b" x="242" y="103">訂房確認</text>
+        <rect class="rl-rule" x="242" y="110" width="58" height="4" rx="2"/><rect class="rl-rule" x="242" y="119" width="64" height="4" rx="2"/><rect class="rl-rule" x="242" y="128" width="40" height="4" rx="2"/>
+        <text class="rl-pt" x="242" y="158">3 晚 · 2 間</text>
+    </g>
+
+    <g class="rs-doc__ticket">
+        <rect class="rl-paper" x="122" y="50" width="116" height="158" rx="12"/>
+        <path class="rl-band" d="M134 50h92a12 12 0 0 1 12 12v34h-116v-34a12 12 0 0 1 12-12z"/>
+        <text class="rl-pt rl-pt--b rl-pt--lg" x="132" y="71">晴空塔 展望台</text>
+        <text class="rl-pt" x="132" y="86">11/29 14:00 · 3 張</text>
+        <path class="rl-perf" d="M129 104h102"/>
+        <circle class="rl-hole" cx="122" cy="104" r="5"/><circle class="rl-hole" cx="238" cy="104" r="5"/>
+        <path class="rl-qr" d="M152.7 116.2h21.0v4.2h-21.0zM177.9 116.2h4.2v4.2h-4.2zM186.3 116.2h21.0v4.2h-21.0zM152.7 120.4h4.2v4.2h-4.2zM169.5 120.4h4.2v4.2h-4.2zM177.9 120.4h4.2v4.2h-4.2zM186.3 120.4h4.2v4.2h-4.2zM203.1 120.4h4.2v4.2h-4.2zM152.7 124.6h4.2v4.2h-4.2zM161.1 124.6h4.2v4.2h-4.2zM169.5 124.6h4.2v4.2h-4.2zM186.3 124.6h4.2v4.2h-4.2zM194.7 124.6h4.2v4.2h-4.2zM203.1 124.6h4.2v4.2h-4.2zM152.7 128.8h4.2v4.2h-4.2zM169.5 128.8h4.2v4.2h-4.2zM186.3 128.8h4.2v4.2h-4.2zM203.1 128.8h4.2v4.2h-4.2zM152.7 133.0h21.0v4.2h-21.0zM186.3 133.0h21.0v4.2h-21.0zM152.7 141.4h21.0v4.2h-21.0zM177.9 141.4h12.6v4.2h-12.6zM194.7 141.4h8.4v4.2h-8.4zM186.3 145.6h21.0v4.2h-21.0zM152.7 149.8h21.0v4.2h-21.0zM198.9 149.8h4.2v4.2h-4.2zM152.7 154.0h4.2v4.2h-4.2zM169.5 154.0h4.2v4.2h-4.2zM182.1 154.0h25.2v4.2h-25.2zM152.7 158.2h4.2v4.2h-4.2zM161.1 158.2h4.2v4.2h-4.2zM169.5 158.2h4.2v4.2h-4.2zM182.1 158.2h21.0v4.2h-21.0zM152.7 162.4h4.2v4.2h-4.2zM169.5 162.4h4.2v4.2h-4.2zM177.9 162.4h4.2v4.2h-4.2zM186.3 162.4h8.4v4.2h-8.4zM203.1 162.4h4.2v4.2h-4.2zM152.7 166.6h21.0v4.2h-21.0zM177.9 166.6h12.6v4.2h-12.6zM203.1 166.6h4.2v4.2h-4.2z"/>
+        <g class="rs-doc__scan"><rect class="rl-scan__glow" x="147" y="104" width="66" height="13"/><rect class="rl-scan" x="147" y="116" width="66" height="2" rx="1"/></g>
+        <text class="rl-pt rl-mid" x="180" y="191">入場時出示</text>
+        <g class="rs-doc__read"><circle class="rl-ok rl-ok--paper" cx="214" cy="172" r="10"/><path class="rl-tick rs-doc__tick" pathLength="1" d="M209.4 172.2l3.2 3.2l6 -6.4"/></g>
+    </g>
+</svg>
+
+<!--/* ---------- 04 待辦: what must be done before leaving; ticked one by one, the last one handed to someone ---------- */-->
+<svg th:fragment="todo" class="reel-scene rs-todo" data-scene="todo" viewBox="0 0 360 220" aria-hidden="true" focusable="false">
+    <g class="rl-slate">
+        <rect class="rl-flap" x="16" y="14" width="13" height="18" rx="3"/><rect class="rl-flap" x="31" y="14" width="13" height="18" rx="3"/>
+        <text class="rl-flapc" x="22.5" y="23.5">0</text><text class="rl-flapc" x="37.5" y="23.5">4</text>
+        <path class="rl-seam" d="M16 23h28"/>
+        <text class="rl-slate__name" x="52" y="27">待辦</text>
+    </g>
+
+    <g class="rs-todo__head">
+        <circle class="rl-ring" cx="30" cy="60" r="11"/>
+        <path class="rl-ring rl-ring--on rs-todo__ring" pathLength="1" d="M30 49a11 11 0 1 1 -.01 0"/>
+        <text class="rl-t" x="50" y="58">出發前要辦的事</text>
+        <text class="rl-xs" x="50" y="71.5">完成</text>
+        <text class="rl-xs rl-xs--ink rs-todo__n rs-todo__n--0" x="71" y="71.5">0</text><text class="rl-xs rl-xs--ink rs-todo__n rs-todo__n--1" x="71" y="71.5">1</text><text class="rl-xs rl-xs--ink rs-todo__n rs-todo__n--2" x="71" y="71.5">2</text><text class="rl-xs rl-xs--ink rs-todo__n rs-todo__n--3" x="71" y="71.5">3</text>
+        <text class="rl-xs" x="78" y="71.5">/ 4</text>
+    </g>
+
+    <g class="rs-todo__row rs-todo__row--1">
+        <rect class="rl-card" x="16" y="82" width="328" height="28" rx="9"/>
+        <rect class="rl-box" x="26" y="89" width="14" height="14" rx="4.5"/><path class="rl-tick rl-tick--box" pathLength="1" d="M29.4 96.2l2.8 2.8l5 -5.4"/>
+        <text class="rl-t rl-done" x="50" y="100">換日幣</text><path class="rl-strike" pathLength="1" d="M50 96.5h34"/>
+        <rect class="rl-chip" x="226" y="88" width="56" height="16" rx="8"/><text class="rl-xs rl-mid" x="254" y="99">11/25 前</text>
+        <g class="rl-av rl-av--sm rl-av--a"><circle cx="318" cy="96" r="9"/><text x="318" y="96.5">美</text></g>
+        <circle class="rl-ripple" cx="33" cy="96" r="14"/>
+    </g>
+    <g class="rs-todo__row rs-todo__row--2">
+        <rect class="rl-card" x="16" y="115" width="328" height="28" rx="9"/>
+        <rect class="rl-box" x="26" y="122" width="14" height="14" rx="4.5"/><path class="rl-tick rl-tick--box" pathLength="1" d="M29.4 129.2l2.8 2.8l5 -5.4"/>
+        <text class="rl-t rl-done" x="50" y="133">買 Suica</text><path class="rl-strike" pathLength="1" d="M50 129.5h47"/>
+        <rect class="rl-chip" x="226" y="121" width="56" height="16" rx="8"/><text class="rl-xs rl-mid" x="254" y="132">11/26 前</text>
+        <g class="rl-av rl-av--sm rl-av--c"><circle cx="318" cy="129" r="9"/><text x="318" y="129.5">安</text></g>
+        <circle class="rl-ripple" cx="33" cy="129" r="14"/>
+    </g>
+    <g class="rs-todo__row rs-todo__row--3">
+        <rect class="rl-card" x="16" y="148" width="328" height="28" rx="9"/>
+        <rect class="rl-box" x="26" y="155" width="14" height="14" rx="4.5"/><path class="rl-tick rl-tick--box" pathLength="1" d="M29.4 162.2l2.8 2.8l5 -5.4"/>
+        <text class="rl-t rl-done" x="50" y="166">訂晴空塔的票</text><path class="rl-strike" pathLength="1" d="M50 162.5h67"/>
+        <rect class="rl-chip rl-chip--soon" x="226" y="154" width="56" height="16" rx="8"/><text class="rl-xs rl-xs--soon rl-mid" x="254" y="165">明天到期</text>
+        <g class="rl-av rl-av--sm rl-av--a"><circle cx="318" cy="162" r="9"/><text x="318" y="162.5">美</text></g>
+        <circle class="rl-ripple" cx="33" cy="162" r="14"/>
+    </g>
+    <g class="rs-todo__row rs-todo__row--4">
+        <rect class="rl-card" x="16" y="181" width="328" height="28" rx="9"/>
+        <rect class="rl-box rl-box--open" x="26" y="188" width="14" height="14" rx="4.5"/>
+        <text class="rl-t" x="50" y="199">確認飯店入住時間</text>
+        <rect class="rl-chip" x="226" y="187" width="56" height="16" rx="8"/><text class="rl-xs rl-mid" x="254" y="198">11/27 前</text>
+        <circle class="rl-open rs-todo__nobody" cx="318" cy="195" r="8.5"/>
+        <g class="rl-av rl-av--sm rl-av--b rs-todo__given"><circle cx="318" cy="195" r="9"/><text x="318" y="195.5">哲</text></g>
+        <circle class="rl-ripple" cx="318" cy="195" r="15"/>
+    </g>
+</svg>
+
+<!--/* ---------- 05 助手: it knows the stops; the answer comes a line at a time; the place goes into the route ---------- */-->
+<svg th:fragment="assistant" class="reel-scene rs-ai" data-scene="assistant" viewBox="0 0 360 220" aria-hidden="true" focusable="false">
+    <g class="rl-slate">
+        <rect class="rl-flap" x="16" y="14" width="13" height="18" rx="3"/><rect class="rl-flap" x="31" y="14" width="13" height="18" rx="3"/>
+        <text class="rl-flapc" x="22.5" y="23.5">0</text><text class="rl-flapc" x="37.5" y="23.5">5</text>
+        <path class="rl-seam" d="M16 23h28"/>
+        <text class="rl-slate__name" x="52" y="27">助手</text>
+    </g>
+
+    <g class="rs-ai__route">
+        <rect class="rl-panel" x="16" y="44" width="328" height="28" rx="14"/>
+        <path class="rl-axis rs-ai__line" pathLength="1" d="M78 58h22M163 58h41"/>
+        <g class="rl-order rs-ai__stop--1"><circle cx="32" cy="58" r="7.5"/><text x="32" y="58.5">1</text></g>
+        <text class="rl-t rl-t--sm rs-ai__name--1" x="44" y="61.5">淺草寺</text>
+        <circle class="rl-halo rs-ai__halo" cx="114" cy="58" r="10.5"/>
+        <g class="rl-order rs-ai__stop--2"><circle cx="114" cy="58" r="7.5"/><text x="114" y="58.5">2</text></g>
+        <text class="rl-t rl-t--sm rs-ai__name--2" x="129" y="61.5">晴空塔</text>
+        <g class="rs-ai__added"><circle class="rl-new" cx="182" cy="58" r="6.5"/><path class="rl-new__plus" d="M179 58h6M182 55v6"/></g>
+        <g class="rl-order rs-ai__stop--3"><circle cx="216" cy="58" r="7.5"/><text x="216" y="58.5">3</text></g>
+        <text class="rl-t rl-t--sm rs-ai__name--3" x="228" y="61.5">上野公園</text>
+    </g>
+
+    <g class="rs-ai__ask">
+        <rect class="rl-me" x="206" y="84" width="138" height="26" rx="13"/>
+        <text class="rl-me__t rl-mid" x="275" y="101">晴空塔附近吃什麼？</text>
+        <rect class="rl-me rs-ai__typing" x="222" y="88" width="108" height="18"/>
+    </g>
+
+    <path class="rl-sig rs-ai__spark" d="M28 121l2.7 7.6l7.6 2.7l-7.6 2.7l-2.7 7.6l-2.7 -7.6l-7.6 -2.7l7.6 -2.7z"/>
+
+    <g class="rs-ai__answer">
+        <rect class="rl-card" x="46" y="118" width="250" height="62" rx="13"/>
+        <text class="rl-t rl-t--say" x="58" y="137">離第 2 站最近的是「一蘭拉麵」，</text>
+        <text class="rl-t rl-t--say" x="58" y="153">從晴空塔步行 6 分鐘就到。</text>
+        <text class="rl-t rl-t--say" x="58" y="169">要排進第 2 站後面嗎？</text>
+        <rect class="rl-card rs-ai__cover rs-ai__cover--1" x="56" y="127" width="234" height="14"/>
+        <rect class="rl-card rs-ai__cover rs-ai__cover--2" x="56" y="143" width="234" height="14"/>
+        <rect class="rl-card rs-ai__cover rs-ai__cover--3" x="56" y="159" width="234" height="14"/>
+    </g>
+
+    <g class="rs-ai__place">
+        <rect class="rl-chip rl-chip--place" x="46" y="186" width="142" height="22" rx="11"/>
+        <circle class="rl-new" cx="59" cy="197" r="4.5"/>
+        <text class="rl-t rl-t--sm" x="69" y="200.5">一蘭拉麵 · 步行 6 分</text>
+    </g>
+    <g class="rs-ai__add">
+        <rect class="rl-go" x="196" y="186" width="76" height="22" rx="11"/>
+        <text class="rl-go__t rl-mid" x="234" y="200.5">＋ 加進路線</text>
+    </g>
+    <circle class="rl-ripple rs-ai__tap" cx="234" cy="197" r="16"/>
+</svg>
+
+</body>
+</html>

@@ -22,6 +22,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -74,6 +75,7 @@ public class DocumentService {
     private final StorageClient storageClient;
     private final PermissionChecker permissionChecker;
     private final SupabaseProperties supabaseProperties;
+    private final ApplicationEventPublisher events;
 
     /**
      * Cache for signed URLs to ensure stable URLs across page reloads (browser cache compatible)
@@ -163,6 +165,7 @@ public class DocumentService {
 
             document = documentRepository.save(document);
             log.info("Uploaded document {} to trip {} by user {}", document.getId(), tripId, userId);
+            events.publishEvent(new TripChanged(tripId, TripArea.DOCUMENTS, userId));
 
             return buildDocumentResponses(List.of(document), false).get(0);
         } catch (IOException e) {
@@ -344,6 +347,7 @@ public class DocumentService {
         // Delete from database
         documentRepository.delete(document);
         log.info("Deleted document {} from trip {} by user {}", documentId, document.getTripId(), userId);
+        events.publishEvent(new TripChanged(document.getTripId(), TripArea.DOCUMENTS, userId));
     }
 
     /**

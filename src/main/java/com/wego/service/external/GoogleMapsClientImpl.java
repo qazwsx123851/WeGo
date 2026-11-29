@@ -1,9 +1,9 @@
 package com.wego.service.external;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.wego.config.GoogleMapsProperties;
 import com.wego.dto.response.DirectionResult;
 import com.wego.dto.response.PlaceDetails;
@@ -306,15 +306,15 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             // Check status
             JsonNode statusNode = firstElement.path("status");
             if (!statusNode.isMissingNode()) {
-                String statusCode = statusNode.path("code").asText("");
+                String statusCode = statusNode.path("code").asString("");
                 if (!statusCode.isEmpty() && !"0".equals(statusCode)) {
-                    String message = statusNode.path("message").asText("Unknown error");
+                    String message = statusNode.path("message").asString("Unknown error");
                     throw new GoogleMapsException("API_ERROR", message);
                 }
             }
 
             // Check condition
-            String condition = firstElement.path("condition").asText("");
+            String condition = firstElement.path("condition").asString("");
             if ("ROUTE_NOT_FOUND".equals(condition)) {
                 throw new GoogleMapsException("NO_ROUTE",
                         "No route found between the specified locations");
@@ -322,7 +322,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
             // Extract distance and duration
             int distanceMeters = firstElement.path("distanceMeters").asInt(0);
-            String durationStr = firstElement.path("duration").asText("0s");
+            String durationStr = firstElement.path("duration").asString("0s");
 
             // Parse duration (format: "123s" for seconds)
             int durationSeconds = parseDurationString(durationStr);
@@ -456,8 +456,8 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
             // Check for error response
             if (root.has("error")) {
-                String errorMessage = root.path("error").path("message").asText("Unknown error");
-                String errorStatus = root.path("error").path("status").asText("");
+                String errorMessage = root.path("error").path("message").asString("Unknown error");
+                String errorStatus = root.path("error").path("status").asString("");
                 log.error("Places API error: {} - {}", errorStatus, errorMessage);
                 throw GoogleMapsException.apiError(errorMessage);
             }
@@ -527,8 +527,8 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
             // Check for error response
             if (root.has("error")) {
-                String errorMessage = root.path("error").path("message").asText("Unknown error");
-                String errorStatus = root.path("error").path("status").asText("");
+                String errorMessage = root.path("error").path("message").asString("Unknown error");
+                String errorStatus = root.path("error").path("status").asString("");
                 if ("NOT_FOUND".equals(errorStatus)) {
                     throw new GoogleMapsException("NOT_FOUND", "Place not found: " + placeId);
                 }
@@ -586,7 +586,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
 
-            String status = root.path("status").asText();
+            String status = root.path("status").asString("");
             validateApiStatus(status, root);
 
             JsonNode rowsNode = root.path("rows");
@@ -595,7 +595,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             }
 
             JsonNode elementNode = rowsNode.get(0).path("elements").get(0);
-            String elementStatus = elementNode.path("status").asText();
+            String elementStatus = elementNode.path("status").asString("");
 
             if ("ZERO_RESULTS".equals(elementStatus) || "NOT_FOUND".equals(elementStatus)) {
                 throw new GoogleMapsException("NO_ROUTE",
@@ -606,13 +606,13 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
                 throw GoogleMapsException.apiError("Element status: " + elementStatus);
             }
 
-            int distanceMeters = elementNode.path("distance").path("value").asInt();
-            String distanceText = elementNode.path("distance").path("text").asText();
-            int durationSeconds = elementNode.path("duration").path("value").asInt();
-            String durationText = elementNode.path("duration").path("text").asText();
+            int distanceMeters = elementNode.path("distance").path("value").asInt(0);
+            String distanceText = elementNode.path("distance").path("text").asString("");
+            int durationSeconds = elementNode.path("duration").path("value").asInt(0);
+            String durationText = elementNode.path("duration").path("text").asString("");
 
-            String originAddress = root.path("origin_addresses").get(0).asText();
-            String destinationAddress = root.path("destination_addresses").get(0).asText();
+            String originAddress = root.path("origin_addresses").get(0).asString("");
+            String destinationAddress = root.path("destination_addresses").get(0).asString("");
 
             log.info("Calculated route: {} ({}) via {}", distanceText, durationText, mode);
 
@@ -653,14 +653,14 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
         List<String> types = new ArrayList<>();
         for (JsonNode typeNode : node.path("types")) {
-            types.add(typeNode.asText());
+            types.add(typeNode.asString(""));
         }
 
         // In Places API (New), photos have a "name" field that serves as photo reference
         String photoReference = null;
         if (photosNode.isArray() && photosNode.size() > 0) {
             // Format: places/{placeId}/photos/{photoReference}
-            String photoName = photosNode.get(0).path("name").asText();
+            String photoName = photosNode.get(0).path("name").asString("");
             if (!photoName.isEmpty()) {
                 photoReference = photoName;
             }
@@ -668,17 +668,17 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
         Boolean isOpen = null;
         if (!openingHoursNode.isMissingNode()) {
-            isOpen = openingHoursNode.path("openNow").asBoolean();
+            isOpen = openingHoursNode.path("openNow").asBoolean(false);
         }
 
         return PlaceSearchResult.builder()
-                .placeId(node.path("id").asText())
-                .name(node.path("displayName").path("text").asText())
-                .address(node.path("formattedAddress").asText())
-                .latitude(locationNode.path("latitude").asDouble())
-                .longitude(locationNode.path("longitude").asDouble())
-                .rating(node.path("rating").asDouble())
-                .userRatingsTotal(node.path("userRatingCount").asInt())
+                .placeId(node.path("id").asString(""))
+                .name(node.path("displayName").path("text").asString(""))
+                .address(node.path("formattedAddress").asString(""))
+                .latitude(locationNode.path("latitude").asDouble(0))
+                .longitude(locationNode.path("longitude").asDouble(0))
+                .rating(node.path("rating").asDouble(0))
+                .userRatingsTotal(node.path("userRatingCount").asInt(0))
                 .types(types)
                 .photoReference(photoReference)
                 .isOpen(isOpen)
@@ -694,13 +694,13 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
         // Parse types
         List<String> types = new ArrayList<>();
         for (JsonNode typeNode : node.path("types")) {
-            types.add(typeNode.asText());
+            types.add(typeNode.asString(""));
         }
 
         // Parse photo references (format: places/{placeId}/photos/{photoReference})
         List<String> photoReferences = new ArrayList<>();
         for (JsonNode photoNode : node.path("photos")) {
-            String photoName = photoNode.path("name").asText();
+            String photoName = photoNode.path("name").asString("");
             if (!photoName.isEmpty()) {
                 photoReferences.add(photoName);
             }
@@ -710,10 +710,10 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
         List<PlaceDetails.Review> reviews = new ArrayList<>();
         for (JsonNode reviewNode : node.path("reviews")) {
             PlaceDetails.Review review = PlaceDetails.Review.builder()
-                    .authorName(reviewNode.path("authorAttribution").path("displayName").asText())
-                    .rating(reviewNode.path("rating").asInt())
-                    .text(reviewNode.path("text").path("text").asText())
-                    .relativeTimeDescription(reviewNode.path("relativePublishTimeDescription").asText())
+                    .authorName(reviewNode.path("authorAttribution").path("displayName").asString(""))
+                    .rating(reviewNode.path("rating").asInt(0))
+                    .text(reviewNode.path("text").path("text").asString(""))
+                    .relativeTimeDescription(reviewNode.path("relativePublishTimeDescription").asString(""))
                     .build();
             reviews.add(review);
         }
@@ -724,41 +724,41 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
         if (!openingHoursNode.isMissingNode()) {
             List<String> weekdayText = new ArrayList<>();
             for (JsonNode dayNode : openingHoursNode.path("weekdayDescriptions")) {
-                weekdayText.add(dayNode.asText());
+                weekdayText.add(dayNode.asString(""));
             }
 
             openingHours = PlaceDetails.OpeningHours.builder()
-                    .isOpenNow(openingHoursNode.path("openNow").asBoolean())
+                    .isOpenNow(openingHoursNode.path("openNow").asBoolean(false))
                     .weekdayText(weekdayText)
                     .build();
         }
 
         // Parse price level (enum in new API: PRICE_LEVEL_FREE, PRICE_LEVEL_INEXPENSIVE, etc.)
         int priceLevel = 0;
-        String priceLevelStr = node.path("priceLevel").asText("");
+        String priceLevelStr = node.path("priceLevel").asString("");
         if (priceLevelStr.contains("INEXPENSIVE")) priceLevel = 1;
         else if (priceLevelStr.contains("MODERATE")) priceLevel = 2;
         else if (priceLevelStr.contains("EXPENSIVE")) priceLevel = 3;
         else if (priceLevelStr.contains("VERY_EXPENSIVE")) priceLevel = 4;
 
         return PlaceDetails.builder()
-                .placeId(node.path("id").asText())
-                .name(node.path("displayName").path("text").asText())
-                .formattedAddress(node.path("formattedAddress").asText())
-                .formattedPhoneNumber(node.path("nationalPhoneNumber").asText())
-                .internationalPhoneNumber(node.path("internationalPhoneNumber").asText())
-                .website(node.path("websiteUri").asText())
-                .url(node.path("googleMapsUri").asText())
-                .latitude(locationNode.path("latitude").asDouble())
-                .longitude(locationNode.path("longitude").asDouble())
-                .rating(node.path("rating").asDouble())
-                .userRatingsTotal(node.path("userRatingCount").asInt())
+                .placeId(node.path("id").asString(""))
+                .name(node.path("displayName").path("text").asString(""))
+                .formattedAddress(node.path("formattedAddress").asString(""))
+                .formattedPhoneNumber(node.path("nationalPhoneNumber").asString(""))
+                .internationalPhoneNumber(node.path("internationalPhoneNumber").asString(""))
+                .website(node.path("websiteUri").asString(""))
+                .url(node.path("googleMapsUri").asString(""))
+                .latitude(locationNode.path("latitude").asDouble(0))
+                .longitude(locationNode.path("longitude").asDouble(0))
+                .rating(node.path("rating").asDouble(0))
+                .userRatingsTotal(node.path("userRatingCount").asInt(0))
                 .priceLevel(priceLevel)
                 .types(types)
                 .photoReferences(photoReferences)
                 .reviews(reviews.isEmpty() ? null : reviews)
                 .openingHours(openingHours)
-                .utcOffset(node.path("utcOffsetMinutes").asInt())
+                .utcOffset(node.path("utcOffsetMinutes").asInt(0))
                 .build();
     }
 
@@ -772,14 +772,14 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             case "ZERO_RESULTS":
                 return; // Valid response, just no results
             case "REQUEST_DENIED":
-                String errorMessage = root.path("error_message").asText("API key is invalid");
+                String errorMessage = root.path("error_message").asString("API key is invalid");
                 log.error("Google Maps API request denied: {}", errorMessage);
                 throw GoogleMapsException.invalidApiKey();
             case "OVER_QUERY_LIMIT":
                 log.warn("Google Maps API rate limit exceeded");
                 throw GoogleMapsException.rateLimitExceeded();
             case "INVALID_REQUEST":
-                String invalidMsg = root.path("error_message").asText("Invalid request parameters");
+                String invalidMsg = root.path("error_message").asString("Invalid request parameters");
                 throw GoogleMapsException.apiError(invalidMsg);
             default:
                 throw GoogleMapsException.apiError("Unknown status: " + status);

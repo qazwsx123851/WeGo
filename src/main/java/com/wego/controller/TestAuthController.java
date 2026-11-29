@@ -6,6 +6,7 @@ import com.wego.security.UserPrincipal;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,6 +16,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -41,6 +43,9 @@ import java.util.UUID;
 public class TestAuthController {
 
     private final UserRepository userRepository;
+
+    @Value("${wego.session.signed-in-timeout:7d}")
+    private Duration signedInTimeout;
 
     /**
      * Authenticates a test user for E2E testing.
@@ -108,6 +113,9 @@ public class TestAuthController {
                 HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                 SecurityContextHolder.getContext()
         );
+
+        // The same lifetime a real sign-in gives the session (SignedInSuccessHandler)
+        session.setMaxInactiveInterval(Math.toIntExact(signedInTimeout.toSeconds()));
 
         log.info("[TEST] Test user authenticated: id={}, email={}", user.getId(), user.getEmail());
 

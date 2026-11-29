@@ -2,12 +2,18 @@ spring:
   application:
     name: wego
 
-  # Web Configuration - ignore missing static resources
+  # JSON: Jackson 3 (Spring Boot 4) with the defaults Spring Boot used for Jackson 2, so that
+  # the API reads and writes what it did before the upgrade. Among others: a request that
+  # leaves out a boolean field (ChatRequest.searchGrounding, UpdateActivityRequest.clear*)
+  # is read as false - Jackson 3 would refuse it.
+  jackson:
+    use-jackson2-defaults: true
+
+  # What the default error answer may say (it was server.error.* before Spring Boot 4)
   web:
-    resources:
-      add-mappings: true
-  mvc:
-    throw-exception-if-no-handler-found: false
+    error:
+      include-message: never
+      include-binding-errors: never
 
   # Database Configuration (Supabase PostgreSQL)
   datasource:
@@ -65,14 +71,6 @@ spring:
             user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
             user-name-attribute: sub
 
-  # Session Configuration
-  session:
-    timeout: 7d
-    cookie:
-      http-only: true
-      secure: true
-      same-site: lax
-
   # File Upload Configuration
   servlet:
     multipart:
@@ -82,9 +80,20 @@ spring:
 # Server Configuration
 server:
   port: ${PORT:8080}
-  error:
-    include-message: never
-    include-binding-errors: never
+  servlet:
+    # Sessions are kept in memory (there is no Spring Session, so spring.session.*
+    # would do nothing). This is how long a visitor's session lasts; a signed-in
+    # one is kept for wego.session.signed-in-timeout (SignedInSuccessHandler).
+    session:
+      timeout: 30m
+      # The session id travels in the cookie only. Without this, the first page
+      # of a new session gets ";jsessionid=…" added to every link on it, and the
+      # firewall then refuses those addresses.
+      tracking-modes: cookie
+      cookie:
+        http-only: true
+        same-site: lax
+        # `secure` is set in application-prod.yml: local development is plain http
 
 # Logging Configuration
 logging:
@@ -102,6 +111,22 @@ logging:
 # Custom Application Properties
 wego:
   base-url: ${WEGO_BASE_URL:http://localhost:8080}
+  session:
+    # How long a signed-in session is kept while nobody uses it
+    signed-in-timeout: ${WEGO_SIGNED_IN_TIMEOUT:7d}
+  # Features that can be turned off without a deployment: set the variable to false and
+  # restart (docs/RUNBOOK.md). Everything else keeps working without them.
+  features:
+    # Other people's changes appear on an open page
+    live-updates: ${WEGO_FEATURE_LIVE_UPDATES:true}
+    # Trip pages that were opened before can be read without a connection
+    offline: ${WEGO_FEATURE_OFFLINE:true}
+    # The assistant's answer is shown while it is written
+    assistant-streaming: ${WEGO_FEATURE_ASSISTANT_STREAMING:true}
+  payments:
+    # At startup: what was marked as paid before there were payment records is turned into
+    # records (see PaymentBackfill). Does nothing once everything is converted.
+    backfill: ${WEGO_PAYMENTS_BACKFILL:true}
   supabase:
     url: ${SUPABASE_URL:}
     service-key: ${SUPABASE_SERVICE_KEY:}
@@ -109,7 +134,6 @@ wego:
   external-api:
     google-maps:
       api-key: ${GOOGLE_MAPS_API_KEY:}
-      embed-api-key: ${GOOGLE_MAPS_EMBED_API_KEY:}
       enabled: ${GOOGLE_MAPS_ENABLED:false}
       use-routes-api: ${GOOGLE_MAPS_USE_ROUTES_API:true}
       routes-api:
@@ -136,7 +160,7 @@ wego:
     gemini:
       api-key: ${GEMINI_API_KEY:}
       enabled: ${GEMINI_ENABLED:false}
-      model: ${GEMINI_MODEL:gemini-2.5-flash}
+      model: ${GEMINI_MODEL:gemini-4-hydrogen}
       max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:4096}
       connect-timeout-ms: 5000
       read-timeout-ms: 30000

@@ -111,4 +111,91 @@ class RateLimitServiceTest {
             assertThat(bucket.getRemainingRequests()).isEqualTo(0);
         }
     }
+
+    @Nested
+    @DisplayName("tryReserve / release")
+    class ReserveAndRelease {
+
+        @Test
+        @DisplayName("hands out exactly as many uses as there are, with no window to wait out")
+        void handsOutEachUseOnce() {
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isTrue();
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isTrue();
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isTrue();
+
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isFalse();
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isFalse();
+        }
+
+        @Test
+        @DisplayName("a refused attempt does not use anything up")
+        void refusedAttemptCostsNothing() {
+            for (int i = 0; i < 3; i++) {
+                rateLimitService.tryReserve("demo:a", 3);
+            }
+            for (int i = 0; i < 10; i++) {
+                rateLimitService.tryReserve("demo:a", 3);
+            }
+
+            rateLimitService.release("demo:a");
+
+            // One release frees one use, however many refusals came before it
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isTrue();
+            assertThat(rateLimitService.tryReserve("demo:a", 3)).isFalse();
+        }
+
+        @Test
+        @DisplayName("keys are counted apart")
+        void keysAreSeparate() {
+            for (int i = 0; i < 3; i++) {
+                rateLimitService.tryReserve("demo:a", 3);
+            }
+
+            assertThat(rateLimitService.tryReserve("demo:b", 3)).isTrue();
+        }
+
+        @Test
+        @DisplayName("releasing more than was taken, or a key nobody used, never adds uses")
+        void releaseNeverGoesBelowZero() {
+            rateLimitService.release("demo:never-used");
+            rateLimitService.tryReserve("demo:a", 1);
+            rateLimitService.release("demo:a");
+            rateLimitService.release("demo:a");
+            rateLimitService.release("demo:a");
+
+            assertThat(rateLimitService.tryReserve("demo:a", 1)).isTrue();
+            assertThat(rateLimitService.tryReserve("demo:a", 1)).isFalse();
+            assertThat(rateLimitService.tryReserve("demo:never-used", 1)).isTrue();
+            assertThat(rateLimitService.tryReserve("demo:never-used", 1)).isFalse();
+        }
+
+        @Test
+        @DisplayName("many requests at once still get only the uses there are")
+        void concurrentCallersShareTheUses() throws Exception {
+            int callers = 32;
+            java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(callers);
+            java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicInteger granted = new java.util.concurrent.atomic.AtomicInteger();
+            try {
+                java.util.List<java.util.concurrent.Future<?>> done = new java.util.ArrayList<>();
+                for (int i = 0; i < callers; i++) {
+                    done.add(pool.submit(() -> {
+                        start.await();
+                        if (rateLimitService.tryReserve("demo:rush", 3)) {
+                            granted.incrementAndGet();
+                        }
+                        return null;
+                    }));
+                }
+                start.countDown();
+                for (java.util.concurrent.Future<?> each : done) {
+                    each.get(5, java.util.concurrent.TimeUnit.SECONDS);
+                }
+            } finally {
+                pool.shutdownNow();
+            }
+
+            assertThat(granted.get()).isEqualTo(3);
+        }
+    }
 }

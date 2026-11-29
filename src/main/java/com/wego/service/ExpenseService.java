@@ -22,6 +22,7 @@ import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -61,6 +62,9 @@ public class ExpenseService {
     private final ParticipantResolver participantResolver;
     private final PermissionChecker permissionChecker;
     private final SettlementService settlementService;
+    private final ApplicationEventPublisher events;
+    /** May be absent in a test of this class alone; an expense then has no rate fixed. */
+    private final ExchangeRateService exchangeRateService;
 
     /**
      * Creates a new expense for a trip.
@@ -70,6 +74,9 @@ public class ExpenseService {
      *   - pre: user has edit permission on trip
      *   - pre: for CUSTOM split type, split amounts must equal total
      *   - post: Expense and ExpenseSplits are persisted
+     *   - post: an expense in another currency than the trip's has today's rate fixed on it
+     *           (exchangeRate), so what it comes to in the trip's currency does not move
+     *           afterwards; when no rate can be had now it stays without one
      *   - calledBy: ExpenseApiController#createExpense
      *
      * @param tripId The trip ID
@@ -105,11 +112,13 @@ public class ExpenseService {
         }
 
         // Create expense entity
+        String currency = request.getCurrency() != null ? request.getCurrency() : trip.getBaseCurrency();
         Expense expense = Expense.builder()
                 .tripId(tripId)
                 .description(request.getDescription())
                 .amount(request.getAmount())
-                .currency(request.getCurrency() != null ? request.getCurrency() : trip.getBaseCurrency())
+                .currency(currency)
+                .exchangeRate(rateToFix(currency, trip.getBaseCurrency()))
                 .paidBy(request.getPaidBy())
                 .splitType(request.getSplitType())
                 .category(request.getCategory())
@@ -126,6 +135,7 @@ public class ExpenseService {
         expenseSplitRepository.saveAll(splits);
 
         log.info("Created expense {} for trip {}", expense.getId(), tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
 
         settlementService.evictExpenseCaches(tripId);
 
@@ -193,7 +203,12 @@ public class ExpenseService {
      *   - pre: expenseId != null, request != null, userId != null
      *   - pre: user has edit permission on the expense's trip
      *   - post: Expense is updated with non-null fields from request
-     *   - calledBy: ExpenseApiController#updateExpense
+     *   - post: the shares are worked out again (and are then all unpaid) when the way of
+     *           sharing changes, when a new amount is given, or when the request names the
+     *           shares; otherwise they stay as they are
+     *   - post: an equally shared expense is shared among the people the request names,
+     *           or, when it names none, among the people who share it now
+     *   - calledBy: ExpenseApiController#updateExpense, ExpenseWebController#updateExpense
      *
      * @param expenseId The expense ID
      * @param request The update request
@@ -220,8 +235,12 @@ public class ExpenseService {
         if (request.getAmount() != null) {
             expense.setAmount(request.getAmount());
         }
-        if (request.getCurrency() != null) {
+        if (request.getCurrency() != null && !request.getCurrency().equals(expense.getCurrency())) {
+            // Another currency: another rate, today's (none when it is now the trip's own)
             expense.setCurrency(request.getCurrency());
+            String baseCurrency = tripRepository.findById(expense.getTripId())
+                    .map(trip -> trip.getBaseCurrency()).orElse(null);
+            expense.setExchangeRate(rateToFix(request.getCurrency(), baseCurrency));
         }
         if (request.getPaidBy() != null) {
             // Validate paidBy is a trip member or active ghost member (CRITICAL: prevent cross-trip ghost injection)
@@ -261,30 +280,37 @@ public class ExpenseService {
 
             List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
             expenseSplitRepository.saveAll(newSplits);
-        } else if (request.getAmount() != null && expense.getSplitType() == SplitType.EQUAL) {
-            // Recalculate equal splits if amount changed, preserving existing split members
-            List<ExpenseSplit> existingSplits = expenseSplitRepository.findByExpenseId(expenseId);
-            List<CreateExpenseRequest.SplitRequest> existingParticipants = existingSplits.stream()
-                    .map(s -> CreateExpenseRequest.SplitRequest.builder()
-                            .userId(s.getUserId())
-                            .build())
-                    .toList();
+        } else if (expense.getSplitType() == SplitType.EQUAL
+                   && (request.getAmount() != null || hasSplits(request))) {
+            // Recalculate equal splits: among the people the request names, or, when it
+            // names none, among the people who share the expense now
+            List<CreateExpenseRequest.SplitRequest> participants;
+            if (hasSplits(request)) {
+                participants = request.getSplits();
+            } else {
+                participants = expenseSplitRepository.findByExpenseId(expenseId).stream()
+                        .map(s -> CreateExpenseRequest.SplitRequest.builder()
+                                .userId(s.getUserId())
+                                .build())
+                        .toList();
+            }
 
             expenseSplitRepository.deleteByExpenseId(expenseId);
 
             CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
                     .amount(expense.getAmount())
                     .splitType(SplitType.EQUAL)
-                    .splits(existingParticipants)
+                    .splits(participants)
                     .build();
 
             List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
             expenseSplitRepository.saveAll(newSplits);
-        } else if (request.getAmount() != null && request.getSplits() != null
+        } else if (request.getSplits() != null
                    && (expense.getSplitType() == SplitType.CUSTOM
                        || expense.getSplitType() == SplitType.PERCENTAGE
                        || expense.getSplitType() == SplitType.SHARES)) {
-            // Recalculate non-EQUAL splits when amount changes and new splits provided
+            // Recalculate non-EQUAL splits when new splits are provided, with or without
+            // a new amount (the shares are checked against the amount either way)
             expenseSplitRepository.deleteByExpenseId(expenseId);
 
             CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
@@ -300,10 +326,20 @@ public class ExpenseService {
         expense = expenseRepository.save(expense);
 
         log.info("Updated expense {}", expenseId);
+        events.publishEvent(new TripChanged(expense.getTripId(), TripArea.EXPENSES, userId));
 
         settlementService.evictExpenseCaches(expense.getTripId());
 
         return buildExpenseResponse(expense);
+    }
+
+    /** The rate to fix on an expense in `currency`, or null (the trip's own currency, or none to be had). */
+    private BigDecimal rateToFix(String currency, String baseCurrency) {
+        return exchangeRateService != null ? exchangeRateService.rateToFix(currency, baseCurrency) : null;
+    }
+
+    private static boolean hasSplits(UpdateExpenseRequest request) {
+        return request.getSplits() != null && !request.getSplits().isEmpty();
     }
 
     /**
@@ -347,6 +383,7 @@ public class ExpenseService {
         settlementService.evictExpenseCaches(tripId);
 
         log.info("Deleted expense {}", expenseId);
+        events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
     }
 
     /**
@@ -717,34 +754,6 @@ public class ExpenseService {
             throw new ForbiddenException("您沒有權限查看此行程");
         }
         return expenseRepository.sumAmountByTripIdAndCurrency(tripId, currency);
-    }
-
-    /**
-     * Calculates user's balance in a specific trip.
-     *
-     * @contract
-     *   - pre: userId != null, tripId != null
-     *   - pre: user has view permission on trip
-     *   - post: Returns positive if owed to user, negative if user owes
-     *   - calls: ExpenseSplitRepository queries
-     *   - calledBy: TripController#showExpenses
-     *
-     * @param userId The user to calculate balance for
-     * @param tripId The trip to calculate balance in
-     * @return Balance amount (positive = owed to user, negative = user owes)
-     */
-    @Transactional(readOnly = true)
-    public BigDecimal calculateUserBalanceInTrip(UUID userId, UUID tripId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
-        BigDecimal owedToUser = java.util.Optional.ofNullable(
-                expenseSplitRepository.sumUnsettledAmountOwedToUserInTrip(userId, tripId))
-                .orElse(BigDecimal.ZERO);
-        BigDecimal owedByUser = java.util.Optional.ofNullable(
-                expenseSplitRepository.sumUnsettledAmountByUserIdAndTripId(userId, tripId))
-                .orElse(BigDecimal.ZERO);
-        return owedToUser.subtract(owedByUser);
     }
 
     /**

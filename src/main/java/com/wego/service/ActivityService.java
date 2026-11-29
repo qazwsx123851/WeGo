@@ -18,6 +18,7 @@ import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,7 @@ public class ActivityService {
     private final PermissionChecker permissionChecker;
     private final RouteOptimizer routeOptimizer;
     private final TransportCalculationService transportCalculationService;
+    private final ApplicationEventPublisher events;
 
     /**
      * Gets a single activity by ID.
@@ -148,6 +150,7 @@ public class ActivityService {
 
         Activity saved = activityRepository.save(activity);
         log.info("Created activity {} for trip {}", saved.getId(), tripId);
+        events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
 
         // Update transport info for next activity (if exists)
         updateNextActivityTransport(saved);
@@ -262,9 +265,13 @@ public class ActivityService {
         }
         if (request.getStartTime() != null) {
             activity.setStartTime(request.getStartTime());
+        } else if (request.isClearStartTime()) {
+            activity.setStartTime(null);
         }
         if (request.getDurationMinutes() != null) {
             activity.setDurationMinutes(request.getDurationMinutes());
+        } else if (request.isClearDuration()) {
+            activity.setDurationMinutes(null);
         }
         if (request.getNote() != null) {
             activity.setNote(request.getNote());
@@ -293,6 +300,8 @@ public class ActivityService {
 
         Activity saved = activityRepository.save(activity);
         log.info("Updated activity {}", activityId);
+
+        events.publishEvent(new TripChanged(saved.getTripId(), TripArea.ROUTE, userId));
 
         // Update transport for next activity if place or transport changed
         if (request.getPlaceId() != null || transportModeChanged) {
@@ -332,6 +341,7 @@ public class ActivityService {
 
         activityRepository.delete(activity);
         log.info("Deleted activity {}", activityId);
+        events.publishEvent(new TripChanged(activity.getTripId(), TripArea.ROUTE, userId));
     }
 
     /**
@@ -394,6 +404,7 @@ public class ActivityService {
         // Save all
         List<Activity> saved = activityRepository.saveAll(existingActivities);
         log.info("Reordered {} activities for trip {} day {}", saved.size(), tripId, request.getDay());
+        events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
 
         return mapActivitiesToResponses(saved);
     }
@@ -532,6 +543,7 @@ public class ActivityService {
         List<Activity> saved = activityRepository.saveAll(existingActivities);
         log.info("Applied optimized route for trip {} day {}, reordered {} activities",
                 tripId, day, saved.size());
+        events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
 
         // Return in new order
         List<Activity> orderedSaved = optimizedOrder.stream()
@@ -703,6 +715,7 @@ public class ActivityService {
 
         log.info("Completed transport recalculation for trip {}: {}",
                 tripId, result.getMessage());
+        events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
 
         return result;
     }

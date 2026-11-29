@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/*
+    The navigation bar (docs/ui-design-guide.md, section 5). Included by the layout; a page
+    chooses it with the layout parameters `nav` and `navItem`, never by including this.
+
+      kind     'global'  行程 · 花費 · 文件 · 我的
+               'trip'    總覽 · 路線 · 花費 · 文件 · 待辦   (inside one trip)
+      current  the item of the page being shown; it gets aria-current="page".
+               global: trips | expenses | documents | profile
+               trip:   overview | activities | expenses | documents | todos
+               A sub-page names the item it belongs to (settlement → expenses,
+               members → overview, a form → the list it adds to).
+      tripId   the trip, for kind='trip' outside the demo
+      demo     true on demo pages: the items lead to /demo/trip…
+
+    Test ids: nav-global / nav-trip on the <nav>, nav-{kind}-{item} on each link.
+
+    Below 1024px it is a bar floating at the bottom; from 1024px a rail on the left
+    (components/nav.css). <wego-nav> adds the sliding indicator and folds the bar while
+    scrolling; without the script the links and the current item still show.
+
+    Each item: { key, label, icon, address }.
+*/-->
+<wego-nav th:fragment="nav(kind, current, tripId, demo)"
+          th:with="inDemo=${demo ?: false},
+                   base=${(demo ?: false) ? '/demo/trip' : '/trips/' + tripId},
+                   items=${kind == 'trip'
+                       ? { {'overview', '總覽', 'globe', base},
+                           {'activities', '路線', 'pin', base + '/activities'},
+                           {'expenses', '花費', 'receipt', base + '/expenses'},
+                           {'documents', '文件', 'file', base + '/documents'},
+                           {'todos', '待辦', 'list', base + '/todos'} }
+                       : { {'trips', '行程', 'plane', '/trips'},
+                           {'expenses', '花費', 'receipt', '/expenses'},
+                           {'documents', '文件', 'file', '/documents'},
+                           {'profile', '我的', 'user', '/profile'} }}">
+    <a class="ui-nav__brand" th:href="${inDemo} ? @{/} : @{/trips}" th:attr="data-testid=|nav-${kind}-brand|">We<b>Go</b></a>
+    <nav class="ui-nav__bar" th:aria-label="${kind == 'trip'} ? '行程內導覽' : '全站導覽'" th:attr="data-testid=|nav-${kind}|">
+        <span class="ui-nav__thumb" aria-hidden="true"></span>
+        <a th:each="item : ${items}" class="ui-nav__item"
+           th:href="@{${item[3]}}"
+           th:attr="data-testid=|nav-${kind}-${item[0]}|,
+                    aria-current=${item[0] == current} ? 'page'">
+            <svg th:replace="~{fragments/ui/icon :: icon(${item[2]}, 20)}"></svg>
+            <span class="ui-nav__label" th:text="${item[1]}">行程</span>
+        </a>
+    </nav>
+</wego-nav>
+</body>
+</html>

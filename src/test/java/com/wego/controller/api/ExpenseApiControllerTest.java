@@ -1,6 +1,6 @@
 package com.wego.controller.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ExpenseResponse;
@@ -17,9 +17,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
-import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
@@ -35,6 +37,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
@@ -64,10 +68,10 @@ class ExpenseApiControllerTest {
     @Autowired
     private ObjectMapper objectMapper;
 
-    @MockBean
+    @MockitoBean
     private ExpenseService expenseService;
 
-    @MockBean
+    @MockitoBean
     private SettlementService settlementService;
 
     private UUID tripId;
@@ -102,7 +106,6 @@ class ExpenseApiControllerTest {
                 .userId(userId)
                 .userNickname("Test User")
                 .amount(new BigDecimal("500"))
-                .isSettled(false)
                 .build();
 
         testExpenseResponse = ExpenseResponse.builder()
@@ -150,6 +153,47 @@ class ExpenseApiControllerTest {
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.data.id").value(expenseId.toString()))
                     .andExpect(jsonPath("$.data.description").value("Test Expense"));
+        }
+
+        @Test
+        @DisplayName("each share of a custom split is validated too: one without a person is refused, a request that leaves out a boolean is not")
+        void createExpense_withInvalidShare_shouldReturn400() throws Exception {
+            String body = """
+                    {"description":"Dinner","amount":1000,"paidBy":"%s","splitType":"CUSTOM",
+                     "splits":[{"userId":"%s","amount":600},{"amount":400}]}
+                    """.formatted(userId, userId);
+
+            mockMvc.perform(post("/api/trips/{tripId}/expenses", tripId)
+                            .with(oauth2Login().oauth2User(userPrincipal))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+
+            verify(expenseService, never()).createExpense(any(), any(), any());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {
+                "{bad",
+                "",
+                "{\"description\":\"Dinner\",\"amount\":\"a lot\",\"splitType\":\"EQUAL\"}",
+                "{\"description\":\"Dinner\",\"amount\":1000,\"splitType\":\"NO_SUCH_TYPE\"}"})
+        @DisplayName("a body that cannot be read is the sender's mistake: 400, and nothing about the parser is said")
+        void createExpense_withUnreadableBody_shouldReturn400(String body) throws Exception {
+            mockMvc.perform(post("/api/trips/{tripId}/expenses", tripId)
+                            .with(oauth2Login().oauth2User(userPrincipal))
+                            .with(csrf())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.success").value(false))
+                    .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.message").value("The request body could not be read"));
+
+            verify(expenseService, never()).createExpense(any(), any(), any());
         }
 
         @Test
@@ -448,74 +492,6 @@ class ExpenseApiControllerTest {
                     .andExpect(jsonPath("$.success").value(true))
                     .andExpect(jsonPath("$.data.settlements").isEmpty())
                     .andExpect(jsonPath("$.data.totalExpenses").value(0));
-        }
-    }
-
-    @Nested
-    @DisplayName("PUT /api/expense-splits/{splitId}/settle")
-    class MarkAsSettledTests {
-
-        @Test
-        @DisplayName("should mark split as settled")
-        void markAsSettled_withValidInput_shouldReturn200() throws Exception {
-            // Given
-            doNothing().when(settlementService).markAsSettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/settle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.success").value(true));
-        }
-
-        @Test
-        @DisplayName("should return 404 when split not found")
-        void markAsSettled_withNonExistentSplit_shouldReturn404() throws Exception {
-            // Given
-            doThrow(new ResourceNotFoundException("ExpenseSplit", splitId.toString()))
-                    .when(settlementService).markAsSettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/settle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.success").value(false));
-        }
-    }
-
-    @Nested
-    @DisplayName("PUT /api/expense-splits/{splitId}/unsettle")
-    class MarkAsUnsettledTests {
-
-        @Test
-        @DisplayName("should mark split as unsettled")
-        void markAsUnsettled_withValidInput_shouldReturn200() throws Exception {
-            // Given
-            doNothing().when(settlementService).markAsUnsettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/unsettle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.success").value(true));
-        }
-
-        @Test
-        @DisplayName("should return 403 when user has no permission")
-        void markAsUnsettled_withNoPermission_shouldReturn403() throws Exception {
-            // Given
-            doThrow(new ForbiddenException("No permission"))
-                    .when(settlementService).markAsUnsettled(eq(splitId), any(UUID.class));
-
-            // When & Then
-            mockMvc.perform(put("/api/expense-splits/{splitId}/unsettle", splitId)
-                            .with(oauth2Login().oauth2User(userPrincipal))
-                            .with(csrf()))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.success").value(false));
         }
     }
 }

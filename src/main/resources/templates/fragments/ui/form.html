@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Form controls (components/form.css; docs/ui-design-guide.md, 6.2). All of them are
+    native controls: they work without JavaScript and take part in the form as usual.
+
+    Usage:
+        <div th:replace="~{fragments/ui/form :: text(id='trip-title', name='title', label='行程名稱', value=${trip?.title}, maxlength=50, required=true, invalid=${titleError})}"></div>
+        <div th:replace="~{fragments/ui/form :: multiline(id='stop-note', name='note', label='備註', value=${stop?.note}, rows=3)}"></div>
+        <div th:replace="~{fragments/ui/form :: dropdown(id='trip-currency', name='currency', label='主要幣別', options=~{::currency-options})}"></div>
+        <label th:replace="~{fragments/ui/form :: switch(id='todo-notify', name='notify', label='到期前提醒我', checked=true)}"></label>
+        <label th:replace="~{fragments/ui/form :: checkbox(id='split-mei', name='members', value='2', label='小美', checked=true)}"></label>
+        <label th:replace="~{fragments/ui/form :: radio(id='role-editor', name='role', value='EDITOR', label='編輯者', checked=true)}"></label>
+        <fieldset th:replace="~{fragments/ui/form :: chips(label='類別', items=~{::category-chips})}"></fieldset>
+            <label th:replace="~{fragments/ui/form :: chip(name='category', value='FOOD', label='餐飲', icon='food', line='food', checked=true)}"></label>
+        <div th:replace="~{fragments/ui/form :: file(id='doc-file', name='file', title='選擇檔案', hint='PDF、JPG、PNG，最大 10 MB', accept='application/pdf,image/*')}"></div>
+
+    The fragments for <textarea> and <select> are called multiline and dropdown: a fragment
+    selector also matches elements by tag name, so a fragment must not have the name of a tag.
+
+    Parameters are passed by name. `id`, `name` and `label` are required; the rest are
+    optional:
+      value         the current value
+      type          text (default), email, url, tel, search, password, date, time …
+      required      true: the field must be filled in
+      maxlength     the longest text allowed; the field shows how much is used
+      autocomplete  the browser's autofill hint (off, name, email …)
+      inputmode     which keyboard a phone shows (numeric, decimal, email …)
+      earliest      for a date or a time: the first value that can be chosen (the `min` attribute)
+      latest        for a date or a time: the last value that can be chosen (the `max` attribute)
+      hint          help shown under the field
+      invalid       the error message; when set the field is marked invalid and the message
+                    is announced. Say how to fix it: 「行程名稱不能空白」.
+      focus         true: this field gets focus when the sheet it is in opens
+      testid        data-testid
+
+    The label is always visible: it floats above the text in a text field and sits above a
+    textarea or a select. The placeholder is not used.
+
+    The optional parameters are read by name. Do not give a model attribute one of these
+    names (hint, invalid, required, maxlength, inputmode, earliest, latest, focus, checked, testid …).
+*/-->
+
+<!--/* A line of text */-->
+<div th:fragment="text" class="ui-field" th:classappend="${maxlength != null} ? 'ui-field--count'"
+     th:attr="data-invalid=${invalid != null} ? 'true'">
+    <input class="ui-field__input" placeholder=" " th:id="${id}" th:name="${name}" th:type="${type} ?: 'text'" th:value="${value}"
+           th:required="${required == true}"
+           th:attr="maxlength=${maxlength}, autocomplete=${autocomplete}, inputmode=${inputmode}, data-testid=${testid},
+                    min=${earliest}, max=${latest},
+                    data-sheet-focus=${focus == true} ? 'true',
+                    aria-invalid=${invalid != null} ? 'true',
+                    aria-describedby=${invalid != null or hint != null} ? |${id}-msg|">
+    <label class="ui-field__label" th:for="${id}" th:text="${label}">行程名稱</label>
+    <span th:if="${maxlength != null}" class="ui-field__count" aria-hidden="true"
+          th:text="|${value != null ? #strings.length(value) : 0}/${maxlength}|" data-field-count>0/50</span>
+    <p th:if="${invalid != null}" class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:text="${invalid}">行程名稱不能空白</p>
+    <p th:if="${invalid == null and hint != null}" class="ui-field__hint" th:id="|${id}-msg|" th:text="${hint}">最多 50 個字</p>
+</div>
+
+<!--/* Several lines */-->
+<div th:fragment="multiline" class="ui-field ui-field--top" th:attr="data-invalid=${invalid != null} ? 'true'">
+    <label class="ui-field__label" th:for="${id}" th:text="${label}">備註</label>
+    <textarea class="ui-field__input" th:id="${id}" th:name="${name}" th:rows="${rows} ?: 3" th:text="${value}"
+              th:required="${required == true}"
+              th:attr="maxlength=${maxlength}, data-testid=${testid},
+                       aria-invalid=${invalid != null} ? 'true',
+                       aria-describedby=${invalid != null or hint != null} ? |${id}-msg|"></textarea>
+    <p th:if="${invalid != null}" class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:text="${invalid}">備註太長</p>
+    <p th:if="${invalid == null and hint != null}" class="ui-field__hint" th:id="|${id}-msg|" th:text="${hint}">只有成員看得到</p>
+</div>
+
+<!--/*
+    A choice among six options or more (fewer: chips or a segmented control).
+    `options` is a fragment of the page holding the <option> elements.
+*/-->
+<div th:fragment="dropdown" class="ui-field ui-field--top" th:attr="data-invalid=${invalid != null} ? 'true'">
+    <label class="ui-field__label" th:for="${id}" th:text="${label}">主要幣別</label>
+    <span class="ui-select">
+        <select class="ui-field__input" th:id="${id}" th:name="${name}" th:required="${required == true}"
+                th:attr="data-testid=${testid}, aria-invalid=${invalid != null} ? 'true',
+                         aria-describedby=${invalid != null or hint != null} ? |${id}-msg|"
+                th:insert="${options}"></select>
+        <svg th:replace="~{fragments/ui/icon :: icon('down', 20)}"></svg>
+    </span>
+    <p th:if="${invalid != null}" class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:text="${invalid}">請選一種幣別</p>
+    <p th:if="${invalid == null and hint != null}" class="ui-field__hint" th:id="|${id}-msg|" th:text="${hint}">之後可以再改</p>
+</div>
+
+<!--/* A setting that is on or off */-->
+<label th:fragment="switch" class="ui-switch" th:for="${id}">
+    <span th:text="${label}">到期前提醒我</span>
+    <input type="checkbox" role="switch" th:id="${id}" th:name="${name}" th:value="${value} ?: 'true'"
+           th:checked="${checked == true}" th:disabled="${disabled == true}" th:attr="data-testid=${testid}">
+    <span class="ui-switch__track" aria-hidden="true"></span>
+</label>
+
+<label th:fragment="checkbox" class="ui-check" th:for="${id}">
+    <input type="checkbox" th:id="${id}" th:name="${name}" th:value="${value} ?: 'true'"
+           th:checked="${checked == true}" th:disabled="${disabled == true}" th:attr="data-testid=${testid}">
+    <span class="ui-check__box" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>
+    <span th:text="${label}">小美</span>
+</label>
+
+<label th:fragment="radio" class="ui-check ui-check--radio" th:for="${id}">
+    <input type="radio" th:id="${id}" th:name="${name}" th:value="${value}"
+           th:checked="${checked == true}" th:disabled="${disabled == true}" th:attr="data-testid=${testid}">
+    <span class="ui-check__box" aria-hidden="true"></span>
+    <span th:text="${label}">編輯者</span>
+</label>
+
+<!--/*
+    One category among a few. `items` is a fragment of the page holding the chips.
+*/-->
+<fieldset th:fragment="chips" class="ui-chips" th:attr="data-testid=${testid}">
+    <legend th:text="${label}">類別</legend>
+    <th:block th:insert="${items}"></th:block>
+</fieldset>
+
+<!--/*
+    line: the category's line colour — sight, food, stay, move, shop, fun, health, other
+*/-->
+<label th:fragment="chip" class="ui-chip" th:attr="data-line=${line} ?: 'other'">
+    <input type="radio" th:name="${name}" th:value="${value}" th:checked="${checked == true}" th:attr="data-testid=${testid}">
+    <span class="ui-chip__dot" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${icon}, 16)}"></svg></span>
+    <span th:text="${label}">餐飲</span>
+</label>
+
+<!--/*
+    Choosing a file. The browser's own control stays visible inside: it names the chosen
+    file and takes a file dropped on it.
+
+    `invalid` is the message when the file was refused. The place for it is always there
+    (`{id}-msg`, empty when nothing is wrong), so a script that checks the file before it
+    is sent writes its message to the same place.
+*/-->
+<div th:fragment="file" class="ui-file" th:attr="data-invalid=${invalid != null} ? 'true'">
+    <label class="ui-drop" th:for="${id}">
+        <svg th:replace="~{fragments/ui/icon :: icon('upload', 24)}"></svg>
+        <span class="ui-drop__title" th:text="${title}">選擇檔案</span>
+        <span th:if="${hint != null}" th:id="|${id}-hint|" th:text="${hint}">PDF、JPG、PNG，最大 10 MB</span>
+        <input class="ui-drop__input" type="file" th:id="${id}" th:name="${name}" th:required="${required == true}"
+               th:attr="accept=${accept}, data-testid=${testid}, aria-invalid=${invalid != null} ? 'true',
+                        aria-describedby=${hint != null} ? |${id}-hint ${id}-msg| : |${id}-msg|">
+    </label>
+    <p class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:attr="data-testid=${testid != null} ? |${testid}-error|" th:text="${invalid}"></p>
+</div>
+</html>

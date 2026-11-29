@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The members of a trip: what the sheet over the trip's overview shows
+    (MemberWebController; the sample trip's DemoTripController shows `list`).
+
+    Two contents, each with an address (data-sheet-address: after a form's answer took the
+    other's place, the address bar says what is in the sheet):
+      list    everyone, the invite link, and — for the owner — a form that gives someone
+              without an account a place in the trip
+      person  one person, for the owner: their role, taking them out, and for someone
+              without an account giving their records to a member who has joined
+
+    People without an account (the entity calls them ghost members) are 「還沒加入」.
+
+    Every form answers into the sheet. Nothing here has a script of its own except the
+    copy button (js/lib/copy.js).
+*/-->
+
+<!--/*
+    Everyone.
+    Expects: memberSheet (MemberViewHelper.Sheet), tripBase, sheetAddress, trip, isDemo
+    (demo only); after a form came back: waitingName, waitingNote, waitingError.
+*/-->
+<div th:fragment="list" class="mem" data-sheet-title="成員" data-testid="member-sheet"
+     th:attr="data-sheet-address=${sheetAddress}">
+    <p class="mem__count" data-testid="member-count" th:text="${memberSheet.count}">4 人，1 位還沒加入</p>
+
+    <ul class="mem__list" data-testid="member-list">
+        <li th:each="p : ${memberSheet.people}">
+            <a th:if="${p.href != null}" class="mem-row" th:href="${p.href}" data-sheet-link data-testid="member-row"
+               th:attr="data-id=${p.id}, data-role=${p.role}">
+                <th:block th:replace="~{member/fragments :: who(${p}, 40)}"></th:block>
+                <span class="mem-row__go"><span class="sr-only">，管理</span><svg th:replace="~{fragments/ui/icon :: icon('right', 20)}"></svg></span>
+            </a>
+            <div th:if="${p.href == null}" class="mem-row" data-testid="member-row" th:attr="data-id=${p.id}, data-role=${p.role}">
+                <th:block th:replace="~{member/fragments :: who(${p}, 40)}"></th:block>
+            </div>
+        </li>
+    </ul>
+
+    <section th:if="${memberSheet.canInvite}" class="mem-invite" aria-labelledby="member-invite-h" data-testid="member-invite">
+        <div class="mem-invite__text">
+            <h3 id="member-invite-h">邀請連結</h3>
+            <p th:if="${memberSheet.invite == null}">7 天內有效，用連結加入的人是編輯者。</p>
+            <p th:if="${memberSheet.invite != null}" class="ui-num" data-testid="member-invite-until"
+               th:text="|${memberSheet.invite.until}，用連結加入的人是${memberSheet.invite.roleLabel}。|">11/29 週日 22:30 前有效，用連結加入的人是編輯者。</p>
+        </div>
+        <form th:if="${memberSheet.invite == null}" method="post" data-testid="member-invite-form"
+              th:action="|${tripBase}/members/invite|" th:attr="hx-post=|${tripBase}/members/invite|"
+              hx-target="#route-sheet-body" hx-swap="innerHTML">
+            <button th:replace="~{fragments/ui/button :: btn(label='產生連結', variant='accent', size='sm', type='submit', testid='member-invite-create')}"></button>
+        </form>
+        <th:block th:if="${memberSheet.invite != null}">
+        <button type="button" class="ui-btn ui-btn--accent ui-btn--sm" data-copy="member-invite-link" data-copied="已複製邀請連結"
+                data-testid="member-invite-copy">
+            <th:block th:replace="~{fragments/ui/button :: content('複製', 'copy')}"></th:block>
+        </button>
+        <input class="mem-invite__url" id="member-invite-link" type="text" readonly aria-label="邀請連結的網址"
+               data-testid="member-invite-link" th:value="${memberSheet.invite.url}">
+        </th:block>
+    </section>
+
+    <details th:if="${memberSheet.owner}" class="mem-more" data-testid="member-waiting" th:open="${waitingError != null}">
+        <summary data-testid="member-waiting-open">
+            <svg th:replace="~{fragments/ui/icon :: icon('plus', 20)}"></svg>
+            <span>加一位還沒有帳號的人</span>
+        </summary>
+        <form class="mem-more__form" method="post" novalidate data-testid="member-waiting-form"
+              th:action="|${tripBase}/members/waiting|" th:attr="hx-post=|${tripBase}/members/waiting|"
+              hx-target="#route-sheet-body" hx-swap="innerHTML">
+            <p class="mem-note">朋友還沒註冊也可以先排進來，花費能先記在他們名下。等本人加入後，再把紀錄併給本人。</p>
+            <div th:replace="~{fragments/ui/form :: text(id='member-waiting-name', name='name', label='名字', value=${waitingName},
+                    maxlength=50, required=true, autocomplete='off', invalid=${waitingError}, testid='member-waiting-name')}"></div>
+            <div th:replace="~{fragments/ui/form :: text(id='member-waiting-note', name='note', label='備註，可以不填', value=${waitingNote},
+                    maxlength=200, autocomplete='off', testid='member-waiting-note')}"></div>
+            <button th:replace="~{fragments/ui/button :: btn(label='加入行程', variant='accent', type='submit', block=true, testid='member-waiting-add')}"></button>
+        </form>
+    </details>
+
+    <form th:if="${memberSheet.canLeave and isDemo != true}" method="post" data-testid="member-leave-form"
+          th:action="|${tripBase}/members/leave|"
+          th:attr="hx-post=|${tripBase}/members/leave|, hx-confirm=|離開「${trip.title}」？|"
+          hx-target="#route-sheet-body" hx-swap="innerHTML"
+          data-confirm-text="離開之後你看不到這個行程。已經記的花費與分攤不會變。要再加入，需要新的邀請連結。"
+          data-confirm-label="離開" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='離開這個行程', variant='ghost', type='submit', block=true, testid='member-leave')}"></button>
+    </form>
+</div>
+
+<!--/* A person: their avatar, their name and what they are in the trip. */-->
+<th:block th:fragment="who(p, size)">
+    <span th:if="${!p.waiting}" aria-hidden="true"><span th:replace="~{fragments/ui/card :: avatar(${p.name}, ${p.tone}, ${size})}"></span></span>
+    <span th:if="${p.waiting}" class="ui-avatar ui-avatar--ghost" aria-hidden="true" th:classappend="|ui-avatar--${size}|"
+          th:text="${#strings.substring(p.name, 0, 1)}">阿</span>
+    <span class="mem-row__name" data-testid="member-name">
+        <b th:text="${p.name}">美香</b><span th:if="${p.me}">（你）</span>
+    </span>
+    <span data-testid="member-role"><span th:replace="~{fragments/ui/card :: tag(${p.roleLabel}, ${p.roleTone})}"></span></span>
+</th:block>
+
+<!--/*
+    One person, for the owner.
+    Expects: memberDetail (MemberViewHelper.Detail), tripBase, sheetAddress; memberError
+    when something the owner asked for was not done.
+*/-->
+<div th:fragment="person" class="mem" data-testid="member-person" th:with="p=${memberDetail.person}"
+     th:attr="data-sheet-title=${p.name}, data-sheet-address=${sheetAddress}, data-id=${p.id}">
+    <a class="mem-back" th:href="|${tripBase}/members|" data-sheet-link data-sheet-focus data-testid="member-back">
+        <svg th:replace="~{fragments/ui/icon :: icon('left', 20)}"></svg>所有成員
+    </a>
+
+    <div class="mem-row mem-row--head">
+        <th:block th:replace="~{member/fragments :: who(${p}, 56)}"></th:block>
+    </div>
+
+    <p th:if="${memberError != null}" class="mem-wrong" role="alert" data-testid="member-error" th:text="${memberError}">有花費記在這個人身上，不能直接移除。</p>
+
+    <th:block th:if="${!p.waiting}">
+    <form class="mem-part" method="post" data-testid="member-role-form"
+          th:action="|${p.href}/role|" th:attr="hx-post=|${p.href}/role|" hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <fieldset class="mem-choice">
+            <legend>在這個行程可以做什麼</legend>
+            <label th:replace="~{fragments/ui/form :: radio(id='member-role-editor', name='role', value='EDITOR', label='編輯者：可以排路線、記花費、上傳文件',
+                    checked=${memberDetail.editor}, testid='member-role-editor')}"></label>
+            <label th:replace="~{fragments/ui/form :: radio(id='member-role-viewer', name='role', value='VIEWER', label='檢視者：看得到全部內容，不能改',
+                    checked=${!memberDetail.editor}, testid='member-role-viewer')}"></label>
+        </fieldset>
+        <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', block=true, testid='member-role-save')}"></button>
+    </form>
+    <form method="post" data-testid="member-remove-form"
+          th:action="|${p.href}/remove|" th:attr="hx-post=|${p.href}/remove|, hx-confirm=|把${p.name}移出行程？|"
+          hx-target="#route-sheet-body" hx-swap="innerHTML"
+          data-confirm-text="移出之後對方看不到這個行程。已經記的花費與分攤不會變。要再加入，需要新的邀請連結。"
+          data-confirm-label="移出" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='移出行程', variant='ghost', type='submit', icon='trash', block=true, testid='member-remove')}"></button>
+    </form>
+    </th:block>
+
+    <th:block th:if="${p.waiting}">
+    <p class="mem-note" data-testid="member-waiting-about">先排進行程了，還沒有自己的帳號。花費可以記在這個名字下。</p>
+
+    <form th:if="${!#lists.isEmpty(memberDetail.targets)}" class="mem-part" method="post" data-testid="member-merge-form"
+          th:action="|${p.href}/merge|" th:attr="hx-post=|${p.href}/merge|, hx-confirm=|把${p.name}的紀錄併給選的成員？|"
+          hx-target="#route-sheet-body" hx-swap="innerHTML"
+          th:data-confirm-text="|${p.name}付的錢與要分攤的花費都會改到那位成員名下，${p.name}會從名單上消失。合併之後無法復原。|"
+          data-confirm-label="合併">
+        <div th:replace="~{fragments/ui/form :: dropdown(id='member-merge-target', name='target', label='本人加入了？把紀錄併給',
+                options=~{member/fragments :: targets}, required=true, testid='member-merge-target')}"></div>
+        <button th:replace="~{fragments/ui/button :: btn(label='合併', variant='accent', type='submit', block=true, testid='member-merge')}"></button>
+    </form>
+    <p th:if="${#lists.isEmpty(memberDetail.targets)}" class="mem-note" data-testid="member-merge-none">
+        等本人用邀請連結加入之後，回到這裡把紀錄併給本人。
+    </p>
+
+    <form method="post" data-testid="member-remove-form"
+          th:action="|${p.href}/remove|" th:attr="hx-post=|${p.href}/remove|, hx-confirm=|把${p.name}從行程移除？|"
+          hx-target="#route-sheet-body" hx-swap="innerHTML"
+          data-confirm-text="名下沒有花費才能移除。移除之後無法復原。"
+          data-confirm-label="移除" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='從行程移除', variant='ghost', type='submit', icon='trash', block=true, testid='member-remove')}"></button>
+    </form>
+    </th:block>
+</div>
+
+<th:block th:fragment="targets">
+    <option th:each="target : ${memberDetail.targets}" th:value="${target.id}" th:text="${target.name}">美香</option>
+</th:block>
+
+<!--/*
+    The answer to a change in who is in the trip: everyone goes to the request's target
+    (the sheet); the overview's two parts that show the members carry hx-swap-oob and go to
+    their own places.
+    Expects: what `list` expects, and what templates/trip/view.html expects.
+*/-->
+<th:block th:fragment="changed">
+    <div th:replace="~{member/fragments :: list}"></div>
+    <a th:replace="~{trip/view :: members-link(true)}"></a>
+    <main th:replace="~{trip/view :: main(true)}"></main>
+</th:block>
+</html>

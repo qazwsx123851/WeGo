@@ -1,0 +1,353 @@
+/*
+ * The travel assistant (templates/fragments/assistant.html, js/pages/assistant.js): a sheet
+ * with a conversation in it. The sheet itself is .ui-sheet (sheet.css).
+ *
+ *   .ui-assistant-entry  the button in the page header that opens it
+ *   .ui-chat             the sheet's body: the log, what can be asked, the field
+ *   .ui-chat__msg        one message: --user, --bot, --wait (dots), --error
+ *   .ui-chat__ideas      questions to start with
+ *   .ui-chat__limit      the demo's count of questions
+ *   .ui-chat__form       the field with its tools
+ */
+
+/* A conversation needs scripts: without them there is no way in */
+@media (scripting: none) {
+  .ui-assistant-entry {
+    display: none;
+  }
+}
+
+/* Below 1024px the sheet keeps one height, whatever the conversation holds */
+.ui-assistant .ui-sheet__panel {
+  height: min(640px, 92%);
+}
+
+@media (min-width: 1024px) {
+  .ui-assistant .ui-sheet__panel {
+    height: auto;
+  }
+}
+
+.ui-sheet__body.ui-chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 16px;
+  overflow: hidden;
+}
+
+.ui-chat > * {
+  flex: none;
+}
+
+/* ---------- Log ---------- */
+.ui-chat__log {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 8px 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-chat__log > * {
+  flex: none;
+}
+
+.ui-chat__msg {
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: var(--text-base);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.ui-chat__msg p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.ui-chat__msg > * + * {
+  margin-top: 6px;
+}
+
+.ui-chat__msg--bot,
+.ui-chat__msg--wait {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: var(--sunken);
+  color: var(--ink);
+}
+
+/* A reply that stopped half-way: what arrived stays, visibly not the whole answer (the
+   message under it says so in words) */
+.ui-chat__msg--bot[data-state='partial'] {
+  outline: 1px dashed var(--line-ctl);
+  outline-offset: -1px;
+  color: var(--ink-2);
+}
+
+.ui-chat__msg--user {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ui-chat__msg--bot ul,
+.ui-chat__msg--bot ol {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 0;
+  padding-left: 1.4em;
+}
+
+.ui-chat__msg--bot ul {
+  list-style: disc;
+}
+
+.ui-chat__msg--bot ol {
+  list-style: decimal;
+}
+
+.ui-chat__heading {
+  font-weight: 800;
+}
+
+.ui-chat__msg--bot .ui-chat__sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--line);
+  list-style: none;
+}
+
+.ui-chat__sources a {
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  min-height: 32px;
+  padding: 4px 12px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--accent-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Something went wrong: across the log, with a way to ask again */
+.ui-chat__msg--error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  max-width: none;
+  border-radius: var(--r-ctl);
+  background: var(--neg-soft);
+  color: var(--ink);
+}
+
+.ui-chat__msg--error > * + * {
+  margin-top: 0;
+}
+
+.ui-chat__msg--error > .ui-icon {
+  color: var(--neg);
+}
+
+/* Waiting for the reply */
+.ui-chat__dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.6em;
+}
+
+.ui-chat__dots > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-2);
+  animation: ui-chat-dot 1.2s var(--ease) infinite;
+}
+
+.ui-chat__dots > i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.ui-chat__dots > i:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes ui-chat-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+
+/* ---------- Questions to start with ---------- */
+.ui-chat__ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ui-chat__idea {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--t1) var(--ease);
+}
+
+.ui-chat__idea:hover {
+  background: var(--sunken);
+}
+
+/* ---------- The demo's count ---------- */
+.ui-chat__limit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--sunken);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+/* ---------- Field ---------- */
+.ui-chat__form {
+  display: grid;
+  gap: 2px;
+  padding: 4px 8px 8px 14px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-card);
+  background: var(--surface);
+}
+
+.ui-chat__form:focus-within {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+/* 16px: a smaller field makes iOS zoom the page when it gets focus */
+.ui-chat__input {
+  width: 100%;
+  min-height: 44px;
+  max-height: 120px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+}
+
+/* The ring is the form's (above) */
+:root .ui-chat__input:focus-visible {
+  outline: 0;
+}
+
+.ui-chat__input::placeholder {
+  color: var(--ink-2);
+}
+
+.ui-chat__input:disabled {
+  cursor: not-allowed;
+}
+
+.ui-chat__tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ui-chat__count {
+  margin-left: auto;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.ui-chat__count[data-state='warning'] {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.ui-chat__count[data-state='limit'] {
+  color: var(--neg);
+  font-weight: 700;
+}
+
+/* Answer with what is on the web today: off, or on (filled, with a tick) */
+.ui-chat__latest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-chat__latest[aria-pressed='true'] {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.ui-chat__latest > .ui-icon:last-of-type,
+.ui-chat__latest[aria-pressed='true'] > .ui-icon:first-of-type {
+  display: none;
+}
+
+.ui-chat__latest[aria-pressed='true'] > .ui-icon:last-of-type {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-chat__dots > i {
+    animation: none;
+  }
+
+  .ui-chat__idea {
+    transition: none;
+  }
+}

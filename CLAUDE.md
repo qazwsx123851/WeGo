@@ -1,6 +1,6 @@
 # WeGo - AI 開發指南
 
-> 旅遊規劃協作平台 | Spring Boot 3.x + Thymeleaf + Tailwind CSS + Supabase
+> 旅遊規劃協作平台 | Spring Boot 4.1 + Thymeleaf + Tailwind CSS + Supabase
 
 ## 回覆規則
 **永遠使用繁體中文回覆使用者。** 程式碼、檔名、技術術語可保留英文,但所有對話、說明、註解、commit message 描述等面向使用者的文字皆須使用繁體中文。
@@ -24,10 +24,63 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 | 層級 | 技術 |
 |------|------|
-| 後端 | Spring Boot 3.x (Java 17+) |
-| 前端 | Thymeleaf + Tailwind CSS |
+| 後端 | Spring Boot 4.1 (Java 17+)；JSON 是 Jackson 3（`tools.jackson.*`），測試標註的套件見 `docs/CONTRIB.md`「Spring Boot 4 的寫法」 |
+| 前端 | Thymeleaf + Tailwind CSS 4 + htmx 4；JS 由 esbuild 打包（`src/main/frontend/`） |
 | 資料庫 | Supabase (PostgreSQL 15+) |
 | 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API |
+
+---
+
+## UI 開發規則
+
+介面重構（設計語言「航廈」）在 2026-11-28 完成：每一頁都是新介面，舊的樣式、舊的腳本、`templates/demo/` 都已移除。下面是常態規則，不是過渡期的規則。
+
+| 要找什麼 | 看哪裡 |
+|----------|--------|
+| 設計規則 | `docs/ui-design-guide.md`（v3.1；第 11 節「常態規則」是一定要守的） |
+| 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
+| 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
+| 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～010；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
+| 當初的設計提案與 token 數值的來源 | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
+
+**做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
+
+**範例頁面**：待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單（有進度的上傳）看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`；沒有導覽的頁面看首頁、登入、錯誤頁（`components/public.css`、`controller/web/ErrorPage`）；只用 CSS 與伺服器輸出的 SVG 做的動態看首頁的短片（`fragments/reel.html`、`components/reel.css`、`js/pages/home.js`；它是「每頁一個自動播放」的唯一例外，條件在 `docs/ui-design-guide.md` 第 8 節）。
+
+**一定要守的**：
+- ❌ 不用 `location.reload()`：寫入之後用 htmx 換掉受影響的區塊
+- ❌ 不新增外部來源（CDN、第三方腳本與樣式）；套件用 npm 安裝、由 esbuild 打包。不用 Lottie、anime.js、Chart.js、flatpickr
+- ❌ 不建 `templates/demo/`：demo 用正式模板，差異用 `isDemo` 判斷
+- ❌ 不在模板或元件裡直接寫色碼（一律用 token）
+- ❌ CSP 只能收緊、不能放寬（`SecurityConfig.CONTENT_SECURITY_POLICY`）
+- ✅ 新增的互動元素加 `data-testid`
+- ✅ 顯示文字用「路線、花費、待辦」（不用「分帳、代辦」）；URL 與類別命名不改
+- ✅ 改了模板、JS 或 `src/main/frontend/src/` 之後執行 `npm run build`，輸出一起提交
+
+**已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
+
+**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、push、在 Supabase 建 `payments` 表、部署、上線後確認。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
+
+**做法**（寫新頁面或改頁面時照做）：
+- 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊
+- 導覽只有兩條，用版面的 `nav`（`'global'`／`'trip'`）與 `navItem`（這一頁屬於哪一項）指定；行程內的每一頁（含表單）都掛行程導覽。頁面不自己留底部的空間（不加 `pb-20`），也不放固定在底部的送出列（新增與編輯都在抽屜裡）。細節見 `docs/CONTRIB.md`「導覽」
+- 登入後的首頁是 `/trips`（`/dashboard` 只剩轉向）
+- 不新增手寫的對話框與 `window.confirm()`：確認用 `WeGo.ui.confirm({…})` 或 `fragments/ui/dialog`，新增與編輯用 `fragments/ui/sheet`，「更多」用 `fragments/ui/menu`（範例在 `/dev/ui`，寫法見 `docs/CONTRIB.md`）
+- 頁面用 `fragments/ui/` 的片段，不自己拼按鈕、欄位、清單列的 class：按鈕 `button :: btn`、欄位 `form :: text` 等、金額 `amount`、起訖日 `date-range`、幾選一 `segmented`、排序 `<wego-sortable>`、空／載入／錯誤 `state`。片段不能取跟 HTML 標籤一樣的名字，`th:if`／`th:each` 不能跟 `th:replace` 寫在同一個元素上（規則與寫法見 `docs/CONTRIB.md`「按鈕、表單、清單的片段怎麼用」）
+- 換頁轉場由瀏覽器做，頁面不用寫：`layout :: page` 的 `nav`、`navItem` 給對就有方向；卡片與目的頁要共用元素時用 `data-vt-card`／`data-vt-part`／`data-vt-detail`，不在樣式裡寫 `view-transition-name`（見 `docs/CONTRIB.md`「換頁轉場」）
+- 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
+- 腳本裡要通知使用者用 `toast({ type, title, message })`（從 `elements/wego-toast-region.js` 匯入），頁面不自己畫通知；錯誤通知不會自己消失
+- 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController`）
+- 寫一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
+- 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交。模板裡不寫 `<script>`、`<style>`、`onclick=`：CSP 只允許本站的腳本檔與樣式表（`SecurityConfig.CONTENT_SECURITY_POLICY`），CSP 只能收緊、不能放寬
+- 重的套件不放進 `app.js`：帶套件的元素各自一個進入點，頁面上有那個元素才下載（`lib/lazy-elements.js`；現有 `sortable`、`date-range`）。這種進入點只匯入沒有狀態的模組，其餘透過 `WeGo.ui`；不開 esbuild 的 `splitting`（做法見 `docs/CONTRIB.md`「需要時才下載的元素」）
+- 三個可以關掉的功能（即時更新、離線、助手串流）：後端問 `FeatureFlags`，前端問 `featureOn('…')`；關掉時的行為要有測試（`docs/CONTRIB.md`「功能開關」）
+- 桌機 ≥ 1280px 時 `#route-sheet` 與助手是停靠的面板（`data-dock`）：頁面不鎖、照常能點；面板開著時點另一筆是取代、不新增歷史；表單的初始值寫在 HTML 裡（判斷「還沒存」靠它）。1024～1279px 仍是蓋住頁面的右側面板。Playwright 桌機 project 的寬度就是 1280px（`docs/CONTRIB.md`「抽屜有網址」的「停靠」）
+- 會改行程的 service 方法最後發 `TripChanged`（`events.publishEvent(new TripChanged(tripId, TripArea.X, userId))`），開著的頁面才會跟著更新；不要從 controller 發。頁面自己送的寫入請求（不經過 htmx 的 `fetch`／XHR）要帶 `tabHeaders()` 並呼叫 `ownWrite()`。事件不帶內容：頁面用 `X-WeGo-Refresh` 重新取自己的片段。E2E 預設不連事件串流，要測的 spec 呼叫 `listenLive(context)`（`docs/CONTRIB.md`「別人修改時即時更新」、ADR-008）
+- 離線可讀：行程底下的 GET 頁面會被存在使用者的裝置上，離線時唯讀地顯示。寫入一定要是「不是 GET 的表單」或通往表單的連結（網址結尾是 `new`、`create`、`edit`、`duplicate`、`upload`、`optimize`），離線時才擋得下來、也才不會被存；用腳本直接送的寫入要自己處理離線（`isOffline()`）。只給使用者看一次的訊息放 `success`／`error`（帶這兩個的頁面不會被存）。E2E 全域擋掉 service worker，只有 `offline.spec.ts` 打開（`docs/CONTRIB.md`「離線可讀」、ADR-009）
+- 結算＝分攤 − 付款紀錄（`payments`）：誰欠多少只從 `Balances`／`SettlementService#calculateSettlement` 算，不讀 `is_settled`；外幣金額先用 `expense.atFixedRate()`；記付款只走 `SettlementService#recordPayment`。加資料表或欄位要附 SQL 並寫進 RUNBOOK——正式環境是 `ddl-auto: validate`，沒有 migration 工具（`docs/CONTRIB.md`「結算與付款紀錄」）
+- 路線頁的地圖是清單的圖，不是另一份資料：畫什麼從清單的 DOM 讀（`data-lat`、`data-lng`），不另開 API；地圖沒有、載不到、沒有 JavaScript 時頁面都要完整。Leaflet 只在 `js/map.entry.js` 匯入，地圖出現在畫面上才下載。第三方套件的樣式一律包進 `@layer components.vendor`（不在層裡的樣式會贏過專案所有樣式）（`docs/CONTRIB.md`「路線頁的地圖」）
+- 串流的回應（`SseEmitter`）：會拒絕請求的檢查都在回 emitter 之前、在請求的執行緒上做完；`SseEmitter` 不出 controller 這一層，service 只收一個輸出介面；對方斷線不算上游失敗（`ListenerGoneException`）。範例是助手（`docs/CONTRIB.md`「助手回覆串流」）
 
 ---
 
@@ -184,8 +237,9 @@ GEMINI_API_KEY=
 | **SpEL Null** | `EL1007E: Property cannot be found on null` | 使用 `?.` 或 `?:` |
 | **Controller 類型** | `415 Unsupported Media Type` | Web 用 `@RequestParam`，API 用 `@RequestBody` |
 | **Supabase Key** | 檔案上傳失敗 | 使用 `service_role` key (JWT 格式) |
-| **CSP 阻擋** | Console 顯示 CSP violation | 更新 `SecurityConfig.java` |
-| **Tailwind JIT** | 動態 class 無效 | 用組件類別或 safelist |
+| **CSP 阻擋** | Console 顯示 CSP violation | 改頁面，不放寬 CSP：腳本寫進模組、樣式寫進 `components/`；E2E 有違規就失敗 |
+| **htmx 沒反應** | 點了沒送出請求，或 console 有 CSP 錯誤 | 屬性寫在元素本身；不用 `hx-on:*`／`js:`（見 ADR-004） |
+| **Tailwind 掃不到** | JS 動態組合的 class 無效 | 狀態用 `data-*`／`aria-*`，樣式寫在組件類別；不得已用 `@source inline()` |
 
 ---
 
@@ -198,9 +252,10 @@ GEMINI_API_KEY=
 - [ ] 無 `th:utext` 或 `th:onclick` 拼接
 
 **一般**:
+- [ ] 頁面使用 `fragments/layout :: page`
 - [ ] Fragment 無循環引用
 - [ ] 路由使用複數 (`/trips/`)
-- [ ] CSP 允許所需資源
+- [ ] 沒有新增外部來源；console 沒有 CSP 違規
 - [ ] Supabase 使用 service_role key
 
 ---
@@ -214,5 +269,9 @@ GEMINI_API_KEY=
 | `docs/testing-guide.md` | TDD 方法論、測試案例、API 端點清單 |
 | `docs/setup-guide.md` | 外部 API 設定、編碼標準 |
 | `docs/quality-review-report.md` | 品質審查報告（架構/安全/前端/效能/測試）|
+| `docs/ui-design-guide.md` | UI 設計指南 v3.1（現行規格） |
+| `docs/design-system/wego-ui-kit.html` | 當初的設計提案頁（可操作的原型；token 數值的來源） |
+| `openspec/changes/ui-refactor/tasks.md` | 介面重構的 checklist（含上線前要使用者做的事） |
+| `docs/RUNBOOK.md` | 部署、功能開關、上線要看什麼、常見問題 |
 | `~/.claude/skills/thymeleaf-spel.md` | Thymeleaf 完整參考 |
 | `~/.claude/rules/` | Agent、Git、測試規範 |

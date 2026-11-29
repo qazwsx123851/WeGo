@@ -1,0 +1,379 @@
+/*
+ * Cards, avatars, tags and the page header (docs/ui-design-guide.md, sections 5 and 6.3;
+ * templates/fragments/ui/card.html and page-header.html).
+ *
+ *   .ui-card        a plain surface to put content on
+ *   .ui-tag         a short label: a date, a state, 「估算」
+ *   .ui-avatar      a person, as the first character of their name; .ui-avatars stacks them
+ *   .ui-tile        the coloured square that says which category a row belongs to
+ *   .ui-pass        a trip, drawn as a boarding pass
+ *   .ui-phead       the header of a page: back, title, the page's main action
+ */
+.ui-card {
+  min-width: 0;
+  padding: 16px;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--e1);
+}
+
+/* ---------- Tag ---------- */
+.ui-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  background: var(--sunken);
+  color: var(--ink-2);
+  font: 700 var(--text-xs) / 1 var(--f-ui);
+  white-space: nowrap;
+}
+
+.ui-tag--accent {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.ui-tag--pos {
+  background: var(--pos-soft);
+  color: var(--pos);
+}
+
+.ui-tag--neg {
+  background: var(--neg-soft);
+  color: var(--neg);
+}
+
+.ui-tag--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+.ui-tag--ink {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* Not known for sure: an estimate, a guest who has not joined */
+.ui-tag--dash {
+  border: 1.5px dashed var(--line-ctl);
+  background: none;
+  color: var(--ink-2);
+}
+
+/* ---------- Avatar ---------- */
+.ui-avatar {
+  --s: 32px;
+
+  display: inline-grid;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 2px var(--ring, var(--surface));
+  color: var(--accent-ink);
+  font: 700 max(12px, calc(var(--s) * 0.44)) / 1 var(--f-ui);
+  place-items: center;
+}
+
+.ui-avatar > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ui-avatar--24 {
+  --s: 24px;
+}
+
+.ui-avatar--40 {
+  --s: 40px;
+}
+
+.ui-avatar--56 {
+  --s: 56px;
+}
+
+/* People are told apart by a tint as well as by their initial */
+.ui-avatar[data-tone='1'] {
+  background: color-mix(in srgb, var(--l-shop) 18%, var(--surface));
+  color: color-mix(in srgb, var(--l-shop) 62%, var(--ink));
+}
+
+.ui-avatar[data-tone='2'] {
+  background: color-mix(in srgb, var(--l-move) 18%, var(--surface));
+  color: color-mix(in srgb, var(--l-move) 62%, var(--ink));
+}
+
+.ui-avatar[data-tone='3'] {
+  background: color-mix(in srgb, var(--l-stay) 18%, var(--surface));
+  color: color-mix(in srgb, var(--l-stay) 62%, var(--ink));
+}
+
+.ui-avatar[data-tone='4'] {
+  background: color-mix(in srgb, var(--l-food) 18%, var(--surface));
+  color: color-mix(in srgb, var(--l-food) 62%, var(--ink));
+}
+
+/* Someone invited who has not joined yet */
+.ui-avatar--ghost {
+  border: 1.5px dashed var(--line-ctl);
+  background: none;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+
+.ui-avatars {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ui-avatars > .ui-avatar + .ui-avatar {
+  margin-left: calc(var(--s) * -0.28);
+}
+
+.ui-avatars__more {
+  margin-left: 6px;
+  color: var(--ink-2);
+  font: 700 var(--text-xs) / 1 var(--f-cond);
+}
+
+/* ---------- Category tile ---------- */
+.ui-tile {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--c, var(--l-other)) 14%, var(--surface));
+  color: var(--c, var(--l-other));
+  place-items: center;
+}
+
+/* ---------- Boarding pass ---------- */
+.ui-passes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-pass {
+  position: relative;
+  display: block;
+  border-radius: var(--r-card);
+  background: var(--surface);
+  box-shadow: var(--e1);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    transform var(--spring-t) var(--spring),
+    box-shadow var(--t3) var(--ease);
+}
+
+@media (hover: hover) {
+  .ui-pass:hover {
+    box-shadow: var(--e2);
+    transform: translateY(-3px);
+  }
+}
+
+.ui-pass:active {
+  transform: scale(0.985);
+  transition-duration: var(--t1);
+}
+
+.ui-pass__main {
+  padding: 18px 20px 16px;
+}
+
+.ui-pass__route {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.ui-pass__code {
+  font: 800 var(--text-4xl) / 1 var(--f-cond);
+  letter-spacing: 0.02em;
+}
+
+.ui-pass__city {
+  margin-top: 2px;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.ui-pass__to {
+  text-align: right;
+}
+
+/* Clips the plane's box: it is as wide as the track and slides along it by its own width */
+.ui-pass__track {
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+}
+
+.ui-pass__track::before {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  border-top: 2px dashed var(--line-2);
+  content: '';
+}
+
+/* The plane's place says where the trip is: at the start, on the way, arrived */
+.ui-pass__plane {
+  position: absolute;
+  top: 50%;
+  right: 28px;
+  left: 0;
+  height: 28px;
+  margin-top: -14px;
+  color: var(--accent-ink);
+  transition: transform var(--t5) var(--ease);
+}
+
+.ui-pass__plane > .ui-icon {
+  display: block;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border-radius: 50%;
+  background: var(--surface);
+  rotate: 45deg;
+}
+
+.ui-pass[data-state='ongoing'] .ui-pass__plane {
+  transform: translateX(50%);
+}
+
+.ui-pass[data-state='ended'] .ui-pass__plane {
+  color: var(--ink-3);
+  transform: translateX(100%);
+}
+
+@media (hover: hover) {
+  .ui-pass[data-state='upcoming']:hover .ui-pass__plane {
+    transform: translateX(100%);
+  }
+}
+
+.ui-pass[data-state='upcoming']:focus-visible .ui-pass__plane {
+  transform: translateX(100%);
+}
+
+.ui-pass[data-state='ended'] .ui-pass__code {
+  color: var(--ink-2);
+}
+
+.ui-pass__title {
+  margin: 14px 0 0;
+  font: 900 var(--text-lg) / 1.35 var(--f-ui);
+  text-wrap: balance;
+}
+
+.ui-pass__meta {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.ui-pass__meta .ui-num {
+  color: var(--ink);
+  font-size: var(--text-base);
+}
+
+.ui-pass__stub {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 14px;
+  border-top: 2px dashed var(--line);
+}
+
+/* The notches where the stub tears off: the colour of whatever the card lies on */
+.ui-pass__stub::before,
+.ui-pass__stub::after {
+  position: absolute;
+  top: -11px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--behind, var(--paper));
+  content: '';
+}
+
+.ui-pass__stub::before {
+  left: -10px;
+}
+
+.ui-pass__stub::after {
+  right: -10px;
+}
+
+/* ---------- Page header ---------- */
+.ui-phead {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 56px;
+  padding: 6px 10px 6px 6px;
+}
+
+/* No way back from here (a top-level page): the title starts at the edge */
+.ui-phead--root {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-left: 16px;
+}
+
+.ui-phead__title {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 900;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-phead__sub {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-phead__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-pass,
+  .ui-pass__plane {
+    transition: none;
+  }
+
+  .ui-pass:hover,
+  .ui-pass:active {
+    transform: none;
+  }
+}

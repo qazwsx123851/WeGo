@@ -1,94 +1,61 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title='所有行程')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+<!--/*
+    The signed-in user's home: all their trips (/trips), as boarding passes grouped by
+    where each trip is in time for the reader: under way, coming up, over.
 
-    <!-- Header -->
-    <header class="glass-card sticky top-0 z-40 rounded-none border-x-0 border-t-0">
-        <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <a th:href="@{/dashboard}"
-                   class="p-2 -ml-2 min-w-[44px] min-h-[44px] rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors duration-200 cursor-pointer flex items-center justify-center"
-                   aria-label="返回首頁">
-                    <svg class="w-5 h-5 text-gray-600 dark:text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/>
-                    </svg>
-                </a>
-                <h1 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">所有行程</h1>
-            </div>
-            <a th:href="@{/trips/create}" class="btn-cta flex items-center gap-2" aria-label="建立新行程">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                </svg>
-                新增
-            </a>
-        </div>
-    </header>
+    A new trip is made in the page's sheet (/trips/create; the form is in
+    trip/fragments.html). With that address opened directly the controller also sets
+    sheetView, and the layout renders the sheet open.
 
-    <main id="main-content" class="max-w-4xl mx-auto px-4 py-6">
-        <!-- Trip Grid -->
-        <section th:if="${trips != null and !trips.isEmpty()}">
-            <p class="text-body-sm text-gray-500 dark:text-gray-400 mb-4"
-               th:text="'共 ' + ${#lists.size(trips)} + ' 個行程'"></p>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <a th:each="trip : ${trips}" th:href="@{/trips/{id}(id=${trip.id})}"
-                   class="stagger-item glass-card group hover:shadow-card-hover hover:scale-[1.02] transition-all duration-200 cursor-pointer overflow-hidden">
-                    <!-- Cover Image -->
-                    <div class="relative h-40 bg-gradient-to-br from-primary-400 to-primary-600">
-                        <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}"
-                             th:alt="${trip.title + ' 封面圖片'}" class="w-full h-full object-cover" loading="lazy">
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-                        <!-- Days Until Badge -->
-                        <div th:if="${trip.daysUntil != null and trip.daysUntil >= 0}"
-                             class="absolute top-3 right-3 bg-white/90 dark:bg-gray-800/90 rounded-lg px-2 py-1 text-caption font-medium">
-                            <span th:if="${trip.daysUntil == 0}" class="text-adventure-500">今天出發!</span>
-                            <span th:if="${trip.daysUntil == 1}" class="text-adventure-500">明天出發</span>
-                            <span th:if="${trip.daysUntil > 1}" th:text="'還有 ' + ${trip.daysUntil} + ' 天'"
-                                  class="text-gray-700 dark:text-gray-200"></span>
-                        </div>
-                    </div>
-                    <!-- Info -->
-                    <div class="p-4">
-                        <h3 class="text-body font-semibold text-gray-800 dark:text-gray-100 mb-1 group-hover:text-primary-600 transition-colors"
-                            th:text="${trip.title}">行程名稱</h3>
-                        <p class="text-body-sm text-gray-500 dark:text-gray-400"
-                           th:if="${trip.startDate != null and trip.endDate != null}"
-                           th:text="${#temporals.format(trip.startDate, 'yyyy/M/d')} + ' - ' + ${#temporals.format(trip.endDate, 'M/d')}">
-                            2024/1/15 - 1/20
-                        </p>
-                        <!-- Description -->
-                        <p th:if="${trip.description != null and trip.description.length() > 0}"
-                           class="text-caption text-gray-500 dark:text-gray-400 mt-1 line-clamp-2"
-                           th:text="${trip.description}"></p>
-                        <!-- Members -->
-                        <div th:if="${trip.members != null and !trip.members.isEmpty()}" class="flex items-center gap-2 mt-3">
-                            <div class="flex -space-x-2">
-                                <span th:each="member, iterStat : ${trip.members}" th:if="${iterStat.index < 3}"
-                                      class="w-6 h-6 rounded-full bg-primary-100 dark:bg-primary-900/30
-                                             flex items-center justify-center text-caption text-primary-600
-                                             dark:text-primary-400 border-2 border-white dark:border-gray-800"
-                                      th:text="${member.nickname?.length() > 0 ? #strings.substring(member.nickname, 0, 1) : 'U'}">M</span>
-                            </div>
-                            <span th:if="${#lists.size(trip.members) > 3}"
-                                  class="text-caption text-gray-400"
-                                  th:text="'+' + (${#lists.size(trip.members)} - 3)">+2</span>
-                        </div>
-                    </div>
-                </a>
-            </div>
+    Expects: tripList (TripListViewHelper.TripList), greeting, viewerName, showIntro.
+    The page has no script of its own.
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='行程', bodyClass='min-h-screen', pageId='trips',
+                   nav='global', navItem='trips', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page">
+    <header th:replace="~{fragments/ui/page-header :: page-header('行程', null, null, null, ~{::trip-actions})}"></header>
+
+    <main id="main-content" class="ui-page__main" data-testid="trip-list-page">
+        <p class="trips-hello" data-testid="trip-list-greeting"><span th:text="${greeting}">午安</span>，<span th:text="${viewerName}">小明</span></p>
+
+        <th:block th:if="${showIntro}"><aside th:replace="~{trip/fragments :: intro}"></aside></th:block>
+
+        <section th:each="group : ${tripList.groups}" class="trips-group"
+                 th:attr="aria-labelledby=|trips-${group.key}|, data-testid=|trip-group-${group.key}|">
+            <h2 class="trips-group__title" th:id="|trips-${group.key}|">
+                <span th:text="${group.title}">即將出發</span>
+                <span class="trips-group__count ui-num" th:text="${#lists.size(group.cards)}">2</span>
+            </h2>
+            <ul class="ui-passes">
+                <li th:each="card : ${group.cards}">
+                    <a th:replace="~{fragments/ui/card :: pass(href=${card.href}, title=${card.title},
+                           fromCode=${card.fromCode}, fromCity=${card.fromNote}, toCode=${card.toCode}, toCity=${card.toNote},
+                           spoken=${card.spoken}, dates=${card.year}, length=${card.length}, state=${card.state},
+                           tag=${card.tag}, tagTone=${card.tagTone}, members=${card.members}, testid='trip-card')}"></a>
+                </li>
+            </ul>
         </section>
 
-        <!-- Empty State -->
-        <section th:if="${trips == null or trips.isEmpty()}">
-            <div th:replace="~{fragments/components :: empty-state-cta(title='還沒有任何行程', description='建立您的第一個行程，開始規劃下一次冒險！', ctaText='開始規劃', ctaHref=@{/trips/create})}"></div>
-        </section>
+        <th:block th:if="${tripList.total == 0}">
+            <div th:replace="~{fragments/ui/state :: empty('還沒有行程', '建立第一個行程，把同行的人邀進來，一起排路線、記花費。', ~{::trip-first})}"></div>
+        </th:block>
     </main>
+</div>
+</th:block>
 
-    <!-- Bottom Navigation -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
+<th:block th:fragment="trip-actions">
+    <a class="ui-btn ui-btn--signal ui-btn--sm" th:href="@{/trips/create}" data-sheet-link data-testid="trip-create">
+        <th:block th:replace="~{fragments/ui/button :: content('新增行程', 'plus')}"></th:block>
+    </a>
+</th:block>
 
-    <script th:src="@{/js/app.js}" defer></script>
+<th:block th:fragment="trip-first">
+    <a class="ui-btn ui-btn--accent" th:href="@{/trips/create}" data-sheet-link data-testid="trip-create-first">
+        <th:block th:replace="~{fragments/ui/button :: content('建立第一個行程', 'plus')}"></th:block>
+    </a>
+</th:block>
 </body>
 </html>

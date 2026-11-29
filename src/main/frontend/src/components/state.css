@@ -1,0 +1,143 @@
+/*
+ * The states of a list or a summary besides "has data" (docs/ui-design-guide.md,
+ * section 6.6; templates/fragments/ui/state.html):
+ *
+ *   .ui-empty      nothing here yet: what will be here, and the button that adds the first
+ *   .ui-skeleton   loading: grey shapes in the shape of the content
+ *   .ui-error      this part could not be loaded: what happened, and 再試一次
+ */
+.ui-empty {
+  display: grid;
+  gap: 8px;
+  padding: 24px 16px;
+  text-align: center;
+  justify-items: center;
+}
+
+.ui-empty__art {
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.ui-empty__path {
+  fill: none;
+  stroke: var(--line-2);
+  stroke-width: 2;
+  stroke-dasharray: 5 6;
+  stroke-linecap: round;
+}
+
+.ui-empty__dot {
+  fill: var(--surface);
+  stroke: var(--accent-ink);
+  stroke-width: 3;
+}
+
+/* The plane is nearly at the far end of the dashed route, pointing along it */
+.ui-empty__plane {
+  color: var(--accent-ink);
+  offset-path: path('M12 62 C 50 10, 110 10, 150 44 S 190 60, 188 30');
+  offset-distance: 88%;
+  offset-rotate: auto 45deg;
+}
+
+/* Sized by its attributes, in the artwork's own units */
+.ui-empty__plane > .ui-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.ui-empty__title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.ui-empty__text {
+  max-width: 28ch;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-wrap: balance;
+}
+
+.ui-empty > .ui-btn {
+  margin-top: 8px;
+}
+
+/* ---------- Skeleton ---------- */
+.ui-skeleton {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.ui-skeleton > i {
+  display: block;
+  height: 64px;
+  border-radius: 16px;
+  background: linear-gradient(100deg, var(--sunken) 30%, var(--raised) 50%, var(--sunken) 70%) 0 0 / 300% 100%;
+  animation: ui-skeleton-shimmer 1.2s linear infinite;
+}
+
+.ui-skeleton > i[data-shape='line'] {
+  width: 60%;
+  height: 16px;
+  border-radius: 8px;
+}
+
+.ui-skeleton > i[data-shape='card'] {
+  height: 168px;
+  border-radius: var(--r-card);
+}
+
+@keyframes ui-skeleton-shimmer {
+  to {
+    background-position: -150% 0;
+  }
+}
+
+/* ---------- Error ---------- */
+.ui-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--neg) 35%, var(--line));
+  border-radius: 16px;
+  background: var(--neg-soft);
+  color: var(--ink);
+}
+
+.ui-error > .ui-icon {
+  grid-row: span 3;
+  margin-top: 2px;
+  color: var(--neg);
+}
+
+.ui-error__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.ui-error__text {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
+.ui-error > .ui-btn {
+  margin-top: 8px;
+  justify-self: start;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Still grey shapes: the page is loading, nothing needs to move to say so */
+  .ui-skeleton > i {
+    animation: none;
+  }
+}

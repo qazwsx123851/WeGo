@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The header of a page (components/card.css; docs/ui-design-guide.md, 5): where you are,
+    the way back, and the page's main action.
+
+    Usage:
+        <header th:replace="~{fragments/ui/page-header :: page-header('花費', ${trip.title}, @{/trips/{id}(id=${trip.id})}, '返回行程總覽', ~{::expense-actions})}"></header>
+
+        <th:block th:fragment="expense-actions">
+            <a th:replace="~{fragments/ui/button :: link-btn(label='記一筆', href=@{…}, variant='signal', size='sm', icon='plus', testid='expense-add')}"></a>
+        </th:block>
+
+    Parameters:
+      title      the page's name — the page's <h1>
+      subtitle   the trip it belongs to, or null
+      backHref   where the back button goes, or null on a top-level page (no button)
+      backLabel  what the back button says to assistive technology: where it leads,
+                 「返回行程總覽」, not just 「返回」
+      actions    null, or a fragment with the page's actions (a button, member avatars, a menu)
+
+    On a page with the assistant (the layout's assistant=true) the button that opens it is
+    the last of the actions: in the same place on every page of a trip.
+
+    Test ids: page-header, page-header-back, page-title; chat-toggle.
+*/-->
+<header th:fragment="page-header(title, subtitle, backHref, backLabel, actions)" class="ui-phead"
+        th:classappend="${backHref == null} ? 'ui-phead--root'" data-testid="page-header">
+    <a th:if="${backHref != null}" th:href="${backHref}" class="ui-btn ui-btn--icon ui-btn--ghost"
+       th:attr="aria-label=${backLabel}" data-testid="page-header-back">
+        <svg th:replace="~{fragments/ui/icon :: icon('left', 20)}"></svg>
+    </a>
+    <div class="min-w-0">
+        <h1 class="ui-phead__title" data-testid="page-title" th:text="${title}">花費</h1>
+        <span th:if="${subtitle != null}" class="ui-phead__sub" th:text="${subtitle}">東京四天三夜自由行</span>
+    </div>
+    <div th:if="${actions != null or hasAssistant == true}" class="ui-phead__actions">
+        <!--/* th:insert and th:replace run before a th:if on the same element */-->
+        <th:block th:if="${actions != null}"><th:block th:insert="${actions}"></th:block></th:block>
+        <th:block th:if="${hasAssistant == true}"><button th:replace="~{fragments/assistant :: entry}"></button></th:block>
+    </div>
+</header>
+</html>

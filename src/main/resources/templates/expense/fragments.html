@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    Expense fragments: the pieces of the expense page that change, and what opens in the
+    page's sheet.
+
+    The list page (expense/list.html) includes `totals`, `view-tabs` and `list` when it
+    renders. ExpenseWebController (and DemoExpenseController for the sample trip) returns
+
+      list-update    after an expense was recorded, edited or deleted: the list, and the
+                     summary with its new figures
+      detail         an expense's details, in the sheet
+      expense-form   record or edit an expense, in the sheet (not `form`: a fragment
+                     selector also matches elements by tag name; for the same reason
+                     the summary card is `totals`, not `summary`)
+
+    (docs/CONTRIB.md, 「抽屜有網址」.) oob=true adds hx-swap-oob, which tells htmx to replace
+    the element with the same id wherever it is on the page, not at the request's target.
+
+    Expects: board (ExpenseViewHelper.Board), canEdit, tripBase; the sheet's fragments say
+    what else they need.
+*/-->
+<body>
+
+<!--/*
+    What the trip has spent and where the viewer stands, with the way to the settling page.
+
+    The way to record an expense is here once there is one; before that the empty state
+    below holds it, so the page has one main action at a time.
+*/-->
+<section th:fragment="totals(oob)" id="expense-summary" class="ui-card exp-sum" aria-label="花費摘要"
+         data-testid="expense-summary" th:attr="hx-swap-oob=${oob} ? 'true'" th:with="sum=${board.summary}">
+    <div class="exp-sum__top">
+        <div class="min-w-0">
+            <p class="exp-sum__label">總支出</p>
+            <p class="exp-sum__total ui-num" data-testid="expense-total" th:text="${sum.total}">¥149,400</p>
+            <p th:if="${sum.any and sum.people > 1}" class="exp-sum__sub" data-testid="expense-per-person">
+                <th:block th:text="|${sum.people} 個人，每人平均 |">3 個人，每人平均 </th:block><span class="ui-num" th:text="${sum.perPerson}">¥49,800</span>
+            </p>
+        </div>
+        <a th:if="${canEdit and sum.any}" class="ui-btn ui-btn--signal" th:href="|${tripBase}/expenses/create|" data-sheet-link data-testid="expense-add">
+            <th:block th:replace="~{fragments/ui/button :: content('記一筆', 'plus')}"></th:block>
+        </a>
+    </div>
+
+    <div class="exp-sum__bal">
+        <div class="min-w-0">
+            <p class="exp-sum__label" data-testid="expense-balance-label" th:text="${sum.balanceLabel}">你可以收回</p>
+            <p th:if="${sum.balance != null}" class="exp-sum__balance ui-num" data-testid="expense-balance"
+               th:attr="data-tone=${sum.balanceTone}" th:text="${sum.balance}">¥12,400</p>
+        </div>
+        <a th:if="${settleHref != null and sum.any}" class="ui-btn ui-btn--sm" th:href="${settleHref}" data-testid="expense-settle">
+            <span>結算</span>
+            <span th:if="${sum.open > 0}" class="ui-tag ui-tag--warn" data-testid="expense-open" th:text="|${sum.open} 筆未結清|">2 筆未結清</span>
+            <span th:if="${sum.settled}" class="ui-tag ui-tag--pos" data-testid="expense-settled">已結清</span>
+        </a>
+    </div>
+
+    <p th:if="${sum.warning != null}" class="exp-sum__warn" data-testid="expense-warning">
+        <svg th:replace="~{fragments/ui/icon :: icon('alert', 16)}"></svg>
+        <span th:text="${sum.warning}">有外幣現在查不到匯率，總支出與結餘先照原本的數字算，可能不準。</span>
+    </p>
+</section>
+
+<!--/*
+    The trip's expenses, or the viewer's own: two pages, so the tabs are links. The page of
+    the viewer's own spending sets tabPersonal.
+*/-->
+<th:block th:fragment="view-tabs">
+    <a role="tab" id="expense-tab-team" th:attr="aria-selected=${tabPersonal != true}" th:href="|${tripBase}/expenses|" data-testid="expense-tab-team">團隊</a>
+    <a role="tab" id="expense-tab-personal" th:attr="aria-selected=${tabPersonal == true}" th:href="${personalHref}" data-testid="expense-tab-personal">個人</a>
+</th:block>
+
+<!--/*
+    The expenses, day by day. The element is replaced as a whole whenever an expense is
+    recorded, edited or deleted.
+*/-->
+<section th:fragment="list" id="expense-list" class="exp-list" role="tabpanel" aria-labelledby="expense-tab-team"
+         data-testid="expense-list" data-live-area="expenses members trip"
+         th:attr="data-count=${board.count}, data-live-href=|${tripBase}/expenses|">
+    <section th:each="group : ${board.groups}" class="exp-group" data-testid="expense-group">
+        <div class="exp-group__head">
+            <h2 class="exp-group__date" data-testid="expense-group-date" th:text="${group.date}">04/10 週五</h2>
+            <p class="exp-group__sum">小計 <span class="ui-num" data-testid="expense-group-subtotal" th:text="${group.subtotal}">¥104,100</span></p>
+        </div>
+        <ul class="ui-rows">
+            <li th:each="row : ${group.rows}">
+                <a th:replace="~{fragments/ui/list :: expense(id=${row.id}, href=${row.href}, title=${row.title}, sub=${row.sub},
+                        amount=${row.amount}, icon=${row.icon}, line=${row.line}, sheet=true, fresh=${row.fresh}, testid='expense-row')}"></a>
+            </li>
+        </ul>
+    </section>
+
+    <th:block th:if="${board.count == 0 and canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有花費', '誰先付了什麼，記下來就好。預設由全部的人均分，之後隨時可以改。', ~{expense/fragments :: add-first})}"></div>
+    </th:block>
+    <th:block th:if="${board.count == 0 and !canEdit}">
+    <div th:replace="~{fragments/ui/state :: empty('還沒有花費', '行程的編輯者記了花費之後，會出現在這裡。', null)}"></div>
+    </th:block>
+</section>
+
+<th:block th:fragment="add-first">
+    <a class="ui-btn ui-btn--accent" th:href="|${tripBase}/expenses/create|" data-sheet-link data-testid="expense-add-first">
+        <th:block th:replace="~{fragments/ui/button :: content('記第一筆', 'plus')}"></th:block>
+    </a>
+</th:block>
+
+<!--/*
+    The answer to a change: the list goes to the request's target (#expense-list); the
+    summary carries hx-swap-oob and goes to its own place.
+*/-->
+<th:block th:fragment="list-update">
+<section th:replace="~{expense/fragments :: list}"></section>
+<section th:replace="~{expense/fragments :: totals(oob=true)}"></section>
+</th:block>
+
+<!--/*
+    An expense's details, in the page's sheet.
+    Expects: expense (ExpenseViewHelper.Detail), canEdit, tripBase.
+*/-->
+<div th:fragment="detail" class="grid gap-4" th:attr="data-sheet-title=${expense.title}" data-testid="expense-detail">
+    <div class="exp-head" th:attr="data-line=${expense.line}">
+        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${expense.icon}, 20)}"></svg></span>
+        <div class="min-w-0">
+            <p class="exp-head__amount ui-num" data-testid="expense-detail-amount" th:text="${expense.amount}">¥4,500</p>
+            <p class="exp-head__kind" data-testid="expense-detail-category" th:text="${expense.category}">餐飲</p>
+        </div>
+    </div>
+
+    <dl class="ui-facts">
+        <div>
+            <dt>誰先付</dt>
+            <dd data-testid="expense-detail-payer">
+                <span class="exp-who">
+                    <span class="ui-avatar ui-avatar--24" aria-hidden="true" th:classappend="${expense.payerGhost} ? 'ui-avatar--ghost'"
+                          th:attr="data-tone=${expense.payerTone}" th:text="${#strings.substring(expense.payer, 0, 1)}">小</span>
+                    <span th:text="${expense.payer}">小明</span>
+                </span>
+            </dd>
+        </div>
+        <div>
+            <dt>怎麼分</dt>
+            <dd>
+                <span data-testid="expense-detail-sharing" th:text="${expense.sharing}">3 人均分，每人 ¥1,500</span>
+                <ul th:if="${!#lists.isEmpty(expense.shares)}" class="exp-shares" data-testid="expense-detail-shares">
+                    <li th:each="share : ${expense.shares}" data-testid="expense-detail-share">
+                        <span class="exp-who">
+                            <span class="ui-avatar ui-avatar--24" aria-hidden="true" th:classappend="${share.ghost} ? 'ui-avatar--ghost'"
+                                  th:attr="data-tone=${share.tone}" th:text="${#strings.substring(share.name, 0, 1)}">小</span>
+                            <span th:text="${share.name}">小明</span>
+                        </span>
+                        <span class="exp-shares__end">
+                            <span class="ui-num" th:text="${share.amount}">¥1,500</span>
+                        </span>
+                    </li>
+                </ul>
+                <span th:if="${expense.foreign != null}" class="ui-facts__aside" data-testid="expense-detail-foreign" th:text="${expense.foreign}">結算時會換算成 TWD。</span>
+            </dd>
+        </div>
+        <div th:if="${expense.date != null}">
+            <dt>日期</dt>
+            <dd class="ui-num" data-testid="expense-detail-date" th:text="${expense.date}">2026/04/10 週五</dd>
+        </div>
+        <div th:if="${expense.stopName != null}">
+            <dt>哪一站</dt>
+            <dd><a class="ui-facts__link" th:href="${expense.stopHref}" data-testid="expense-detail-stop" th:text="${expense.stopName}">淺草寺</a></dd>
+        </div>
+        <div th:if="${expense.note != null}">
+            <dt>備註</dt>
+            <dd class="ui-facts__note" data-testid="expense-detail-note" th:text="${expense.note}">含服務費</dd>
+        </div>
+    </dl>
+
+    <th:block th:if="${canEdit}">
+    <a class="ui-btn ui-btn--accent" th:href="${expense.editHref}" data-sheet-link data-testid="expense-edit">
+        <th:block th:replace="~{fragments/ui/button :: content('編輯', 'pencil')}"></th:block>
+    </a>
+    <form th:if="${expense.canDelete}" method="post" data-testid="expense-delete-form"
+          th:action="${expense.deleteHref}" th:attr="hx-post=${expense.deleteHref}" hx-swap="none"
+          hx-confirm="刪除這筆花費？" data-confirm-text="刪除之後無法復原，每個人的結餘會重新計算。" data-confirm-label="刪除" data-confirm-danger>
+        <button th:replace="~{fragments/ui/button :: btn(label='刪除這筆花費', variant='ghost', type='submit', icon='trash', block=true, testid='expense-delete')}"></button>
+    </form>
+    </th:block>
+</div>
+
+<!--/*
+    Record or edit an expense, in the page's sheet. Sent with htmx the answer comes back
+    into the sheet (the form again, with what is wrong) or closes it; without JavaScript it
+    is an ordinary form post. js/pages/expenses.js shows the fields of the chosen way of
+    sharing and says what each person pays while the form is filled in.
+
+    The amount comes first; everything else has a value already. How the expense is shared
+    is folded away while it is everyone, equally.
+
+    Expects: expenseForm (ExpenseForm), formView (ExpenseViewHelper.FormView), formAction,
+    editingId, listHref, sheetTitle; stopName when the expense belongs to a stop; the
+    fields' messages (amountError, descriptionError, payerIdError, expenseDateError,
+    splitError, notesError).
+*/-->
+<div th:fragment="expense-form" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="expense-form-box">
+    <p th:if="${stopName != null}" class="ui-ov__hint" data-testid="expense-form-stop" th:text="|這筆會記在「${stopName}」這一站。|">這筆會記在「淺草寺」這一站。</p>
+
+    <form id="expense-form" class="grid gap-3.5" method="post" novalidate data-testid="expense-form" data-expense-form
+          th:action="${formAction}" th:attr="hx-post=${formAction}, data-people=${#lists.size(formView.people)}"
+          hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <input th:if="${expenseForm.activityId != null}" type="hidden" name="activityId" th:value="${expenseForm.activityId}">
+
+        <wego-amount th:replace="~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${formView.amount},
+                ${expenseForm.currency}, ~{expense/fragments :: currency-choice}, ${amountError})}"></wego-amount>
+
+        <div th:replace="~{fragments/ui/form :: text(id='expense-description', name='description', label='品項，可以之後再補',
+                value=${expenseForm.description}, maxlength=200, autocomplete='off', invalid=${descriptionError}, testid='expense-description')}"></div>
+
+        <th:block th:with="kind=${expenseForm.category ?: 'OTHER'}">
+        <fieldset th:replace="~{fragments/ui/form :: chips(label='類別', items=~{expense/fragments :: category-chips}, testid='expense-category')}"></fieldset>
+        </th:block>
+
+        <fieldset class="ui-chips" data-testid="expense-payer">
+            <legend>誰先付</legend>
+            <label th:each="person : ${formView.people}" class="ui-chip exp-person">
+                <input type="radio" name="payerId" th:value="${person.id}" th:checked="${person.payer}" data-testid="expense-payer-option">
+                <span class="ui-avatar ui-avatar--24" aria-hidden="true" th:classappend="${person.ghost} ? 'ui-avatar--ghost'"
+                      th:attr="data-tone=${person.tone}" th:text="${#strings.substring(person.name, 0, 1)}">小</span>
+                <span th:text="${person.name}">小明</span>
+            </label>
+            <p th:if="${payerIdError != null}" class="ui-field__msg exp-fieldset__msg" role="alert" data-testid="expense-payer-error" th:text="${payerIdError}">選這筆是誰先付的。</p>
+        </fieldset>
+
+        <div th:replace="~{fragments/ui/form :: text(id='expense-date', name='expenseDate', label='日期', type='date',
+                value=${expenseForm.expenseDate}, invalid=${expenseDateError}, testid='expense-date')}"></div>
+
+        <details class="exp-split" data-split data-testid="expense-split" th:open="${formView.open or splitError != null}"
+                 th:attr="data-method=${expenseForm.splitType().name()}">
+            <summary class="exp-split__summary" data-testid="expense-split-summary">
+                <span class="exp-split__label">怎麼分</span>
+                <span class="exp-split__now" data-split-now data-testid="expense-split-now" th:text="${formView.sharing}">全員均分</span>
+                <svg th:replace="~{fragments/ui/icon :: icon('down', 20)}"></svg>
+            </summary>
+
+            <div class="exp-split__body">
+                <wego-segmented th:replace="~{fragments/ui/segmented :: choice('split-mode', '分攤方式', 'splitMethod', ${expenseForm.splitType().name()}, ~{expense/fragments :: split-modes})}"></wego-segmented>
+
+                <fieldset class="exp-split__panel" data-split-panel="EQUAL" data-testid="expense-split-equal"
+                          th:hidden="${expenseForm.splitType().name() != 'EQUAL'}">
+                    <legend class="sr-only">誰一起分攤</legend>
+                    <label th:each="person : ${formView.people}" class="ui-check exp-split__row" th:for="|share-equal-${person.id}|">
+                        <input type="checkbox" name="participantIds" th:id="|share-equal-${person.id}|" th:value="${person.id}"
+                               th:checked="${person.included}" data-testid="expense-share-check">
+                        <span class="ui-check__box" aria-hidden="true"><svg viewBox="0 0 16 16" focusable="false"><path d="M3 8.5l3.2 3.2L13 5"/></svg></span>
+                        <span th:text="${person.name}">小明</span>
+                    </label>
+                </fieldset>
+
+                <fieldset class="exp-split__panel" data-split-panel="PERCENTAGE" data-testid="expense-split-percentage"
+                          th:hidden="${expenseForm.splitType().name() != 'PERCENTAGE'}">
+                    <legend class="sr-only">每個人分攤的百分比</legend>
+                    <div th:each="person : ${formView.people}" class="exp-split__row">
+                        <label th:for="|share-percent-${person.id}|" th:text="${person.name}">小明</label>
+                        <span class="exp-split__input">
+                            <input type="text" inputmode="decimal" autocomplete="off" th:id="|share-percent-${person.id}|"
+                                   th:name="|percentages[${person.id}]|" th:value="${person.percent}" data-share-percent
+                                   th:attr="aria-label=|${person.name}分攤的百分比|" data-testid="expense-share-percent">
+                            <span aria-hidden="true">%</span>
+                        </span>
+                    </div>
+                </fieldset>
+
+                <fieldset class="exp-split__panel" data-split-panel="CUSTOM" data-testid="expense-split-custom"
+                          th:hidden="${expenseForm.splitType().name() != 'CUSTOM'}">
+                    <legend class="sr-only">每個人分攤的金額</legend>
+                    <div th:each="person : ${formView.people}" class="exp-split__row">
+                        <label th:for="|share-amount-${person.id}|" th:text="${person.name}">小明</label>
+                        <span class="exp-split__input">
+                            <input type="text" inputmode="decimal" autocomplete="off" th:id="|share-amount-${person.id}|"
+                                   th:name="|customAmounts[${person.id}]|" th:value="${person.share}" data-share-amount
+                                   th:attr="aria-label=|${person.name}分攤的金額|" data-testid="expense-share-amount">
+                        </span>
+                    </div>
+                </fieldset>
+
+                <p class="exp-split__sum" role="status" data-split-sum data-testid="expense-split-sum"></p>
+                <p th:if="${splitError != null}" class="ui-field__msg" role="alert" data-split-error data-testid="expense-split-error" th:text="${splitError}">百分比加起來要是 100%，現在是 80%。</p>
+            </div>
+        </details>
+
+        <div th:replace="~{fragments/ui/form :: multiline(id='expense-notes', name='notes', label='備註', value=${expenseForm.notes},
+                rows=2, maxlength=500, invalid=${notesError}, testid='expense-notes')}"></div>
+
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${listHref}" data-sheet-close data-testid="expense-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='expense-save')}"></button>
+        </div>
+    </form>
+</div>
+
+<!--/* The currency of the amount, inside the amount field (wego-amount follows it). */-->
+<th:block th:fragment="currency-choice">
+    <label class="sr-only" for="expense-currency">幣別</label>
+    <span class="ui-select exp-currency">
+        <select id="expense-currency" name="currency" data-testid="expense-currency">
+            <option th:each="code : ${formView.currencies}" th:value="${code}" th:text="${code}"
+                    th:selected="${code == expenseForm.currency}">JPY</option>
+        </select>
+        <svg th:replace="~{fragments/ui/icon :: icon('down', 16)}"></svg>
+    </span>
+</th:block>
+
+<th:block th:fragment="category-chips">
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='FOOD', label='餐飲', icon='food', line='food', checked=${kind == 'FOOD'}, testid='expense-category-food')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='TRANSPORT', label='交通', icon='train', line='move', checked=${kind == 'TRANSPORT'}, testid='expense-category-transport')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='ACCOMMODATION', label='住宿', icon='bed', line='stay', checked=${kind == 'ACCOMMODATION'}, testid='expense-category-accommodation')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='SHOPPING', label='購物', icon='bag', line='shop', checked=${kind == 'SHOPPING'}, testid='expense-category-shopping')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='ENTERTAINMENT', label='娛樂', icon='ticket', line='fun', checked=${kind == 'ENTERTAINMENT'}, testid='expense-category-entertainment')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='HEALTH', label='健康', icon='heart', line='health', checked=${kind == 'HEALTH'}, testid='expense-category-health')}"></label>
+    <label th:replace="~{fragments/ui/form :: chip(name='category', value='OTHER', label='其他', icon='receipt', line='other', checked=${kind == 'OTHER'}, testid='expense-category-other')}"></label>
+</th:block>
+
+<th:block th:fragment="split-modes">
+    <button type="button" role="radio" data-value="EQUAL">均分</button>
+    <button type="button" role="radio" data-value="PERCENTAGE">百分比</button>
+    <button type="button" role="radio" data-value="CUSTOM">各自金額</button>
+</th:block>
+
+<!--/*
+    The settling page's content: where the trip stands, the payments still to be made, the
+    ones marked as paid. Marking and taking back answer with this whole block.
+
+    Expects: board (SettlementViewHelper.Board), canEdit, settleBase; settleProblem when the
+    last action could not do what was asked; settleFailed when the figures could not be
+    worked out.
+*/-->
+<div th:fragment="settle-board" id="settle-board" class="settle" data-testid="settle-board" data-live-area="expenses members trip"
+     th:attr="data-state=${board.state}, data-live-href=${settleBase}">
+    <section class="ui-card settle-sum" aria-labelledby="settle-h">
+        <div class="settle-sum__top">
+            <span class="settle-sum__mark" aria-hidden="true">
+                <svg th:replace="~{fragments/ui/icon :: icon(${board.state == 'done' or board.state == 'even'} ? 'check' : 'receipt', 20)}"></svg>
+            </span>
+            <div class="min-w-0">
+                <h2 id="settle-h" class="settle-sum__h" data-testid="settle-heading" th:text="${board.heading}">還有 2 筆要付</h2>
+                <p class="settle-sum__text" data-testid="settle-detail" th:text="${board.detail}">照下面這樣付，2 次就能把這趟的帳結清。</p>
+            </div>
+        </div>
+        <p th:if="${board.state != 'none'}" class="settle-sum__figs" data-testid="settle-figures">
+            總支出 <span class="ui-num" th:text="${board.total}">¥173,200</span><th:block th:if="${board.people > 1}">，<th:block th:text="|${board.people} 個人每人平均 |">3 個人每人平均 </th:block><span class="ui-num" th:text="${board.perPerson}">¥57,733</span></th:block>
+        </p>
+        <p th:if="${board.warning != null}" class="exp-sum__warn" data-testid="settle-warning">
+            <svg th:replace="~{fragments/ui/icon :: icon('alert', 16)}"></svg><span th:text="${board.warning}">有外幣現在查不到匯率</span>
+        </p>
+        <p th:if="${settleFailed == true}" class="exp-sum__warn" role="alert" data-testid="settle-failed">
+            <svg th:replace="~{fragments/ui/icon :: icon('alert', 16)}"></svg><span>現在算不出誰該付給誰，請稍後再試一次。花費都還在。</span>
+        </p>
+        <p th:if="${settleProblem != null}" class="exp-sum__warn" role="alert" data-testid="settle-problem">
+            <svg th:replace="~{fragments/ui/icon :: icon('alert', 16)}"></svg><span th:text="${settleProblem}">沒辦法單獨標成已付</span>
+        </p>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(board.open)}" class="settle-group" aria-labelledby="settle-open-h">
+        <h2 id="settle-open-h" class="ui-ov__h">要付的</h2>
+        <ul class="ui-settles" data-testid="settle-open">
+            <th:block th:each="pay : ${board.open}">
+                <li th:replace="~{fragments/ui/list :: settle(from=${pay.from}, fromTone=${pay.fromTone}, to=${pay.to}, toTone=${pay.toTone},
+                                 amount=${pay.amount}, paid=false, note=${pay.note}, action=~{expense/fragments :: settle-pay}, testid='settle-card')}"></li>
+            </th:block>
+        </ul>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(board.paid)}" class="settle-group" aria-labelledby="settle-paid-h">
+        <h2 id="settle-paid-h" class="ui-ov__h">已經付清的</h2>
+        <ul class="ui-settles" data-testid="settle-paid">
+            <th:block th:each="pay : ${board.paid}">
+                <li th:replace="~{fragments/ui/list :: settle(from=${pay.from}, fromTone=${pay.fromTone}, to=${pay.to}, toTone=${pay.toTone},
+                                 amount=${pay.amount}, paid=true, note=${pay.note}, action=~{expense/fragments :: settle-undo}, testid='settle-card-paid')}"></li>
+            </th:block>
+        </ul>
+    </section>
+
+    <a th:if="${board.state == 'none'}" class="ui-btn" th:href="|${tripBase}/expenses|" data-testid="settle-to-expenses">
+        <th:block th:replace="~{fragments/ui/button :: content('回花費', 'left')}"></th:block>
+    </a>
+</div>
+
+<!--/* A payment's action. `pay` is the payment the card is drawn for. Only for people who may edit the trip. */-->
+<th:block th:fragment="settle-pay">
+    <form th:if="${canEdit}" method="post" th:action="|${settleBase}/settle|" th:attr="hx-post=|${settleBase}/settle|"
+          hx-target="#settle-board" hx-swap="outerHTML" data-settle="pay">
+        <input type="hidden" name="from" th:value="${pay.fromId}">
+        <input type="hidden" name="to" th:value="${pay.toId}">
+        <input type="hidden" name="amount" th:value="${pay.rawAmount}">
+        <button type="submit" class="ui-btn ui-btn--sm ui-btn--accent" data-testid="settle-pay"
+                th:attr="aria-label=|標記已付：${pay.from}付給${pay.to} ${pay.amount}|">
+            <th:block th:replace="~{fragments/ui/button :: content('標記已付', null)}"></th:block>
+        </button>
+    </form>
+</th:block>
+
+<th:block th:fragment="settle-undo">
+    <form th:if="${canEdit}" method="post" th:action="|${settleBase}/unsettle|" th:attr="hx-post=|${settleBase}/unsettle|"
+          hx-target="#settle-board" hx-swap="outerHTML" data-settle="undo">
+        <input type="hidden" name="payment" th:value="${pay.paymentId}">
+        <button type="submit" class="ui-btn ui-btn--sm ui-btn--ghost" data-testid="settle-undo"
+                th:attr="aria-label=|改回未付：${pay.from}付給${pay.to} ${pay.amount}|">
+            <th:block th:replace="~{fragments/ui/button :: content('改回未付', null)}"></th:block>
+        </button>
+    </form>
+</th:block>
+
+<!--/*
+    The trip's spending in pictures, in the page's sheet: where the money went, how much
+    each day, who paid up front. Every picture has its figures in words next to it.
+
+    Expects: stats (ExpenseChartViewHelper.Stats).
+*/-->
+<div th:fragment="stats" class="grid gap-6" data-sheet-title="統計" data-testid="expense-stats-box">
+    <p th:if="${!stats.any()}" class="ui-ov__hint" data-testid="stats-none">還沒有花費可以統計。</p>
+
+    <section th:if="${!#lists.isEmpty(stats.shares)}" class="grid gap-3" aria-labelledby="stats-shares-h" data-testid="stats-shares">
+        <h3 id="stats-shares-h" class="ui-ov__h">錢花在哪裡</h3>
+        <th:block th:replace="~{expense/fragments :: share-bar(${stats.shares}, 'stats-share')}"></th:block>
+    </section>
+
+    <section th:if="${stats.daily.any()}" class="grid gap-3" aria-labelledby="stats-daily-h" data-testid="stats-daily">
+        <h3 id="stats-daily-h" class="ui-ov__h">每天花多少</h3>
+        <figure th:replace="~{expense/fragments :: daily-chart(${stats.daily})}"></figure>
+    </section>
+
+    <section th:if="${!#lists.isEmpty(stats.payers)}" class="grid gap-3" aria-labelledby="stats-payers-h" data-testid="stats-payers">
+        <h3 id="stats-payers-h" class="ui-ov__h">誰先付了多少</h3>
+        <ul class="exp-payers">
+            <li th:each="payer : ${stats.payers}" data-testid="stats-payer">
+                <span class="exp-who">
+                    <span th:replace="~{fragments/ui/card :: avatar(${payer.name}, ${payer.tone}, 32)}"></span>
+                    <span class="exp-payers__name" th:text="${payer.name}">小明</span>
+                </span>
+                <span class="exp-payers__figs">
+                    <span class="ui-num exp-payers__amount" th:text="${payer.paid}">¥96,000</span>
+                    <span class="exp-payers__sub"><th:block th:text="${payer.count}">3 筆</th:block>，<span class="ui-num" th:text="${payer.percent}">62%</span></span>
+                </span>
+                <svg class="exp-payers__bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+                    <rect x="0" y="0" height="4" th:attr="width=${payer.width}"></rect>
+                </svg>
+            </li>
+        </ul>
+    </section>
+
+    <p th:if="${stats.any()}" class="ui-ov__hint">外幣的花費都換算成行程的幣別再加總。</p>
+</div>
+
+<!--/* The total as one bar, a piece per category, and the same in words and figures under it. */-->
+<th:block th:fragment="share-bar(shares, rowTestid)">
+    <svg class="ui-stackbar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <rect th:each="share : ${shares}" y="0" height="4"
+              th:attr="x=${share.x}, width=${share.width}, data-line=${share.line}"></rect>
+    </svg>
+    <ul class="ui-shares">
+        <li th:each="share : ${shares}" th:attr="data-line=${share.line}, data-testid=${rowTestid}">
+            <span class="ui-shares__key" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${share.icon}, 16)}"></svg></span>
+            <span class="ui-shares__label" th:text="${share.label}">餐飲</span>
+            <span class="ui-num ui-shares__amount" th:text="${share.amount}">¥39,100</span>
+            <span class="ui-num ui-shares__pct" th:text="${share.percent}">23%</span>
+        </li>
+    </ul>
+</th:block>
+
+<!--/*
+    How much was spent each day: a bar per day, a dashed line at the average. The picture
+    has one sentence for a screen reader; the average and the highest day are written out
+    under it for everyone.
+*/-->
+<figure th:fragment="daily-chart(daily)" class="ui-bars" data-testid="daily-chart">
+    <svg class="ui-bars__plot" preserveAspectRatio="none" role="img" focusable="false"
+         th:attr="viewBox=|0 0 ${daily.width} 100|, aria-label=${daily.summary}">
+        <rect th:each="day : ${daily.days}" th:if="${day.height > 0}" class="ui-bars__bar"
+              th:attr="x=${day.x}, y=${day.y}, width=${daily.barWidth}, height=${day.height}"><title th:text="${day.name}">4/11（六） ¥4,500</title></rect>
+        <line class="ui-bars__avg" x1="0" th:attr="x2=${daily.width}, y1=${daily.averageY}, y2=${daily.averageY}"></line>
+    </svg>
+    <div class="ui-bars__days" aria-hidden="true">
+        <span th:each="day : ${daily.days}" th:attr="data-today=${day.today} ? 'true'" th:text="${day.label}">4/11</span>
+    </div>
+    <figcaption class="ui-bars__key">
+        <span><span class="ui-bars__keyline" aria-hidden="true"></span>平均每天 <span class="ui-num" data-testid="daily-average" th:text="${daily.average}">¥18,200</span></span>
+        <span>最多是 <th:block th:text="${daily.peakDay}">4/11（六）</th:block> <span class="ui-num" data-testid="daily-peak" th:text="${daily.peak}">¥52,300</span></span>
+    </figcaption>
+</figure>
+
+</body>
+</html>

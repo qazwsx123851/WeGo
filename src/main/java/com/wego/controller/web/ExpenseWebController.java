@@ -1,56 +1,65 @@
 package com.wego.controller.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.wego.dto.request.CreateExpenseRequest;
-import com.wego.dto.request.UpdateExpenseRequest;
+import com.wego.dto.request.ExpenseForm;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
-import com.wego.dto.response.PersonalExpenseItemResponse;
-import com.wego.dto.response.PersonalExpenseSummaryResponse;
+import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
-import com.wego.entity.Role;
-import com.wego.entity.SplitType;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
-import com.wego.dto.response.SettlementResponse;
-import com.wego.service.ActivityService;
-import com.wego.service.ExpenseService;
-import com.wego.service.ExpenseViewHelper;
-import com.wego.service.PersonalExpenseService;
-import com.wego.service.SettlementService;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.ActivityService;
+import com.wego.service.CategoryLook;
+import com.wego.service.ExpenseService;
+import com.wego.service.ExpenseChartViewHelper;
+import com.wego.service.ExpenseViewHelper;
+import com.wego.service.SettlementService;
+import com.wego.service.StatisticsService;
+import com.wego.util.MoneyFormat;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Web controller for expense-related pages and form submissions.
+ * The expenses a trip shares (templates/expense/list.html).
+ *
+ * The page is the summary and the list. An expense's details and the form that records or
+ * edits one open in the page's sheet, each at its own address (docs/CONTRIB.md, 「抽屜有
+ * 網址」): an htmx request gets the sheet's content alone, any other request gets the list
+ * with the sheet open. Recording, editing and deleting answer an htmx request with the
+ * list and the summary again (expense/fragments :: list-update) and any other request with
+ * a redirect to the list.
+ *
+ * The statistics open in the sheet too. The viewer's own spending (`?tab=personal`) is
+ * PersonalExpenseWebController; settling is SettlementWebController.
  *
  * @contract
- *   - Handles expense create form display and submission
- *   - Handles expense detail page
- *   - Uses @RequestParam for form data (not @RequestBody)
- *   - Requires authentication for all endpoints
- *   - Validates user permission (OWNER or EDITOR)
- *   - calls: ExpenseService, TripService, ActivityService
- *   - calledBy: Web browser requests, HTML form submissions
+ *   - pre: the user is signed in (others are redirected to /login)
+ *   - invariant: a trip the user cannot see is answered like one that does not exist
+ *   - invariant: an expense of another trip is answered like one that does not exist
+ *   - invariant: every write needs the right to edit the trip (403 otherwise)
+ *   - calls: ExpenseService, SettlementService, StatisticsService, ActivityService,
+ *            ExpenseViewHelper, ExpenseChartViewHelper
+ *   - calledBy: the browser
  */
 @Controller
 @RequestMapping("/trips/{tripId}/expenses")
@@ -58,557 +67,440 @@ import java.util.UUID;
 @Slf4j
 public class ExpenseWebController extends BaseWebController {
 
+    static final String LIST_VIEW = "expense/list";
+    static final String LIST_UPDATE_FRAGMENT = "expense/fragments :: list-update";
+    static final String FORM_FRAGMENT = "expense/fragments :: expense-form";
+    static final String DETAIL_FRAGMENT = "expense/fragments :: detail";
+    static final String STATS_FRAGMENT = "expense/fragments :: stats";
+
+    private static final String NEW_TITLE = "記一筆";
+    private static final String EDIT_TITLE = "編輯這筆花費";
+
     private final ExpenseService expenseService;
     private final ActivityService activityService;
     private final ExpenseViewHelper expenseViewHelper;
+    private final ExpenseChartViewHelper expenseChartViewHelper;
+    private final StatisticsService statisticsService;
     private final SettlementService settlementService;
-    private final PersonalExpenseService personalExpenseService;
-    private final ObjectMapper objectMapper;
+    private final ViewerTime viewerTime;
 
     /**
-     * Show trip expenses page.
+     * The expense page.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - post: Returns expense list view with expenses and summary
-     *   - calls: TripService#getTrip, ExpenseService#getExpensesByTrip
-     *   - calledBy: Web browser GET /trips/{tripId}/expenses
+     *   - post: the summary (total, the viewer's balance, how many payments would settle
+     *           the trip) and the expenses day by day
+     *   - invariant: …/expenses?tab=personal is the viewer's own spending:
+     *                PersonalExpenseWebController
+     *   - calls: ExpenseService#getExpensesByTrip, SettlementService#calculateSettlement
      */
     @GetMapping
     public String showExpenses(@PathVariable UUID tripId,
                                @CurrentUser UserPrincipal principal,
+                               HttpServletRequest request,
                                Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Get expenses for the trip
-        var expenses = expenseService.getExpensesByTrip(tripId, user.getId());
-
-        // Group expenses by date
-        Map<LocalDate, List<ExpenseResponse>> expensesByDate = expenseViewHelper.groupExpensesByDate(expenses);
-
-        // Calculate totals with proper multi-currency conversion
-        SettlementResponse settlement = settlementService.calculateSettlement(tripId, user.getId());
-        BigDecimal totalExpense = settlement.getTotalExpenses();
-        String baseCurrency = settlement.getBaseCurrency();
-
-        int memberCount = trip.getMembers() != null ? trip.getMembers().size() : 1;
-        BigDecimal perPersonAverage = expenseViewHelper.calculatePerPersonAverage(totalExpense, memberCount);
-
-        // Extract user balance from settlement (already converted to base currency)
-        BigDecimal userBalance = settlement.getUserBalances()
-                .getOrDefault(user.getId(), BigDecimal.ZERO);
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("expenses", expenses);
-        model.addAttribute("expensesByDate", expensesByDate);
-        model.addAttribute("totalExpense", totalExpense);
-        model.addAttribute("perPersonAverage", perPersonAverage);
-        model.addAttribute("userBalance", userBalance);
-        model.addAttribute("defaultCurrency", baseCurrency);
-        model.addAttribute("conversionWarnings", settlement.getConversionWarnings());
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        model.addAttribute("tripId", tripId);
-
-        // Personal expense summary for the personal tab
-        try {
-            List<PersonalExpenseItemResponse> personalExpenses =
-                    personalExpenseService.getPersonalExpenses(user.getId(), tripId);
-            model.addAttribute("personalExpenses", personalExpenses);
-
-            PersonalExpenseSummaryResponse personalSummary =
-                    personalExpenseService.getPersonalSummary(user.getId(), tripId);
-            model.addAttribute("personalSummary", personalSummary);
-            model.addAttribute("hasBudget", personalSummary.getBudget() != null);
-
-            // Serialize chart data as JSON strings for use in templates
-            String categoryBreakdownJson = "{}";
-            String dailyAmountsJson = "{}";
-            int budgetPercentageCapped = 0;
-
-            if (personalSummary.getCategoryBreakdown() != null) {
-                try {
-                    categoryBreakdownJson = objectMapper.writeValueAsString(personalSummary.getCategoryBreakdown());
-                } catch (JsonProcessingException e) {
-                    log.warn("Failed to serialize categoryBreakdown: {}", e.getMessage());
-                }
-            }
-            if (personalSummary.getDailyAmounts() != null) {
-                try {
-                    dailyAmountsJson = objectMapper.writeValueAsString(personalSummary.getDailyAmounts());
-                } catch (JsonProcessingException e) {
-                    log.warn("Failed to serialize dailyAmounts: {}", e.getMessage());
-                }
-            }
-            if (personalSummary.getBudget() != null && personalSummary.getTotalAmount() != null
-                    && personalSummary.getBudget().compareTo(BigDecimal.ZERO) > 0) {
-                budgetPercentageCapped = personalSummary.getTotalAmount()
-                        .multiply(BigDecimal.valueOf(100))
-                        .divide(personalSummary.getBudget(), 0, RoundingMode.HALF_UP)
-                        .min(BigDecimal.valueOf(100))
-                        .intValue();
-            }
-
-            model.addAttribute("personalCategoryBreakdownJson", categoryBreakdownJson);
-            model.addAttribute("personalDailyAmountsJson", dailyAmountsJson);
-            model.addAttribute("budgetPercentageCapped", budgetPercentageCapped);
-
-        } catch (Exception e) {
-            log.warn("Failed to load personal expenses for trip {}: {}", tripId, e.getMessage());
-            model.addAttribute("personalExpenses", List.of());
-            model.addAttribute("personalSummary", null);
-            model.addAttribute("hasBudget", false);
-            model.addAttribute("personalCategoryBreakdownJson", "{}");
-            model.addAttribute("personalDailyAmountsJson", "{}");
-            model.addAttribute("budgetPercentageCapped", 0);
-        }
-
-        return "expense/list";
+        addBoard(trip, user, null, request, model);
+        // An open page asking again (X-WeGo-Refresh): the list and the totals
+        return isRefresh(request) ? LIST_UPDATE_FRAGMENT : LIST_VIEW;
     }
 
     /**
-     * Shows the expense creation form.
+     * The form that records an expense, in the sheet.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role on the trip
-     *   - post: Returns expense create form with trip and members data
-     *   - calls: TripService#getTrip, TripMemberRepository#findByTripId
-     *   - calledBy: Web browser GET /trips/{tripId}/expenses/create
-     *
-     * @param tripId The trip ID
-     * @param principal The authenticated user
-     * @param model The Spring MVC model
-     * @return The expense create view name
+     *   - pre: the user may edit the trip
+     *   - post: the viewer paid, everyone shares, the date is today
+     *   - post: with activityId (a stop of this trip), the expense belongs to that stop
+     *           and takes its date; a stop that is not this trip's is ignored
+     *   - invariant: /create is the address the pages link to; /new is the same form
      */
     @GetMapping({"/create", "/new"})
-    public String showCreateForm(@PathVariable UUID tripId,
-                                 @RequestParam(required = false) UUID activityId,
-                                 @CurrentUser UserPrincipal principal,
-                                 Model model) {
+    public String newExpense(@PathVariable UUID tripId,
+                             @RequestParam(required = false) UUID activityId,
+                             @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
+                             Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Check permission - only OWNER or EDITOR can create expenses
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        if (!canEdit(currentMember)) {
-            log.warn("User {} has no edit permission for trip {}", user.getId(), tripId);
-            return "redirect:/trips/" + tripId + "/expenses?error=access_denied";
-        }
-
-        // If activityId is provided, pre-fill data from the activity
-        if (activityId != null) {
-            try {
-                ActivityResponse activity = activityService.getActivity(activityId, user.getId());
-                model.addAttribute("activityId", activityId);
-                if (activity.getPlace() != null && activity.getPlace().getName() != null) {
-                    model.addAttribute("activityName", activity.getPlace().getName());
-                }
-                // Calculate the activity date from trip start date + activity day
-                if (trip.getStartDate() != null) {
-                    LocalDate activityDate = trip.getStartDate().plusDays(activity.getDay() - 1);
-                    model.addAttribute("activityDate", activityDate.toString());
-                }
-            } catch (Exception e) {
-                log.warn("Failed to load activity {} for expense pre-fill: {}", activityId, e.getMessage());
+        requireEdit(trip, user);
+        ExpenseForm form = ExpenseForm.blank(trip.getBaseCurrency(), viewerTime.today(request), user.getId(),
+                expenseViewHelper.peopleOf(trip));
+        ActivityResponse stop = stopOf(tripId, activityId, user);
+        if (stop != null) {
+            form.setActivityId(stop.getId());
+            if (trip.getStartDate() != null && stop.getDay() > 0) {
+                form.setExpenseDate(trip.getStartDate().plusDays(stop.getDay() - 1L));
             }
         }
-
-        // Get members for the payer and participant selection (use trip.getMembers() which returns MemberSummary)
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("members", trip.getMembers());
-        model.addAttribute("currentUserId", user.getId());
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "expense/create";
+        model.addAttribute("expenseForm", form);
+        return form(trip, user, form, null, NEW_TITLE, request, model);
     }
 
     /**
-     * Handles expense creation form submission.
+     * Records an expense.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role on the trip
-     *   - pre: amount > 0, description not blank, payerId not null
-     *   - post: Expense is created with appropriate splits
-     *   - post: Redirects to expense list on success
-     *   - post: Returns to create form with error message on failure
+     *   - pre: the user may edit the trip
+     *   - post: with something wrong, 200 and the form again, holding what was typed
+     *   - post: an expense without a name is called after its category
+     *   - post: saved: the list and the summary (htmx) or a redirect to the list
      *   - calls: ExpenseService#createExpense
-     *   - calledBy: Web browser POST /trips/{tripId}/expenses
-     *
-     * @param tripId The trip ID
-     * @param amount The expense amount (required, must be > 0)
-     * @param currency The currency code (default: TWD)
-     * @param description The expense description (required)
-     * @param category The expense category
-     * @param expenseDate The date of the expense
-     * @param payerId The ID of the member who paid
-     * @param splitMethod The split method (EQUAL, PERCENTAGE, CUSTOM)
-     * @param participantIds The IDs of participants for EQUAL split
-     * @param percentages Map of userId to percentage for PERCENTAGE split
-     * @param customAmounts Map of userId to custom amount for CUSTOM split
-     * @param notes Optional notes for the expense
-     * @param principal The authenticated user
-     * @param model The Spring MVC model
-     * @param redirectAttributes For flash messages
-     * @return Redirect to expense list or back to form
      */
     @PostMapping
     public String createExpense(@PathVariable UUID tripId,
-                                @RequestParam BigDecimal amount,
-                                @RequestParam(defaultValue = "TWD") String currency,
-                                @RequestParam String description,
-                                @RequestParam(required = false) String category,
-                                @RequestParam(required = false) String expenseDate,
-                                @RequestParam UUID payerId,
-                                @RequestParam(defaultValue = "EQUAL") String splitMethod,
-                                @RequestParam(required = false) List<UUID> participantIds,
-                                @RequestParam(required = false) Map<String, String> percentages,
-                                @RequestParam(required = false) Map<String, String> customAmounts,
-                                @RequestParam(required = false) String notes,
-                                @RequestParam(required = false) UUID activityId,
+                                @Valid @ModelAttribute("expenseForm") ExpenseForm expenseForm,
+                                BindingResult binding,
                                 @CurrentUser UserPrincipal principal,
-                                Model model,
-                                RedirectAttributes redirectAttributes) {
+                                HttpServletRequest request,
+                                HttpServletResponse response,
+                                Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        try {
-            // Validate and get trip
-            TripResponse trip = tripService.getTrip(tripId, user.getId());
-            if (trip == null) {
-                return "redirect:/dashboard?error=trip_not_found";
-            }
-
-            // Check permission
-            TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-            if (!canEdit(currentMember)) {
-                log.warn("User {} has no edit permission for trip {}", user.getId(), tripId);
-                redirectAttributes.addFlashAttribute("error", "您沒有權限新增支出");
-                return "redirect:/trips/" + tripId + "/expenses";
-            }
-
-            // Parse expense date
-            LocalDate parsedExpenseDate = null;
-            if (expenseDate != null && !expenseDate.isEmpty()) {
-                try {
-                    parsedExpenseDate = LocalDate.parse(expenseDate);
-                } catch (Exception e) {
-                    log.warn("Invalid expense date format: {}", expenseDate);
-                }
-            }
-
-            // Determine split type
-            SplitType splitType = expenseViewHelper.parseSplitType(splitMethod);
-
-            // Build the request
-            CreateExpenseRequest.CreateExpenseRequestBuilder requestBuilder = CreateExpenseRequest.builder()
-                    .description(description)
-                    .amount(amount)
-                    .currency(currency)
-                    .paidBy(payerId)
-                    .splitType(splitType)
-                    .category(category)
-                    .expenseDate(parsedExpenseDate)
-                    .activityId(activityId)
-                    .note(notes);
-
-            // Build splits based on split type
-            List<CreateExpenseRequest.SplitRequest> splits = expenseViewHelper.buildSplits(
-                    splitType, participantIds, percentages, customAmounts, tripId, amount);
-
-            if (splitType != SplitType.EQUAL || (participantIds != null && !participantIds.isEmpty())) {
-                requestBuilder.splits(splits);
-            }
-
-            CreateExpenseRequest request = requestBuilder.build();
-
-            // Create expense
-            ExpenseResponse createdExpense = expenseService.createExpense(tripId, request, user.getId());
-            log.info("Created expense {} for trip {} by user {}", createdExpense.getId(), tripId, user.getId());
-
-            redirectAttributes.addFlashAttribute("success", "支出新增成功");
-            return "redirect:/trips/" + tripId + "/expenses";
-
-        } catch (ForbiddenException e) {
-            log.warn("Permission denied creating expense for trip {}: {}", tripId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "您沒有權限新增支出");
-            return "redirect:/trips/" + tripId + "/expenses";
-        } catch (ResourceNotFoundException e) {
-            log.warn("Resource not found creating expense for trip {}: {}", tripId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "找不到行程");
-            return "redirect:/dashboard";
-        } catch (Exception e) {
-            log.error("Failed to create expense for trip {}: {}", tripId, e.getMessage(), e);
-            // Do not expose internal error messages to users for security
-            redirectAttributes.addFlashAttribute("error", "新增支出失敗，請稍後再試");
-            return "redirect:/trips/" + tripId + "/expenses/create";
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
         }
+        requireEdit(trip, user);
+        if (stopOf(tripId, expenseForm.getActivityId(), user) == null) {
+            expenseForm.setActivityId(null);
+        }
+        if (!check(expenseForm, binding, trip, model)) {
+            return form(trip, user, expenseForm, null, NEW_TITLE, request, model);
+        }
+        ExpenseResponse expense = expenseService.createExpense(tripId,
+                expenseForm.toCreateRequest(nameless(expenseForm), trip.getBaseCurrency()), user.getId());
+        log.info("Expense {} recorded for trip {} by user {}", expense.getId(), tripId, user.getId());
+        return saved(trip, user, expense.getId(), "已記一筆：" + named(expense), request, response, model);
     }
 
     /**
-     * Shows the expense detail page.
+     * An expense's details, in the sheet.
      *
      * @contract
-     *   - pre: tripId != null, expenseId != null, principal != null
-     *   - pre: user has view permission on the trip
-     *   - post: Returns expense detail view with expense data
-     *   - calls: TripService#getTrip, ExpenseService#getExpensesByTrip
-     *   - calledBy: Web browser GET /trips/{tripId}/expenses/{expenseId}
-     *
-     * @param tripId The trip ID
-     * @param expenseId The expense ID
-     * @param principal The authenticated user
-     * @param model The Spring MVC model
-     * @return The expense detail view name
+     *   - calls: ExpenseService#getExpense
      */
     @GetMapping("/{expenseId}")
-    public String showExpenseDetail(@PathVariable UUID tripId,
-                                    @PathVariable UUID expenseId,
-                                    @CurrentUser UserPrincipal principal,
-                                    Model model) {
+    public String showExpense(@PathVariable UUID tripId,
+                              @PathVariable UUID expenseId,
+                              @CurrentUser UserPrincipal principal,
+                              HttpServletRequest request,
+                              Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Get the specific expense directly
-        ExpenseResponse expense;
-        try {
-            expense = expenseService.getExpense(expenseId, user.getId());
-        } catch (ResourceNotFoundException e) {
-            log.warn("Expense {} not found in trip {}: {}", expenseId, tripId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/expenses?error=expense_not_found";
-        } catch (ForbiddenException e) {
-            log.warn("Expense {} not found in trip {}: {}", expenseId, tripId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/expenses?error=expense_not_found";
+        ExpenseResponse expense = expenseOf(tripId, expenseId, user);
+        TripResponse.MemberSummary member = findCurrentMember(trip, user.getId());
+        ActivityResponse stop = stopOf(tripId, expense.getActivityId(), user);
+        String base = tripBase(tripId);
+        ExpenseViewHelper.Detail detail = expenseViewHelper.detail(trip, expense,
+                stop != null && stop.getPlace() != null ? stop.getPlace().getName() : null,
+                user.getId(), canEdit(member), isOwner(member), base);
+        model.addAttribute("expense", detail);
+        model.addAttribute("tripBase", base);
+        model.addAttribute("canEdit", canEdit(member));
+        openSheet(model, DETAIL_FRAGMENT, detail.title(), detail.listHref());
+        if (isHtmx(request)) {
+            return DETAIL_FRAGMENT;
         }
-
-        // Check if user can edit
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        boolean canEdit = canEdit(currentMember);
-        boolean isOwner = currentMember != null && currentMember.getRole() == Role.OWNER;
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("expense", expense);
-        model.addAttribute("canEdit", canEdit);
-        model.addAttribute("isOwner", isOwner);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "expense/detail";
+        addBoard(trip, user, null, request, model);
+        return LIST_VIEW;
     }
 
     /**
-     * Shows the expense edit form.
+     * The form that edits an expense, in the sheet.
      *
      * @contract
-     *   - pre: tripId != null, expenseId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role on the trip
-     *   - post: Returns expense create form pre-filled with expense data
-     *   - calls: TripService#getTrip, ExpenseService#getExpensesByTrip
-     *   - calledBy: Web browser GET /trips/{tripId}/expenses/{expenseId}/edit
-     *
-     * @param tripId The trip ID
-     * @param expenseId The expense ID
-     * @param principal The authenticated user
-     * @param model The Spring MVC model
-     * @return The expense edit view name (reuses create template)
+     *   - pre: the user may edit the trip
+     *   - calls: ExpenseService#getExpense
      */
     @GetMapping("/{expenseId}/edit")
-    public String showEditForm(@PathVariable UUID tripId,
-                               @PathVariable UUID expenseId,
-                               @CurrentUser UserPrincipal principal,
-                               Model model) {
+    public String editExpense(@PathVariable UUID tripId,
+                              @PathVariable UUID expenseId,
+                              @CurrentUser UserPrincipal principal,
+                              HttpServletRequest request,
+                              Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        // Check permission
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        if (!canEdit(currentMember)) {
-            log.warn("User {} has no edit permission for trip {}", user.getId(), tripId);
-            return "redirect:/trips/" + tripId + "/expenses?error=access_denied";
-        }
-
-        // Find the expense
-        ExpenseResponse expense;
-        try {
-            expense = expenseService.getExpense(expenseId, user.getId());
-        } catch (ResourceNotFoundException e) {
-            log.warn("Expense {} not found in trip {}: {}", expenseId, tripId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/expenses?error=expense_not_found";
-        } catch (ForbiddenException e) {
-            log.warn("Expense {} not found in trip {}: {}", expenseId, tripId, e.getMessage());
-            return "redirect:/trips/" + tripId + "/expenses?error=expense_not_found";
-        }
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("members", trip.getMembers());
-        model.addAttribute("currentUserId", user.getId());
-        model.addAttribute("expense", expense);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "expense/create";
+        requireEdit(trip, user);
+        ExpenseForm form = ExpenseForm.from(expenseOf(tripId, expenseId, user));
+        model.addAttribute("expenseForm", form);
+        return form(trip, user, form, expenseId, EDIT_TITLE, request, model);
     }
 
     /**
-     * Handles expense edit form submission.
+     * Saves an expense.
      *
      * @contract
-     *   - pre: tripId != null, expenseId != null, principal != null
-     *   - pre: user has OWNER or EDITOR role on the trip
-     *   - pre: amount > 0, description not blank
-     *   - post: Expense is updated
-     *   - post: Redirects to expense list on success
+     *   - pre: the user may edit the trip
+     *   - post: with something wrong, 200 and the form again, holding what was typed
+     *   - post: the shares are worked out again only when the amount or the way of
+     *           sharing changed (ExpenseForm#toUpdateRequest)
      *   - calls: ExpenseService#updateExpense
-     *   - calledBy: Web browser POST /trips/{tripId}/expenses/{expenseId}
-     *
-     * @param tripId The trip ID
-     * @param expenseId The expense ID
-     * @param amount The expense amount
-     * @param currency The currency code
-     * @param description The expense description
-     * @param category The expense category
-     * @param expenseDate The expense date
-     * @param payerId The payer's user ID
-     * @param splitMethod The split method
-     * @param notes Optional notes
-     * @param principal The authenticated user
-     * @param redirectAttributes For flash messages
-     * @return Redirect to expense list or back to form
      */
     @PostMapping("/{expenseId}")
     public String updateExpense(@PathVariable UUID tripId,
                                 @PathVariable UUID expenseId,
-                                @RequestParam BigDecimal amount,
-                                @RequestParam(defaultValue = "TWD") String currency,
-                                @RequestParam String description,
-                                @RequestParam(required = false) String category,
-                                @RequestParam(required = false) String expenseDate,
-                                @RequestParam UUID payerId,
-                                @RequestParam(defaultValue = "EQUAL") String splitMethod,
-                                @RequestParam(required = false) String notes,
+                                @Valid @ModelAttribute("expenseForm") ExpenseForm expenseForm,
+                                BindingResult binding,
                                 @CurrentUser UserPrincipal principal,
-                                RedirectAttributes redirectAttributes) {
+                                HttpServletRequest request,
+                                HttpServletResponse response,
+                                Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        try {
-            // Parse expense date
-            LocalDate parsedExpenseDate = null;
-            if (expenseDate != null && !expenseDate.isEmpty()) {
-                try {
-                    parsedExpenseDate = LocalDate.parse(expenseDate);
-                } catch (Exception e) {
-                    log.warn("Invalid expense date format: {}", expenseDate);
-                }
-            }
-
-            SplitType splitType = expenseViewHelper.parseSplitType(splitMethod);
-
-            UpdateExpenseRequest request = UpdateExpenseRequest.builder()
-                    .description(description)
-                    .amount(amount)
-                    .currency(currency)
-                    .paidBy(payerId)
-                    .splitType(splitType)
-                    .category(category)
-                    .expenseDate(parsedExpenseDate)
-                    .note(notes)
-                    .build();
-
-            expenseService.updateExpense(expenseId, request, user.getId());
-            log.info("Updated expense {} for trip {} by user {}", expenseId, tripId, user.getId());
-
-            redirectAttributes.addFlashAttribute("success", "支出更新成功");
-            return "redirect:/trips/" + tripId + "/expenses";
-
-        } catch (ForbiddenException e) {
-            log.warn("Permission denied updating expense {} for trip {}: {}", expenseId, tripId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "您沒有權限編輯支出");
-            return "redirect:/trips/" + tripId + "/expenses";
-        } catch (ResourceNotFoundException e) {
-            log.warn("Resource not found updating expense {}: {}", expenseId, e.getMessage());
-            redirectAttributes.addFlashAttribute("error", "找不到支出");
-            return "redirect:/trips/" + tripId + "/expenses";
-        } catch (Exception e) {
-            log.error("Failed to update expense {} for trip {}: {}", expenseId, tripId, e.getMessage(), e);
-            redirectAttributes.addFlashAttribute("error", "更新支出失敗，請稍後再試");
-            return "redirect:/trips/" + tripId + "/expenses/" + expenseId + "/edit";
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
         }
+        requireEdit(trip, user);
+        ExpenseResponse existing = expenseOf(tripId, expenseId, user);
+        expenseForm.setActivityId(existing.getActivityId());
+        if (!check(expenseForm, binding, trip, model)) {
+            return form(trip, user, expenseForm, expenseId, EDIT_TITLE, request, model);
+        }
+        expenseService.updateExpense(expenseId, expenseForm.toUpdateRequest(existing, nameless(expenseForm)), user.getId());
+        log.info("Expense {} of trip {} edited by user {}", expenseId, tripId, user.getId());
+        return saved(trip, user, expenseId, "已儲存這筆花費", request, response, model);
     }
 
     /**
-     * Shows the expense statistics page.
+     * Deletes an expense.
      *
      * @contract
-     *   - pre: tripId != null, principal != null
-     *   - pre: user has view permission on the trip
-     *   - post: Returns statistics page with trip data
-     *   - calls: TripService#getTrip
-     *   - calledBy: Web browser GET /trips/{tripId}/expenses/statistics
+     *   - pre: the user recorded the expense or owns the trip (checked by the service;
+     *          403 otherwise)
+     *   - post: the list and the summary (htmx) or a redirect to the list
+     *   - calls: ExpenseService#deleteExpense
+     */
+    @PostMapping("/{expenseId}/delete")
+    public String deleteExpense(@PathVariable UUID tripId,
+                                @PathVariable UUID expenseId,
+                                @CurrentUser UserPrincipal principal,
+                                HttpServletRequest request,
+                                HttpServletResponse response,
+                                Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        expenseOf(tripId, expenseId, user);
+        expenseService.deleteExpense(expenseId, user.getId());
+        log.info("Expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
+        return saved(trip, user, null, "已刪除這筆花費", request, response, model);
+    }
+
+    /**
+     * The trip's statistics, in the sheet: where the money went, how much each day, who paid
+     * up front.
      *
-     * @param tripId The trip ID
-     * @param principal The authenticated user
-     * @param model The Spring MVC model
-     * @return The expense statistics view name
+     * @contract
+     *   - pre: the user is a member of the trip
+     *   - post: htmx → the fragment; otherwise the expense page with the sheet open
+     *   - post: a part whose figures could not be worked out is left out; the others show
+     *   - calls: StatisticsService#getCategoryBreakdown, #getTrend, #getMemberStatistics
      */
     @GetMapping("/statistics")
     public String showStatistics(@PathVariable UUID tripId,
                                  @CurrentUser UserPrincipal principal,
+                                 HttpServletRequest request,
                                  Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(tripId, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("tripId", tripId);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "expense/statistics";
+        UUID userId = user.getId();
+        model.addAttribute("stats", expenseChartViewHelper.stats(
+                figures("categories", tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
+                figures("trend", tripId, () -> statisticsService.getTrend(tripId, userId)),
+                figures("members", tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
+                trip, viewerTime.today(request)));
+        openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses");
+        if (isHtmx(request)) {
+            return STATS_FRAGMENT;
+        }
+        addBoard(trip, user, null, request, model);
+        return LIST_VIEW;
     }
 
+    /** One set of figures; null (and a line in the log) when it cannot be worked out. */
+    private <T> T figures(String what, UUID tripId, java.util.function.Supplier<T> source) {
+        try {
+            return source.get();
+        } catch (ForbiddenException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            log.warn("Failed to load the {} statistics of trip {}", what, tripId, e);
+            return null;
+        }
+    }
+
+    private static String tripBase(UUID tripId) {
+        return "/trips/" + tripId;
+    }
+
+    private void requireEdit(TripResponse trip, User user) {
+        if (!canEdit(findCurrentMember(trip, user.getId()))) {
+            throw new ForbiddenException("No permission to edit this trip");
+        }
+    }
+
+    /** The expense, when it is one of this trip's. */
+    private ExpenseResponse expenseOf(UUID tripId, UUID expenseId, User user) {
+        ExpenseResponse expense = expenseService.getExpense(expenseId, user.getId());
+        if (!tripId.equals(expense.getTripId())) {
+            throw new ResourceNotFoundException("Expense", expenseId.toString());
+        }
+        return expense;
+    }
+
+    /** The stop an expense names, when it is one of this trip's; null otherwise. */
+    private ActivityResponse stopOf(UUID tripId, UUID activityId, User user) {
+        if (activityId == null) {
+            return null;
+        }
+        try {
+            ActivityResponse stop = activityService.getActivity(activityId, user.getId());
+            return tripId.equals(stop.getTripId()) ? stop : null;
+        } catch (ResourceNotFoundException | ForbiddenException e) {
+            // The stop was deleted, or is someone else's: the expense simply has no stop
+            return null;
+        }
+    }
+
+    /** What an expense without a name is called: its category. */
+    private static String nameless(ExpenseForm form) {
+        return CategoryLook.ofExpense(ExpenseForm.categoryOf(form.getCategory())).label();
+    }
+
+    private static String named(ExpenseResponse expense) {
+        return expense.getDescription() + " " + MoneyFormat.format(expense.getAmount(), expense.getCurrency());
+    }
+
+    /**
+     * Checks what the annotations cannot: the payer and the people sharing are on the trip,
+     * and the shares add up. Puts each field's message in the model.
+     *
+     * @return true when the form can be saved
+     */
+    private boolean check(ExpenseForm form, BindingResult binding, TripResponse trip, Model model) {
+        if (form.getCurrency() == null || form.getCurrency().isBlank()) {
+            form.setCurrency(trip.getBaseCurrency());
+        }
+        Set<UUID> people = expenseViewHelper.peopleOf(trip);
+        if (!binding.hasFieldErrors("payerId") && !people.contains(form.getPayerId())) {
+            binding.rejectValue("payerId", "outside", "先付的人已經不在行程裡，請重新選。");
+        }
+        boolean sharesReadable = binding.getFieldErrors().stream()
+                .noneMatch(error -> isShareField(error.getField()));
+        String problem = sharesReadable ? form.splitProblem(people) : "分攤的內容無法辨識，請重新填。";
+        if (problem != null) {
+            model.addAttribute("splitError", problem);
+        }
+        for (FieldError error : binding.getFieldErrors()) {
+            if (isShareField(error.getField())) {
+                continue;
+            }
+            String key = error.getField() + "Error";
+            if (model.containsAttribute(key)) {
+                continue;
+            }
+            String message = switch (error.getField()) {
+                case "amount" -> error.isBindingFailure() ? "金額請只填數字，例如 4500。" : error.getDefaultMessage();
+                case "payerId" -> error.isBindingFailure() ? "請重新選這筆是誰先付的。" : error.getDefaultMessage();
+                case "expenseDate" -> "日期請重新選一次。";
+                default -> error.isBindingFailure() ? "這一欄的內容無法辨識，請重新填。" : error.getDefaultMessage();
+            };
+            model.addAttribute(key, message);
+        }
+        return !binding.hasErrors() && problem == null;
+    }
+
+    private static boolean isShareField(String field) {
+        return field.startsWith("participantIds") || field.startsWith("percentages") || field.startsWith("customAmounts")
+                || field.equals("splitMethod");
+    }
+
+    /** What the page needs, for the page itself and for every answer that renders the list again. */
+    private void addBoard(TripResponse trip, User user, UUID fresh, HttpServletRequest request, Model model) {
+        UUID tripId = trip.getId();
+        List<ExpenseResponse> expenses = expenseService.getExpensesByTrip(tripId, user.getId());
+        SettlementResponse settlement = settlementService.calculateSettlement(tripId, user.getId());
+        String base = tripBase(tripId);
+        model.addAttribute("trip", trip);
+        model.addAttribute("board", expenseViewHelper.board(trip, expenses, settlement, user.getId(), base, fresh,
+                viewerTime.today(request), viewerTime.zone(request)));
+        model.addAttribute("canEdit", canEdit(findCurrentMember(trip, user.getId())));
+        model.addAttribute("tripBase", base);
+        model.addAttribute("personalHref", base + "/expenses?tab=personal");
+        model.addAttribute("settleHref", base + "/settlement");
+        model.addAttribute("statsHref", base + "/expenses/statistics");
+    }
+
+    private String form(TripResponse trip, User user, ExpenseForm form, UUID expenseId, String title,
+                        HttpServletRequest request, Model model) {
+        String base = tripBase(trip.getId());
+        String list = base + "/expenses";
+        ActivityResponse stop = stopOf(trip.getId(), form.getActivityId(), user);
+        model.addAttribute("formView", expenseViewHelper.form(trip, form));
+        model.addAttribute("formAction", expenseId == null ? list : list + "/" + expenseId);
+        model.addAttribute("editingId", expenseId);
+        model.addAttribute("stopName", stop != null && stop.getPlace() != null ? stop.getPlace().getName() : null);
+        model.addAttribute("listHref", list);
+        model.addAttribute("tripBase", base);
+        openSheet(model, FORM_FRAGMENT, title, list);
+        if (isHtmx(request)) {
+            return FORM_FRAGMENT;
+        }
+        addBoard(trip, user, null, request, model);
+        return LIST_VIEW;
+    }
+
+    private String saved(TripResponse trip, User user, UUID fresh, String message,
+                         HttpServletRequest request, HttpServletResponse response, Model model) {
+        if (!isHtmx(request)) {
+            return redirectWithSuccess(tripBase(trip.getId()) + "/expenses", message);
+        }
+        addBoard(trip, user, fresh, request, model);
+        response.setHeader("HX-Retarget", "#expense-list");
+        response.setHeader("HX-Reswap", "outerHTML");
+        sheetDone(response, message);
+        return LIST_UPDATE_FRAGMENT;
+    }
 }

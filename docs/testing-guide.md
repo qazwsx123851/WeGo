@@ -74,19 +74,18 @@ Test-Driven Development (測試驅動開發) 是一種軟體開發方法，遵�
 
 | 依賴 | 說明 |
 |------|------|
-| spring-boot-starter-test | Spring Boot 測試基礎，包含 JUnit 5、Mockito、AssertJ 等 |
+| spring-boot-starter-{webmvc,data-jpa,security,security-oauth2-client,thymeleaf,validation,cache}-test | Spring Boot 4 起每個技術各自的測試 starter（都帶 JUnit 5、Mockito、AssertJ）；`@WebMvcTest`、`@DataJpaTest`、`@WithMockUser`／`oauth2Login()` 分別來自 webmvc、data-jpa、security 這三個 |
 | junit-jupiter | JUnit 5 測試框架 |
 | mockito-core / mockito-junit-jupiter | Mockito 模擬框架與 JUnit 5 整合 |
 | assertj-core | 流暢斷言語法 |
 | h2 | 測試用記憶體資料庫 |
-| testcontainers (postgresql / junit-jupiter) | 整合測試用 PostgreSQL 容器 |
 
 Maven 插件配置：
 
 | 插件 | 說明 |
 |------|------|
-| maven-surefire-plugin | 執行單元測試（`*Test.java`），排除 `*IntegrationTest.java` 和 `*E2ETest.java` |
-| maven-failsafe-plugin | 執行整合測試（`*IntegrationTest.java`） |
+| maven-surefire-plugin | 執行全部的 Java 測試（`*Test.java`，含 `@SpringBootTest` 的 `*IntegrationTest.java`）：`./mvnw test` |
+| frontend-maven-plugin | 建置時跑 `npm ci`、`npm run build`；`-Dskip.frontend=true` 跳過（建置輸出有進版控） |
 | jacoco-maven-plugin | 測試覆蓋率報告產生 |
 
 #### 2.2 測試設定檔
@@ -282,17 +281,23 @@ JaCoCo 排除以下類別的覆蓋率計算：
 
 #### GitHub Actions 工作流程
 
-CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull request 到 `main`/`develop` 時觸發。
+CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 到 `main`/`develop` 時觸發。
 
-**執行步驟：**
+**執行步驟（`build` job）：**
 
-1. 啟動 PostgreSQL 15 服務容器（用於整合測試）
-2. 設定 JDK 17（Temurin 發行版），啟用 Maven 快取
-3. 執行單元測試（`./mvnw test`）
-4. 執行整合測試（`./mvnw verify -DskipUnitTests`），連接測試用 PostgreSQL
-5. 產生 JaCoCo 覆蓋率報告
-6. 上傳覆蓋率至 Codecov
-7. 檢查覆蓋率門檻（低於 80% 則失敗）
+1. 設定 JDK 17（Temurin 發行版）與 Node 20，啟用 Maven 與 npm 快取
+2. 安裝前端相依套件（`npm ci`），執行 JS 單元測試（`npm test`）
+3. 建置 CSS 與 JS（`npm run build`），並檢查提交的 `static/css/` 與 `static/js/dist/` 是不是最新的；過期、或有新的輸出檔沒加進版控就失敗
+4. `./mvnw clean verify -DskipTests`，再執行 `./mvnw test`
+5. 產生 JaCoCo 覆蓋率報告並上傳；低於 80% 只發出警告
+
+**`e2e` job**：在 Chromium 上跑全部的 Playwright spec，包含無障礙檢查（`a11y.spec.ts` 有違規就失敗）。先編譯，再由 Playwright 自己啟動 e2e profile 的伺服器（`CI` 環境變數存在時不重建 CSS／JS，直接用提交的輸出；一次一個 worker、失敗重試兩次）。報告上傳成 `e2e-report`。其他引擎（WebKit、mobile Safari、Firefox）的跨引擎 spec 仍在本機跑：`npm run test:engines`。
+
+**`docker` job**：`docker build .`，也就是 Railway 部署時會做的建置。映像檔用提交的 CSS／JS（`-Dskip.frontend=true`），不在裡面跑 Node。
+
+另有 `lint` job 執行 checkstyle（不擋合併）。
+
+在本機模擬 `e2e` job：先停掉 8080 上的伺服器，再 `cd e2e && CI=1 npx playwright test --project=chromium`。
 
 ---
 
@@ -340,7 +345,8 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | 測試 ID | 測試案例 | 輸入 | 預期結果 | 類型 |
 |---------|----------|------|----------|------|
 | U-001 | 首次 Google 登入 | Google OAuth 授權成功，email: new@test.com | 自動建立帳號，返回用戶資訊 | Integration |
-| U-002 | 重複 Google 登入 | 已存在的 email | 直接登入，返回既有用戶資訊 | Integration |
+| U-002 | 重複 Google 登入 | 已存在的帳號，Google 的名字與暱稱不同 | 直接登入；暱稱維持使用者自己改過的，頭像跟著 Google | Unit |
+| U-002b | 首次登入、Google 的名字超過 50 字 | 名字 60 字 | 暱稱截到 50 字，不切斷表情符號 | Unit |
 | U-003 | OAuth 授權失敗 | 用戶拒絕授權 | 導向登入頁，顯示錯誤訊息 | Integration |
 | U-005 | OAuth Token 過期 | 過期的 token | 返回 401，要求重新登入 | Integration |
 
@@ -504,12 +510,22 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E-033 | 已全部結清 | 所有淨額為 0 | 返回空清單 | Unit |
 | E-034 | 多幣別結算 | TWD + JPY 支出 | 統一換算為基準幣別後結算 | Unit |
 
-#### 4.5 標記結清
+#### 4.5 付款紀錄（2026-11-28 起；原本的「標記結清」）
+
+結算＝分攤 − 付款紀錄（ADR-010）。「標記已付」記一筆付款，不再把分攤打勾。
 
 | 測試 ID | 測試案例 | 輸入 | 預期結果 | 類型 |
 |---------|----------|------|----------|------|
-| E-040 | 標記單筆結清 | settlementId | 更新 isSettled = true | Unit |
-| E-041 | 取消結清標記 | isSettled: false | 更新 isSettled = false | Unit |
+| E-040 | 記下結算要求的那一筆 | from、to、畫面上的金額 | 一筆付款，金額相同；結算少一筆 | Unit（`SettlementServiceTest.RecordPayment`） |
+| E-041 | 舊的打勾被清掉 | `isSettled = true` 的分攤 | `markAsUnsettled()` 後旗標與時間都清空（給啟動時的轉換用） | Unit（`ExpenseSplitTest`） |
+| E-042 | 金額或對象不是目前結算要的 | 過期頁面的金額、反方向、不存在的配對 | 不記錄，回 `false` | Unit |
+| E-043 | 同一筆送兩次 | 兩次相同的請求 | 只記一筆 | Unit |
+| E-044 | 改回未付 | 付款的 id | 刪除那一筆；不存在的 id 回 `false` | Unit |
+| E-045 | 外幣花費用固定的匯率 | `exchangeRate` 有值 | 不查匯率、沒有警告 | Unit |
+| E-046 | 快取不能代替權限檢查 | 成員看過之後，非成員請求 | `ForbiddenException` | Unit |
+| E-047 | 舊資料轉換前後淨額相同 | 打過勾的分攤 | 每兩個人一筆付款、勾全部取消、淨額不變、可重跑 | Integration（`PaymentBackfillTest`，真的資料庫） |
+| E-048 | `payments` 的查詢 | — | 依行程、換人、刪自己付給自己的、刪除行程 | Integration（`PaymentRepositoryTest`） |
+
 
 ---
 
@@ -688,7 +704,219 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 
 > 使用 Playwright 執行，模擬真實使用者操作流程。
 
-#### 12.1 使用者登入流程
+#### 12.0 選擇器、無障礙檢查與跨引擎
+
+**選擇器的優先順序**
+
+1. 角色與名稱：`getByRole('button', { name: '儲存' })`、`getByLabel('金額')`
+2. 測試標記：`getByTestId('expense-row')`
+3. 表單欄位的 `name` 或 `id`（例如 `input[name="title"]`）
+
+不要用樣式 class（`.glass-card`、`.text-red-500`、`.flex.gap-2`）當選擇器。介面重構會換掉所有樣式 class，綁在上面的測試會全部失效。檢查指令：
+
+```bash
+grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
+```
+
+**`data-testid` 命名規則**：`{區域}-{元件}[-{動作或狀態}]`，全小寫、用連字號。
+
+| 種類 | 寫法 | 例子 |
+|------|------|------|
+| 頁面的 `<main>` | `{區域}-page`、`{區域}-{檢視}-page` | `todo-page`、`expense-list-page`、`trip-form-page` |
+| 清單與列 | `{區域}-list`、`{區域}-row`（卡片用 `-card`） | `todo-list`、`expense-row`、`trip-card` |
+| 動作 | `{區域}-{動作}` | `expense-add`、`trip-edit`、`document-delete` |
+| 空狀態 | `{區域}-empty`，裡面的按鈕 `{區域}-empty-add` | `todo-empty`、`todo-empty-add` |
+| 表單 | `{區域}-form`、`-form-submit`、`-form-cancel` | `trip-form-submit` |
+| 欄位 | `{區域}-{欄位}-input`（下拉為 `-select`） | `expense-amount-input`、`expense-payer-select` |
+| 對話框 | `{區域}-{用途}-dialog`、`-cancel`、`-confirm` | `activity-delete-dialog`、`activity-delete-confirm` |
+| 導覽 | `nav-global`、`nav-trip`（`<nav>`）；`nav-global-{trips｜expenses｜documents｜profile}`、`nav-trip-{overview｜activities｜expenses｜documents｜todos}`（項目）；`nav-back`（頁首的返回鍵） | `nav-trip-expenses` |
+| 抽屜、對話框、選單 | id 就是 testid：`{id}`、`{id}-close`（抽屜的 ✕）；`{id}-cancel`、`{id}-confirm`（對話框）；`{id}-button`、`{id}-list`（選單）。`WeGo.ui.confirm` 產生的是 `confirm-dialog`、`confirm-dialog-cancel`、`confirm-dialog-confirm` | `delete-expense-confirm` |
+| 通知 | `toast-region`、`toast-{success\|error\|warning\|info}`；裡面的 `toast-title`、`toast-message`、`toast-close` | `toast-error` |
+| 欄位錯誤 | `field-error` | — |
+
+- 區域名稱：`trip`、`activity`、`expense`、`personal-expense`、`settlement`、`statistics`、`todo`、`document`、`member`、`invite`、`profile`、`chat`、`auth`、`nav`、`toast`、`error`。
+- 同一個清單的每一列用同一個標記，用 `.filter({ hasText })` 或 `.first()` 選出要的那一列。
+- 同一個畫面會同時出現的兩個元素不能用同一個標記（清單列除外）。
+- 由 JS 產生的元素也要加（通知、助手的訊息：`js/pages/assistant.js`）。
+- 新增或改動互動元素時，同一個 PR 補上標記。
+
+**無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
+
+- 掃描 12 個主要頁面，亮、暗主題各一次，規則為 WCAG 2.2 AA。
+- **有任何違規就失敗**。違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
+- 想一次看完全部違規、不要在第一個失敗就停：`A11Y_REPORT_ONLY=1`（只影響 E2E-A11Y-001／002；其他案例一律會失敗）。
+- axe 的 `violations` 是確定的違規；`incomplete` 需要人工判斷。違規數為 0 不代表頁面就是無障礙的。
+
+```bash
+cd e2e
+npm run test:a11y          # 有違規就失敗
+npm run test:a11y:report   # 只報告
+```
+
+**跨引擎**
+
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts`、`public-pages.spec.ts`、`demo.spec.ts`、`dock.spec.ts`、`map.spec.ts` 與 `live.spec.ts`。`offline.spec.ts`（離線可讀）只在 `chromium`、`mobile-chrome` 上跑，也是唯一開著 service worker 的 spec（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+
+```bash
+cd e2e
+npx playwright install webkit firefox
+npm run test:engines
+```
+
+Playwright 的 WebKit 不等於真的 Safari，也測不到螢幕閱讀器、service worker 在 Safari 上的實際行為、手指的拖曳。這些要實機看：步驟在 `openspec/changes/ui-refactor/tasks.md` 的 5.4（iOS Safari、桌機 Safari 與 Firefox、VoiceOver）。實機發現的問題修掉之後，補一個對應的 E2E 或 a11y 案例。
+
+**在本機執行**
+
+E2E 用 `e2e` 設定檔啟動應用程式（H2 記憶體資料庫、測試登入端點、外部 API 走假資料）。Playwright 會自己啟動伺服器；也可以先手動啟動，Playwright 會沿用：
+
+```bash
+./mvnw spring-boot:run -DskipTests -Dspring-boot.run.profiles=e2e -Dspring-boot.run.useTestClasspath=true
+```
+
+- `useTestClasspath=true` 不能省：H2 是 test scope 的相依套件。
+- 資料庫在記憶體裡，重啟伺服器就清空。同一個伺服器跑很多輪之後，共用測試帳號的行程會超過儀表板顯示的 10 筆。
+- `e2e` 設定檔把 API 限流調高（`wego.rate-limit.requests-per-minute`）。平行執行的瀏覽器共用同一個 IP，用預設的每分鐘 100 次會被擋。
+
+**截圖比對**
+
+`e2e/tests/visual-baseline.spec.ts` 對 12 個主要頁面在 390px、1280px、1440px、亮暗主題各截一張（實際 66 張：11 個有資料的頁面 × 3 個寬度 × 2 個主題；截圖檔不進版控，只和這台機器上一次錄的比）。1280px 起細節與成員的面板是停靠的，用來確認建置或樣式的變更沒有改到畫面。平常不執行，要設 `VISUAL_BASELINE=1`：
+
+```bash
+# 錄基準（先重啟伺服器，資料庫要是空的）
+VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=chromium --update-snapshots
+
+# 改完之後比對（同樣先重啟伺服器）
+VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=chromium
+```
+
+截圖存在 `e2e/tests/visual-baseline.spec.ts-snapshots/`，不進版控。問候語、倒數、天氣、邀請連結會被遮住；其餘畫面仍有跟日期有關的內容，錄製與比對要在同一天做。
+
+讀結果時要知道的兩件事：
+
+- 只在 `chromium` 這個 project 執行，其他 project 會略過。spec 自己設定兩種寬度，換 project 不會多測到東西
+- 文件清單（1280px、亮色）偶爾會差 1px：排序選單那一列的高度是 24.5px，進位結果每次不一定相同。同一個建置跑四次，兩次 48 張全過、兩次只有這一張不同。只有這一張、差異是整塊上下移 1px 時，再跑一次確認
+
+**`@WebMvcTest` 的頁面斷言**
+
+`src/test/java/com/wego/controller/web/LayoutAssertions.java` 提供這些共用的斷言，新的頁面測試照著用：
+
+| 斷言 | 驗證什麼 |
+|------|----------|
+| `usesPageLayout(NAV_TRIP, "expenses")`、`usesPageLayout(NAV_GLOBAL, "trips")` | 頁面經過 `fragments/layout :: page`、有通知區；頁面上只有一條導覽、種類正確、項目齊全，而且只有指定的那一項帶 `aria-current="page"` |
+| `usesPageLayout(NAV_NONE)` | 同上，用在沒有導覽的頁面（首頁、登入、邀請）：頁面上不能出現導覽 |
+| （上面兩個都包含）`obeysContentSecurityPolicy()` | 頁面上沒有 CSP 會擋下的東西：沒有 `src` 不是本站檔案的 `<script>`、沒有 `onclick=` 這類屬性、沒有 `<style>`、沒有 CDN 網址。CSP 本身由 `ContentSecurityPolicyTest` 逐項斷言，多一個來源就失敗 |
+| `showsServerMessages()` | 給 `success`、`error` 屬性時，版面各顯示一次 |
+| `leavesServerMessagesToThePage()` | 傳 `serverMessages=false` 的頁面，版面不重複顯示 |
+
+比對輸出的 HTML 時先把空白正規化（`replaceAll("\\s+", " ")`）：模板把屬性寫成多行，直接比對 `name="status" value="…"` 會因為換行而不成立。
+
+**JS 的測試**
+
+分兩種，依「需不需要瀏覽器」決定寫在哪裡：
+
+| 測什麼 | 寫在哪裡 | 怎麼跑 |
+|--------|----------|--------|
+| 不需要瀏覽器的邏輯：彈簧的數值、金額格式化、資料轉換 | `src/main/frontend/test/*.test.js`，用 Node 內建的 `node:test` 與 `node:assert` | `cd src/main/frontend && npm test` |
+| 元件在頁面上的行為：焦點、鍵盤、版面、動畫、無障礙 | `e2e/tests/components.spec.ts`（通知、圖示、選單、抽屜、對話框）與 `components-controls.spec.ts`（按鈕、表單、分段選擇、金額、日期、排序、翻牌、清單、狀態），在元件頁 `/dev/ui` 上操作 | `cd e2e && npx playwright test components` |
+
+- 不用 jsdom。它沒有 `inert`、版面與 Web Animations，測得過不代表瀏覽器裡是對的；元件的行為直接在五個引擎上測。
+- 要讓邏輯能在 Node 測，就不要在模組載入時碰 `document`、`window`；時間來源用參數傳入（範例：`lib/motion.js` 的 `run({ clock })` 與 `test/motion.test.js`）。
+- `/dev/ui` 只在 `dev` 與 `e2e` profile 存在（`DevUiController`），用真的片段與打包檔渲染每個元件。新增元件時在這一頁加一節，並在這兩支 spec 之一補鍵盤與焦點的測試。
+- `a11y.spec.ts` 的 E2E-A11Y-003～010 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_REPORT_ONLY` 影響。003／004 是剛載入的樣子；操作後才有的狀態另外掃：通知（005／006）、選單與抽屜與對話框（007／008）、控制項的其他狀態（009／010：送出中的按鈕、缺日期的錯誤、移動中的一站、勾掉的待辦、已付的結算、超支的預算條）。元件多了一種看得到的狀態，就加進 009／010。
+- 在元件頁上寫測試時要知道的事：
+  - 開頭關掉平滑捲動（兩支 spec 的 `openComponentPage` 都有），否則 WebKit 滿載時會在捲動動畫還沒結束時點擊。
+  - `getByLabel('金額')` 也會比對到 `aria-label`、`aria-labelledby` 含這兩個字的區塊與按鈕；用 `{ exact: true }` 或 `getByRole('textbox', { name: … })`。
+  - Safari 用滑鼠按按鈕不會讓按鈕取得焦點；要驗證焦點的測試用鍵盤操作（`focus()` 後按 Enter）。
+  - 月曆（Cally）在每次按方向鍵之後過一下才移動焦點；連按之前先等上一次的焦點到位。
+  - 值會變化的樣式（顏色、底線）有轉場，用 `expect.poll` 等它到位，不要讀一次就比。
+  - 由事件累積出來的數字（`page.on('request')` 收集的請求）同樣用 `expect.poll`：畫面上的東西出現，不代表它引發的請求已經送出並通知到測試。地圖的站點在框有尺寸之前就畫好，圖磚要等它有尺寸才會要；讀一次就比的寫法在 Firefox 滿載時失敗過一次（E2E-MAP-002，單獨重跑重現不了）。「還沒有發出任何請求」的斷言則先等 `networkidle` 再讀。
+- **測試要自己的帳號時用 `uniqueEmail('前綴')`**（`e2e/fixtures/auth-helper.ts`），不要用 `Date.now()` 自己組。worker 是平行的，常常在同一毫秒開始；兩個測試組出同一個電子郵件就會共用一個帳號，各自看到對方建立的行程，失敗的樣子是「點了第一張行程卡，卻等不到自己那個行程的網址」。
+- 換頁轉場（`page-transitions.spec.ts`）：瀏覽器有沒有跨文件轉場，由測試在執行時問瀏覽器（`'CSSViewTransitionRule' in window`），兩種情況都算對。`pagereveal` 跟著第一幀來，機器忙的時候可能比 `load` 還晚，要讀轉場的資訊先等它。
+- 舊的 `static/js` 腳本與測試可以從 `WeGo.ui` 取用共用工具（`announce`、`openLayer`、`motion`）。
+
+**htmx 片段端點的測試**
+
+每個回片段的端點至少測：帶 `HX-Request` 回片段（沒有外層頁面）、不帶時轉向、沒有權限 403、找不到 404、沒有 CSRF token 403。範例是 `TodoWebControllerTest` 的 `changeStatus_*`。E2E 的範例是 `todo-htmx.spec.ts`。
+
+有抽屜的頁面（新增、編輯的網址）另外測：htmx 請求回表單片段、直接開啟回清單頁且抽屜是開的（`open="open"`、`data-close-href`）、驗證沒過回 200 與帶錯誤的表單、成功時的 `HX-Retarget`／`HX-Reswap`／`HX-Trigger`（訊息用 `sheetDoneMessage` 那樣從標頭讀回來比對）、一般送出時的轉向與 flash。範例是 `TodoWebControllerTest` 的 `newTodo_*`、`createTodo_*`、`editTodo_*`、`updateTodo_*`、`deleteTodo_*`；E2E 是 `sheet-route.spec.ts`（E2E-SHEET-001～011，五個引擎）。
+
+demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/trips/` 開頭的連結（`DemoTodoControllerTest`）；`@Import` 要帶 `DemoWriteFilter`，寫入才會被攔下。
+
+上傳檔案的 E2E（`document.spec.ts`）：`e2e` profile 的檔案存在記憶體裡（`MockStorageClient`），不需要 Supabase。伺服器會檢查檔案內容和它的格式是不是相符，所以測試用的檔案要是真的 PNG 或 PDF（規格開頭的 `PNG`、`PDF` 兩個常數）。要看到上傳中的畫面，用 `page.route` 把那個 POST 拖住一下；要測伺服器的 413、500，用 `route.fulfill`。和瀏覽器有關的內容（PDF 能不能在頁面裡顯示）在測試裡照 `navigator.pdfViewerEnabled` 分兩邊斷言，不要假設是哪一種。
+
+量元素的高度時先四捨五入（`Math.round(box.height)`）：Firefox 量 44px 的按鈕會得到 43.99994。小按鈕（`.ui-btn--sm`）看起來是 36px、點擊範圍是 44px（`::before`），量外框會得到 36，不要用這個方法檢查它（`components.spec.ts` 有它自己的測試）。
+
+需要第二個人的 E2E（Viewer 或 Editor 看到什麼、被移出之後怎樣）：`fixtures/test-setup.ts` 的 `joinTrip(browser, ownerPage, tripId, { name, role })`。它照實際的流程做——建立者產生邀請連結，另一個帳號在自己的瀏覽器 context 裡接受——回傳那個人的 `context`、`page`、`userId`；測試結束時關掉 `context`（放在 `finally`）。它留下一個還有效的邀請連結，成員抽屜會顯示那個連結，不是「產生連結」的按鈕。
+
+確認對話框每次都是新的元素，關閉有動畫：回答之後先 `await expect(page.getByTestId('confirm-dialog')).toBeHidden()` 再做下一件事，不然第二次問的時候頁面上有兩個。
+
+`<details>` 開著沒有、伺服器渲染的屬性有沒有，用 `toHaveAttribute('open', /.*/)`：Thymeleaf 把布林屬性寫成 `open="open"`，而 `toHaveJSProperty` 在沒有 JavaScript 的 context 裡不能用。
+
+沒有 JavaScript 的 E2E：用點擊換頁之後，先等換頁轉場結束再點下一個東西（`fixtures/test-setup.ts` 的 `transitionOver(page)`；不要自己量一次 `document.getAnimations()`——新文件剛出現時轉場還沒開始，會量到 0）。轉場進行中 Playwright 的點擊會一直被擋到逾時，真人的點擊不會。整個測試都在沒有 JavaScript 的 context 裡走流程時，開 context 就加 `reducedMotion: 'reduce'`（沒有轉場，不用每一步都等；`trip.spec.ts` 的 E2E-TRIP-010）。
+
+沒有 JavaScript 時通知關不掉，所以它不擋點擊、過一會兒自己消失（`components/toast.css` 的 `@media (scripting: none)`）。E2E-TRIP-010 在通知還在的時候點它底下的「行程設定」，就是在驗這件事。
+
+重構過的頁面在 `a11y.spec.ts` 的「rebuilt pages」那一組加上它的每一種狀態（有資料、空、抽屜開著、欄位有錯誤、demo），那一組有違規就失敗。
+
+**寫 spec 時的慣例**
+
+| 要做的事 | 用法 | 原因 |
+|----------|------|------|
+| 匯入 `test`、`expect` | `import { test, expect } from '../fixtures/test'` | 這個 `test` 會在本機回應第三方圖片（天氣圖示），並把行程清單上方的說明卡標成已關閉（cookie `wego_intro`）。直接用 `@playwright/test` 的話，行程總覽等不到網路閒置，行程清單的截圖與位置會多一張卡。要測說明卡本身時用 `prepareContext(context, { intro: true })`；context 的登入狀態如果是從別的 context 複製來的（`storageState`），cookie 也一起複製了，要再 `context.clearCookies({ name: 'wego_intro' })` |
+| 自己開的 context | `await prepareContext(context)` | `browser.newContext()` 開的 context 不會自動套用上面的處理 |
+| CSP 違規 | 不用做什麼：頁面上任何東西被 CSP 擋下，這個測試就失敗 | fixture 監聽每一頁的 `securitypolicyviolation`。CSP 沒有例外，被擋下就是模板或腳本的錯，改頁面 |
+| 測試要替頁面加樣式 | `await addStyles(page, 'html { scroll-behavior: auto !important; }')` | 不要用 `page.addStyleTag`：它塞的是行內 `<style>`，會被 CSP 擋下（然後測試因為上一列而失敗）。`addStyles` 用腳本建立樣式表，不經過 CSP |
+| 測試用的工具本身被擋 | `toolMayBeRefused(/^connect-src: https:\/\/fonts\.googleapis\.com\//)` | 只給「不是頁面造成的」用，例如 axe 自己去抓其他網域的樣式表。頁面造成的不能用它蓋掉 |
+| 外部的字型與套件 | 不用做什麼（`prepareContext` 處理） | 每一頁都從 Google Fonts 載入字型，`load` 事件會等它；請求卡住時 `page.goto` 會在一個已經完整的頁面上等到 30 秒逾時。fixture 替 `fonts.googleapis.com`、`fonts.gstatic.com`、`cdn.jsdelivr.net` 的請求加上 8 秒期限並在 worker 裡快取。看到 `page.goto … waiting until "load"` 逾時，先看失敗時的頁面快照：內容完整的話就是外部請求，不是頁面 |
+| 填行程日期 | `setTripDates(page, '2027-03-15', '2027-03-19')` | 行程表單的日期是 `<wego-date-range>`（一個日曆點兩下），兩個欄位由元素寫入。這個方法透過元素設定，等同在日曆上選。要測伺服器怎麼擋「回程日比出發日早」時加 `{ direct: true }`（元素與日曆都選不出這種範圍）。在日曆上實際點選的測試是 E2E-UI-073 與 E2E-TRIP-003 |
+| 需要一個行程 | `createTripThroughApi(page, { title, startOffset, endOffset })`；要走表單時 `createTestTrip(page)` | API 比較快，也能建立進行中或已結束的行程（表單建立後停在新行程的總覽，上面有「已建立行程」的通知） |
+| 選景點日期 | `setActivityDate(locator, '2027-03-15')` | 這個欄位是下拉選單 |
+| 呼叫需要 CSRF 的 API | `apiPost`、`apiPut`、`apiDelete` | token 從 `<meta name="_csrf">` 讀。`XSRF-TOKEN` cookie 的原始值放進標頭會被拒絕（403） |
+| 斷言開關狀態 | `toHaveAttribute('data-state', 'open')`、`aria-expanded` | 不要斷言樣式 class（`scale-100`、`text-red-500`） |
+| 刪除確認 | 點頁面裡的確認按鈕（`*-delete-confirm`） | 專案不用瀏覽器的 `confirm()` |
+
+#### 12.1 現有的 spec（2026-11-28）
+
+`e2e/tests/` 有 32 支 spec；五個 project 合計 1437 個測試。每個案例的名字以編號開頭，要找某個行為的測試就搜編號的字首。
+
+| spec | 編號 | 測什麼 |
+|------|------|--------|
+| `health.spec.ts` | — | 健康檢查、公開頁面有回應 |
+| `auth.spec.ts` | E2E-AUTH | 登入、登出、沒登入時被帶去登入、登入後回到原本要去的地方 |
+| `public-pages.spec.ts` | E2E-PUB | 首頁（含短片：自己換場、選章節、暫停、減少動態效果、沒有 JavaScript）、登入頁、錯誤頁；沒登入開不存在的網址是 404 |
+| `navigation.spec.ts` | E2E-NAV | 兩條導覽、目前項目、說明卡 |
+| `page-transitions.spec.ts` | E2E-VT | 換頁轉場的方向、共用元素、減少動態效果 |
+| `sheet-route.spec.ts` | E2E-SHEET | 有網址的抽屜：返回、往前、直接開啟、重新整理、沒有 JavaScript |
+| `dock.spec.ts` | E2E-DOCK | 桌機 ≥ 1280px 停靠的面板 |
+| `trip.spec.ts` | E2E-TRIP | 行程清單、建立、設定、刪除、封面 |
+| `trip-overview.spec.ts` | E2E-OV | 行程總覽的三個階段 |
+| `activity.spec.ts` | E2E-ROUTE | 路線頁：新增、編輯、排序、最短順序、天氣 |
+| `map.spec.ts` | E2E-MAP | 路線頁的地圖（假圖磚，不連外） |
+| `expense.spec.ts` | E2E-EXPENSE | 團隊花費與統計 |
+| `personal-expense.spec.ts` | E2E-PE | 個人花費與預算 |
+| `settlement.spec.ts` | E2E-SETTLE | 結算與付款紀錄 |
+| `document.spec.ts` | E2E-DOC | 文件：上傳、分組、細節、刪除 |
+| `todo.spec.ts`、`todo-htmx.spec.ts` | E2E-TODO、E2E-HTMX | 待辦；htmx 的局部置換、樂觀更新 |
+| `member.spec.ts` | E2E-MEM | 成員、邀請、角色、合併（兩個瀏覽器 context） |
+| `across-trips.spec.ts` | E2E-ALL | 全站花費、全站文件 |
+| `profile.spec.ts` | E2E-PROFILE | 我的 |
+| `chat.spec.ts` | E2E-CHAT | 助手：串流、退回一次送出、錯誤、額度 |
+| `live.spec.ts` | E2E-LIVE | 別人修改時即時更新（兩個瀏覽器） |
+| `offline.spec.ts` | E2E-OFFLINE | 離線可讀（只跑 Chromium；唯一打開 service worker 的 spec） |
+| `demo.spec.ts` | E2E-DEMO | 範例行程：每一頁都看得到、寫入被擋下 |
+| `server-messages.spec.ts` | E2E-MSG | 伺服器訊息只顯示一次 |
+| `dark-mode.spec.ts` | E2E-DARK | 主題切換、第一次繪製前就套用 |
+| `frontend-build.spec.ts` | E2E-BUILD | 打包檔載入、需要時才下載的進入點 |
+| `components.spec.ts`、`components-controls.spec.ts` | E2E-UI | 元件頁 `/dev/ui` 上每個元件的鍵盤、焦點、狀態 |
+| `a11y.spec.ts` | E2E-A11Y | axe（WCAG 2.2 AA）：主要頁面、`/dev/ui`、每一頁的每種狀態 |
+| `user-journey.spec.ts` | — | 一條完整的路：建立行程 → 排路線 → 記一筆 → 上傳文件 → 勾待辦 |
+| `visual-baseline.spec.ts` | — | 截圖比對（`VISUAL_BASELINE=1` 才跑；先重啟伺服器，資料才是乾淨的） |
+
+所有 spec 共用的設定在 `e2e/fixtures/test.ts` 的 `prepareContext`：第三方圖片與地圖圖磚在本機回應、擋掉 service worker、不連事件串流、**頁面上有 CSP 違規就失敗**。
+
+下面 12.2 起的表格是專案初期規劃的案例（E2E-001…），保留作為「要涵蓋哪些流程」的清單；實際的斷言以上表的 spec 為準。
+
+#### 12.2 使用者登入流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -696,7 +924,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-002 | 未登入存取行程頁 | 1. 直接訪問 /trips/xxx | 導向登入頁 |
 | E2E-003 | 登出流程 | 1. 已登入狀態<br>2. 點擊登出 | 導向首頁，Session 已清除 |
 
-#### 12.2 行程建立與編輯流程
+#### 12.3 行程建立與編輯流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -706,7 +934,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-013 | 跨日移動景點 | 1. Day1 有景點 A<br>2. 點擊景點 A 選單<br>3. 選擇「移至 Day2」 | 景點移至 Day2，Day1 清單更新 |
 | E2E-014 | 刪除景點 | 1. 點擊景點卡片<br>2. 在抽屜中點擊刪除<br>3. 確認刪除 | 景點從清單移除 |
 
-#### 12.3 協作邀請流程
+#### 12.4 協作邀請流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -715,7 +943,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-022 | 過期連結無法加入 | 1. 使用過期的邀請連結 | 顯示「連結已過期」錯誤訊息 |
 | E2E-023 | 成員清單顯示 | 1. 行程有 3 位成員<br>2. 進入成員管理頁 | 顯示所有成員與角色 |
 
-#### 12.4 分帳完整流程
+#### 12.5 分帳完整流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -726,7 +954,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-034 | 標記債務結清 | 1. 在結算頁面<br>2. 點擊某筆債務的「標記已結清」 | 該筆標記為已結清，UI 更新 |
 | E2E-035 | 全部結清慶祝動畫 | 1. 所有債務都標記結清 | 顯示撒花動畫 |
 
-#### 12.5 檔案管理流程
+#### 12.6 檔案管理流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -736,7 +964,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-043 | 從景點檢視關聯檔案 | 1. 點擊景點卡片<br>2. 在抽屜中點擊附件 | 開啟檔案預覽 |
 | E2E-044 | 檔案大小超限 | 1. 嘗試上傳 15MB 檔案 | 顯示「檔案過大」錯誤 |
 
-#### 12.6 代辦事項流程
+#### 12.7 代辦事項流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -744,7 +972,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-051 | 標記代辦完成 | 1. 點擊代辦的勾選框 | 狀態變為完成，顯示完成動畫 |
 | E2E-052 | 篩選代辦狀態 | 1. 切換「僅顯示待辦」 | 只顯示未完成項目 |
 
-#### 12.7 路線優化流程
+#### 12.8 路線優化流程
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -752,7 +980,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-061 | 套用優化建議 | 1. 查看優化建議<br>2. 點擊「套用」 | 景點順序更新，交通時間重算 |
 | E2E-062 | 取消優化建議 | 1. 查看優化建議<br>2. 點擊「取消」 | 維持原順序 |
 
-#### 12.8 響應式設計測試
+#### 12.9 響應式設計測試
 
 | 測試 ID | 測試案例 | 視窗大小 | 預期結果 |
 |---------|----------|----------|----------|
@@ -761,7 +989,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-072 | 桌機版行程主頁 | 1440x900 | 完整雙欄佈局 |
 | E2E-073 | 手機版底部抽屜 | 375x667 | 點擊景點後底部抽屜滑出 |
 
-#### 12.9 錯誤處理測試
+#### 12.10 錯誤處理測試
 
 | 測試 ID | 測試案例 | 步驟 | 預期結果 |
 |---------|----------|------|----------|
@@ -770,7 +998,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | E2E-082 | 權限不足提示 | 1. Viewer 嘗試編輯景點 | 顯示「您沒有編輯權限」 |
 | E2E-083 | 行程不存在 | 1. 訪問不存在的行程 ID | 顯示 404 頁面 |
 
-#### 12.10 效能基準測試
+#### 12.11 效能基準測試
 
 | 測試 ID | 測試案例 | 指標 | 目標值 |
 |---------|----------|------|--------|
@@ -820,20 +1048,20 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 
 | 模組 | Endpoint | Method | CSRF | 說明 |
 |------|----------|--------|------|------|
-| `chat.js` | `/api/trips/{tripId}/chat` | POST | Yes | AI 聊天 |
+| `js/pages/assistant.js` | `/api/trips/{tripId}/chat/stream`（回覆邊寫邊送，`text/event-stream`）；用不了時 `/api/trips/{tripId}/chat`。範例行程是 `/api/demo/chat/stream`、`/api/demo/chat` | POST | Yes（demo 的端點不檢查） | 助手。E2E 裡攔這個端點要兩個網址都攔：`/\/api\/(trips\/[^/]+\|demo)\/chat(\/stream)?$/` |
 | `app.js` (WeatherUI) | `/api/weather/forecast?lat=&lng=` | GET | No | 天氣預報 |
-| `expense.js` | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
-| `todo.js` | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |
-| `todo.js` | `/api/trips/{tripId}/todos` | POST | Yes | 建立 Todo |
-| `todo.js` | `/api/trips/{tripId}/todos/{todoId}` | GET | No | 取得單一 Todo |
-| `todo.js` | `/api/trips/{tripId}/todos/{todoId}` | PUT | Yes | 更新 Todo |
-| `todo.js` | `/api/trips/{tripId}/todos/{todoId}` | DELETE | Yes | 刪除 Todo |
+| （頁面不再呼叫；個人花費改用 `/trips/{tripId}/personal-expenses/**` 的表單與片段，匯率由伺服器查） | `/api/exchange-rates?from=&to=` | GET | No | 匯率查詢 |
+| （頁面不再呼叫；待辦頁改用 `/trips/{tripId}/todos/**` 的表單與片段） | `/api/trips/{tripId}/todos` | GET | No | Todo 列表 |
+| 同上 | `/api/trips/{tripId}/todos` | POST | Yes | 建立 Todo |
+| 同上 | `/api/trips/{tripId}/todos/{todoId}` | GET | No | 取得單一 Todo |
+| 同上 | `/api/trips/{tripId}/todos/{todoId}` | PUT | Yes | 更新 Todo |
+| 同上 | `/api/trips/{tripId}/todos/{todoId}` | DELETE | Yes | 刪除 Todo |
 | `drag-reorder.js` | `/api/trips/{tripId}/activities/reorder` | PUT | Yes | 景點排序 |
-| `route-optimizer.js` | `/api/trips/{tripId}/activities/optimize?day=` | GET | No | 路線優化建議 |
-| `route-optimizer.js` | `/api/trips/{tripId}/activities/apply-optimization` | POST | Yes | 套用路線優化 |
-| `expense-statistics.js` | `/api/trips/{tripId}/statistics/category` | GET | No | 分類統計 |
-| `expense-statistics.js` | `/api/trips/{tripId}/statistics/trend` | GET | No | 趨勢統計 |
-| `expense-statistics.js` | `/api/trips/{tripId}/statistics/members` | GET | No | 成員統計 |
+| （頁面不再呼叫；路線頁改用 `/trips/{tripId}/activities/optimize` 的片段與表單） | `/api/trips/{tripId}/activities/optimize?day=` | GET | No | 路線優化建議 |
+| 同上 | `/api/trips/{tripId}/activities/apply-optimization` | POST | Yes | 套用路線優化 |
+| （頁面不再呼叫；統計由伺服器畫成 SVG，在 `/trips/{tripId}/expenses/statistics` 的抽屜裡） | `/api/trips/{tripId}/statistics/category` | GET | No | 分類統計 |
+| 同上 | `/api/trips/{tripId}/statistics/trend` | GET | No | 趨勢統計 |
+| 同上 | `/api/trips/{tripId}/statistics/members` | GET | No | 成員統計 |
 
 #### Thymeleaf 模板 inline API 呼叫
 
@@ -843,23 +1071,27 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | `members.html` | `/api/trips/{tripId}/members/{userId}` | DELETE | Yes | 移除成員 |
 | `members.html` | `/api/trips/{tripId}/invites` | POST | Yes | 產生邀請連結 |
 | `members.html` | `/api/trips/{tripId}/members/{currentUserId}` | DELETE | Yes | 離開行程 |
-| `expense/list.html` | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
-| `expense/list.html` + `detail.html` | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
-| `settlement.html` | `/api/trips/{tripId}/settlement/settle` | PUT | Yes | 結清債務 |
-| `document/list.html` + `upload.html` | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
-| `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
-| `document/list.html` | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |
-| `document/list.html` + `global.html` | `/api/trips/{tripId}/documents/{docId}/preview` | GET | No | 預覽文件 |
-| `activity/create.html` | `/api/places/search?query=&lat=&lng=&radius=` | GET | No | 搜尋地點 |
+| （頁面不再呼叫；花費頁改用 `/trips/{tripId}/expenses/**` 的表單與片段） | `/api/trips/{tripId}/expenses` | GET | No | 支出列表 |
+| 同上 | `/api/expenses/{expenseId}` | DELETE | Yes | 刪除支出 |
+| `expense/settlement.html`（表單與片段，不是 API） | `/trips/{tripId}/settlement/settle`（`from`、`to`、`amount`）、`/unsettle`（`payment`） | POST | Yes | 記一筆付款／刪掉一筆付款。原本的 `PUT /api/trips/{tripId}/settlement/settle` 已在 2026-11-28 移除 |
+| （頁面不再呼叫；文件頁改用 `/trips/{tripId}/documents` 的表單與片段） | `/api/trips/{tripId}/documents` | POST | Yes | 上傳文件 |
+| `document/global-overview.html` | `/api/trips/{tripId}/documents/{docId}/download` | GET | No | 下載文件 |
+| （頁面不再呼叫；文件頁改用 `/trips/{tripId}/documents/{docId}/delete`） | `/api/trips/{tripId}/documents/{docId}` | DELETE | Yes | 刪除文件 |
+| `document/fragments.html`（細節抽屜，儲存空間沒有給簽名網址時）、`document/global-overview.html` | `/api/trips/{tripId}/documents/{docId}/preview` | GET | No | 預覽文件 |
+| `js/pages/route.js`（新增／編輯一站的表單） | `/api/places/search?query=&lat=&lng=&radius=` | GET | No | 搜尋地點 |
 
 #### Web Controller 表單提交 (HTML POST)
 
 | 模板 | Action | 說明 |
 |------|--------|------|
 | `trip/create.html` | `POST /trips/create` 或 `/trips/{id}/edit` | 建立/編輯行程 |
-| `activity/create.html` | `POST /trips/{id}/activities[/{activityId}]` | 建立/更新景點 |
-| `activity/detail.html` + `create.html` | `POST /trips/{id}/activities/{activityId}/delete` | 刪除景點 |
-| `expense/create.html` | `POST /trips/{id}/expenses[/{expenseId}]` | 建立/更新支出 |
+| `activity/fragments.html`（`stop-form`） | `POST /trips/{id}/activities[/{activityId}]` | 建立/更新一站（htmx 回這一天的片段，一般送出轉向 `…/activities?day=N`） |
+| `activity/fragments.html`（`detail`） | `POST /trips/{id}/activities/{activityId}/delete` | 刪除一站 |
+| `activity/fragments.html`（`day`） | `POST /trips/{id}/activities/reorder`（`day`、`ids`） | 一天的站點順序 |
+| `activity/fragments.html`（`shorter`） | `POST /trips/{id}/activities/optimize`（`day`、`ids`） | 套用比較短的順序 |
+| `activity/fragments.html`（`day`） | `POST /trips/{id}/recalculate-transport`（`day`） | 重新計算整個行程的交通時間 |
+| `expense/fragments.html`（`expense-form`） | `POST /trips/{id}/expenses[/{expenseId}]` | 記一筆／更新一筆花費（htmx 回清單與摘要的片段，驗證沒過回 200 與表單；一般送出轉向 `…/expenses`） |
+| `expense/fragments.html`（`detail`） | `POST /trips/{id}/expenses/{expenseId}/delete` | 刪除一筆花費 |
 | `profile/edit.html` | `POST /profile/edit` | 更新暱稱 |
 | `invite.html` | `POST /invite/{token}/accept` | 接受邀請 |
 | `profile/index.html` | `POST /logout` | 登出 |
@@ -878,7 +1110,7 @@ CI 工作流程定義於 `.github/workflows/test.yml`，在 push 和 pull reques
 | Activity CRUD | `POST /api/trips/{tripId}/activities`, `PUT /api/activities/{activityId}`, `DELETE /api/activities/{activityId}` | 前端用 web form |
 | Activity Documents | `GET /api/trips/{tripId}/activities/{activityId}/documents` | 取得景點關聯文件列表 |
 | Expense CRUD | `POST /api/trips/{tripId}/expenses`, `PUT /api/expenses/{expenseId}` | 前端用 web form |
-| Settlement | `GET /api/trips/{tripId}/settlement`, `PUT /api/expense-splits/{splitId}/settle`, `PUT /api/expense-splits/{splitId}/unsettle`, `PUT /api/trips/{tripId}/settlement/unsettle` | 前端只用 batch settle |
+| Settlement | `GET /api/trips/{tripId}/settlement` | 寫入只有網頁的表單（`/trips/{tripId}/settlement/settle`、`/unsettle`）；四個標記分攤的 PUT 端點已在 2026-11-28 移除（change `payment-records`） |
 | Document | `GET /api/trips/{tripId}/documents/{id}` (single), `GET /api/trips/{tripId}/documents/storage`, `GET /api/activities/{id}/documents` | 細粒度查詢 |
 | Place/Direction | `GET /api/places/{placeId}`, `GET /api/directions` | 前端用 web form 建景點 |
 | Exchange Rate | `GET /api/exchange-rates/latest`, `GET /api/exchange-rates/convert`, `GET /api/exchange-rates/currencies` | 前端只用基本匯率查詢 |

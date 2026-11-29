@@ -14,7 +14,7 @@
 
 ## 部署架構
 
-部署流程為 GitHub (main branch) 推送觸發 Railway (Java 17) 建置，Railway 連線至 Supabase (PostgreSQL) 資料庫。
+部署流程為 GitHub (main branch) 推送觸發 Railway 建置，Railway 連線至 Supabase (PostgreSQL) 資料庫。Railway 用專案的 `Dockerfile` 建置（`railway.toml`）：映像檔是 Java 17，前端用提交進版控的建置輸出，不在映像檔裡跑 Node；健康檢查是 `/api/health`。資料表不會自動建立或修改（`ddl-auto: validate`）。
 
 ---
 
@@ -35,9 +35,47 @@
 
 ### 手動部署
 
-1. 執行 `./mvnw clean package -DskipTests` 建置 JAR 檔案
-2. 執行 `railway login` 登入 Railway CLI
-3. 執行 `railway up` 部署至 Railway
+1. 執行 `railway login` 登入 Railway CLI
+2. 執行 `railway up` 部署至 Railway
+
+Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml`），本機不用先建 JAR。部署前先確認「這一次上線」的第 2～4 步。
+
+---
+
+## 這一次上線（介面重構＋付款紀錄＋Spring Boot 4.1）
+
+`ui-refactor` 分支從 2026-11-18 到 11-28 的全部提交一次上線：每一頁的新介面、助手串流、即時更新、離線可讀、桌機雙欄、地圖、付款紀錄（新資料表）、Spring Boot 3.2.2 → 4.1.3。照這個順序做，每一步旁邊是它出問題時看哪裡。
+
+| 步驟 | 做什麼 | 出問題時 |
+|------|--------|----------|
+| 1 | push 分支、開 PR。等 GitHub Actions 的四個工作：`build`（Java 與 JS 測試、建置輸出是不是最新）、`e2e`（Chromium 上全部的 spec，含無障礙）、`docker`（`docker build .`）、`lint` | `e2e` 與 `docker` 在開發的機器上沒有跑過（沒有 Docker；E2E 是在本機跑五個引擎，不是在 runner 上）。`e2e` 失敗先下載 `e2e-report`；`docker` 失敗看是哪一行 `RUN` |
+| 2 | 備份正式資料庫（「資料庫維運」） | — |
+| 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行 | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項） |
+| 4 | Railway 的服務設定裡如果填了 Start Command，清掉（「JVM 參數」）。確認 Variables 裡原有的變數都還在；這次**沒有新增必填的變數** | 容器一啟動就結束（第 24 項） |
+| 5 | 合併、部署。照平常的方式：Railway 連著 GitHub 的話，合併到 `main` 就會自動建置；否則用 `railway up`。`.github/workflows/deploy.yml` 是停用的（`if: false`），不會替你部署 | 健康檢查 `/api/health` 300 秒內沒有回應，Railway 會把這次部署標成失敗、留著上一版 |
+| 6 | 看啟動 log（第 24 項的表）：版本是 4.1.3、沒有 `Schema validation`、`Started WegoApplication`。有舊的「已付」標記時會有一行 `Payment backfill: …`（第 23 項） | 第 24 項、第 23 項 |
+| 7 | 用瀏覽器確認（下表） | 各項旁邊 |
+| 8 | 實機驗收：`openspec/changes/ui-refactor/tasks.md` 的「驗收步驟」（iOS Safari、桌機 Safari 與 Firefox、VoiceOver） | 發現的問題記下來，修完補測試 |
+| 9 | 觀察一週 | — |
+
+上線後用瀏覽器確認的（開發時驗證不了的，都是「經過 Railway 的代理之後」的行為）：
+
+| 確認什麼 | 怎麼看 | 不對時 |
+|----------|--------|--------|
+| 登入 | 用 Google 登入後到 `/trips`；隔天再開仍然是登入的（登入的 session 保留 7 天） | 第 3 項；逾時看 `wego.session.signed-in-timeout` |
+| 沒登入時的網址 | `/trips` 被帶去登入、登入後回到 `/trips`；隨便打一個不存在的網址是 404 頁，不是登入頁 | 轉向的網址不是 https 或不是對外的網域：第 24 項 |
+| 助手的回覆一段一段出現 | 在行程裡問一個問題 | 等很久才整段出現＝代理在緩衝，或真的 Gemini 的串流格式和假的不同：第 19 項；可以先關 `WEGO_FEATURE_ASSISTANT_STREAMING` |
+| 即時更新 | 兩個裝置開同一個行程的待辦頁，一邊新增，另一邊幾秒內出現 | 第 21 項；可以先關 `WEGO_FEATURE_LIVE_UPDATES` |
+| 離線可讀 | 手機開過行程的幾頁之後開飛航模式，再開同一頁：看得到，上方寫「離線中」 | 第 22 項；可以先關 `WEGO_FEATURE_OFFLINE` |
+| 地圖 | 路線頁有站點的那一天，地圖有圖磚（開放街圖） | 只有站點與連線、沒有底圖：圖磚被擋或太慢，功能不受影響；第 20 項 |
+| 結算的舊資料 | 找一個上線前標過「已付」的行程：結算頁「已經付清的」有對應的紀錄，「要付的」和上線前相同 | 第 23 項 |
+| 壓縮 | `curl -sI -H 'Accept-Encoding: gzip' https://<網域>/js/dist/app-….js` 有 `Content-Encoding: gzip` | 第 24 項 |
+
+出問題時的三種退路，由小到大：
+
+1. **關掉一個功能**（即時更新、離線、助手串流）：Railway 的 Variables，不用重新部署（「功能開關」）。
+2. **退回上一個部署**：Railway 的 Rollback。`payments` 表留著沒關係（舊版本不認得它，`validate` 不在意多出來的表）；啟動時已經轉換掉的「已付」標記不會自己回來，要連資料一起退就從備份還原 `expense_splits`（第 23 項）。
+3. **只退 Spring Boot 的升級**：升級是分支上獨立的幾個提交（`chore(deps): 重構收尾批 10 之一／之二`），可以單獨 revert；退到「之一」（3.5.16）或升級前（3.2.2）都是通過完整驗證的狀態。只退「之二」時，`application-prod.yml` 壓縮清單裡的 `text/javascript` 要留著（3.5.16 就需要它）。
 
 ---
 
@@ -59,6 +97,18 @@
 
 > 完整環境變數設定請參考 [setup-guide.md](setup-guide.md#part-1-外部-api-設定)
 > Railway 部署時需在 Variables 頁面設定所有必要環境變數。
+
+### 功能開關：不重新部署就關掉一項功能
+
+三個功能各有一個開關，預設都開。出問題時在 Railway 的 Variables 把對應的變數設成 `false`（Railway 會自動重啟），其他功能不受影響：
+
+| 變數 | 關掉之後 |
+|------|----------|
+| `WEGO_FEATURE_LIVE_UPDATES` | 別人的修改不會自動出現，要重新整理頁面 |
+| `WEGO_FEATURE_OFFLINE` | 沒有網路時開不了行程頁；已經存在使用者裝置上的內容，在那台裝置下一次連線開啟頁面時清掉（見第 22 項） |
+| `WEGO_FEATURE_ASSISTANT_STREAMING` | 助手的回覆等整段寫完才顯示 |
+
+確認有沒有生效：開任何一頁看原始碼裡的 `<meta name="wego-features" content="…">`，列出來的是開著的功能。
 
 ### GitHub Secrets (CI/CD)
 
@@ -130,7 +180,7 @@
 
 **症狀**: 頁面無樣式
 
-**修復**: 進入 `src/main/frontend` 目錄，依序執行 `npm install` 和 `npm run build`，確認產出的 `dist/styles.css` 存在。
+**修復**: 進入 `src/main/frontend` 目錄，依序執行 `npm install` 和 `npm run build`，確認 `src/main/resources/static/css/styles.css` 有更新。
 
 ### 5. 測試覆蓋率不足
 
@@ -157,16 +207,18 @@
 
 **症狀**: Console 顯示 `violates the following Content Security Policy directive`
 
-**檢查位置**: `src/main/java/com/wego/config/SecurityConfig.java`
+**檢查位置**: `SecurityConfig.CONTENT_SECURITY_POLICY`（每一行為什麼這樣設，寫在它的註解裡；`ContentSecurityPolicyTest` 會擋下任何多出來的來源）
 
-**常見情境**:
+CSP 只能收緊，不能放寬。出現違規時改的是頁面：
 
-| 資源類型 | CSP 指令 | 解決方法 |
-|----------|----------|----------|
-| Inline script | script-src | 移至外部 .js 檔案 |
-| Blob URL (圖片預覽) | img-src | 添加 `blob:` |
-| Google Fonts | font-src, style-src | 添加 `https://fonts.googleapis.com` |
-| Lottie 動畫 | script-src | 添加 `https://unpkg.com` |
+| 被擋下的東西 | CSP 指令 | 解決方法 |
+|--------------|----------|----------|
+| 模板裡的 `<script>`、`onclick=` | script-src `'self'` | 寫成 `src/main/frontend/src/js/` 的模組 |
+| 模板裡的 `<style>` | style-src | 寫進 `src/main/frontend/src/components/` |
+| 其他網域的腳本或樣式（CDN） | script-src／style-src | 用 npm 安裝後打包；樣式表只允許 Google Fonts |
+| 腳本向其他網域送請求 | connect-src `'self'` | 由後端代為呼叫 |
+
+允許的例外只有：`style` 屬性（進度條用它帶入比例）、任何 https 的圖片、Google Fonts 的樣式表與字型檔、Supabase 的 PDF 預覽（iframe）。E2E 的每個測試都監聽違規（`e2e/fixtures/test.ts`），有就失敗。
 
 ### 8. 圖片上傳失敗
 
@@ -268,6 +320,8 @@ Thymeleaf 模板中透過判斷 `activity.transportSource` 是否非 null 來決
 - API 呼叫失敗
 - 權限不足 (Viewer 角色)
 
+**把手沒有反應（不能拖、點了沒有上移下移）**: 排序的程式是另一個檔案（`/js/dist/sortable-<雜湊>.js`），頁面上有清單時才下載。在 Network Tab 看這個檔案有沒有載到；`<wego-sortable>` 上有 `data-ready` 才表示它載好了。行程表單的日曆（`date-range-<雜湊>.js`）同理，載不到時顯示的是兩個原生的日期欄位。
+
 **權限需求**: 需要 OWNER 或 EDITOR 角色才能重排景點。可透過瀏覽器 Console 和 Network Tab 檢查前端錯誤，並透過 `railway logs` 搜尋 reorder 相關訊息排查後端問題。
 
 ### 15. 匯率 API 失敗
@@ -291,18 +345,18 @@ Thymeleaf 模板中透過判斷 `activity.transportSource` 是否非 null 來決
 **症狀**: 切換深色模式後頁面閃爍 (FOUC)
 
 **可能原因**:
-- head 內嵌腳本未載入
+- `/js/dist/first-paint.js` 沒有載入（它在 `<head>` 裡、沒有 `defer`，負責在第一次畫出來之前套用主題）
 - localStorage 被清除
-- CSP 阻擋 inline script
 
 **修復**:
-1. 確認 `fragments/head.html` 包含 FOUC 防護腳本
-2. 確認 CSP 允許 `'unsafe-inline'` for script-src (必要)
-3. 清除 localStorage 後重新選擇主題
+1. 確認 `fragments/head.html` 載入 `first-paint.js`，而且回應是 200
+2. 清除 localStorage 後重新選擇主題
 
-**症狀**: Chart.js 圖表顏色未隨主題變化
+CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這個問題把行內腳本加回來。
 
-**修復**: 確認 `expense-statistics.js` 監聯 `themechange` 事件，可在瀏覽器 Console 執行 `window.dispatchEvent(new Event('themechange'))` 手動觸發。
+**症狀**: 圖表顏色未隨主題變化
+
+**修復**: 圖表（花費的統計、個人花費、行程總覽）是伺服器輸出的 SVG，顏色來自 CSS 的 token（`components/expense.css`、`tokens.css`），不需要腳本。顏色不對時檢查 `<html>` 的 `dark` class 與 `styles.css` 是否是最新的建置。
 
 深色模式偏好儲存於 localStorage 的 `theme` 鍵，值為 `light`、`dark` 或 `system`。
 
@@ -329,20 +383,128 @@ Thymeleaf 模板中透過判斷 `activity.transportSource` 是否非 null 來決
 
 ### 19. AI 聊天回覆失敗
 
-**症狀**: 聊天回覆「AI 助手暫時無法回覆」或無回應
+**症狀**: 助手顯示「助手現在沒辦法回答，等一下再試。」「等太久了，助手沒有回應。」，或回覆寫到一半停住、下面出現「回覆到一半就斷了，上面不是完整的回答。」
 
 **可能原因**:
 - Gemini API Key 未設定或無效
 - API 配額用盡
-- Circuit Breaker 已開啟（連續 3 次失敗）
-- 使用者 Rate Limited（每分鐘 5 次）
+- Circuit Breaker 已開啟（連續 3 次失敗；使用者中途關掉面板不算）
+- 使用者 Rate Limited（每分鐘 5 次，回 429，畫面是「問得太快了」）
+- 同時在串流的回覆到了上限（8 個，範例行程 3 個），多的立刻回 503
 
 **修復**:
 1. 確認 `GEMINI_API_KEY` 已設定且有效
-2. 確認 `GEMINI_ENABLED=true`
-3. 透過 `railway logs` 搜尋 `circuit breaker` 確認斷路器狀態
-4. 若斷路器開啟，等待 5 分鐘冷卻後自動恢復
-5. 若 API 配額用盡，系統會 fallback 到 MockGeminiClient
+2. 確認 `GEMINI_ENABLED=true`（`false` 時用的是 `MockGeminiClient`，回覆是固定的示範內容）
+3. 模型是 `GEMINI_MODEL`（沒設時是 `gemini-4-hydrogen`，2026-11-29 從 `gemini-2.5-flash` 換過來：後者最早 2026-12-01 下架）。模型被下架或改名時回覆會整個失敗：到 Google 的 deprecations 頁面查替代的模型，改這個變數後重啟，不用改程式。Railway 上如果還留著舊的 `GEMINI_MODEL=gemini-2.5-flash`，要拿掉或改掉，否則預設值不會生效
+4. Google 搜尋（`GEMINI_SEARCH_GROUNDING=true`）在 Gemini 3 以後的模型只有付費帳號能用：金鑰是免費額度時把它設成 `false`
+5. 透過 `railway logs` 搜尋 `circuit breaker` 確認斷路器狀態
+6. 若斷路器開啟，等待 5 分鐘冷卻後自動恢復
+
+**只有串流有問題時**（整段回覆最後一次出現、或常常寫到一半就斷）:
+1. 用瀏覽器的開發者工具看 `…/chat/stream` 這個請求：回應應該是 `text/event-stream`，內容隨時間一段一段增加。如果等很久之後一次全部出現，是中間的代理把回應緩衝起來了
+2. 把 `WEGO_FEATURE_ASSISTANT_STREAMING` 設成 `false`（見上面的「功能開關」）：頁面改問一次回覆的端點，功能照常，只是回覆等寫完才出現
+3. 一段回覆最長 120 秒；兩段之間 30 秒沒有內容，伺服器就當成 Gemini 逾時
+
+### 20. 路線頁的地圖
+
+地圖用 Leaflet 加 OpenStreetMap 的圖磚（`tile.openstreetmap.org`），不用金鑰、不經過我們的伺服器：使用者的瀏覽器直接向 OpenStreetMap 要圖。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 地圖是一片底色，站與線都在，下方寫「底圖載入不了」 | 圖磚要不到：使用者的網路擋了那個網域，或 OpenStreetMap 那邊有狀況或拒絕（它的[使用規範](https://operations.osmfoundation.org/policies/tiles/)不保證可用，流量大會被擋）。站的位置仍然正確，功能不受影響。持續發生就換圖磚來源：改 `src/main/frontend/src/js/map.entry.js` 的 `TILES` 與出處文字，`npm run build` 後部署 |
+| 地圖的位置寫「地圖載入不了」，有「再試一次」 | `/js/dist/map-<雜湊>.js` 下載失敗。確認這個檔案在部署的版本裡（`static/js/dist/map.js`）、回的是 200 |
+| 縮放鈕變回白底的小按鈕 | Leaflet 的樣式沒有進到 `components.vendor` 這一層（`map.entry.js` 的 `adoptStyles`） |
+| 站都擠在同一點、或在海上 | 那些地點的座標是錯的（資料問題），不是地圖的問題。沒有座標的地點（0, 0）不會畫，會列在地圖下方 |
+
+CSP 不需要為地圖放寬：圖磚走既有的 `img-src https:`，腳本與樣式都是本站的檔案。
+
+### 21. 別人的修改沒有自己出現（即時更新）
+
+行程的頁面開著時會連到 `GET /trips/{id}/events`（SSE，一直開著的回應）。伺服器只說「哪一區被改了」，頁面再用自己的網址加 `X-WeGo-Refresh` 標頭把那一區取回來。只支援一個執行個體（事件在記憶體裡分送，見 ADR-008）。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 完全不會更新，瀏覽器的 Network 裡沒有 `events` 這個請求 | 功能關著（`WEGO_FEATURE_LIVE_UPDATES=false`），或頁面的 `<meta name="wego-live">` 沒有輸出。打開就會連 |
+| 有 `events` 請求，但別人改了之後要等很久、或一次冒出好幾筆 | 代理把回應緩衝住了。回應已經帶 `X-Accel-Buffering: no` 與 `Cache-Control: no-store`；確認 Railway 沒有對 `text/event-stream` 做壓縮或緩衝 |
+| `events` 每隔不到一分鐘就斷線重連 | 代理的閒置逾時比心跳（25 秒）短。調短 `TripEventHub.BEAT_SECONDS` 後部署。正常情況是 10 分鐘結束一次、3～7 秒後自動重連 |
+| `events` 回 204 | 這個人已經有 4 個頁面在聽（上限）。關掉幾個分頁；分頁到背景 60 秒後會自己斷線 |
+| `events` 回 404 | 不是這個行程的成員，或功能關著 |
+| 開了第二個執行個體之後，有些人收不到 | 預期中的限制：事件只送給連在同一個執行個體上的頁面。回到一個執行個體，或依 ADR-008 換成跨執行個體的通知 |
+| 記錄裡出現 `A change of trip … was not passed on: the sender is full` | 送事件的佇列滿了（200）。那一次通知被丟掉，頁面下次連上時會補抓，不影響資料。持續出現代表有連線寫不出去又沒有斷，重啟可以清掉 |
+
+出問題時最快的處理是關掉功能：`WEGO_FEATURE_LIVE_UPDATES=false` 後重啟。頁面變回「載入時的內容」，其他功能不受影響；service 照樣發事件，只是沒有人聽。
+
+上線後確認一次：兩個瀏覽器登入兩個帳號、開同一個行程的待辦頁，一邊新增，另一邊應該在一兩秒內出現並跳出「…剛改了待辦」。
+
+### 22. 離線可讀（service worker）
+
+登入的頁面會註冊 `/sw.js`。它把開過的行程頁（伺服器回應帶 `X-WeGo-Offline` 的）與網站自己的 CSS、JS 存在使用者的瀏覽器裡，連不上伺服器時拿出來顯示（ADR-009）。有連線時頁面一律來自伺服器，所以它出錯的最壞結果是「離線時看不到」。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 使用者說「改版之後畫面還是舊的」 | 不會是 worker 造成的：頁面先連線；靜態檔案的網址帶內容雜湊，改了就是新網址。先請對方重新整理；仍然是舊的，看回應是不是來自 CDN 或代理的快取 |
+| 離線時畫面沒有樣式 | 那一頁用的 CSS／JS 沒有存到。有連線時再開一次任何頁面就會補上（頁面會告訴 worker 自己用了哪些檔案） |
+| 離線時字型不一樣 | 預期中：字型來自 Google Fonts，不在保存的範圍，離線時用系統字型 |
+| 離線時整頁是「這一頁還沒存下來」 | 那個網址沒有在這台裝置上開過，或存超過 14 天，或登出過。行程以外的頁面（全站的花費、文件、我的）不保存 |
+| 有連線，但頁面底部一直顯示「離線中」 | 頁面是 4 秒內等不到回應才拿存檔的（伺服器慢或剛重啟）。伺服器恢復後那一條會變成「已恢復連線。載入最新內容」。常常發生代表伺服器回應太慢，看 Railway 的 metrics |
+| 要讓所有裝置停用、清掉存的內容 | `WEGO_FEATURE_OFFLINE=false` 後重啟。`/sw.js` 會改送一支「刪掉所有存的內容、註銷自己」的 worker；每台裝置下一次有連線開啟頁面時生效。沒有再連線的裝置，存的頁面會留到 14 天期限 |
+| 單一使用者要清掉 | 登出（會清掉存的頁面），或在瀏覽器的網站資料裡清除 |
+
+隱私上要知道的：**登入過期之後，存的頁面在那台裝置上仍然讀得到**（最多 14 天，或到登出、換人登入為止）。這是功能的本意（出門時登入剛好過期也要看得到）。共用的裝置要登出。
+
+上線後確認一次：手機上登入、開一個行程的總覽與路線 → 開飛航模式 → 重新整理路線頁，應該看到內容與底部的「離線中，這是 … 的內容。」；按「新增一站」應該出現「離線中，這個動作做不了」→ 關飛航模式，那一條變成「已恢復連線。載入最新內容」。Safari（iOS）一定要實機看一次：Playwright 只在 Chromium 上測得到 worker。
+
+### 23. 結算與付款紀錄
+
+結算＝花費的分攤 − 付款紀錄（資料表 `payments`）。「標記已付」照畫面上的金額記一筆，「改回未付」刪掉那一筆。外幣花費的匯率在記帳當下存在那筆花費上（`expenses.exchange_rate`），之後換算都用它。細節在 `openspec/changes/payment-records/design.md`。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 啟動失敗，log 有 `Schema validation: missing table [payments]` | 還沒建表。在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（見下方「上線前要建的資料表」）再重新部署 |
+| 按「標記已付」後出現「這一筆已經不在要付的清單裡」 | 預期中：頁面載入之後花費被改過，或同一筆剛被別人標過。頁面上已經是最新的結果，再按一次即可 |
+| 之前標過已付的帳，升級後顯示成還沒付 | 那個行程的轉換還沒完成。看啟動時的 log：`Payment backfill: trip … waits for a rate JPY -> TWD` 表示當時查不到匯率，下一次啟動會再試（重啟即可）；`could not be converted` 後面有例外的原因 |
+| 結清的行程又出現小額要付的 | 有外幣花費沒有固定的匯率（記帳當下查不到），正在用當天的匯率換算；結算頁會有一句「有外幣現在查不到匯率／金額可能不準」。下一次啟動時會補上匯率 |
+| 外幣花費換算後的金額看起來不對 | 它是記帳那一刻的匯率，不是今天的。把那筆花費的幣別改掉再改回來會重新取匯率 |
+| 行程的幣別被改過（只有 API 能改）之後金額不對 | 已知的限制：花費上固定的匯率是對舊幣別的。把受影響的外幣花費逐筆改幣別再改回來 |
+
+啟動時的轉換（`PaymentBackfill`）每次啟動都會跑，轉換完之後只是兩個查詢。有東西可做時 log 會有一行：
+
+```
+Payment backfill: 3 rates fixed, 2 trips converted into 5 payments, 0 trips left for later
+```
+
+要關掉：`WEGO_PAYMENTS_BACKFILL=false`。它失敗不會讓應用程式啟動不了（log 有 `Payment backfill failed; it runs again at the next start`）。
+
+上線後確認一次：找一個上線前標過「已付」的行程，結算頁「已經付清的」有對應的紀錄、「要付的」和上線前相同；`select count(*) from expense_splits where is_settled = true` 應該是 0（有行程在等匯率時例外）。
+
+### 24. Spring Boot 4 升級後第一次上線
+
+2026-11-28 從 3.2.2 升到 4.1.3（Spring Framework 7、Spring Security 7.1、Hibernate 7.4、Jackson 3、Tomcat 11）。決策與驗證方式在 `openspec/changes/spring-boot-upgrade/design.md`。升級是分支上最後兩個提交，可以單獨退回。
+
+第一次部署時看這幾件事：
+
+| 看什麼 | 正常的樣子 | 不正常時 |
+|--------|------------|----------|
+| 容器有沒有起來 | 有啟動 log | 一啟動就結束、log 是 `Unable to access jarfile` 或 `ClassNotFoundException: …JarLauncher`：Railway 的設定裡填了舊的 Start Command，清掉（見「JVM 參數」） |
+| 啟動 log 的版本 | `:: Spring Boot ::  (v4.1.3)` | 還是 3.x：部署到的不是這個版本 |
+| 啟動 log 有沒有 `Schema validation:`（Hibernate 7 的寫法，沒有連字號；Hibernate 6 是 `Schema-validation:`） | 沒有 | 應用程式起不來。訊息會指出哪一張表的哪一個欄位。**先退回上一個部署**（Railway 的 Rollback），再處理 |
+| `Started WegoApplication in … seconds` | 和升級前差不多（本機 2.5 秒左右；Railway 上以升級前的數字為準） | 明顯變慢或記憶體不夠被重啟：調 `JAVA_OPTS` 的 `MaxRAMPercentage`，或退回 |
+| 首頁的回應標頭（`curl -sI -H 'Accept-Encoding: gzip' https://<網域>/js/dist/app-….js`） | `Content-Encoding: gzip`、`Content-Type: text/javascript` | 沒有壓縮：看 `application-prod.yml` 的 `server.compression.mime-types` 有沒有 `text/javascript` |
+| 沒登入開 `/trips` | 轉到 `https://<網域>/login`（是 https、是對外的網域） | 變成 http 或內部的主機名：`server.forward-headers-strategy: native` 沒有生效，或代理沒有送 `X-Forwarded-*` |
+| 用 Google 登入 | 回到 `/trips` | 看第 3 項（OAuth） |
+| 助手回覆 | 一段一段出現 | 看第 19 項 |
+
+`Schema validation` 的幾種訊息：
+
+| 訊息 | 意思 | 處理 |
+|------|------|------|
+| `missing table [payments]` | 還沒建表 | 第 23 項 |
+| `missing column [x] in table [y]` | 資料庫少一個欄位 | 這次升級沒有加欄位；正式資料庫和程式本來就對不上，升級前只是沒被用到。補上那個欄位（照 entity 的定義） |
+| `wrong column type encountered in column [x] in table [y]; found [a], but expecting [b]` | Hibernate 7 對這個欄位期待的型別和資料庫不同 | **不要改資料庫**。在 entity 的 `@Column` 上寫明定義，讓程式去配合資料庫（`Activity.startTime` 的 `secondPrecision = 6` 就是這樣來的），重新部署 |
+
+本機已經做過的：用升級前的程式產生的 13 張表（PostgreSQL 17），讓 4.1.3 以 `prod` 設定檔啟動，`validate` 通過；少一個欄位時會被擋下來。沒做到的：正式資料庫的實際定義（它是更早的版本陸續建出來的）。
+
+之後升 4.2.x 是小版本：改 `pom.xml` 的 parent，跑完整驗證，照上表看一次。
 
 ### 18. Rate Limiting 觸發
 
@@ -383,7 +545,24 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 
 ### 執行 Migration
 
-Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透過 Supabase Dashboard 的 SQL Editor 執行，或使用 `psql -h db.[project-ref].supabase.co -U postgres -d postgres -f migration.sql` 指令。
+**資料表不會自動建立或修改。** 正式環境是 `spring.jpa.hibernate.ddl-auto: validate`（`application-prod.yml`）：啟動時只檢查資料表和程式對不對得上，對不上就啟動失敗。專案沒有 Flyway 之類的工具，所以每一次 schema 變更都要手動執行 SQL，**而且要在部署之前**。
+
+手動 SQL 用 Supabase Dashboard 的 SQL Editor 執行，或 `psql -h db.[project-ref].supabase.co -U postgres -d postgres -f migration.sql`。
+
+### 上線前要建的資料表
+
+| 版本 | 要執行的 | 說明 |
+|------|----------|------|
+| 付款紀錄（change `payment-records`） | `openspec/changes/payment-records/payments.sql` | 新增 `payments` 表與一個索引。只有新增，舊版本的程式不受影響，所以可以提早執行；可以重複執行 |
+
+順序：
+
+1. 備份（上面的 `pg_dump`，或 Supabase 的備份）
+2. 執行 SQL
+3. 部署
+4. 看啟動的 log 有沒有 `Schema validation` 的錯誤（第 24 項），以及 `Payment backfill:` 那一行（第 23 項；有東西要轉換時才會出現）
+
+退版：舊版本不認得 `payments`，但 `validate` 不在意多出來的表，可以直接退。退版之後，啟動時轉換掉的「已付」標記不會回來——要連資料一起退就從備份還原 `expense_splits`。
 
 ---
 
@@ -391,7 +570,9 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 
 ### JVM 參數 (Railway)
 
-在 Railway 設定 Start Command 為 `java -Xmx512m -Xms256m -jar target/wego-1.0.0-SNAPSHOT.jar`。
+Railway 用專案的 `Dockerfile` 建置（`railway.toml`：`builder = "DOCKERFILE"`），啟動指令是映像檔的 `ENTRYPOINT`：`java $JAVA_OPTS -jar application.jar`。JVM 參數改 `JAVA_OPTS` 這個環境變數（預設值在 `Dockerfile`：`-XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 …`、`-Dspring.profiles.active=prod`）。
+
+**不要在 Railway 的設定裡另外填 Start Command**：它會蓋掉 `ENTRYPOINT`。映像檔裡沒有 `target/`，也沒有舊的 `JarLauncher` 版面（2026-11-28 起解開 jar 的方式換了，見第 24 項），所以 `java -jar target/wego-1.0.0-SNAPSHOT.jar` 或 `java … org.springframework.boot.loader.launch.JarLauncher` 這類舊指令會讓容器起不來。如果現在有填，上線前清掉。
 
 ### 連線池設定
 
@@ -405,6 +586,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 
 ### 啟動失敗
 - [ ] `.env` 檔案存在且包含所有必要變數
+- [ ] log 有沒有 `Schema validation: missing table`／`missing column`／`wrong column type`：有 schema 變更的版本要先執行 SQL（「資料庫維運」）；升級 Spring Boot 之後第一次出現的話看第 24 項
 - [ ] `DATABASE_URL` 格式正確 (`jdbc:postgresql://...`)
 - [ ] `GOOGLE_CLIENT_ID` 和 `GOOGLE_CLIENT_SECRET` 已設定
 - [ ] Port 8080 未被佔用
@@ -438,8 +620,8 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 ### 深色模式問題
 - [ ] 檢查 localStorage 中 `theme` 值
 - [ ] 確認 `<html>` 標籤有 `dark` class
-- [ ] 檢查 CSP 是否允許 inline script
-- [ ] 驗證 Chart.js 是否監聽 `themechange` 事件
+- [ ] 確認 `/js/dist/first-paint.js` 有載入（在第一次畫出來之前套用主題）
+- [ ] 圖表是 SVG，顏色跟著 token：確認 `styles.css` 是最新的建置
 
 ### AI 聊天問題
 - [ ] 確認 `GEMINI_API_KEY` 已設定
@@ -574,7 +756,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 |------|------|
 | `app.js` | DarkMode 控制器 |
 | `fragments/head.html` | FOUC 防護腳本 |
-| `expense-statistics.js` | Chart.js 主題響應 |
+| `components/expense.css` | 圖表（SVG）的顏色，跟著主題的 token |
 
 **localStorage 鍵**:
 - `theme`: 使用者偏好 (`light` / `dark` / `system`)
@@ -602,7 +784,7 @@ Migration 透過 Hibernate `ddl-auto: update` 自動執行。手動 SQL 可透�
 
 **執行 E2E 測試**: 進入 `e2e` 目錄，依序執行 `npm install` 安裝依賴、`npx playwright install chromium` 安裝瀏覽器。執行 `npx playwright test` 運行所有測試，或以 `npx playwright test auth.spec.ts` 指定特定測試檔案。使用 `npx playwright test --debug` 進入除錯模式，測試完成後以 `npx playwright show-report` 查看報告。
 
-**CI 整合** (待完成): 規劃在 `.github/workflows/e2e.yml` 中加入 E2E 測試步驟，包含安裝依賴、安裝 Chromium 瀏覽器及執行 Playwright 測試。
+**CI 整合**: `.github/workflows/ci.yml` 的 `e2e` job 在 Chromium 上跑全部的 spec（含無障礙檢查），報告上傳成 `e2e-report`；`docker` job 建置部署用的映像檔。說明在 `docs/testing-guide.md` 第 8 節。
 
 ### 安全監控
 

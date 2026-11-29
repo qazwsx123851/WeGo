@@ -1,76 +1,95 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/head :: head(title='首頁')}"></head>
-<body class="min-h-screen bg-gradient-to-br from-primary-50 via-white to-sky-100
-             dark:from-gray-900 dark:via-gray-900 dark:to-gray-800">
+<!--/*
+    The landing page (HomeController): what the app is, the way in, the sample trip, and
+    what a trip holds. No navigation: the person may never have used the app.
 
-    <div class="min-h-screen flex flex-col-reverse md:flex-row">
+    Expects: sample (TripListViewHelper.Card, the sample trip, leading to /demo/trip),
+    signedIn.
 
-        <!-- Left: Branding + Login -->
-        <div class="flex-1 flex flex-col items-center justify-center p-8 md:p-12">
-            <div class="max-w-sm w-full text-center md:text-left">
-                <!-- Logo -->
-                <h1 class="text-display text-primary-900 dark:text-primary-400 font-heading">WeGo</h1>
-                <p class="text-body-lg text-gray-600 dark:text-gray-400 mt-2">旅遊規劃協作平台</p>
+    Two things move. The name on the board (<wego-flap autoplay>) runs once when the page
+    arrives. What a trip holds is a film of five scenes (fragments/reel.html,
+    components/reel.css, js/pages/home.js): it goes from one to the next by itself, can be
+    stopped, and each part can be chosen. Without script it is the list of the five parts;
+    with reduced motion each scene is a still picture and nothing advances by itself.
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='一起規劃旅行', bodyClass='min-h-screen', pageId='home', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<main id="main-content" class="home" data-testid="home-page">
 
-                <!-- Tagline -->
-                <p class="text-body text-gray-500 dark:text-gray-400 mt-6 mb-8">
-                    專為好友、小團體設計的「重協作」旅遊規劃平台<br>
-                    讓行程規劃變得輕鬆有趣
-                </p>
-
-                <!-- CTA Button -->
-                <a th:href="@{/oauth2/authorization/google}"
-                   class="btn-google"
-                   aria-label="使用 Google 帳號登入">
-                    <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-                        <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-                        <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-                        <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-                    </svg>
-                    使用 Google 帳號登入
-                </a>
-
-                <!-- Preview Button -->
-                <a th:href="@{/demo/trip}"
-                   class="mt-3 inline-flex items-center justify-center gap-2 w-full px-6 py-3 rounded-xl border-2 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-primary-300 dark:hover:border-primary-600 hover:text-primary-600 dark:hover:text-primary-400 transition-all duration-200 font-medium">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                    </svg>
-                    先看看 Demo
-                </a>
-
-                <!-- Footer -->
-                <footer class="mt-8 text-caption text-gray-400 dark:text-gray-500">
-                    &copy; <span th:text="${#temporals.year(#temporals.createNow())}">2026</span> WeGo. Made with love for travelers.
-                </footer>
-            </div>
+    <section class="ui-board home-board" aria-labelledby="home-title" data-testid="home-board">
+        <p class="home-board__brand" data-testid="home-brand"><wego-flap th:replace="~{fragments/ui/flap :: flap('WEGO', true)}"></wego-flap></p>
+        <div class="home-board__say">
+            <h1 id="home-title" class="home-board__title">一群人出門，看同一份行程</h1>
+            <p class="home-board__text">路線、花費、文件、待辦都放在行程裡。同行的人都看得到，誰改了什麼，大家看到的都是最新的。</p>
         </div>
+        <div class="home-board__actions">
+            <a th:unless="${signedIn}" class="ui-btn ui-btn--lg ui-btn--google" th:href="@{/oauth2/authorization/google}" data-testid="auth-google-login">
+                <span class="ui-btn__label"><img th:src="@{/images/google-g.svg}" alt="" width="20" height="20">使用 Google 帳號登入</span>
+            </a>
+            <a th:if="${signedIn}" class="ui-btn ui-btn--lg ui-btn--signal" th:href="@{/trips}" data-testid="home-trips">
+                <span class="ui-btn__label">回到我的行程</span>
+            </a>
+            <a class="ui-btn ui-btn--lg ui-btn--ghost" th:href="@{/demo/trip}" data-testid="home-demo-link">
+                <span class="ui-btn__label">先看範例行程</span>
+            </a>
+        </div>
+    </section>
 
-        <!-- Right: Feature Animation -->
-        <div class="shrink-0 md:flex-1 flex flex-col items-center justify-center p-6 md:p-10
-                    bg-gray-50/50 dark:bg-gray-800/30">
-            <div class="w-full max-w-xl">
-                <!-- Animation Stage -->
-                <div id="animation-stage"
-                     class="w-full h-[500px] sm:h-[560px] md:h-[600px] overflow-hidden"
-                     style="opacity:0;transition:opacity 0.4s ease">
+    <div class="home-side">
+        <section aria-labelledby="home-sample-h" data-testid="home-sample">
+            <h2 id="home-sample-h" class="home-h">範例行程，不用登入就能看</h2>
+            <a th:replace="~{fragments/ui/card :: pass(href=${sample.href}, title=${sample.title},
+                   fromCode=${sample.fromCode}, fromCity=${sample.fromNote}, toCode=${sample.toCode}, toCity=${sample.toNote},
+                   spoken=${sample.spoken}, dates=${sample.year}, length=${sample.length}, state=${sample.state},
+                   tag=${sample.tag}, tagTone=${sample.tagTone}, members=${sample.members}, testid='home-sample-card')}"></a>
+        </section>
+
+        <section class="ui-card" aria-labelledby="home-in-h" data-testid="home-parts">
+            <div class="reel" data-reel data-testid="home-reel">
+                <div class="reel__head">
+                    <h2 id="home-in-h" class="home-h">一個行程裡有</h2>
+                    <button type="button" class="reel__pause" data-reel-pause hidden data-testid="home-reel-pause">
+                        <span class="reel__pause-icon" aria-hidden="true"></span><span class="sr-only" data-reel-pause-label>暫停自動播放</span>
+                    </button>
                 </div>
+                <!--/* The film: decoration. What each scene shows is said in the list below it */-->
+                <div class="reel__stage" data-reel-stage aria-hidden="true" data-testid="home-reel-stage">
+                    <svg th:replace="~{fragments/reel :: route}"></svg>
+                    <svg th:replace="~{fragments/reel :: expense}"></svg>
+                    <svg th:replace="~{fragments/reel :: document}"></svg>
+                    <svg th:replace="~{fragments/reel :: todo}"></svg>
+                    <svg th:replace="~{fragments/reel :: assistant}"></svg>
+                </div>
+                <ul class="home-in" data-reel-parts>
+                    <li data-part="route">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('pin', 20)}"></svg></span><span class="home-in__name">路線</span></span>
+                        <span class="home-in__text">每天去哪裡、怎麼走，排成一條路線；順序可以直接拖。</span>
+                    </li>
+                    <li data-part="expense">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span><span class="home-in__name">花費</span></span>
+                        <span class="home-in__text">誰先付了什麼都記下來，回程後算好誰該給誰多少。</span>
+                    </li>
+                    <li data-part="document">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('ticket', 20)}"></svg></span><span class="home-in__name">文件</span></span>
+                        <span class="home-in__text">機票、訂房確認、票券放在一起，到了現場直接打開。</span>
+                    </li>
+                    <li data-part="todo">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('check', 20)}"></svg></span><span class="home-in__name">待辦</span></span>
+                        <span class="home-in__text">出發前要辦的事：交給誰、哪一天以前完成。</span>
+                    </li>
+                    <li data-part="assistant">
+                        <span class="reel__tab" data-reel-tab><span class="ui-tile" data-line="accent" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('spark', 20)}"></svg></span><span class="home-in__name">助手</span></span>
+                        <span class="home-in__text">它知道你們排了哪些地方，可以問它吃什麼、怎麼走。</span>
+                    </li>
+                </ul>
             </div>
-        </div>
-
+        </section>
     </div>
 
-    <!-- Landing Animation Script -->
-    <script th:src="@{/js/landing-animation.js}" defer></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            if (window.LandingAnimation) {
-                LandingAnimation.init('animation-stage');
-            }
-        });
-    </script>
+    <p class="home-foot">&copy; <span th:text="${#temporals.year(#temporals.createNow())}">2026</span> WeGo</p>
+</main>
+</th:block>
 </body>
 </html>

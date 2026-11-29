@@ -1,484 +1,269 @@
 <!DOCTYPE html>
-<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
-<!--
-    Trip Detail View Page
-    Displays trip information, quick actions, and navigation to activities/expenses/members.
--->
+<!--/*
+    The overview of a trip (and of the demo trip: DemoTripController returns this template).
 
-<head th:replace="~{fragments/head :: head(title=${trip.title})}"></head>
+    One page, three contents, by where the trip is in time for the person looking at it
+    (docs/ui-design-guide.md, section 5): before it starts, while it is under way, after
+    it is over. Every row leads to the page it is a glance of.
 
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-36">
-    <!-- Toast Container -->
-    <div th:replace="~{fragments/components :: toast-container}"></div>
+    Expects: trip, overview (TripOverviewViewHelper.Overview), canEdit, isOwner, tripBase,
+    isDemo (demo only).
 
-    <!-- Hero Header with Cover Image -->
-    <header class="relative">
-        <!-- Cover Image -->
-        <div class="aspect-[16/9] sm:aspect-[21/9] w-full bg-gray-100 dark:bg-gray-800 overflow-hidden"
-            style="transform-style: preserve-3d;">
-            <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}" th:alt="${trip.title} + ' 封面'"
-                id="hero-cover-img"
-                class="w-full h-full object-cover transform translate-z-0 will-change-transform origin-bottom" />
-            <div th:unless="${trip.coverImageUrl}" class="w-full h-full flex items-center justify-center
-                        bg-gradient-to-br from-primary-100 to-sky-100 dark:from-primary-900/30 dark:to-sky-900/30">
-                <svg class="w-24 h-24 text-primary-300 dark:text-primary-700" fill="none" stroke="currentColor"
-                    viewBox="0 0 24 24" aria-hidden="true">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1"
-                        d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-            </div>
-        </div>
+    The trip's settings are a sheet over this page too (trip/fragments.html :: settings); when
+    they are saved the answer is `main` again.
 
-        <!-- Overlay Navigation -->
-        <div class="absolute top-0 left-0 right-0 bg-gradient-to-b from-black/50 to-transparent">
-            <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
-                <!-- Back Button -->
-                <a th:href="@{/dashboard}" class="flex items-center justify-center w-10 h-10 rounded-full
-                          bg-white/20 backdrop-blur-sm hover:bg-white/30
-                          text-white transition-all duration-200 cursor-pointer" aria-label="返回">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-                    </svg>
-                </a>
+    The members are a sheet over this page (templates/member/fragments.html; a link marked
+    data-sheet-link opens it). When who is in the trip changes there, the answer carries
+    the two parts of this page that show them — `members-link` and `main` — marked
+    hx-swap-oob.
 
-                <!-- Action Buttons -->
-                <div class="flex items-center gap-2">
-                    <!-- Edit Button (Owner/Editor only) -->
-                    <a th:if="${canEdit}" th:href="@{/trips/{id}/edit(id=${trip.id})}" aria-label="編輯行程" class="flex items-center justify-center w-10 h-10 rounded-full
-                              bg-white/20 backdrop-blur-sm hover:bg-white/30
-                              text-white transition-all duration-200 cursor-pointer">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                    </a>
-                </div>
-            </div>
+    The page has no script of its own. The board is the header of the trip: on the way
+    from and to the trip list it is what the card's cover and title turn into
+    (data-vt-detail, data-vt-part; docs/CONTRIB.md, 「換頁轉場」).
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title=${trip.title}, bodyClass='min-h-screen', pageId='overview',
+                   nav='trip', navItem='overview', tripId=${trip.id}, demo=${isDemo}, assistant=true,
+                   content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page" th:attr="data-vt-detail=${isDemo} ? null : @{/trips}">
+    <header class="ui-phead" data-testid="page-header">
+        <a class="ui-btn ui-btn--icon ui-btn--ghost" data-testid="nav-back"
+           th:href="${isDemo} ? @{/} : @{/trips}" th:attr="aria-label=${isDemo} ? '返回首頁' : '返回行程列表'">
+            <svg th:replace="~{fragments/ui/icon :: icon('left', 20)}"></svg>
+        </a>
+        <span></span>
+        <div class="ui-phead__actions">
+            <!--/* The name is text in the link, not aria-label: the initials are what is seen,
+                 and a label that does not contain them fails WCAG 2.5.3 */-->
+            <a th:fragment="members-link(oob)" id="trip-members" class="ui-tripmembers" data-sheet-link data-testid="trip-members-link"
+               th:href="|${tripBase}/members|" th:attr="hx-swap-oob=${oob} ? 'true'">
+                <span aria-hidden="true"><span th:replace="~{fragments/ui/card :: avatars(${overview.memberNames}, 3, 32)}"></span></span>
+                <span class="sr-only" th:text="|成員：${#strings.listJoin(overview.memberNames, '、')}。查看成員與邀請|">成員</span>
+            </a>
+            <!--/* Only the owner can change the trip's settings; the demo shows the way in
+                 and asks to sign in (js/lib/demo.js) */-->
+            <a th:if="${isOwner or isDemo == true}" class="ui-btn ui-btn--icon ui-btn--ghost" data-sheet-link data-testid="trip-edit"
+               th:href="|${tripBase}/edit|" aria-label="行程設定">
+                <svg th:replace="~{fragments/ui/icon :: icon('pencil', 20)}"></svg>
+            </a>
+            <button th:replace="~{fragments/assistant :: entry}"></button>
         </div>
     </header>
 
-    <!-- Main Content -->
-    <main id="main-content" class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 -mt-8 relative z-10">
-        <!-- Trip Info Card -->
-        <div class="glass-card p-6 mb-6">
-            <!-- Title and Description -->
-            <div class="mb-4">
-                <h1 class="text-h2 text-gray-800 dark:text-gray-100 font-heading mb-2" th:text="${trip.title}">東京五日遊
-                </h1>
-                <p th:if="${trip.description}" class="text-body text-gray-600 dark:text-gray-400"
-                    th:text="${trip.description}">
-                    探索日本首都的美食與文化
-                </p>
-            </div>
+    <main th:fragment="main(oob)" id="main-content" class="ui-page__main" data-testid="trip-overview-page"
+          data-live-area="trip members route expenses todos documents"
+          th:attr="data-phase=${#strings.toLowerCase(overview.phase.name())}, hx-swap-oob=${oob} ? 'true', data-live-href=${tripBase}">
 
-            <!-- Trip Meta Info -->
-            <div class="flex flex-wrap items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
-                <!-- Date Range -->
-                <div class="flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                    <span>
-                        <span th:text="${#temporals.format(trip.startDate, 'yyyy/MM/dd')}">2024/03/15</span>
-                        -
-                        <span th:text="${#temporals.format(trip.endDate, 'yyyy/MM/dd')}">2024/03/19</span>
-                    </span>
+        <!--/* ============ The board: which trip, and where it is in time ============ */-->
+        <section class="ui-board ui-tripboard" data-vt-part="cover" data-testid="trip-board" aria-labelledby="trip-title">
+            <div th:if="${trip.coverImageUrl != null}" class="ui-tripboard__cover">
+                <img th:src="${trip.coverImageUrl}" alt="" width="1280" height="548" decoding="async">
+            </div>
+            <div class="ui-board__top">
+                <span class="ui-board__tag" data-testid="trip-phase">
+                    <svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg>
+                    <th:block th:text="${overview.phaseLabel}">出發前</th:block>
+                </span>
+            </div>
+            <div class="grid gap-1">
+                <h1 id="trip-title" class="ui-tripboard__title w-fit" data-vt-part="title" data-testid="trip-title"
+                    th:text="${trip.title}">東京四天三夜自由行</h1>
+                <p th:if="${trip.description != null and !#strings.isEmpty(trip.description)}" class="ui-tripboard__about"
+                   data-testid="trip-description" th:text="${trip.description}">探索東京經典景點</p>
+            </div>
+            <dl th:if="${!#lists.isEmpty(overview.stats)}" class="ui-board__stats" data-testid="trip-stats">
+                <div th:each="stat : ${overview.stats}" th:attr="data-testid=${stat.lead} ? 'trip-stat-lead'">
+                    <dt th:text="${stat.label}">還有</dt>
+                    <dd>
+                        <span th:if="${stat.prefix != null}" class="ui-board__unit" th:text="${stat.prefix}">第</span>
+                        <th:block th:if="${stat.lead}"><wego-flap th:replace="~{fragments/ui/flap :: flap(${stat.value}, true)}"></wego-flap></th:block>
+                        <wego-flap th:unless="${stat.lead}" class="text-xl" th:attr="value=${stat.value}" th:text="${stat.value}">04/10</wego-flap>
+                        <span th:if="${stat.unit != null}" class="ui-board__unit" th:text="${stat.unit}">天</span>
+                    </dd>
                 </div>
-
-                <!-- Duration -->
-                <div class="flex items-center gap-2">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span th:text="${tripDays} + ' 天 ' + ${tripNights} + ' 夜'">5 天 4 夜</span>
-                </div>
-
-                <!-- Member Count -->
-                <a th:href="@{/trips/{id}/members(id=${trip.id})}" class="flex items-center gap-2 hover:text-primary-600 dark:hover:text-primary-400
-                          transition-colors duration-200 cursor-pointer">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    <span th:text="${memberCount} + ' 位成員'">5 位成員</span>
-                </a>
-            </div>
-
-            <!-- Member Avatars -->
-            <div class="flex items-center mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
-                <div class="flex -space-x-2">
-                    <th:block th:each="member, iterStat : ${members}" th:if="${iterStat.index < 5}">
-                        <img th:if="${member.avatarUrl}" th:src="${member.avatarUrl}" th:alt="${member.nickname}"
-                            class="w-8 h-8 rounded-full ring-2 ring-white dark:ring-gray-800 object-cover" />
-                        <span th:unless="${member.avatarUrl}" class="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/30
-                                     flex items-center justify-center text-xs font-medium
-                                     text-primary-600 dark:text-primary-400
-                                     ring-2 ring-white dark:ring-gray-800"
-                            th:text="${member.nickname != null ? #strings.substring(member.nickname, 0, 1) : 'U'}">M</span>
-                    </th:block>
-                    <span th:if="${memberCount > 5}" class="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700
-                                 flex items-center justify-center text-xs font-medium
-                                 text-gray-600 dark:text-gray-300
-                                 ring-2 ring-white dark:ring-gray-800" th:text="'+' + (${memberCount} - 5)">+2</span>
-                </div>
-                <a th:href="@{/trips/{id}/members(id=${trip.id})}" class="ml-3 text-sm text-primary-600 dark:text-primary-400
-                          hover:text-primary-700 dark:hover:text-primary-300
-                          font-medium transition-colors duration-200 cursor-pointer">
-                    管理成員
-                </a>
-            </div>
-        </div>
-
-        <!-- Weather Forecast Section -->
-        <section id="weather-section" class="mb-6 scroll-reveal" th:data-fallback-lat="${weatherFallbackLat}"
-            th:data-fallback-lng="${weatherFallbackLng}">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading flex items-center gap-2">
-                    <svg class="w-5 h-5 text-primary-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z" />
-                    </svg>
-                    天氣預報
-                </h2>
-            </div>
-
-            <!-- Weather Loading Skeleton (Glass Card Container) -->
-            <div id="weather-loading" class="glass-card p-4">
-                <div class="flex gap-3 overflow-x-auto sm:overflow-visible pb-2 sm:pb-0 scrollbar-hide">
-                    <div th:each="i : ${#numbers.sequence(1, 6)}" class="weather-card animate-pulse">
-                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded mb-2 w-10 mx-auto"></div>
-                        <div class="h-3 bg-gray-200 dark:bg-gray-700 rounded mb-2 w-8 mx-auto"></div>
-                        <div class="h-10 w-10 mx-auto bg-gray-200 dark:bg-gray-700 rounded-full mb-2"></div>
-                        <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded w-12 mx-auto"></div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Weather Content Container (Glass Card) -->
-            <div id="weather-content" class="hidden glass-card p-4">
-                <!-- Forecast cards will be inserted here by JavaScript -->
-            </div>
-
-            <!-- Weather Error State -->
-            <div id="weather-error" class="hidden glass-card p-6 text-center">
-                <div
-                    class="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                    </svg>
-                </div>
-                <p id="weather-error-message" class="text-sm text-gray-500 dark:text-gray-400">
-                    天氣資訊暫時無法取得
-                </p>
-            </div>
-
-            <!-- Weather Unavailable State (dates > 5 days) -->
-            <div id="weather-unavailable" class="hidden glass-card p-6 text-center">
-                <div
-                    class="w-12 h-12 mx-auto mb-3 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-primary-500 dark:text-primary-400" fill="none" stroke="currentColor"
-                        viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                    </svg>
-                </div>
-                <p class="text-sm text-gray-500 dark:text-gray-400">
-                    天氣預報僅提供未來 5 天內的資訊
-                </p>
-            </div>
+            </dl>
         </section>
 
-        <!-- Quick Actions Grid Removed in favor of Floating Pill Action Bar -->
-        <!-- Daily Schedule Preview -->
-        <section class="mb-6 scroll-reveal">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">行程概覽</h2>
-                <a th:href="@{/trips/{id}/activities(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
-                          hover:text-primary-700 dark:hover:text-primary-300
-                          font-medium transition-colors duration-200 cursor-pointer">
-                    查看全部
-                </a>
-            </div>
-
-            <!-- Empty State -->
-            <div th:if="${#lists.isEmpty(upcomingActivities)}" class="glass-card p-8 text-center">
-                <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-gray-100 dark:bg-gray-800
-                            flex items-center justify-center">
-                    <svg class="w-8 h-8 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor"
-                        viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                            d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                            d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                    </svg>
+        <!--/* ============ Before the trip ============ */-->
+        <th:block th:if="${overview.before != null}" th:with="before=${overview.before}">
+            <section class="ui-card ui-ov" aria-labelledby="ov-todos-h" data-testid="overview-todos">
+                <div class="ui-ov__head">
+                    <h2 id="ov-todos-h" class="ui-ov__h">待辦</h2>
+                    <span th:if="${before.todos.open > 0}" class="ui-tag ui-tag--warn" data-testid="overview-todos-open"
+                          th:text="|還有 ${before.todos.open} 項|">還有 3 項</span>
+                    <span th:if="${before.todos.total > 0 and before.todos.open == 0}" class="ui-tag ui-tag--pos"
+                          data-testid="overview-todos-done">都完成了</span>
+                    <a class="ui-ov__more" th:href="|${tripBase}/todos|" data-testid="trip-todos-all">
+                        全部<span class="sr-only">待辦</span><svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
+                    </a>
                 </div>
-                <h3 class="text-base font-semibold text-gray-700 dark:text-gray-200 mb-2">
-                    還沒有景點
-                </h3>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
-                    開始新增想去的景點吧！
+                <ul th:if="${!#lists.isEmpty(before.todos.next)}" class="ui-ov__lines">
+                    <li th:each="todo : ${before.todos.next}">
+                        <a class="ui-ov__line" th:href="|${tripBase}/todos|" data-testid="trip-todo-row">
+                            <span class="ui-ov__line-text" th:text="${todo.title}">兌換日幣</span>
+                            <span th:if="${todo.due != null}" class="ui-ov__line-end ui-num" th:attr="data-overdue=${todo.overdue} ? 'true'">
+                                <span th:if="${todo.overdue}" class="ui-ov__flag">過期</span>
+                                <span class="sr-only" th:unless="${todo.overdue}">期限</span>
+                                <th:block th:text="${todo.due}">04/08</th:block>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+                <p th:if="${before.todos.total == 0}" class="ui-ov__hint" data-testid="overview-todos-empty">
+                    還沒有待辦。出發前要訂的、要帶的，可以先記在這裡，也能指定誰負責。
                 </p>
-                <a th:if="${canEdit}" th:href="@{/trips/{id}/activities/new(id=${trip.id})}"
-                    class="btn-primary inline-flex items-center gap-2">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                    新增景點
+                <p th:if="${before.todos.total > 0 and before.todos.open == 0}" class="ui-ov__hint">
+                    <th:block th:text="${before.todos.total}">6</th:block> 項待辦都做完了。
+                </p>
+                <a th:if="${before.todos.total == 0 and canEdit}" class="ui-btn ui-btn--sm justify-self-start"
+                   th:href="|${tripBase}/todos/new|" data-testid="trip-todos-empty-add">
+                    <th:block th:replace="~{fragments/ui/button :: content('新增待辦', 'plus')}"></th:block>
                 </a>
-            </div>
+            </section>
 
-            <!-- Activity List -->
-            <div th:unless="${#lists.isEmpty(upcomingActivities)}" class="space-y-3">
-                <a th:each="activity, iterStat : ${upcomingActivities}"
-                    th:href="@{/trips/{id}/activities/{activityId}(id=${trip.id}, activityId=${activity.id})}" class="glass-card p-4 flex items-center gap-4 group
-                          hover:shadow-md transition-all duration-200 cursor-pointer block no-underline">
-                    <!-- Activity Order -->
-                    <div class="w-10 h-10 flex-shrink-0 rounded-full
-                                bg-primary-100 dark:bg-primary-900/30
-                                flex items-center justify-center
-                                text-primary-600 dark:text-primary-400 font-semibold text-sm"
-                        th:text="${iterStat.count}">1</div>
-
-                    <!-- Activity Info -->
-                    <div class="flex-1 min-w-0">
-                        <h4 class="font-medium text-gray-800 dark:text-gray-100 truncate"
-                            th:text="${activity.place != null ? activity.place.name : '未命名景點'}">淺草寺</h4>
-                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5"
-                            th:text="${activity.startTime != null ? (#temporals.format(activity.startTime, 'HH:mm') + (activity.endTime != null ? ' - ' + #temporals.format(activity.endTime, 'HH:mm') : '')) : '時間未定'}">
-                            10:00 - 12:00</p>
-                    </div>
-
-                    <!-- Arrow -->
-                    <svg class="w-5 h-5 text-gray-400 dark:text-gray-500
-                                group-hover:text-gray-600 dark:group-hover:text-gray-300
-                                group-hover:translate-x-1 transition-all duration-200" fill="none"
-                        stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
-                    </svg>
-                </a>
-            </div>
-        </section>
-
-        <!-- Todo Preview Section -->
-        <section class="mb-6 scroll-reveal" th:if="${todoCount != null && todoCount > 0}">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading flex items-center gap-2">
-                    <svg class="w-5 h-5 text-warning-dark dark:text-warning" fill="none" stroke="currentColor"
-                        viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                    </svg>
-                    待辦事項
-                </h2>
-                <a th:href="@{/trips/{id}/todos(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
-                          hover:text-primary-700 dark:hover:text-primary-300
-                          font-medium transition-colors duration-200 cursor-pointer">
-                    查看全部
-                </a>
-            </div>
-
-            <!-- Progress Bar -->
-            <div class="glass-card p-4 mb-3">
-                <div class="flex items-center justify-between mb-2">
-                    <span class="text-sm text-gray-600 dark:text-gray-400">完成進度</span>
-                    <span class="text-sm font-medium text-gray-800 dark:text-gray-100"
-                        th:text="${todoCompletedCount} + ' / ' + ${todoCount}">3 / 10</span>
+            <section class="ui-ov" aria-labelledby="ov-days-h" data-testid="overview-days" th:if="${!#lists.isEmpty(before.days)}">
+                <div class="ui-ov__head">
+                    <h2 id="ov-days-h" class="ui-ov__h">每天排了幾站</h2>
+                    <span th:if="${before.emptyDays > 0}" class="ui-tag ui-tag--warn" data-testid="overview-days-empty"
+                          th:text="|${before.emptyDays} 天還沒排|">2 天還沒排</span>
                 </div>
-                <div class="w-full h-2 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
-                    <div class="h-full bg-success rounded-full transition-all duration-500"
-                        th:style="'width: ' + ${todoCount > 0 ? (todoCompletedCount * 100 / todoCount) : 0} + '%'">
-                    </div>
-                </div>
-            </div>
+                <ol class="ui-days">
+                    <li th:each="day : ${before.days}">
+                        <a class="ui-day" th:href="${day.href}" data-testid="overview-day"
+                           th:attr="data-empty=${day.stops == 0} ? 'true'">
+                            <span class="ui-day__n" th:text="|第 ${day.day} 天|">第 1 天</span>
+                            <span class="ui-day__date"><span class="ui-num" th:text="${day.date}">04/10</span> <th:block th:text="${day.weekday}">週五</th:block></span>
+                            <span th:if="${day.stops > 0}" class="ui-day__count"><b class="ui-num" th:text="${day.stops}">6</b> 站</span>
+                            <span th:if="${day.stops == 0}" class="ui-day__count">還沒排</span>
+                        </a>
+                    </li>
+                </ol>
+            </section>
 
-            <!-- Upcoming Todos List -->
-            <div th:if="${upcomingTodos != null and !#lists.isEmpty(upcomingTodos)}" class="space-y-2">
-                <div th:each="todo : ${upcomingTodos}"
-                    class="glass-card p-3 flex items-center gap-3 hover:shadow-md transition-all duration-200">
-                    <!-- Status Indicator -->
-                    <div th:switch="${todo.status.name()}"
-                        class="flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center">
-                        <span th:case="'PENDING'"
-                            class="w-full h-full rounded-full border-gray-300 dark:border-gray-600"></span>
-                        <span th:case="'IN_PROGRESS'"
-                            class="w-full h-full rounded-full bg-primary-500 border-primary-500 flex items-center justify-center">
-                            <span class="w-1.5 h-1.5 bg-white rounded-full"></span>
+            <section class="ui-card ui-ov" aria-labelledby="ov-waiting-h" data-testid="overview-waiting"
+                     th:if="${!#lists.isEmpty(before.waiting)}">
+                <div class="ui-ov__head">
+                    <h2 id="ov-waiting-h" class="ui-ov__h">成員</h2>
+                    <span class="ui-tag ui-tag--warn" th:text="|${#lists.size(before.waiting)} 位還沒加入|">1 位還沒加入</span>
+                    <a class="ui-ov__more" th:href="|${tripBase}/members|" data-sheet-link data-testid="overview-waiting-all">
+                        邀請<svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
+                    </a>
+                </div>
+                <ul class="ui-ov__people">
+                    <li th:each="name : ${before.waiting}">
+                        <span class="ui-avatar ui-avatar--ghost" aria-hidden="true"
+                              th:text="${#strings.length(name) > 0 ? #strings.substring(name, 0, 1) : '?'}">阿</span>
+                        <span class="grid min-w-0">
+                            <b class="truncate" th:text="${name}">阿哲</b>
+                            <small>先排進行程了，還沒有自己的帳號</small>
                         </span>
-                        <span th:case="'COMPLETED'"
-                            class="w-full h-full rounded-full bg-success border-success flex items-center justify-center text-white">
-                            <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                                aria-hidden="true">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3"
-                                    d="M5 13l4 4L19 7" />
-                            </svg>
-                        </span>
-                    </div>
+                    </li>
+                </ul>
+            </section>
+        </th:block>
 
-                    <!-- Content -->
-                    <div class="flex-1 min-w-0">
-                        <h4 th:class="'text-sm font-medium truncate ' + (${todo.status.name() == 'COMPLETED'} ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-800 dark:text-gray-100')"
-                            th:text="${todo.title}">待辦事項標題</h4>
-                    </div>
-
-                    <!-- Assignee Avatar -->
-                    <div th:if="${todo.assigneeName}" class="flex-shrink-0">
-                        <img th:if="${todo.assigneeAvatarUrl}" th:src="${todo.assigneeAvatarUrl}"
-                            th:alt="${todo.assigneeName}" class="w-6 h-6 rounded-full object-cover"
-                            th:title="${todo.assigneeName}" />
-                        <span th:unless="${todo.assigneeAvatarUrl}" class="w-6 h-6 rounded-full bg-primary-100 dark:bg-primary-900/30
-                                     flex items-center justify-center text-[10px] font-medium
-                                     text-primary-600 dark:text-primary-400"
-                            th:text="${todo.assigneeName?.length() > 0 ? #strings.substring(todo.assigneeName, 0, 1) : '?'}"
-                            th:title="${todo.assigneeName}">M</span>
-                    </div>
-
-                    <!-- Due Date Badge -->
-                    <div th:if="${todo.dueDate}"
-                        th:class="'flex-shrink-0 text-xs px-2 py-0.5 rounded-full ' + (${todo.isOverdue} ? 'bg-error-light text-error-dark' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300')"
-                        th:text="${#temporals.format(todo.dueDate, 'MM/dd')}">01/15</div>
+        <!--/* ============ During the trip ============ */-->
+        <th:block th:if="${overview.during != null}" th:with="during=${overview.during}">
+            <section class="ui-card ui-nn" aria-label="現在與下一站" data-testid="overview-now"
+                     th:attr="data-state=${#strings.toLowerCase(during.state.name())}">
+                <p th:if="${during.note != null}" class="ui-ov__hint" data-testid="overview-now-note" th:text="${during.note}">今天還沒有排行程。</p>
+                <th:block th:each="stop : ${ {during.now, during.next} }" th:if="${stop != null}">
+                    <p th:if="${stop == during.next and during.leg != null}" class="ui-nn__leg" data-testid="overview-leg">
+                        <svg th:replace="~{fragments/ui/icon :: icon(${during.leg.icon}, 16)}"></svg>
+                        <span th:text="${during.leg.text}">步行 6 分，450 m</span>
+                        <span th:if="${during.leg.estimated}" class="ui-tag ui-tag--dash">估算</span>
+                    </p>
+                    <a class="ui-nn__row" th:href="${stop.href}" th:attr="data-line=${stop.line}, data-testid=${stop == during.now} ? 'overview-stop-now' : 'overview-stop-next'">
+                        <span class="ui-nn__t"><small th:text="${stop.label}">現在</small><span class="ui-num" th:text="${stop.time}">14:00</span></span>
+                        <span class="ui-nn__w"><b th:text="${stop.name}">上野公園</b><small th:if="${stop.sub != null}" th:text="${stop.sub}">停留到 15:30</small></span>
+                        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon(${stop.icon}, 20)}"></svg></span>
+                    </a>
+                </th:block>
+                <div class="ui-nn__acts">
+                    <a th:if="${canEdit}" class="ui-btn ui-btn--signal" th:href="|${tripBase}/expenses/create|" data-testid="overview-add-expense">
+                        <th:block th:replace="~{fragments/ui/button :: content('記一筆', 'plus')}"></th:block>
+                    </a>
+                    <a class="ui-btn ui-btn--ghost" th:href="${during.routeHref}" data-testid="overview-route">
+                        <span class="ui-btn__label">今天的路線</span>
+                    </a>
                 </div>
-            </div>
+            </section>
 
-            <!-- Empty Todos State (has todos but none pending/in-progress) -->
-            <div th:if="${upcomingTodos == null or #lists.isEmpty(upcomingTodos)}" class="glass-card p-6 text-center">
-                <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-success-light flex items-center justify-center">
-                    <svg class="w-6 h-6 text-success" fill="none" stroke="currentColor" viewBox="0 0 24 24"
-                        aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
-                    </svg>
-                </div>
-                <p class="text-sm text-gray-600 dark:text-gray-400">
-                    所有待辦事項都已完成
-                </p>
-            </div>
-        </section>
+            <section class="ui-ov" aria-labelledby="ov-tickets-h" data-testid="overview-tickets" th:if="${!#lists.isEmpty(during.tickets)}">
+                <div class="ui-ov__head"><h2 id="ov-tickets-h" class="ui-ov__h">今天要用的文件</h2></div>
+                <ul class="ui-rows">
+                    <li th:each="ticket : ${during.tickets}">
+                        <a th:replace="~{fragments/ui/list :: doc(href=${ticket.href}, title=${ticket.title}, sub=${ticket.sub}, icon=${ticket.icon}, testid='overview-ticket')}"></a>
+                    </li>
+                </ul>
+            </section>
 
-        <!-- Empty Todo State (no todos at all) -->
-        <section class="mb-6" th:if="${todoCount == null or todoCount == 0}">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading flex items-center gap-2">
-                    <svg class="w-5 h-5 text-warning-dark dark:text-warning" fill="none" stroke="currentColor"
-                        viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-                    </svg>
-                    待辦事項
-                </h2>
-            </div>
-            <div class="glass-card p-6 text-center">
-                <div
-                    class="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center">
-                    <svg class="w-6 h-6 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor"
-                        viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                            d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
-                    </svg>
+            <a class="ui-row" data-line="accent" th:href="|${tripBase}/expenses|" data-testid="overview-spent">
+                <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span>
+                <span class="ui-row__text">
+                    <span class="ui-row__title">今天的花費</span>
+                    <span class="ui-row__sub" th:text="${during.spentCount > 0} ? |${during.spentCount} 筆| : '今天還沒有記'">3 筆</span>
+                </span>
+                <span class="ui-row__end"><span class="ui-row__amount" th:text="${during.spent}">¥16,200</span></span>
+            </a>
+        </th:block>
+
+        <!--/* ============ After the trip ============ */-->
+        <th:block th:if="${overview.after != null}" th:with="after=${overview.after}">
+            <section class="ui-card ui-ov" aria-labelledby="ov-settle-h" data-testid="overview-settle">
+                <div class="ui-ov__head">
+                    <h2 id="ov-settle-h" class="ui-ov__h">結算</h2>
+                    <span th:if="${after.debtCount > 0}" class="ui-tag ui-tag--warn" data-testid="overview-settle-open"
+                          th:text="|還有 ${after.debtCount} 筆沒結清|">還有 2 筆沒結清</span>
+                    <span th:if="${after.debtCount == 0 and after.hasExpenses}" class="ui-tag ui-tag--pos" data-testid="overview-settle-done">都結清了</span>
                 </div>
-                <p class="text-sm text-gray-500 dark:text-gray-400 mb-3">
-                    建立待辦事項追蹤行程準備
-                </p>
-                <a th:if="${canEdit}" th:href="@{/trips/{id}/todos(id=${trip.id})}"
-                    class="btn-primary inline-flex items-center gap-2 text-sm">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-                    </svg>
-                    新增待辦事項
+                <ul th:if="${!#lists.isEmpty(after.debts)}" class="ui-ov__lines">
+                    <li th:each="debt : ${after.debts}">
+                        <a class="ui-ov__line" th:href="|${tripBase}/settlement|" data-testid="overview-debt">
+                            <span class="ui-ov__pair" aria-hidden="true">
+                                <span th:replace="~{fragments/ui/card :: avatar(${debt.from}, ${debt.fromTone}, 24)}"></span>
+                                <svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
+                                <span th:replace="~{fragments/ui/card :: avatar(${debt.to}, ${debt.toTone}, 24)}"></span>
+                            </span>
+                            <span class="ui-ov__line-text" th:text="|${debt.from} 付給 ${debt.to}|">美香 付給 小明</span>
+                            <span class="ui-ov__line-end ui-num ui-ov__line-end--figure" th:text="${debt.amount}">¥26,833</span>
+                        </a>
+                    </li>
+                </ul>
+                <p th:if="${after.debtCount > #lists.size(after.debts)}" class="ui-ov__hint"
+                   th:text="|還有 ${after.debtCount - #lists.size(after.debts)} 筆在結算頁。|">還有 2 筆在結算頁。</p>
+                <p th:if="${!after.hasExpenses}" class="ui-ov__hint" data-testid="overview-settle-none">這趟旅程沒有記花費，不用結算。</p>
+                <p th:if="${after.debtCount == 0 and after.hasExpenses}" class="ui-ov__hint">每個人該付的都付清了。</p>
+                <a th:if="${after.debtCount > 0}" class="ui-btn ui-btn--signal justify-self-start" th:href="|${tripBase}/settlement|" data-testid="overview-settle-go">
+                    <span class="ui-btn__label">去結算</span>
+                </a>
+            </section>
+
+            <div class="ui-kpis" th:if="${after.hasExpenses}">
+                <a class="ui-card ui-kpi" th:href="|${tripBase}/expenses|" data-testid="overview-total">
+                    <span class="ui-kpi__label">總花費</span>
+                    <span class="ui-kpi__figure ui-num" th:text="${after.total}">¥173,200</span>
+                </a>
+                <a class="ui-card ui-kpi" th:href="|${tripBase}/expenses|" data-testid="overview-per-person">
+                    <span class="ui-kpi__label">每人平均<th:block th:text="|（${after.people} 人）|">（3 人）</th:block></span>
+                    <span class="ui-kpi__figure ui-num" th:text="${after.perPerson}">¥57,733</span>
                 </a>
             </div>
-        </section>
 
-        <!-- Expense Summary -->
-        <section class="mb-6 scroll-reveal" th:if="${totalExpense != null && totalExpense > 0}">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">支出摘要</h2>
-                <a th:href="@{/trips/{id}/expenses(id=${trip.id})}" class="text-sm text-primary-600 dark:text-primary-400
-                          hover:text-primary-700 dark:hover:text-primary-300
-                          font-medium transition-colors duration-200 cursor-pointer">
-                    查看明細
-                </a>
-            </div>
-
-            <div class="glass-card p-6">
-                <div class="flex items-center justify-between mb-4">
-                    <span class="text-gray-600 dark:text-gray-400">總支出</span>
-                    <span class="text-2xl font-bold text-gray-800 dark:text-gray-100 font-mono"
-                        th:text="'$' + ${#numbers.formatDecimal(totalExpense, 0, 'COMMA', 0, 'POINT')}">$12,500</span>
+            <section class="ui-card ui-ov" aria-labelledby="ov-shares-h" data-testid="overview-shares" th:if="${!#lists.isEmpty(after.shares)}">
+                <div class="ui-ov__head">
+                    <h2 id="ov-shares-h" class="ui-ov__h">錢花在哪裡</h2>
+                    <a class="ui-ov__more" th:href="|${tripBase}/expenses|" data-testid="trip-expenses-all">
+                        明細<span class="sr-only">：全部花費</span><svg th:replace="~{fragments/ui/icon :: icon('right', 16)}"></svg>
+                    </a>
                 </div>
-                <div class="flex items-center justify-between text-sm">
-                    <span class="text-gray-500 dark:text-gray-400">人均支出</span>
-                    <span class="text-gray-700 dark:text-gray-200 font-medium font-mono"
-                        th:text="'$' + ${#numbers.formatDecimal(averageExpense, 0, 'COMMA', 0, 'POINT')}">$2,500</span>
-                </div>
-            </div>
-        </section>
+                <th:block th:replace="~{expense/fragments :: share-bar(${after.shares}, 'overview-share')}"></th:block>
+            </section>
+        </th:block>
     </main>
-
-    <!-- Floating Action Button (Editor/Owner) - Link to add activity -->
-    <a th:if="${canEdit}" th:href="@{/trips/{id}/activities/new(id=${trip.id})}" aria-label="新增景點" class="fixed right-6 bottom-24 z-[52]
-              w-14 h-14 rounded-full
-              bg-adventure-500 hover:bg-adventure-600 active:bg-adventure-700
-              text-white shadow-lg shadow-adventure-500/30
-              flex items-center justify-center
-              transition-all duration-200 active:scale-95 cursor-pointer">
-        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
-        </svg>
-    </a>
-
-    <!-- Dynamic Pill Bar -->
-    <div th:replace="~{fragments/components :: trip-pill-bar(tripId=${trip.id}, isDemo=false)}"></div>
-
-    <!-- AI Chat Widget -->
-    <div th:replace="~{fragments/chat-widget :: chat-widget(tripId=${trip.id})}"></div>
-
-    <!-- Scripts -->
-    <script th:src="@{/js/theme-engine.js}" defer></script>
-    <script th:src="@{/js/app.js}" defer></script>
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            // Dynamic Island Pill Scroll Effect
-            const pillTexts = document.querySelectorAll('.pill-text');
-            const pillBar = document.getElementById('dynamic-pill-bar');
-            let lastScrollY = window.scrollY;
-
-            window.addEventListener('scroll', () => {
-                const currentScrollY = window.scrollY;
-                const isMobile = window.innerWidth < 768;
-
-                // Parallax Header
-                const heroImg = document.getElementById('hero-cover-img');
-                if (heroImg && currentScrollY < 400) {
-                    heroImg.style.transform = `translateY(${currentScrollY * 0.3}px) scale(${1 + currentScrollY * 0.0005})`;
-                }
-
-                if (isMobile) {
-                    // Scroll down strategy
-                    if (currentScrollY > lastScrollY && currentScrollY > 150) {
-                        pillTexts.forEach(t => {
-                            t.style.maxWidth = '0';
-                            t.style.opacity = '0';
-                            t.style.marginLeft = '0';
-                        });
-                        pillBar.style.paddingLeft = '0.5rem';
-                        pillBar.style.paddingRight = '0.5rem';
-                    } else if (currentScrollY < lastScrollY || currentScrollY <= 150) {
-                        // Scroll up strategy
-                        pillTexts.forEach(t => {
-                            t.style.maxWidth = '4rem';
-                            t.style.opacity = '1';
-                            t.style.marginLeft = '0.375rem';
-                        });
-                    }
-                }
-                lastScrollY = currentScrollY;
-            }, { passive: true });
-        });
-    </script>
+</div>
+</th:block>
 </body>
-
 </html>

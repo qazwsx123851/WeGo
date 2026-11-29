@@ -53,8 +53,7 @@ public class CreateExpenseRequest {
     @Builder.Default
     private SplitType splitType = SplitType.EQUAL;
 
-    @Valid
-    private List<SplitRequest> splits;
+    private List<@Valid SplitRequest> splits;
 
     @Size(max = 50, message = "Category must not exceed 50 characters")
     private String category;

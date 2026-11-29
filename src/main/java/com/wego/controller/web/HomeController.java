@@ -1,25 +1,18 @@
 package com.wego.controller.web;
 
-import com.wego.dto.response.TripResponse;
-import com.wego.security.CurrentUser;
-import com.wego.security.UserPrincipal;
-import com.wego.service.TripService;
-import com.wego.service.TripViewHelper;
+import com.wego.service.DemoDataProvider;
+import com.wego.service.TripListViewHelper;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
+import java.security.Principal;
 import java.time.LocalDate;
-import java.time.LocalTime;
-import java.util.List;
-import java.util.stream.Collectors;
 
 /**
- * Controller for public pages and dashboard.
+ * Controller for the public landing page and the old address of the trip list.
  *
  * @contract
  *   - calledBy: Browser requests
@@ -28,74 +21,41 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class HomeController {
 
-    private final TripService tripService;
-    private final TripViewHelper tripViewHelper;
+    private static final String SAMPLE_TRIP = "/demo/trip";
+
+    private final DemoDataProvider demoDataProvider;
+    private final TripListViewHelper tripListViewHelper;
+    private final ViewerTime viewerTime;
 
     /**
-     * Landing page for unauthenticated users.
+     * The landing page: what the app is, the way in, and the sample trip.
      *
      * @contract
-     *   - post: Returns landing page view
+     *   - post: view index with sample (the sample trip as a boarding pass that leads to
+     *           /demo/trip, as it is today for the reader) and signedIn
+     *   - post: signedIn is true for someone who is signed in: the page then leads to
+     *           their trips instead of to signing in
      */
     @GetMapping("/")
-    public String home() {
+    public String home(HttpServletRequest request, Principal principal, Model model) {
+        LocalDate today = viewerTime.today(request);
+        model.addAttribute("sample",
+                tripListViewHelper.card(demoDataProvider.on(today).getDemoTrip(), today, SAMPLE_TRIP));
+        model.addAttribute("signedIn", principal != null);
         return "index";
     }
 
     /**
-     * Dashboard page for authenticated users.
+     * The dashboard was merged into the trip list (UI refactor 2.4.7). The address stays
+     * for bookmarks and links in old messages.
      *
      * @contract
      *   - pre: User is authenticated via OAuth2 (enforced by SecurityConfig)
-     *   - post: Returns dashboard view with user info, trips, and upcomingTrips
-     *   - calls: UserPrincipal methods, TripService#getUserTrips
+     *   - post: Redirects to /trips. Flash attributes do not survive this second
+     *           redirect, so code inside the app redirects to /trips directly
      */
     @GetMapping("/dashboard")
-    public String dashboard(@CurrentUser UserPrincipal principal, Model model) {
-        // User info
-        model.addAttribute("userId", principal.getId());
-        model.addAttribute("name", principal.getNickname());
-        model.addAttribute("email", principal.getEmail());
-        model.addAttribute("picture", principal.getAvatarUrl());
-
-        // Dynamic greeting based on time of day
-        model.addAttribute("greeting", getGreeting());
-
-        // Fetch user's trips
-        Page<TripResponse> tripPage = tripService.getUserTrips(
-                principal.getId(),
-                PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "startDate"))
-        );
-        List<TripResponse> allTrips = tripPage.getContent();
-
-        // Calculate daysUntil map (trip ID -> days until departure)
-        model.addAttribute("daysUntilMap", tripViewHelper.calculateDaysUntilMap(allTrips));
-        model.addAttribute("trips", allTrips);
-
-        // Filter upcoming trips (today to next 30 days)
-        LocalDate today = LocalDate.now();
-        List<TripResponse> upcomingTrips = allTrips.stream()
-                .filter(t -> t.getStartDate() != null
-                        && !t.getStartDate().isBefore(today)
-                        && t.getStartDate().isBefore(today.plusDays(30)))
-                .collect(Collectors.toList());
-        model.addAttribute("upcomingTrips", upcomingTrips);
-
-        return "dashboard";
-    }
-
-    /**
-     * Returns a greeting based on the current time of day.
-     *
-     * @return "早安" (morning), "午安" (afternoon), or "晚安" (evening)
-     */
-    private String getGreeting() {
-        int hour = LocalTime.now().getHour();
-        if (hour < 12) {
-            return "早安";
-        } else if (hour < 18) {
-            return "午安";
-        }
-        return "晚安";
+    public String dashboard() {
+        return "redirect:/trips";
     }
 }

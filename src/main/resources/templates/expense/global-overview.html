@@ -1,171 +1,71 @@
 <!DOCTYPE html>
+<!--/*
+    Shared expenses across the reader's trips (/expenses): what they can get back and have
+    to pay, then each trip with its own figure. A trip leads to its own expense page;
+    nothing is changed here.
+
+    The figures are the ones each trip's expense page shows (GlobalExpenseService settles a
+    trip the same way). Trips can keep accounts in different currencies and nothing is
+    converted between them: the summary has a pair of figures per currency.
+
+    Expects: ledger (GlobalExpenseViewHelper.Ledger). The page has no script of its own.
+*/-->
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
-      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
-<head th:replace="~{fragments/head :: head(title='支出總覽')}"></head>
-<body class="min-h-screen bg-gray-50 dark:bg-gray-900 pb-20">
-    <!-- Toast Container -->
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-3 pointer-events-none"></div>
+      th:replace="~{fragments/layout :: page(title='花費', bodyClass='min-h-screen', pageId='all-expenses',
+                   nav='global', navItem='expenses', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page">
+    <header th:replace="~{fragments/ui/page-header :: page-header('花費', '所有行程', null, null, null)}"></header>
 
-    <!-- Header -->
-    <header class="sticky top-0 z-40 bg-white/80 dark:bg-gray-900/80 backdrop-blur-xl
-                   border-b border-gray-100 dark:border-gray-800">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex items-center justify-between h-16">
-                <!-- Logo -->
-                <a th:href="@{/dashboard}" class="flex items-center gap-2">
-                    <span class="text-h4 text-primary-600 dark:text-primary-400 font-heading font-bold">WeGo</span>
-                </a>
+    <main id="main-content" class="ui-page__main" data-testid="expense-overview-page">
+        <section th:if="${ledger.trips > 0}" class="ui-card all-sum" aria-labelledby="all-sum-h" data-testid="expense-overview-summary">
+            <h2 id="all-sum-h" class="all-sum__label">所有行程加起來</h2>
+            <dl th:if="${not #lists.isEmpty(ledger.figures)}" class="all-sum__figures">
+                <div th:each="figure : ${ledger.figures}" th:attr="data-tone=${figure.tone}" data-testid="expense-overview-figure">
+                    <dt th:text="|你${figure.label}|">你可以收回</dt>
+                    <dd th:text="${figure.amount}">NT$3,200</dd>
+                </div>
+            </dl>
+            <p th:if="${#lists.isEmpty(ledger.figures)}" class="all-sum__even" data-testid="expense-overview-even">你沒有要收或要付的錢</p>
+        </section>
 
-                <!-- User Avatar/Menu -->
-                <div class="flex items-center gap-3">
-                    <a th:href="@{/profile}"
-                       class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30
-                              flex items-center justify-center
-                              text-primary-600 dark:text-primary-400 font-medium
-                              hover:ring-2 hover:ring-primary-500/50
-                              transition-all duration-200 cursor-pointer overflow-hidden">
-                        <img th:if="${picture}" th:src="${picture}" alt="Profile" class="w-full h-full object-cover">
-                        <span th:unless="${picture}"
-                              th:text="${name != null ? #strings.substring(name, 0, 1) : 'U'}">U</span>
+        <section th:each="group : ${ledger.groups}" class="trips-group"
+                 th:attr="aria-labelledby=|all-expenses-${group.key}|, data-testid=|expense-overview-${group.key}|">
+            <h2 class="trips-group__title" th:id="|all-expenses-${group.key}|">
+                <span th:text="${group.title}">還沒結清</span>
+                <span class="trips-group__count ui-num" th:text="${#lists.size(group.rows)}">2</span>
+            </h2>
+            <ul class="ui-rows">
+                <li th:each="row : ${group.rows}">
+                    <a class="ui-row" data-line="other" th:href="${row.href}" data-testid="expense-overview-trip"
+                       th:attr="data-id=${row.tripId}, data-tone=${row.tone}">
+                        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span>
+                        <span class="ui-row__text">
+                            <span class="ui-row__title" th:text="${row.title}">東京四天</span>
+                            <span class="ui-row__sub" th:text="${row.sub}">花了 NT$48,000　12 筆</span>
+                        </span>
+                        <span th:if="${row.label != null}" class="ui-row__end all-row__end">
+                            <span class="all-row__label" th:text="${row.label}">可以收回</span>
+                            <span class="ui-row__amount" th:text="${row.amount}">NT$3,200</span>
+                        </span>
+                        <span th:if="${row.label == null}" class="ui-row__end"><svg th:replace="~{fragments/ui/icon :: icon('right', 20)}"></svg></span>
                     </a>
-                </div>
-            </div>
-        </div>
-    </header>
-
-    <!-- Main Content -->
-    <main id="main-content" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <!-- Page Title -->
-        <section class="mb-8 animate-fade-in">
-            <h1 class="text-h2 text-gray-800 dark:text-gray-100 mb-2 font-heading">分帳總覽</h1>
-            <p class="text-body text-gray-500 dark:text-gray-400">查看您在所有行程中的支出統計</p>
+                </li>
+            </ul>
         </section>
 
-        <!-- Balance Overview Cards -->
-        <section class="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <!-- Total Paid -->
-            <div class="glass-card p-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-full bg-primary-100 dark:bg-primary-900/30 flex items-center justify-center">
-                        <svg class="w-5 h-5 text-primary-600 dark:text-primary-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>
-                        </svg>
-                    </div>
-                    <span class="text-body-sm text-gray-500 dark:text-gray-400">總支出</span>
-                </div>
-                <p class="text-h3 font-bold text-gray-800 dark:text-gray-100">
-                    <span th:text="'$' + ${#numbers.formatDecimal(overview.totalPaid, 0, 0)}">$0</span>
-                </p>
-            </div>
-
-            <!-- Owed to User -->
-            <div class="glass-card p-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-full bg-emerald-100 dark:bg-emerald-900/30 flex items-center justify-center">
-                        <svg class="w-5 h-5 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
-                    </div>
-                    <span class="text-body-sm text-gray-500 dark:text-gray-400">別人欠您</span>
-                </div>
-                <p class="text-h3 font-bold text-emerald-600 dark:text-emerald-400">
-                    <span th:text="'$' + ${#numbers.formatDecimal(overview.totalOwedToUser, 0, 0)}">$0</span>
-                </p>
-            </div>
-
-            <!-- User Owes -->
-            <div class="glass-card p-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-full bg-rose-100 dark:bg-rose-900/30 flex items-center justify-center">
-                        <svg class="w-5 h-5 text-rose-600 dark:text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                        </svg>
-                    </div>
-                    <span class="text-body-sm text-gray-500 dark:text-gray-400">您欠別人</span>
-                </div>
-                <p class="text-h3 font-bold text-rose-600 dark:text-rose-400">
-                    <span th:text="'$' + ${#numbers.formatDecimal(overview.totalOwed, 0, 0)}">$0</span>
-                </p>
-            </div>
-
-            <!-- Net Balance -->
-            <div class="glass-card p-4">
-                <div class="flex items-center gap-3 mb-2">
-                    <div class="w-10 h-10 rounded-full bg-adventure-100 dark:bg-adventure-900/30 flex items-center justify-center">
-                        <svg class="w-5 h-5 text-adventure-600 dark:text-adventure-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
-                        </svg>
-                    </div>
-                    <span class="text-body-sm text-gray-500 dark:text-gray-400">淨餘額</span>
-                </div>
-                <p class="text-h3 font-bold"
-                   th:classappend="${(overview?.netBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) >= 0} ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
-                    <span th:if="${(overview?.netBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) >= 0}" th:text="'+$' + ${#numbers.formatDecimal(overview?.netBalance ?: 0, 0, 0)}">+$0</span>
-                    <span th:if="${(overview?.netBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) < 0}" th:text="'-$' + ${#numbers.formatDecimal((overview?.netBalance ?: T(java.math.BigDecimal).ZERO).abs(), 0, 0)}">-$0</span>
-                </p>
-            </div>
-        </section>
-
-        <!-- Trip Count Badge -->
-        <section class="mb-6">
-            <span class="inline-flex items-center gap-2 px-3 py-1 bg-primary-100 dark:bg-primary-900/30 rounded-full text-body-sm text-primary-700 dark:text-primary-300">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-                <span th:text="${overview.tripCount} + ' 個行程'">0 個行程</span>
-            </span>
-        </section>
-
-        <!-- Unsettled Trips -->
-        <section th:if="${unsettledTrips != null and !unsettledTrips.isEmpty()}">
-            <div class="flex items-center justify-between mb-4">
-                <h2 class="text-h4 text-gray-800 dark:text-gray-100 font-heading">待結清行程</h2>
-            </div>
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                <a th:each="trip : ${unsettledTrips}" th:href="@{/trips/{id}/expenses(id=${trip.tripId})}"
-                   class="glass-card group hover:shadow-card-hover transition-all duration-200 cursor-pointer overflow-hidden">
-                    <!-- Cover Image -->
-                    <div class="relative h-32 bg-gradient-to-br from-gray-300 to-gray-400 dark:from-gray-600 dark:to-gray-700">
-                        <img th:if="${trip.coverImageUrl}" th:src="${trip.coverImageUrl}"
-                             th:alt="${trip.tripTitle + ' 封面圖片'}" class="w-full h-full object-cover">
-                        <div class="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-                        <!-- Balance Badge -->
-                        <div class="absolute top-3 right-3 px-2 py-1 rounded-lg text-caption font-medium"
-                             th:classappend="${(trip?.userBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) >= 0} ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'">
-                            <span th:if="${(trip?.userBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) >= 0}" th:text="'+$' + ${#numbers.formatDecimal(trip?.userBalance ?: 0, 0, 0)}">+$0</span>
-                            <span th:if="${(trip?.userBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) < 0}" th:text="'-$' + ${#numbers.formatDecimal((trip?.userBalance ?: T(java.math.BigDecimal).ZERO).abs(), 0, 0)}">-$0</span>
-                        </div>
-                    </div>
-                    <!-- Info -->
-                    <div class="p-4">
-                        <h3 class="text-body font-semibold text-gray-800 dark:text-gray-100 mb-1 group-hover:text-primary-600 transition-colors"
-                            th:text="${trip.tripTitle}">行程名稱</h3>
-                        <p class="text-body-sm"
-                           th:classappend="${(trip?.userBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) >= 0} ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
-                            <span th:if="${(trip?.userBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) >= 0}">可收回</span>
-                            <span th:if="${(trip?.userBalance ?: T(java.math.BigDecimal).ZERO).compareTo(T(java.math.BigDecimal).ZERO) < 0}">待付款</span>
-                        </p>
-                    </div>
-                </a>
-            </div>
-        </section>
-
-        <!-- Empty State -->
-        <section th:if="${unsettledTrips == null or unsettledTrips.isEmpty()}" class="glass-card p-8 text-center animate-fade-in">
-            <div class="w-24 h-24 mx-auto mb-4 bg-emerald-100 dark:bg-emerald-900/30 rounded-full flex items-center justify-center">
-                <svg class="w-12 h-12 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
-                </svg>
-            </div>
-            <h3 class="text-h4 text-gray-700 dark:text-gray-200 mb-2 font-heading">所有帳目已結清</h3>
-            <p class="text-body-sm text-gray-500 dark:text-gray-400">目前沒有待結清的分帳記錄</p>
-        </section>
+        <th:block th:if="${ledger.trips == 0}">
+            <div th:replace="~{fragments/ui/state :: empty('還沒有花費', '在行程的「花費」記下誰先付了什麼，這裡會列出每個行程你可以收回或還要付的錢。', ~{::to-trips})}"></div>
+        </th:block>
     </main>
+</div>
+</th:block>
 
-    <!-- Dynamic Pill Bar -->
-    <nav th:replace="~{fragments/components :: bottom-nav}"></nav>
-
-    <!-- Scripts -->
-    <script th:src="@{/js/app.js}" defer></script>
+<th:block th:fragment="to-trips">
+    <a class="ui-btn ui-btn--accent" th:href="@{/trips}" data-testid="expense-overview-trips">
+        <th:block th:replace="~{fragments/ui/button :: content('看我的行程', null)}"></th:block>
+    </a>
+</th:block>
 </body>
 </html>

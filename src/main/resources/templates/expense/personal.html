@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--/*
+    What the viewer spent on the trip themselves — the other side of the expense page (and
+    the sample trip's: DemoPersonalExpenseController returns this template).
+
+    What changes on the page is in expense/personal-fragments.html. The page shares the
+    expense page's script (js/pages/expenses.js: the tabs follow the arrow keys).
+
+    Expects: trip, board (PersonalExpenseViewHelper.Board), tripBase, personalHref,
+    personalBase; isDemo on the demo. With the address of a form opened directly the
+    controller also sets sheetView, and the layout renders the sheet open.
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='我的花費', bodyClass='min-h-screen', pageId='expenses',
+                   nav='trip', navItem='expenses', tripId=${trip.id}, demo=${isDemo}, assistant=true,
+                   content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page">
+    <header th:replace="~{fragments/ui/page-header :: page-header('花費', ${trip.title}, ${tripBase}, '返回行程總覽', null)}"></header>
+
+    <main id="main-content" class="ui-page__main" data-testid="personal-page" th:with="tabPersonal=${true}">
+        <section th:replace="~{expense/personal-fragments :: personal-totals(oob=false)}"></section>
+
+        <div class="exp-views">
+            <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('expense-tabs', '看誰的花費', ~{expense/fragments :: view-tabs})}"></wego-segmented>
+        </div>
+
+        <section th:replace="~{expense/personal-fragments :: personal-list}"></section>
+    </main>
+</div>
+</th:block>
+</body>
+</html>

@@ -29,6 +29,7 @@ public class PlaceService {
      * @contract
      *   - pre: name != null
      *   - post: returns a persisted Place entity
+     *   - post: a blank googlePlaceId is stored as null (the column is unique)
      *   - calls: PlaceRepository#findByGooglePlaceId, PlaceRepository#save
      *
      * @param googlePlaceId Google Place ID (nullable)
@@ -44,7 +45,13 @@ public class PlaceService {
                               Double latitude, Double longitude, String type) {
         Place place = null;
 
-        if (googlePlaceId != null && !googlePlaceId.isEmpty()) {
+        // A place typed by hand has no Google Place ID; the form sends it as an empty string.
+        // Store it as null: the column is unique, and a second empty string would be rejected.
+        if (googlePlaceId != null && googlePlaceId.isBlank()) {
+            googlePlaceId = null;
+        }
+
+        if (googlePlaceId != null) {
             place = placeRepository.findByGooglePlaceId(googlePlaceId).orElse(null);
         }
 

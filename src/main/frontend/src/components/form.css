@@ -1,0 +1,531 @@
+/*
+ * Form controls (docs/ui-design-guide.md, section 6.2; templates/fragments/ui/form.html).
+ *
+ *   .ui-field            a text input with a label that floats up when the field has focus
+ *                        or content — the label is always visible
+ *   .ui-field--top       the label sits above: textarea, select, anything taller than a line
+ *   .ui-field__msg       the error under the field (role="alert"); shown when the field
+ *                        carries [data-invalid]
+ *   .ui-field__hint      help under the field
+ *   .ui-select           a native <select>, for six options or more
+ *   .ui-switch           an on/off setting that applies at once (a native checkbox)
+ *   .ui-check            a checkbox; .ui-check--radio a radio button
+ *   .ui-chips, .ui-chip  one choice among a few categories (radio buttons)
+ *   .ui-drop             choosing a file
+ *
+ * All of them are native controls underneath: they work without JavaScript, take part in
+ * the form, and are announced as what they are.
+ */
+
+/* Category colours: `data-line="food"` gives an element its line colour as --c */
+[data-line] {
+  --c: var(--l-other);
+}
+
+[data-line='sight'] {
+  --c: var(--l-sight);
+}
+
+[data-line='food'] {
+  --c: var(--l-food);
+}
+
+[data-line='stay'] {
+  --c: var(--l-stay);
+}
+
+[data-line='move'] {
+  --c: var(--l-move);
+}
+
+[data-line='shop'] {
+  --c: var(--l-shop);
+}
+
+[data-line='fun'] {
+  --c: var(--l-fun);
+}
+
+[data-line='health'] {
+  --c: var(--l-health);
+}
+
+[data-line='accent'] {
+  --c: var(--accent-ink);
+}
+
+/* ---------- Text field ---------- */
+.ui-field {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.ui-field__input {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding: 22px 14px 6px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 var(--text-base) / 1.2 var(--f-ui);
+  transition:
+    border-color var(--t2) var(--ease),
+    box-shadow var(--t2) var(--ease);
+}
+
+/* The placeholder is a single space: it only tells the label whether the field is empty */
+.ui-field__input::placeholder {
+  color: transparent;
+}
+
+.ui-field__label {
+  position: absolute;
+  top: 17px;
+  left: 15px;
+  max-width: calc(100% - 30px);
+  overflow: hidden;
+  color: var(--ink-2);
+  font-size: var(--text-base);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: 0 0;
+  transition:
+    transform var(--t3) var(--ease-out),
+    color var(--t2) var(--ease);
+}
+
+.ui-field__input:focus + .ui-field__label,
+.ui-field__input:not(:placeholder-shown) + .ui-field__label,
+.ui-field__input:autofill + .ui-field__label {
+  transform: translateY(-10px) scale(0.75);
+}
+
+/* The field's own border and halo show the focus */
+:root .ui-field__input:focus-visible,
+.ui-field__input:focus {
+  border-color: var(--accent-ink);
+  outline: 0;
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.ui-field__input:focus + .ui-field__label {
+  color: var(--accent-ink);
+}
+
+.ui-field__input:disabled {
+  background: var(--sunken);
+  color: var(--ink-2);
+  cursor: not-allowed;
+}
+
+/* Room for the character count at the right */
+.ui-field--count .ui-field__input {
+  padding-right: 56px;
+}
+
+.ui-field__count {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  color: var(--ink-2);
+  font: 600 var(--text-xs) / 1.4 var(--f-cond);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Label above */
+.ui-field--top .ui-field__label {
+  position: static;
+  display: block;
+  max-width: none;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: 700;
+  white-space: normal;
+  pointer-events: auto;
+  transform: none;
+}
+
+.ui-field--top .ui-field__input {
+  height: 48px;
+  padding: 0 14px;
+}
+
+.ui-field--top textarea.ui-field__input {
+  height: auto;
+  min-height: 96px;
+  padding: 12px 14px;
+  line-height: 1.6;
+  resize: vertical;
+}
+
+/* Error and help */
+.ui-field[data-invalid] .ui-field__input {
+  border-color: var(--neg);
+  box-shadow: 0 0 0 4px var(--neg-soft);
+}
+
+.ui-field[data-invalid] .ui-field__label {
+  color: var(--neg);
+}
+
+.ui-field__msg,
+.ui-field__hint {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.ui-field__msg {
+  color: var(--neg);
+  font-weight: 600;
+}
+
+.ui-field__msg:empty {
+  display: none;
+}
+
+.ui-field__hint {
+  color: var(--ink-2);
+}
+
+/* ---------- Select ---------- */
+select.ui-field__input {
+  padding-right: 40px;
+  font-weight: 600;
+  cursor: pointer;
+  appearance: none;
+}
+
+.ui-select {
+  position: relative;
+  display: block;
+}
+
+/* The arrow: an element, so it takes the text colour in both themes */
+.ui-select > .ui-icon {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  color: var(--ink-2);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+/* ---------- Switch ---------- */
+.ui-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  font-size: var(--text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ui-switch > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ui-switch__track {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: var(--r-pill);
+  background: var(--line-ctl);
+  transition: background-color var(--t3) var(--ease);
+}
+
+.ui-switch__track::after {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 13px;
+  background: var(--knob);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  content: '';
+  transform-origin: 0 50%;
+  transition: transform var(--spring-t) var(--spring);
+}
+
+.ui-switch > input:checked + .ui-switch__track {
+  background: var(--accent);
+}
+
+.ui-switch > input:checked + .ui-switch__track::after {
+  transform: translateX(20px);
+  transform-origin: 100% 50%;
+}
+
+.ui-switch:active .ui-switch__track::after {
+  transform: scaleX(1.2);
+}
+
+.ui-switch:active > input:checked + .ui-switch__track::after {
+  transform: translateX(20px) scaleX(1.2);
+}
+
+.ui-switch > input:focus-visible + .ui-switch__track {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.ui-switch > input:disabled + .ui-switch__track {
+  opacity: 0.45;
+}
+
+/* ---------- Checkbox and radio ---------- */
+.ui-check {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ui-check > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ui-check__box {
+  display: grid;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--line-ctl);
+  border-radius: 7px;
+  place-items: center;
+  transition:
+    background-color var(--t2) var(--ease),
+    border-color var(--t2) var(--ease),
+    transform var(--spring-t) var(--spring);
+}
+
+.ui-check__box svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset var(--t3) var(--ease-out);
+}
+
+.ui-check > input:checked + .ui-check__box {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.ui-check > input:checked + .ui-check__box svg {
+  stroke-dashoffset: 0;
+  transition-delay: 70ms;
+}
+
+.ui-check:active .ui-check__box {
+  transform: scale(0.86);
+  transition-duration: var(--t1);
+}
+
+.ui-check > input:focus-visible + .ui-check__box {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+.ui-check > input:disabled ~ * {
+  opacity: 0.45;
+}
+
+.ui-check--radio .ui-check__box {
+  border-radius: 50%;
+}
+
+.ui-check--radio .ui-check__box::after {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--on-accent);
+  content: '';
+  transform: scale(0);
+  transition: transform var(--spring-t) var(--spring);
+}
+
+.ui-check--radio > input:checked + .ui-check__box::after {
+  transform: scale(1);
+}
+
+/* ---------- Category chips ---------- */
+.ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ui-chips > legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.ui-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px 0 6px;
+  border: 1px solid var(--line-ctl);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--ink-2);
+  font: 600 var(--text-md) / 1 var(--f-ui);
+  cursor: pointer;
+  transition:
+    transform var(--spring-t) var(--spring),
+    background-color var(--t2) var(--ease),
+    border-color var(--t2) var(--ease),
+    color var(--t2) var(--ease);
+}
+
+/* 36px high, 44px to touch (the inset starts inside the 1px border) */
+.ui-chip::before {
+  position: absolute;
+  inset: -5px 0;
+  content: '';
+}
+
+.ui-chip > input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.ui-chip__dot {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 16%, var(--surface));
+  color: var(--c);
+  place-items: center;
+  transition:
+    background-color var(--t2) var(--ease),
+    color var(--t2) var(--ease),
+    transform var(--spring-t) var(--spring);
+}
+
+.ui-chip:has(input:checked) {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 12%, var(--surface));
+  color: var(--ink);
+}
+
+.ui-chip:has(input:checked) .ui-chip__dot {
+  background: var(--c);
+  color: var(--surface);
+  transform: scale(1.08);
+}
+
+.ui-chip:active {
+  transform: scale(0.94);
+  transition-duration: var(--t1);
+}
+
+.ui-chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+
+/* ---------- File ---------- */
+.ui-drop {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 22px 16px;
+  border: 2px dashed var(--line-ctl);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  text-align: center;
+  cursor: pointer;
+  justify-items: center;
+  transition:
+    border-color var(--t2) var(--ease),
+    background-color var(--t2) var(--ease);
+}
+
+.ui-drop:hover,
+.ui-drop:focus-within {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+
+.ui-drop > .ui-icon {
+  color: var(--accent-ink);
+}
+
+.ui-drop__title {
+  color: var(--ink);
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+/* The native control stays visible: it names the chosen file and takes a dropped one */
+.ui-drop__input {
+  max-width: 100%;
+  margin-top: 4px;
+  color: var(--ink);
+  font: 500 var(--text-md) / 1.4 var(--f-ui);
+  cursor: pointer;
+}
+
+.ui-drop__input::file-selector-button {
+  height: 36px;
+  margin-right: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line-ctl);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 var(--text-sm) / 1 var(--f-ui);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-field__label,
+  .ui-switch__track::after,
+  .ui-check__box,
+  .ui-check__box svg,
+  .ui-check--radio .ui-check__box::after,
+  .ui-chip,
+  .ui-chip__dot {
+    transition: none;
+  }
+}

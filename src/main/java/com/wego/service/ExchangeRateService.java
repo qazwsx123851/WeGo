@@ -194,6 +194,34 @@ public class ExchangeRateService {
     }
 
     /**
+     * The rate to fix on a record that is in another currency than its trip's.
+     *
+     * @contract
+     *   - post: the rate from → to, to RATE_SCALE decimal places
+     *   - post: null when the two are the same currency, when a code is not a currency, or
+     *           when no usable rate can be had now — the record is then converted at the
+     *           rate of the day it is read, until one is fixed (PaymentBackfill)
+     *   - post: never throws
+     *   - calledBy: ExpenseService#createExpense, #updateExpense, PaymentBackfill
+     *
+     * @param fromCurrency the record's currency
+     * @param toCurrency the trip's currency
+     * @return the rate, or null
+     */
+    public BigDecimal rateToFix(String fromCurrency, String toCurrency) {
+        if (fromCurrency == null || toCurrency == null || fromCurrency.equals(toCurrency)) {
+            return null;
+        }
+        try {
+            BigDecimal rate = CurrencyConverter.roundRate(getRate(fromCurrency, toCurrency).getRate());
+            return CurrencyConverter.isValidRate(rate) ? rate : null;
+        } catch (RuntimeException e) {
+            log.warn("No rate to fix for {} -> {}: {}", fromCurrency, toCurrency, e.getMessage());
+            return null;
+        }
+    }
+
+    /**
      * Gets the list of commonly supported currencies.
      */
     public Set<String> getSupportedCurrencies() {

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    What goes into the sheet of 「我的」 (templates/profile/index.html), and the answer to a
+    saved change.
+
+      editor   the form that changes the name (/profile/edit)
+      saved    the page's content again, with the new name; the controller retargets it to
+               #main-content
+
+    Expects: nickname (what the field holds), nicknameError (or null), sheetCloseHref;
+    `saved` expects profile.
+*/-->
+<body>
+
+<div th:fragment="editor" class="grid gap-4" th:attr="data-sheet-title=${sheetTitle}" data-testid="profile-form-box">
+    <form id="profile-form" class="grid gap-3.5" method="post" novalidate data-testid="profile-form"
+          th:action="@{/profile/edit}" th:attr="hx-post=@{/profile/edit}" hx-target="#route-sheet-body" hx-swap="innerHTML">
+        <div th:replace="~{fragments/ui/form :: text(id='profile-nickname', name='nickname', label='暱稱', value=${nickname},
+                maxlength=50, required=true, autocomplete='nickname', invalid=${nicknameError}, focus=true,
+                hint='同行的人在行程裡看到的名字', testid='profile-nickname-input')}"></div>
+        <div class="ui-sheet__actions">
+            <a class="ui-btn" th:href="${sheetCloseHref}" data-sheet-close data-testid="profile-form-cancel">
+                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+            </a>
+            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='profile-form-submit')}"></button>
+        </div>
+    </form>
+</div>
+
+<th:block th:fragment="saved">
+    <main th:replace="~{profile/index :: profile}"></main>
+</th:block>
+
+</body>
+</html>

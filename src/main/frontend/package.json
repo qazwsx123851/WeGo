@@ -1,15 +1,21 @@
 {
   "name": "wego-frontend",
   "version": "1.0.0",
-  "description": "WeGo Frontend - Tailwind CSS Build",
+  "description": "WeGo frontend build: Tailwind CSS and esbuild",
   "scripts": {
-    "build": "npx tailwindcss -i ./src/input.css -o ./dist/styles.css --minify",
-    "watch": "npx tailwindcss -i ./src/input.css -o ./dist/styles.css --watch",
-    "dev": "npx tailwindcss -i ./src/input.css -o ./dist/styles.css"
+    "build": "node build.mjs",
+    "dev": "node build.mjs --dev",
+    "watch": "node build.mjs --watch",
+    "test": "node --test test/*.test.js"
   },
   "devDependencies": {
-    "tailwindcss": "^3.4.1",
-    "autoprefixer": "^10.4.17",
-    "postcss": "^8.4.35"
-  }
+    "@tailwindcss/cli": "^4.3.5",
+    "cally": "^0.9.2",
+    "esbuild": "^0.28.2",
+    "htmx.org": "4.0.1",
+    "leaflet": "1.9.4",
+    "sortablejs": "^1.15.7",
+    "tailwindcss": "^4.3.5"
+  },
+  "type": "module"
 }

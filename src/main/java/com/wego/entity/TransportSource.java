@@ -60,20 +60,6 @@ public enum TransportSource {
     }
 
     /**
-     * Gets the Tailwind CSS badge classes for styling.
-     *
-     * @return CSS classes for badge styling
-     */
-    public String getBadgeClass() {
-        return switch (this) {
-            case GOOGLE_API -> "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400";
-            case HAVERSINE -> "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400";
-            case MANUAL -> "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400";
-            case NOT_APPLICABLE -> "bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400";
-        };
-    }
-
-    /**
      * Gets a tooltip description explaining the source.
      *
      * @return Tooltip text for user guidance

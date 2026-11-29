@@ -1,0 +1,44 @@
+/*
+ * The components (design language 航廈, docs/ui-design-guide.md v3).
+ *
+ * Rules for everything in this folder:
+ * - Shared components have class names that start with `ui-`; a page's own parts start
+ *   with the page's name (`route-`, `exp-`, `doc-` …).
+ * - Values come from tokens.css. No colour codes here.
+ * - Dark theme needs nothing extra: the tokens change under `.dark`.
+ *
+ * The files are imported into the `components` cascade layer (see input.css), so a Tailwind
+ * utility on the same element still wins.
+ *
+ * Every component is shown, in every state, on /dev/ui.
+ */
+@import './base.css';
+@import './icon.css';
+@import './button.css';
+@import './toast.css';
+@import './live.css';
+@import './offline.css';
+@import './nav.css';
+@import './menu.css';
+@import './sheet.css';
+@import './dialog.css';
+@import './form.css';
+@import './segmented.css';
+@import './amount.css';
+@import './date-range.css';
+@import './card.css';
+@import './list.css';
+@import './flap.css';
+@import './state.css';
+@import './overview.css';
+@import './route.css';
+@import './map.css';
+@import './expense.css';
+@import './document.css';
+@import './member.css';
+@import './trips.css';
+@import './across.css';
+@import './assistant.css';
+@import './profile.css';
+@import './public.css';
+@import './reel.css';

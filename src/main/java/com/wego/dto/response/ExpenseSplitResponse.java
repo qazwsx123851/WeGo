@@ -7,7 +7,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -18,7 +17,6 @@ import java.util.UUID;
  *   - userId: the user responsible for this split
  *   - userNickname: display name of the user
  *   - amount: the split amount
- *   - isSettled: whether this split has been paid
  */
 @Data
 @Builder
@@ -32,8 +30,6 @@ public class ExpenseSplitResponse {
     private String userAvatarUrl;
     private boolean isGhost;
     private BigDecimal amount;
-    private boolean isSettled;
-    private Instant settledAt;
 
     /**
      * Creates an ExpenseSplitResponse from an ExpenseSplit entity.
@@ -47,8 +43,6 @@ public class ExpenseSplitResponse {
                 .id(split.getId())
                 .userId(split.getUserId())
                 .amount(split.getAmount())
-                .isSettled(split.isSettled())
-                .settledAt(split.getSettledAt())
                 .build();
     }
 }

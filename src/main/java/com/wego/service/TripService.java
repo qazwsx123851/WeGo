@@ -18,6 +18,7 @@ import com.wego.repository.ActivityRepository;
 import com.wego.repository.DocumentRepository;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.InviteLinkRepository;
 import com.wego.repository.TodoRepository;
@@ -27,6 +28,7 @@ import com.wego.repository.UserRepository;
 import com.wego.service.external.StorageClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Async;
@@ -75,6 +77,7 @@ public class TripService {
     private final ActivityRepository activityRepository;
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
+    private final PaymentRepository paymentRepository;
     private final DocumentRepository documentRepository;
     private final TodoRepository todoRepository;
     private final InviteLinkRepository inviteLinkRepository;
@@ -82,6 +85,7 @@ public class TripService {
     private final PermissionChecker permissionChecker;
     private final StorageClient storageClient;
     private final SupabaseProperties supabaseProperties;
+    private final ApplicationEventPublisher events;
 
     /**
      * Creates a new trip and sets the creator as owner.
@@ -281,6 +285,7 @@ public class TripService {
 
         trip = tripRepository.save(trip);
         log.info("Updated trip: {} by user: {}", tripId, userId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
 
         TripResponse response = TripResponse.fromEntity(trip);
         response.setMemberCount((int) tripMemberRepository.countByTripId(tripId));
@@ -317,6 +322,9 @@ public class TripService {
 
         // 2. Expenses (depends on Trip)
         expenseRepository.deleteByTripId(tripId);
+
+        // 2b. Payments between the trip's people
+        paymentRepository.deleteByTripId(tripId);
 
         // 3. Documents: collect storage paths, then delete DB records
         List<String> storagePaths = new ArrayList<>();
@@ -360,6 +368,7 @@ public class TripService {
         }
 
         log.info("Deleted trip and all related data: {} by user: {}", tripId, userId);
+        events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
     }
 
     /**
@@ -440,9 +449,11 @@ public class TripService {
 
         member.setRole(newRole);
         tripMemberRepository.save(member);
+        permissionChecker.forget(tripId, targetUserId);
 
         log.info("Changed role of user: {} to: {} in trip: {} by: {}",
                 targetUserId, newRole, tripId, requesterId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, requesterId));
     }
 
     /**
@@ -481,6 +492,8 @@ public class TripService {
             tripMemberRepository.delete(member);
             log.info("Removed user: {} from trip: {} by: {}", targetUserId, tripId, requesterId);
         }
+        permissionChecker.forget(tripId, targetUserId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, requesterId));
     }
 
     /**
@@ -520,6 +533,8 @@ public class TripService {
         tripMemberRepository.save(member);
 
         log.info("Added user: {} to trip: {} with role: {}", userId, tripId, role);
+        permissionChecker.forget(tripId, userId);
+        events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, userId));
     }
 
     /**
@@ -676,7 +691,20 @@ public class TripService {
         }
     }
 
-    private void validateCoverImage(MultipartFile file) {
+    /**
+     * Checks that a file can be a trip's cover, before anything is stored.
+     *
+     * @contract
+     *   - post: returns normally only for a JPEG, PNG or WebP of at most 5 MB whose content
+     *           is what its type says
+     *   - calledBy: TripService#uploadCoverImage, TripController (to say what is wrong at
+     *               the form's field before the trip is made or changed)
+     *
+     * @param file the chosen file
+     * @throws ValidationException EMPTY_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT or
+     *                             INVALID_FILE_CONTENT
+     */
+    public void validateCoverImage(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new ValidationException("EMPTY_FILE", "請選擇要上傳的封面圖片");
         }

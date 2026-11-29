@@ -1,0 +1,116 @@
+/*
+ * Page transitions between documents (docs/ui-design-guide.md, section 8).
+ *
+ * Where the browser can (cross-document view transitions: Chrome 126, Safari 18.2) a change
+ * of page is animated; everywhere else, and with reduced motion, the page just changes.
+ * Nothing depends on the animation.
+ *
+ * - Any change of page: the content cross-fades.
+ * - Between items of one navigation bar: the content also moves the way the bar is laid
+ *   out — sideways under the bottom bar, up and down beside the rail — so the page comes
+ *   from where its item is. js/page-transition.entry.js sets the type.
+ * - The navigation bar is its own layer: it stays where it is while the content changes.
+ * - A trip card and the header of its trip page are the same thing in two places: the
+ *   cover and the title travel from one to the other (the entry script names them).
+ *
+ * This file is imported outside the cascade layers: @view-transition belongs at the top
+ * level of a style sheet.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
+:root {
+  /* How far the content travels between two items of a bar, and along which axis */
+  --vt-x: 28px;
+  --vt-y: 0px;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --vt-x: 0px;
+    --vt-y: 28px;
+  }
+}
+
+wego-nav {
+  view-transition-name: site-nav;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--t3);
+  animation-timing-function: var(--ease, cubic-bezier(0.2, 0, 0, 1));
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--t3);
+}
+
+/* Shared parts take a little longer: they cross the screen */
+::view-transition-group(shared-cover),
+::view-transition-group(shared-title) {
+  animation-duration: var(--t4);
+  animation-timing-function: var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1));
+}
+
+/* A cover is a picture in a frame: fill the frame while it changes shape, do not stretch */
+::view-transition-old(shared-cover),
+::view-transition-new(shared-cover) {
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Between items of a bar. Leaving is quicker than arriving. */
+:root:active-view-transition-type(nav-forward)::view-transition-old(root) {
+  animation: var(--t2) var(--ease-in, cubic-bezier(0.5, 0, 0.9, 0.3)) both ui-vt-out-to-start;
+}
+
+:root:active-view-transition-type(nav-forward)::view-transition-new(root) {
+  animation: var(--t4) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both ui-vt-in-from-end;
+}
+
+:root:active-view-transition-type(nav-back)::view-transition-old(root) {
+  animation: var(--t2) var(--ease-in, cubic-bezier(0.5, 0, 0.9, 0.3)) both ui-vt-out-to-end;
+}
+
+:root:active-view-transition-type(nav-back)::view-transition-new(root) {
+  animation: var(--t4) var(--ease-out, cubic-bezier(0.16, 1, 0.3, 1)) both ui-vt-in-from-start;
+}
+
+:root:active-view-transition-type(nav-forward)::view-transition-old(root),
+:root:active-view-transition-type(nav-forward)::view-transition-new(root),
+:root:active-view-transition-type(nav-back)::view-transition-old(root),
+:root:active-view-transition-type(nav-back)::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+@keyframes ui-vt-out-to-start {
+  to {
+    opacity: 0;
+    translate: calc(var(--vt-x) * -1) calc(var(--vt-y) * -1);
+  }
+}
+
+@keyframes ui-vt-in-from-end {
+  from {
+    opacity: 0;
+    translate: var(--vt-x) var(--vt-y);
+  }
+}
+
+@keyframes ui-vt-out-to-end {
+  to {
+    opacity: 0;
+    translate: var(--vt-x) var(--vt-y);
+  }
+}
+
+@keyframes ui-vt-in-from-start {
+  from {
+    opacity: 0;
+    translate: calc(var(--vt-x) * -1) calc(var(--vt-y) * -1);
+  }
+}

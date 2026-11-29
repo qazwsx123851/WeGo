@@ -91,4 +91,29 @@ class ExpenseTest {
         }
     }
 
+    @Nested
+    @DisplayName("atFixedRate")
+    class AtFixedRate {
+
+        @Test
+        @DisplayName("a part of the expense in the trip's currency, at the rate fixed on it, to two decimals")
+        void fixed() {
+            Expense sushi = Expense.builder().amount(new BigDecimal("9000")).currency("JPY")
+                    .exchangeRate(new BigDecimal("0.215432")).build();
+
+            assertEquals(new BigDecimal("1938.89"), sushi.atFixedRate(new BigDecimal("9000")));
+            assertEquals(new BigDecimal("646.30"), sushi.atFixedRate(new BigDecimal("3000")));
+        }
+
+        @Test
+        @DisplayName("no rate fixed (or one that is no rate): null, the caller converts at today's")
+        void none() {
+            Expense tea = Expense.builder().amount(new BigDecimal("100")).currency("TWD").build();
+            Expense odd = Expense.builder().amount(new BigDecimal("100")).currency("JPY").exchangeRate(BigDecimal.ZERO).build();
+
+            assertNull(tea.atFixedRate(new BigDecimal("100")));
+            assertNull(odd.atFixedRate(new BigDecimal("100")));
+            assertNull(Expense.builder().exchangeRate(BigDecimal.ONE).build().atFixedRate(null));
+        }
+    }
 }

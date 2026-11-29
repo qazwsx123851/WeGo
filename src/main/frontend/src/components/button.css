@@ -1,0 +1,234 @@
+/*
+ * Buttons (docs/ui-design-guide.md, section 6.1; templates/fragments/ui/button.html).
+ *
+ *   .ui-btn                 neutral: an action among others
+ *   .ui-btn--accent         the main action of a view (one per view)
+ *   .ui-btn--signal         the one action the whole screen is about (add a stop, pay)
+ *   .ui-btn--ghost          a quiet action inside content (a text link that is a button)
+ *   .ui-btn--danger         deletes or removes; only inside a confirmation
+ *
+ *   .ui-btn--sm / --lg      36px / 52px high instead of 44px. The small one still has a
+ *                           44px target (the ::before below).
+ *   .ui-btn--icon           a round button holding one icon; needs an aria-label
+ *   .ui-btn--block          takes the full width of its container
+ *
+ * A button that sends something shows it in place: `data-state="loading"` swaps the label
+ * for a spinner, `data-state="done"` for a tick, and the button keeps its width, so nothing
+ * beside it moves. The label, spinner and tick come from the button fragment.
+ */
+.ui-btn {
+  --btn-bg: var(--surface);
+  --btn-bg-hover: var(--raised);
+  --btn-fg: var(--ink);
+  --btn-line: var(--line-ctl);
+
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--btn-line);
+  border-radius: var(--r-ctl);
+  background: var(--btn-bg);
+  color: var(--btn-fg);
+  font: 700 var(--text-base) / 1 var(--f-ui);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--spring-t) var(--spring),
+    background-color var(--t2) var(--ease),
+    border-color var(--t2) var(--ease),
+    color var(--t2) var(--ease);
+}
+
+.ui-btn:hover {
+  background: var(--btn-bg-hover);
+}
+
+.ui-btn:active {
+  transform: scale(0.95);
+  transition-duration: var(--t1);
+}
+
+.ui-btn:disabled,
+.ui-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  transform: none;
+  cursor: not-allowed;
+}
+
+.ui-btn--accent {
+  --btn-bg: var(--accent);
+  --btn-bg-hover: var(--accent-hover);
+  --btn-fg: var(--on-accent);
+  --btn-line: transparent;
+}
+
+.ui-btn--signal {
+  --btn-bg: var(--signal);
+  --btn-bg-hover: var(--signal-hover);
+  --btn-fg: var(--on-signal);
+  --btn-line: color-mix(in srgb, var(--signal) 55%, var(--ink));
+}
+
+.ui-btn--ghost {
+  --btn-bg: transparent;
+  --btn-bg-hover: var(--accent-soft);
+  --btn-fg: var(--accent-ink);
+  --btn-line: transparent;
+}
+
+.ui-btn--danger {
+  --btn-bg: var(--neg);
+  --btn-bg-hover: color-mix(in srgb, var(--neg) 88%, var(--ink));
+  --btn-fg: var(--on-neg);
+  --btn-line: transparent;
+}
+
+.ui-btn--sm {
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: var(--text-sm);
+}
+
+/* A 36px button is still a 44px target */
+.ui-btn--sm::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  content: '';
+  translate: -50% -50%;
+}
+
+.ui-btn--lg {
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 14px;
+  font-size: var(--text-lg);
+}
+
+.ui-btn--icon {
+  width: 44px;
+  padding: 0;
+  border-radius: var(--r-pill);
+}
+
+.ui-btn--icon.ui-btn--sm {
+  width: 36px;
+}
+
+.ui-btn--icon.ui-btn--lg {
+  width: 52px;
+}
+
+.ui-btn--block {
+  display: flex;
+  width: 100%;
+}
+
+/* Sending and sent: the label stays in the layout, so the width does not change */
+.ui-btn__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  transition: opacity var(--t2);
+}
+
+.ui-btn__spin,
+.ui-btn__check {
+  position: absolute;
+  inset: 0;
+  width: 22px;
+  height: 22px;
+  margin: auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transition: opacity var(--t2);
+}
+
+.ui-btn__spin circle {
+  stroke-dasharray: 40 60;
+}
+
+.ui-btn__check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset var(--t4) var(--ease-out) 80ms;
+}
+
+.ui-btn[data-state='loading'],
+.ui-btn[data-state='done'] {
+  pointer-events: none;
+}
+
+.ui-btn[data-state='loading'] .ui-btn__label,
+.ui-btn[data-state='done'] .ui-btn__label {
+  opacity: 0;
+}
+
+.ui-btn[data-state='loading'] .ui-btn__spin {
+  opacity: 1;
+  animation: ui-btn-spin 0.7s linear infinite;
+}
+
+.ui-btn[data-state='done'] {
+  --btn-bg: var(--pos);
+  --btn-bg-hover: var(--pos);
+  --btn-fg: var(--on-pos);
+  --btn-line: transparent;
+}
+
+.ui-btn[data-state='done'] .ui-btn__check {
+  opacity: 1;
+}
+
+.ui-btn[data-state='done'] .ui-btn__check path {
+  stroke-dashoffset: 0;
+}
+
+@keyframes ui-btn-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn,
+  .ui-btn:active {
+    transform: none;
+    transition-duration: 0.01ms;
+  }
+
+  /* A spinner that does not turn says nothing; let it pulse instead */
+  .ui-btn[data-state='loading'] .ui-btn__spin {
+    animation: ui-btn-pulse 1.2s ease-in-out infinite;
+  }
+
+  .ui-btn__check path {
+    transition: none;
+  }
+}
+
+@keyframes ui-btn-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* An icon in a small button is the small icon */
+.ui-btn--sm .ui-icon {
+  width: 1rem;
+  height: 1rem;
+}

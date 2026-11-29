@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<!--/*
+    Component page (/dev/ui, dev and e2e profiles only; DevUiController).
+
+    Every fragment and custom element of the rebuilt UI, in every state, rendered with the
+    real templates and the real bundle. The implementation is what this page shows; the
+    design it came from is docs/design-system/wego-ui-kit.html.
+
+    When you add a component: add a <section data-testid="dev-…"> here with each state, and
+    a link to it in the list at the top. The accessibility spec scans this page and expects
+    no violations, in both themes.
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='元件頁', bodyClass='min-h-screen',
+                   nav=${devNav}, navItem=${devNav == 'global'} ? 'trips' : 'overview', demo=true, demoNote=false,
+                   content=~{::content}, overlays=~{::overlays}, scripts=~{::scripts})}">
+<body>
+<th:block th:fragment="content">
+<main id="main-content" data-testid="dev-ui" class="mx-auto max-w-5xl px-4 pt-8 pb-8 sm:px-6">
+
+    <header class="mb-10">
+        <p class="ui-num text-sm text-ink-3">/dev/ui</p>
+        <h1 class="text-3xl">元件頁</h1>
+        <p class="mt-2 max-w-[60ch] text-ink-2">
+            這一頁用專案裡的片段與自訂元素，畫出每個元件的每種狀態。寫新頁面時從這裡找元件，實作以這一頁為準。
+            只在 dev 與 e2e profile 開啟。
+        </p>
+        <nav aria-label="本頁內容" class="mt-5">
+            <ul class="flex flex-wrap gap-2">
+                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'}, {'nav','導覽'}, {'menus','選單'}, {'sheets','抽屜'}, {'dialogs','對話框'},
+                                        {'buttons','按鈕'}, {'forms','表單'}, {'segmented','分段與分頁'}, {'amount','金額'}, {'dates','日期'},
+                                        {'page-header','頁首'}, {'cards','行程卡'}, {'route','路線'}, {'rows','清單'}, {'todos','待辦與結算'},
+                                        {'flap','翻牌'}, {'states','狀態'} } }">
+                    <a th:href="|#${item[0]}|" th:text="${item[1]}" th:attr="data-testid=|dev-link-${item[0]}|"
+                       class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">色彩</a>
+                </li>
+            </ul>
+        </nav>
+    </header>
+
+    <!--/* ============ 色彩 ============ */-->
+    <section id="colours" data-testid="dev-colours" class="mb-12 scroll-mt-6" aria-labelledby="colours-h">
+        <h2 id="colours-h" class="text-2xl">色彩</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">模板與元件只用 token，不直接寫色碼。暗色主題是同一組名稱換值。</p>
+
+        <div th:each="group : ${ {
+                 {'表面與文字', {'paper','surface','sunken','raised','ink','ink-2','ink-3','line','line-2','line-ctl'}},
+                 {'品牌', {'accent','accent-hover','accent-soft','accent-ink','signal','signal-hover','signal-soft'}},
+                 {'語意', {'pos','pos-soft','neg','neg-soft','warn','warn-soft'}},
+                 {'路線色（類別）', {'l-sight','l-food','l-stay','l-move','l-shop','l-fun','l-health','l-other'}}
+             } }" class="mt-6">
+            <h3 class="text-lg font-bold" th:text="${group[0]}">表面與文字</h3>
+            <ul class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
+                <li th:each="name : ${group[1]}" class="overflow-hidden rounded-ctl border border-line bg-surface">
+                    <div class="h-14 border-b border-line" th:style="|background: var(--${name})|"></div>
+                    <code class="ui-num block px-3 py-2 text-sm text-ink-2" th:text="|--${name}|">--paper</code>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!--/* ============ 字級 ============ */-->
+    <section id="type" data-testid="dev-type" class="mb-12 scroll-mt-6" aria-labelledby="type-h">
+        <h2 id="type-h" class="text-2xl">字級</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">九階，用 rem。內文 16px；最小 12px，只給標記與導覽標籤。</p>
+        <ul class="mt-4 divide-y divide-line rounded-card border border-line bg-surface px-4">
+            <li th:each="step : ${ {
+                     {'4xl','34','行程標題、機場代碼'}, {'3xl','28','章節標題、大金額'}, {'2xl','24','摘要數字'},
+                     {'xl','20','卡片標題'}, {'lg','18','小標、抽屜標題'}, {'base','16','內文、按鈕、輸入框'},
+                     {'md','14','說明文字'}, {'sm','13','輔助資訊'}, {'xs','12','標記、導覽標籤'}
+                 } }" class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3">
+                <code class="ui-num w-28 flex-none text-sm text-ink-3" th:text="|--text-${step[0]} · ${step[1]}|">--text-4xl · 34</code>
+                <span class="min-w-0 flex-1 font-bold leading-tight" th:style="|font-size: var(--text-${step[0]})|" th:text="${step[2]}">行程標題</span>
+            </li>
+        </ul>
+        <p class="mt-4 text-ink-2">
+            數字與代碼用 <code class="ui-num">.ui-num</code>：
+            <span class="ui-num text-2xl text-ink">TPE → NRT　¥149,400　08:35</span>
+        </p>
+    </section>
+
+    <!--/* ============ 圖示 ============ */-->
+    <section id="icons" data-testid="dev-icons" class="mb-12 scroll-mt-6" aria-labelledby="icons-h">
+        <h2 id="icons-h" class="text-2xl">圖示</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            全部來自一份 sprite（<code class="ui-num">static/images/icons.svg</code>）。尺寸只有 16、20、24。
+            只有圖示的按鈕要另外加 <code class="ui-num">aria-label</code>。
+        </p>
+        <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6" data-testid="dev-icon-list">
+            <li th:each="name : ${icons}" data-testid="dev-icon"
+                class="flex items-center gap-3 rounded-ctl border border-line bg-surface px-3 py-3 text-ink">
+                <svg th:replace="~{fragments/ui/icon :: icon(${name}, 24)}"></svg>
+                <code class="ui-num min-w-0 truncate text-sm text-ink-2" th:text="${name}">plane</code>
+            </li>
+        </ul>
+        <p class="mt-4 flex flex-wrap items-center gap-4 text-ink-2">
+            三種尺寸：
+            <span class="inline-flex items-center gap-2 text-ink"><svg th:replace="~{fragments/ui/icon :: icon('plane', 16)}"></svg>16</span>
+            <span class="inline-flex items-center gap-2 text-ink"><svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg>20</span>
+            <span class="inline-flex items-center gap-2 text-ink"><svg th:replace="~{fragments/ui/icon :: icon('plane', 24)}"></svg>24</span>
+        </p>
+    </section>
+
+    <!--/* ============ 通知 ============ */-->
+    <section id="toasts" data-testid="dev-toasts" class="mb-12 scroll-mt-6" aria-labelledby="toasts-h">
+        <h2 id="toasts-h" class="text-2xl">通知</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-toast-region&gt;</code>，版面已經放好，每頁一個。手機在上方置中，640px 以上在右上。
+            成功、提示、警告 4.5 秒後自己關閉，滑鼠移上去或聚焦時暫停；錯誤留到使用者關掉。
+            多則會疊起來：滑鼠移上去、點一下或聚焦就展開，往旁邊滑可以關掉一則。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" data-testid="dev-toast-success"
+                    data-dev-toast='{"type":"success","title":"已新增「淺草寺」","message":"排在第 2 天的第 3 站。"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">成功</button>
+            <button type="button" data-testid="dev-toast-info"
+                    data-dev-toast='{"type":"info","title":"小美加入了行程"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">提示</button>
+            <button type="button" data-testid="dev-toast-warning"
+                    data-dev-toast='{"type":"warning","title":"匯率是昨天的","message":"換算金額可能有出入，連線恢復後會更新。"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">警告</button>
+            <button type="button" data-testid="dev-toast-error"
+                    data-dev-toast='{"type":"error","title":"無法更新待辦","message":"連線中斷，「預訂餐廳」已還原，請再試一次。"}'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">錯誤（不會自己關）</button>
+            <button type="button" data-testid="dev-toast-many"
+                    data-dev-toast='[{"type":"success","title":"已儲存花費"},{"type":"info","title":"阿哲更新了路線"},{"type":"error","title":"收據上傳失敗","message":"檔案超過 10MB，請壓縮後再試一次。"}]'
+                    class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink">一次三則</button>
+        </div>
+        <h3 class="mt-8 text-lg">別人剛改過這一頁</h3>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            行程的頁面開著時，別人的修改會自己出現，並用上面的提示說一聲（「阿哲剛改了路線」）。
+            正在排序、或在這一區打字時不換，等的時間一長就在頁面底部出現這一條，按「更新」才換
+            （<code class="ui-num">js/lib/live.js</code>；在頁面上它固定在內容區的底部，這裡是原地顯示）。
+        </p>
+        <div class="ui-live-note mt-4" data-inline data-testid="dev-live-note">
+            <div class="ui-live-note__box">
+                <p class="ui-live-note__text">阿哲剛改過這一頁。</p>
+                <button type="button" class="ui-btn ui-btn--sm ui-btn--accent">更新</button>
+            </div>
+        </div>
+
+        <h3 class="mt-8 text-lg">離線中</h3>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            沒有連線時，開過的行程頁從這台裝置上拿出來顯示，同一個位置出現這一條，說明內容是什麼時候的。
+            這時候不能修改：表單與新增、編輯的連結會說明原因，排序的把手不顯示。連線恢復之後換成第二種，
+            按下去載入最新的頁面（<code class="ui-num">js/lib/offline.js</code>）。
+        </p>
+        <div class="mt-4 grid gap-3">
+            <div class="ui-offline-note" data-inline data-state="offline" data-testid="dev-offline-note">
+                <div class="ui-offline-note__box">
+                    <p class="ui-offline-note__text">離線中，這是 11/22 10:00 的內容。</p>
+                </div>
+            </div>
+            <div class="ui-offline-note" data-inline data-state="back" data-testid="dev-offline-note-back">
+                <div class="ui-offline-note__box">
+                    <p class="ui-offline-note__text">已恢復連線。</p>
+                    <a class="ui-btn ui-btn--sm ui-btn--accent" href="#toasts">載入最新內容</a>
+                </div>
+            </div>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd>controller 設 <code class="ui-num">success</code> 或 <code class="ui-num">error</code>（轉向用 flash），版面會顯示。</dd>
+            <dt class="font-bold text-ink">打包檔裡</dt>
+            <dd><code class="ui-num">toast({ type, title, message })</code>，從 <code class="ui-num">elements/wego-toast-region.js</code> 匯入。</dd>
+            <dt class="font-bold text-ink">只有一個字串時</dt>
+            <dd><code class="ui-num">toast({ type, ...splitMessage(text) })</code>（<code class="ui-num">lib/message.js</code>）：第一句會成為標題。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 導覽 ============ */-->
+    <section id="nav" data-testid="dev-nav" class="mb-12 scroll-mt-6" aria-labelledby="nav-h">
+        <h2 id="nav-h" class="text-2xl">導覽</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-nav&gt;</code>，這一頁掛的就是它。1024px 以下是底部的浮動列，往下捲會收成圖示；
+            1024px 以上是左側直欄。點一個項目，指示片會先滑過去，再換頁。產品裡只有兩條：全站與行程內。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <a th:each="item : ${ { {'trip','行程內（demo 行程）'}, {'global','全站'}, {'none','不掛導覽'} } }"
+               th:href="@{/dev/ui(nav=${item[0]})} + '#nav'" th:text="${item[1]}"
+               th:attr="data-testid=|dev-nav-${item[0]}|, aria-current=${devNav == item[0]} ? 'true'"
+               class="inline-flex min-h-11 items-center rounded-pill border border-line-ctl bg-surface px-4 font-bold text-ink aria-[current]:border-accent aria-[current]:text-accent">行程內</a>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd>版面的參數 <code class="ui-num">nav='trip'</code>（或 <code class="ui-num">'global'</code>）與 <code class="ui-num">navItem</code>；頁面不自己放導覽，也不自己留底部的空間。</dd>
+            <dt class="font-bold text-ink">子頁面</dt>
+            <dd><code class="ui-num">navItem</code> 填它所屬的項目：結算與統計是花費，成員是總覽，表單是它新增到的那個清單。</dd>
+            <dt class="font-bold text-ink">表單</dt>
+            <dd>新增與編輯放在抽屜裡，按鈕在抽屜內；頁面底部不放固定的送出列。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 選單 ============ */-->
+    <section id="menus" data-testid="dev-menus" class="mb-12 scroll-mt-6" aria-labelledby="menus-h">
+        <h2 id="menus-h" class="text-2xl">選單</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-menu&gt;</code>：一顆按鈕，打開幾個動作。Enter、空白鍵或 ↓ 打開，↑ ↓ 移動，
+            Home、End 跳到頭尾，打一個字跳到那個字開頭的項目，Esc 關閉並回到按鈕。下方放不下時往上開。
+        </p>
+        <div class="mt-4 flex items-center justify-between gap-4 rounded-card border border-line bg-surface p-4">
+            <div class="flex items-center gap-2">
+                <wego-menu th:replace="~{fragments/ui/menu :: menu('dev-menu', '這筆花費的更多動作', 'start', ~{::dev-menu-items})}"></wego-menu>
+                <span class="text-ink-2">靠左對齊</span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span class="text-ink-2">靠右對齊</span>
+                <wego-menu th:replace="~{fragments/ui/menu :: menu('dev-menu-end', '這一站的更多動作', 'end', ~{::dev-menu-items})}"></wego-menu>
+            </div>
+        </div>
+        <p class="mt-3 text-md text-ink-2">選了：<output data-testid="dev-menu-output" class="font-bold text-ink">還沒選</output></p>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/menu :: menu(id, label, align, items)}</code>；項目是帶 <code class="ui-num">role="menuitem"</code> 的按鈕或連結。</dd>
+            <dt class="font-bold text-ink">結果</dt>
+            <dd>元素上的事件 <code class="ui-num">wego-menu:select</code>，<code class="ui-num">detail.value</code> 是項目的 <code class="ui-num">data-value</code>。</dd>
+            <dt class="font-bold text-ink">刪除</dt>
+            <dd>放最後、用 <code class="ui-num">ui-menu__danger</code>，選了之後一定先問（見對話框）。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 抽屜 ============ */-->
+    <section id="sheets" data-testid="dev-sheets" class="mb-12 scroll-mt-6" aria-labelledby="sheets-h">
+        <h2 id="sheets-h" class="text-2xl">抽屜</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-sheet&gt;</code>：新增與編輯都在這裡做，不換頁。1024px 以下從底部升起，抓著頂端可以往下拖，
+            放手時接著手指的速度走；1024px 以上是右側的面板。背景不能操作也不會捲動，Esc 關閉，焦點回到打開它的按鈕。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="ui-btn ui-btn--accent" data-sheet-open="dev-sheet" data-testid="dev-sheet-open">新增一站</button>
+            <button type="button" class="ui-btn" data-sheet-open="dev-sheet-long" data-testid="dev-sheet-long-open">內容很長的抽屜</button>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/sheet :: sheet(id, title, body)}</code>，放在頁面的 <code class="ui-num">overlays</code> 區塊；內容寫成頁面裡的一個片段。</dd>
+            <dt class="font-bold text-ink">打開</dt>
+            <dd>按鈕加 <code class="ui-num">data-sheet-open="id"</code>。打開後焦點到 <code class="ui-num">data-sheet-focus</code> 的欄位，沒有的話到抽屜本身。</dd>
+            <dt class="font-bold text-ink">關閉</dt>
+            <dd><code class="ui-num">data-sheet-close</code>（取消鍵、✕、背景）、Esc、往下拖。事件 <code class="ui-num">wego-sheet:close</code>。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 對話框 ============ */-->
+    <section id="dialogs" data-testid="dev-dialogs" class="mb-12 scroll-mt-6" aria-labelledby="dialogs-h">
+        <h2 id="dialogs-h" class="text-2xl">對話框</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-dialog&gt;</code>：只用在「做了就回不去」的事。標題寫出要做什麼、對象是誰，按鈕寫動詞。
+            打開時焦點在「取消」；Esc 與點背景都算取消。它會疊在抽屜上面。
+        </p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <button type="button" class="ui-btn" data-dialog-open="dev-dialog" data-testid="dev-dialog-open">刪除這筆花費</button>
+            <button type="button" class="ui-btn" data-testid="dev-confirm-open"
+                    data-dev-confirm='{"title":"離開這一頁？","message":"還沒儲存的修改會消失。","confirmLabel":"離開"}'>從腳本問（WeGo.ui.confirm）</button>
+        </div>
+        <p class="mt-3 text-md text-ink-2">回答：<output data-testid="dev-dialog-output" class="font-bold text-ink">還沒問</output></p>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/dialog :: confirm(id, title, text, confirmLabel, danger)}</code>，按鈕加 <code class="ui-num">data-dialog-open="id"</code>；回答是事件 <code class="ui-num">wego-dialog:close</code> 的 <code class="ui-num">detail.confirmed</code>。</dd>
+            <dt class="font-bold text-ink">腳本</dt>
+            <dd><code class="ui-num">WeGo.ui.confirm({ title, message, confirmLabel, danger })</code> 回傳 Promise&lt;boolean&gt;，用來取代 <code class="ui-num">window.confirm()</code>。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 按鈕 ============ */-->
+    <section id="buttons" data-testid="dev-buttons" class="mb-12 scroll-mt-6" aria-labelledby="buttons-h">
+        <h2 id="buttons-h" class="text-2xl">按鈕</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            五種變體、三種尺寸。一個畫面最多一顆「行動」按鈕；危險按鈕只出現在確認步驟裡。文字寫動作的結果。
+        </p>
+        <div class="mt-4 overflow-x-auto rounded-card border border-line bg-surface p-4">
+            <table class="w-full border-separate border-spacing-x-3 border-spacing-y-3 text-left" data-testid="dev-button-table">
+                <thead>
+                    <tr class="text-sm text-ink-2">
+                        <th scope="col" class="font-semibold">變體</th>
+                        <th scope="col" class="font-semibold">小 36</th>
+                        <th scope="col" class="font-semibold">中 44</th>
+                        <th scope="col" class="font-semibold">大 52</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="row : ${ { {'signal','行動','記一筆'}, {'accent','主要','儲存行程'}, {null,'一般','取消'}, {'ghost','文字','全部'}, {'danger','危險','刪除'} } }">
+                        <th scope="row" class="whitespace-nowrap text-md font-bold" th:text="${row[1]}">行動</th>
+                        <td th:each="size : ${ {'sm', null, 'lg'} }">
+                            <button th:replace="~{fragments/ui/button :: btn(label=${row[2]}, variant=${row[0]}, size=${size}, testid=|dev-btn-${row[0] ?: 'plain'}-${size ?: 'md'}|)}"></button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="mt-4 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4">
+            <button th:replace="~{fragments/ui/button :: btn(label='加入路線', variant='accent', icon='plus', testid='dev-btn-icon')}"></button>
+            <a th:replace="~{fragments/ui/button :: link-btn(label='建立行程', href='#buttons', variant='signal', icon='plus', testid='dev-btn-link')}"></a>
+            <button th:replace="~{fragments/ui/button :: icon-btn(icon='pencil', label='編輯行程名稱', testid='dev-btn-icon-only')}"></button>
+            <button th:replace="~{fragments/ui/button :: icon-btn(icon='x', label='關閉', size='sm', testid='dev-btn-icon-sm')}"></button>
+            <button th:replace="~{fragments/ui/button :: btn(label='已額滿', disabled=true, testid='dev-btn-disabled')}"></button>
+        </div>
+        <h3 class="mt-6 text-lg font-bold">送出中與完成</h3>
+        <p class="mt-1 max-w-[60ch] text-ink-2">文字換成轉圈，成功後打勾；按鈕的寬度不變，旁邊的東西不會被推動。送出中不能再按。</p>
+        <div class="mt-3 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4">
+            <button type="button" class="ui-btn ui-btn--accent" data-dev-busy="ok" data-testid="dev-btn-busy">
+                <th:block th:replace="~{fragments/ui/button :: content('儲存行程', null)}"></th:block>
+            </button>
+            <button type="button" class="ui-btn" data-dev-busy="fail" data-testid="dev-btn-busy-fail">
+                <th:block th:replace="~{fragments/ui/button :: content('標記已付', null)}"></th:block>
+            </button>
+            <span class="text-md text-ink-2" data-testid="dev-btn-neighbour">旁邊的文字不會動</span>
+        </div>
+        <form class="mt-3 flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4" data-dev-noop-form data-testid="dev-submit-form">
+            <button th:replace="~{fragments/ui/button :: btn(label='送出表單', variant='accent', type='submit', testid='dev-btn-submit')}"></button>
+            <span class="text-md text-ink-2">表單送出時，送出鍵自己進入「送出中」（這裡在 1.2 秒後還原）。</span>
+        </form>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/button :: btn(label=…, variant=…, size=…, icon=…, type=…, testid=…)}</code>，另有 <code class="ui-num">link-btn</code>（連結）、<code class="ui-num">icon-btn</code>（只有圖示）。參數用名字給，只有 <code class="ui-num">label</code> 必填。</dd>
+            <dt class="font-bold text-ink">自己寫標籤</dt>
+            <dd>要加 <code class="ui-num">name</code>、<code class="ui-num">hx-*</code> 之類的屬性時，自己寫 <code class="ui-num">&lt;button class="ui-btn ui-btn--accent"&gt;</code>，裡面放 <code class="ui-num">~{fragments/ui/button :: content('儲存', null)}</code>。</dd>
+            <dt class="font-bold text-ink">腳本</dt>
+            <dd><code class="ui-num">WeGo.ui.busy(button, promise)</code>：轉圈到 promise 結束，成功打勾、失敗直接還原（錯誤由呼叫的人用通知說明）。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 表單 ============ */-->
+    <section id="forms" data-testid="dev-forms" class="mb-12 scroll-mt-6" aria-labelledby="forms-h">
+        <h2 id="forms-h" class="text-2xl">表單</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            都是原生控制項，沒有 JavaScript 也能用。標籤永遠看得到；錯誤寫在欄位下方，說明怎麼修正。
+        </p>
+        <form class="mt-4 grid max-w-xl gap-5 rounded-card border border-line bg-surface p-4" data-dev-noop-form novalidate>
+            <div th:replace="~{fragments/ui/form :: text(id='dev-field-title', name='title', label='行程名稱', value='東京四天三夜自由行', maxlength=50, testid='dev-field-title')}"></div>
+            <div th:replace="~{fragments/ui/form :: text(id='dev-field-empty', name='place', label='目的地', hint='城市或國家都可以', autocomplete='off', testid='dev-field-empty')}"></div>
+            <div th:replace="~{fragments/ui/form :: text(id='dev-field-invalid', name='email', label='朋友的電子郵件', type='email', value='mei@', invalid='電子郵件少了網域，例如 mei@example.com', testid='dev-field-invalid')}"></div>
+            <div th:replace="~{fragments/ui/form :: multiline(id='dev-field-note', name='note', label='備註', rows=3, hint='只有行程成員看得到', testid='dev-field-note')}"></div>
+            <div th:replace="~{fragments/ui/form :: dropdown(id='dev-field-currency', name='currency', label='主要幣別', options=~{::dev-currency-options}, testid='dev-field-currency')}"></div>
+            <label th:replace="~{fragments/ui/form :: switch(id='dev-switch', name='notify', label='到期前一天提醒我', checked=true, testid='dev-switch')}"></label>
+            <div class="grid gap-1" role="group" aria-labelledby="dev-split-with">
+                <span id="dev-split-with" class="text-md font-bold">分給誰</span>
+                <label th:replace="~{fragments/ui/form :: checkbox(id='dev-check-1', name='members', value='1', label='小明', checked=true, testid='dev-check-1')}"></label>
+                <label th:replace="~{fragments/ui/form :: checkbox(id='dev-check-2', name='members', value='2', label='小美', checked=true, testid='dev-check-2')}"></label>
+                <label th:replace="~{fragments/ui/form :: checkbox(id='dev-check-3', name='members', value='3', label='大雄', testid='dev-check-3')}"></label>
+            </div>
+            <div class="grid gap-1" role="radiogroup" aria-labelledby="dev-role">
+                <span id="dev-role" class="text-md font-bold">權限</span>
+                <label th:replace="~{fragments/ui/form :: radio(id='dev-radio-editor', name='role', value='EDITOR', label='編輯者：可以改路線與花費', checked=true, testid='dev-radio-editor')}"></label>
+                <label th:replace="~{fragments/ui/form :: radio(id='dev-radio-viewer', name='role', value='VIEWER', label='檢視者：只能看', testid='dev-radio-viewer')}"></label>
+            </div>
+            <fieldset th:replace="~{fragments/ui/form :: chips(label='花費類別', items=~{::dev-category-chips}, testid='dev-chips')}"></fieldset>
+            <div th:replace="~{fragments/ui/form :: file(id='dev-file', name='file', title='選擇檔案', hint='PDF、JPG、PNG，最大 10 MB', accept='application/pdf,image/*', testid='dev-file')}"></div>
+        </form>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">fragments/ui/form</code> 的 <code class="ui-num">text</code>、<code class="ui-num">multiline</code>、<code class="ui-num">dropdown</code>、<code class="ui-num">switch</code>、<code class="ui-num">checkbox</code>、<code class="ui-num">radio</code>、<code class="ui-num">chips</code> 與 <code class="ui-num">chip</code>、<code class="ui-num">file</code>。參數用名字給。</dd>
+            <dt class="font-bold text-ink">錯誤</dt>
+            <dd>把訊息傳給 <code class="ui-num">invalid</code>：欄位標成紅色、訊息用 <code class="ui-num">role="alert"</code> 播報、輸入框帶 <code class="ui-num">aria-invalid</code>。</dd>
+            <dt class="font-bold text-ink">選項數</dt>
+            <dd>少於 6 個用類別選擇片或分段選擇；6 個以上才用下拉選單。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 分段與分頁 ============ */-->
+    <section id="segmented" data-testid="dev-segmented" class="mb-12 scroll-mt-6" aria-labelledby="segmented-h">
+        <h2 id="segmented-h" class="text-2xl">分段與分頁</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-segmented&gt;</code>：並排的幾個選項，指示片滑到選到的那一個。← → 切換並繞回頭尾，Home、End 跳到兩端；整組只佔一個 Tab 停駐點。
+        </p>
+        <div class="mt-4 grid gap-4 rounded-card border border-line bg-surface p-4">
+            <div class="flex flex-wrap items-center gap-3">
+                <wego-segmented th:replace="~{fragments/ui/segmented :: choice('dev-seg', '怎麼分', 'splitType', 'EQUAL', ~{::dev-seg-items})}"></wego-segmented>
+                <span class="text-md text-ink-2">選了：<output data-testid="dev-seg-output" class="font-bold text-ink">EQUAL</output></span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3">
+                <wego-segmented th:replace="~{fragments/ui/segmented :: choice-sm('dev-seg-sm', '幣別', 'displayCurrency', 'TWD', ~{::dev-seg-currencies})}"></wego-segmented>
+                <span class="text-md text-ink-2">小尺寸，放在欄位裡</span>
+            </div>
+            <div>
+                <wego-segmented th:replace="~{fragments/ui/segmented :: tabs('dev-tabs', '待辦的狀態', ~{::dev-tab-items})}"></wego-segmented>
+                <div role="tabpanel" id="dev-tab-panel-all" aria-labelledby="dev-tab-all" tabindex="0" class="pt-3 text-ink-2" data-testid="dev-tab-panel-all">顯示全部 6 項待辦。</div>
+                <div role="tabpanel" id="dev-tab-panel-open" aria-labelledby="dev-tab-open" tabindex="0" class="pt-3 text-ink-2" data-testid="dev-tab-panel-open" hidden>3 項還沒開始。</div>
+                <div role="tabpanel" id="dev-tab-panel-doing" aria-labelledby="dev-tab-doing" tabindex="0" class="pt-3 text-ink-2" data-testid="dev-tab-panel-doing" hidden>1 項進行中。</div>
+                <div role="tabpanel" id="dev-tab-panel-done" aria-labelledby="dev-tab-done" tabindex="0" class="pt-3 text-ink-2" data-testid="dev-tab-panel-done" hidden>2 項已完成。</div>
+            </div>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/segmented :: choice(id, label, name, value, items)}</code>、<code class="ui-num">choice-sm</code>、<code class="ui-num">tabs(id, label, items)</code>。</dd>
+            <dt class="font-bold text-ink">結果</dt>
+            <dd>事件 <code class="ui-num">wego-segmented:change</code>（<code class="ui-num">detail.value</code>、<code class="ui-num">detail.index</code>）；<code class="ui-num">choice</code> 的值在隱藏欄位裡，跟著表單送出。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 金額 ============ */-->
+    <section id="amount" data-testid="dev-amount" class="mb-12 scroll-mt-6" aria-labelledby="amount-h">
+        <h2 id="amount-h" class="text-2xl">金額</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-amount&gt;</code>：記一筆時最大的欄位。輸入中只加千分位，離開欄位才補小數；小數位數跟著幣別（日圓、台幣沒有小數，美元兩位）。
+            送給伺服器的是不含逗號的數字。
+        </p>
+        <form class="mt-4 grid max-w-md gap-3 rounded-card border border-line bg-surface p-4" data-dev-noop-form novalidate>
+            <wego-amount th:replace="~{fragments/ui/amount :: amount('dev-amount-input', 'amount', '金額', '4500', 'JPY', ~{::dev-amount-currency}, null)}"></wego-amount>
+            <p class="text-md text-ink-2">送出的值：<output data-testid="dev-amount-output" class="ui-num text-base text-ink">4500 JPY</output></p>
+        </form>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/amount :: amount(id, name, label, value, currency, aside, invalid)}</code>；<code class="ui-num">aside</code> 可以放切換幣別的分段選擇，<code class="ui-num">invalid</code> 是錯誤訊息。</dd>
+            <dt class="font-bold text-ink">結果</dt>
+            <dd>事件 <code class="ui-num">wego-amount:change</code>（<code class="ui-num">detail.value</code>、<code class="ui-num">detail.currency</code>）。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 日期 ============ */-->
+    <section id="dates" data-testid="dev-dates" class="mb-12 scroll-mt-6" aria-labelledby="dates-h">
+        <h2 id="dates-h" class="text-2xl">日期</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-date-range&gt;</code>：行程的出發日與回程日在同一張月曆上點兩下。方向鍵在日期間移動，PageUp、PageDown 換月。
+            單一日期（待辦的期限、花費的日期）用原生的日期輸入框。
+        </p>
+        <form class="mt-4 grid max-w-md gap-4 rounded-card border border-line bg-surface p-4" data-dev-noop-form data-testid="dev-dates-form">
+            <wego-date-range th:replace="~{fragments/ui/date-range :: date-range('dev-dates-range', '行程日期', 'startDate', 'endDate', '2026-04-10', '2026-04-13', '2026-04-08', true, null)}"></wego-date-range>
+            <p class="text-md text-ink-2">送出的值：<output data-testid="dev-dates-output" class="ui-num text-base text-ink">2026-04-10 → 2026-04-13</output></p>
+            <div><button th:replace="~{fragments/ui/button :: btn(label='儲存日期', variant='accent', size='sm', type='submit', testid='dev-dates-submit')}"></button></div>
+            <div th:replace="~{fragments/ui/form :: text(id='dev-date-single', name='dueDate', label='期限', type='date', value='2026-04-08', testid='dev-date-single')}"></div>
+        </form>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/date-range :: date-range(id, label, startName, endName, start, end, today, required)}</code>。</dd>
+            <dt class="font-bold text-ink">結果</dt>
+            <dd>事件 <code class="ui-num">wego-date-range:change</code>（<code class="ui-num">detail.start</code>、<code class="ui-num">detail.end</code>、<code class="ui-num">detail.nights</code>）；兩個日期放在原本那兩個欄位裡（月曆接手後改成隱藏欄位，名稱不變）跟著表單送出。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 頁首 ============ */-->
+    <section id="page-header" data-testid="dev-page-header" class="mb-12 scroll-mt-6" aria-labelledby="page-header-h">
+        <h2 id="page-header-h" class="text-2xl">頁首</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">返回鍵、這一頁的名字、所屬的行程、這一頁的主要動作。返回鍵的名稱寫出回到哪裡。</p>
+        <div class="mt-4 grid gap-3" data-dev-headers>
+            <div class="rounded-card border border-line bg-surface">
+                <header th:replace="~{fragments/ui/page-header :: page-header('花費', '東京四天三夜自由行', '#page-header', '返回行程總覽', ~{::dev-header-actions})}"></header>
+            </div>
+            <div class="rounded-card border border-line bg-surface">
+                <header th:replace="~{fragments/ui/page-header :: page-header('我的行程', null, null, null, ~{::dev-header-avatars})}"></header>
+            </div>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/page-header :: page-header(title, subtitle, backHref, backLabel, actions)}</code>。標題是這一頁的 <code class="ui-num">&lt;h1&gt;</code>（這裡為了示範放了兩個，實際一頁一個）。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 行程卡 ============ */-->
+    <section id="cards" data-testid="dev-cards" class="mb-12 scroll-mt-6" aria-labelledby="cards-h">
+        <h2 id="cards-h" class="text-2xl">行程卡、頭像、標記</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            行程畫成一張登機證：出發地與目的地的代碼、飛機的位置代表行程進行到哪裡、成員、還有幾天。整張卡是一個連結。
+        </p>
+        <ul class="ui-passes mt-4">
+            <li><a th:replace="~{fragments/ui/card :: pass(href='#cards', title='東京四天三夜自由行', fromCode='TPE', fromCity='台北', toCode='NRT', toCity='東京', dates='04/10 – 04/13', length='4 天 3 夜', state='upcoming', tag='還有 12 天', tagTone='accent', members=${ {'小明','小美','大雄'} }, testid='dev-pass-upcoming')}"></a></li>
+            <li><a th:replace="~{fragments/ui/card :: pass(href='#cards', title='首爾美食週末', fromCode='TPE', fromCity='台北', toCode='ICN', toCity='首爾', dates='03/28 – 03/30', length='3 天 2 夜', state='ongoing', tag='旅途中', tagTone='pos', members=${ {'小明','阿哲'} }, testid='dev-pass-ongoing')}"></a></li>
+            <li><a th:replace="~{fragments/ui/card :: pass(href='#cards', title='2026 WBC 大阪應援', fromCode='TPE', fromCity='台北', toCode='KIX', toCity='大阪', dates='03/04 – 03/09', length='6 天 5 夜', state='ended', tag='已結束', members=${ {'小明','大雄','阿哲','小美','怡君'} }, testid='dev-pass-ended')}"></a></li>
+        </ul>
+        <div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-card border border-line bg-surface p-4">
+            <span class="inline-flex items-center gap-2">
+                <span th:replace="~{fragments/ui/card :: avatar('小明', 0, 24)}"></span>
+                <span th:replace="~{fragments/ui/card :: avatar('小美', 1, 32)}"></span>
+                <span th:replace="~{fragments/ui/card :: avatar('大雄', 2, 40)}"></span>
+                <span th:replace="~{fragments/ui/card :: avatar('阿哲', 3, 56)}"></span>
+            </span>
+            <span th:replace="~{fragments/ui/card :: avatars(${ {'小明','小美','大雄','阿哲','怡君'} }, 3, 32)}"></span>
+            <span class="inline-flex flex-wrap items-center gap-2" data-testid="dev-tags">
+                <span th:replace="~{fragments/ui/card :: tag('04/08', null)}"></span>
+                <span th:replace="~{fragments/ui/card :: tag('還有 12 天', 'accent')}"></span>
+                <span th:replace="~{fragments/ui/card :: tag('已結清', 'pos')}"></span>
+                <span th:replace="~{fragments/ui/card :: tag('過期 04/02', 'neg')}"></span>
+                <span th:replace="~{fragments/ui/card :: tag('快到預算', 'warn')}"></span>
+                <span th:replace="~{fragments/ui/card :: tag('擁有者', 'ink')}"></span>
+                <span th:replace="~{fragments/ui/card :: tag('估算', 'dash')}"></span>
+            </span>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">fragments/ui/card</code> 的 <code class="ui-num">pass(…)</code>（參數用名字給）、<code class="ui-num">avatar(name, tone, size)</code>、<code class="ui-num">avatars(names, max, size)</code>、<code class="ui-num">tag(text, tone)</code>。</dd>
+            <dt class="font-bold text-ink">狀態</dt>
+            <dd><code class="ui-num">state</code>：<code class="ui-num">upcoming</code> 飛機在起點、<code class="ui-num">ongoing</code> 在半路、<code class="ui-num">ended</code> 到終點並變灰。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 路線 ============ */-->
+    <section id="route" data-testid="dev-route" class="mb-12 scroll-mt-6" aria-labelledby="route-h">
+        <h2 id="route-h" class="text-2xl">路線</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            景點是站，交通是線段，步行畫成虛線。<code class="ui-num">&lt;wego-sortable&gt;</code> 有三種換順序的方式：拖右邊的把手；點一下把手，出現上移、下移；
+            焦點在把手上時按 ↑ ↓。每次移動都會播報新的位置。
+        </p>
+        <div class="mt-4 max-w-xl">
+            <wego-sortable data-unit="站" data-testid="dev-sortable" id="dev-sortable">
+                <ol class="ui-route" data-sortable-list aria-label="第 1 天的路線">
+                    <th:block th:each="stop : ${ {
+                            {'narita', '成田機場抵達', '09:25', '停留 40 分', 'plane', 'move', 'train', '成田 Express 60 分，65 km', false},
+                            {'sensoji', '淺草寺・雷門', '11:30', '停留 60 分', 'sight', 'sight', 'walk', '步行 5 分，400 m', false},
+                            {'daikokuya', '大黑家天婦羅', '12:40', '停留 60 分', 'food', 'food', 'walk', '步行約 12 分，900 m', true},
+                            {'ueno', '上野公園', '14:00', '停留 90 分', 'sight', 'sight', 'walk', '步行 6 分，450 m', false},
+                            {'ameyoko', '阿美橫丁', '15:45', '停留 60 分', 'bag', 'shop', null, null, false}
+                        } }">
+                        <li th:replace="~{fragments/ui/list :: stop(id=${stop[0]}, name=${stop[1]}, time=${stop[2]}, stay=${stop[3]}, icon=${stop[4]}, line=${stop[5]}, legMode=${stop[6]}, legText=${stop[7]}, legEstimated=${stop[8]}, sortable=true, testid=|dev-stop-${stop[0]}|)}"></li>
+                    </th:block>
+                </ol>
+            </wego-sortable>
+            <p class="mt-3 text-md text-ink-2">順序：<output data-testid="dev-sortable-output" class="font-bold text-ink">narita, sensoji, daikokuya, ueno, ameyoko</output></p>
+            <label th:replace="~{fragments/ui/form :: switch(id='dev-sortable-fail', name='fail', label='模擬儲存失敗（移動後還原，並用通知說明）', testid='dev-sortable-fail')}"></label>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">&lt;wego-sortable data-unit="站"&gt;</code> 包住 <code class="ui-num">&lt;ol class="ui-route" data-sortable-list&gt;</code>，每一站是 <code class="ui-num">~{fragments/ui/list :: stop(…, sortable=true)}</code>。</dd>
+            <dt class="font-bold text-ink">結果</dt>
+            <dd>事件 <code class="ui-num">wego-sortable:change</code>：<code class="ui-num">detail.order</code> 是新的順序，<code class="ui-num">detail.revert()</code> 把這一次移動還原（儲存失敗時用）。</dd>
+            <dt class="font-bold text-ink">交通</dt>
+            <dd>到下一站的交通由伺服器算；估算的要標「估算」。拖曳中線段上的文字先隱藏，放下後由頁面更新。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 清單 ============ */-->
+    <section id="rows" data-testid="dev-rows" class="mb-12 scroll-mt-6" aria-labelledby="rows-h">
+        <h2 id="rows-h" class="text-2xl">花費與文件</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">整列是一個連結。金額用等寬數字、靠右；類別用色塊與圖示兩種方式表示。</p>
+        <div class="mt-4 grid max-w-xl gap-4">
+            <div th:replace="~{fragments/ui/list :: total(label='這趟旅程的花費', figure='¥149,400', parts=~{::dev-summary-parts}, testid='dev-summary')}"></div>
+            <div class="ui-card grid gap-3">
+                <div class="flex items-end justify-between gap-3">
+                    <span class="text-md font-bold">個人預算 <span class="ui-num text-base">¥80,000</span></span>
+                    <wego-segmented th:replace="~{fragments/ui/segmented :: choice-sm('dev-meter-level', '預算用了多少', 'level', '62', ~{::dev-meter-levels})}"></wego-segmented>
+                </div>
+                <div th:replace="~{fragments/ui/list :: budget(label='個人預算使用比例', percent=62, message='已用 ¥49,600，還剩 ¥30,400。', testid='dev-meter')}"></div>
+            </div>
+            <ul class="ui-rows" aria-label="花費">
+                <li><a th:replace="~{fragments/ui/list :: expense(href='#rows', title='成田 Express 車票', sub='小明付　04/10', amount='¥9,600', icon='train', line='move', testid='dev-expense-1')}"></a></li>
+                <li><a th:replace="~{fragments/ui/list :: expense(href='#rows', title='淺草寺周邊午餐：大黑家天婦羅，三個人一起吃', sub='小美付　04/10', amount='¥4,500', icon='food', line='food', testid='dev-expense-2')}"></a></li>
+                <li><a th:replace="~{fragments/ui/list :: expense(href='#rows', title='上野飯店兩晚', sub='大雄付　04/10', amount='¥48,000', icon='bed', line='stay', testid='dev-expense-3')}"></a></li>
+            </ul>
+            <ul class="ui-rows" aria-label="文件">
+                <li><a th:replace="~{fragments/ui/list :: doc(href='#rows', title='機票：TPE → NRT', sub='PDF　1.2 MB　小美上傳', icon='ticket', testid='dev-doc-1')}"></a></li>
+                <li><a th:replace="~{fragments/ui/list :: doc(href='#rows', title='上野飯店訂房確認', sub='PDF　340 KB　大雄上傳', icon='file', testid='dev-doc-2')}"></a></li>
+            </ul>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">fragments/ui/list</code> 的 <code class="ui-num">expense(…)</code>、<code class="ui-num">doc(…)</code>、<code class="ui-num">total(…)</code>、<code class="ui-num">budget(…)</code>，外面自己寫 <code class="ui-num">&lt;ul class="ui-rows"&gt;</code>。</dd>
+            <dt class="font-bold text-ink">預算條</dt>
+            <dd><code class="ui-num">level</code>：不給是正常、<code class="ui-num">warn</code> 超過八成、<code class="ui-num">over</code> 超支。顏色之外，下面一定有一句話說明。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 待辦與結算 ============ */-->
+    <section id="todos" data-testid="dev-todos" class="mb-12 scroll-mt-6" aria-labelledby="todos-h">
+        <h2 id="todos-h" class="text-2xl">待辦與結算</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">勾選圈是 44px 的按鈕；完成的標題被劃掉。結算卡是誰付給誰多少，標記已付後蓋上「結清」。</p>
+        <div class="mt-4 grid max-w-xl gap-4">
+            <ul class="ui-todos" aria-label="待辦" data-dev-todos>
+                <li th:replace="~{fragments/ui/list :: todo(id='1', title='預訂晴空塔門票', done=false, due='04/08', assignee='小美', assigneeTone=1, testid='dev-todo-1')}"></li>
+                <li th:replace="~{fragments/ui/list :: todo(id='2', title='換日圓', done=false, due='04/02', overdue=true, assignee='小明', assigneeTone=0, testid='dev-todo-2')}"></li>
+                <li th:replace="~{fragments/ui/list :: todo(id='3', title='買旅遊平安險', done=true, testid='dev-todo-3')}"></li>
+            </ul>
+            <ul class="ui-settles" aria-label="結算" data-dev-settles>
+                <li th:replace="~{fragments/ui/list :: settle(from='小美', fromTone=1, to='小明', toTone=0, amount='¥12,400', paid=false, note='第 1 筆，共 2 筆', action=~{::dev-settle-pay}, testid='dev-settle-1')}"></li>
+                <li th:replace="~{fragments/ui/list :: settle(from='大雄', fromTone=2, to='小明', toTone=0, amount='¥8,150', paid=true, note='第 2 筆，共 2 筆', action=~{::dev-settle-undo}, testid='dev-settle-2')}"></li>
+            </ul>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">fragments/ui/list</code> 的 <code class="ui-num">todo(…)</code> 與 <code class="ui-num">settle(…)</code>。</dd>
+            <dt class="font-bold text-ink">動作</dt>
+            <dd>勾選與標記已付先改畫面再送出，失敗就還原並用錯誤通知說明（做法見待辦頁的 htmx 寫法，ADR-004）。這裡的範例只改畫面。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 翻牌 ============ */-->
+    <section id="flap" data-testid="dev-flap" class="mb-12 scroll-mt-6" aria-labelledby="flap-h">
+        <h2 id="flap-h" class="text-2xl">翻牌</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            <code class="ui-num">&lt;wego-flap&gt;</code>：機場看板的翻牌，只給一趟行程最有代表性的幾個值。值本身是頁面上的文字，翻牌是蓋在上面的裝飾。
+            一頁最多一個自動播放；開啟「減少動態效果」時直接顯示。
+        </p>
+        <div class="ui-board mt-4 max-w-xl" data-testid="dev-board">
+            <div class="ui-board__top">
+                <span class="ui-board__tag"><svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg>出發前</span>
+                <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" data-dev-flap-replay data-testid="dev-flap-replay">再翻一次</button>
+            </div>
+            <div class="ui-board__route">
+                <wego-flap th:replace="~{fragments/ui/flap :: flap('TPE', false)}"></wego-flap>
+                <svg class="ui-board__arrow ui-icon" aria-hidden="true" focusable="false"><use th:href="@{/images/icons.svg} + '#i-right'"></use></svg>
+                <wego-flap th:replace="~{fragments/ui/flap :: flap('NRT', false)}"></wego-flap>
+            </div>
+            <dl class="ui-board__stats">
+                <div><dt>還有</dt><dd><wego-flap value="12" data-testid="dev-flap-days">12</wego-flap><span class="ui-board__unit">天</span></dd></div>
+                <div><dt>出發</dt><dd><wego-flap value="04/10" class="text-xl">04/10</wego-flap></dd></div>
+                <div><dt>起飛</dt><dd><wego-flap value="08:35" class="text-xl">08:35</wego-flap></dd></div>
+            </dl>
+        </div>
+        <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" class="ui-btn ui-btn--sm" data-dev-flap-value="11" data-testid="dev-flap-minus">過了一天（11）</button>
+            <button type="button" class="ui-btn ui-btn--sm" data-dev-flap-value="12" data-testid="dev-flap-reset">回到 12</button>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/flap :: flap(value, autoplay)}</code>，或直接寫 <code class="ui-num">&lt;wego-flap value="NRT"&gt;NRT&lt;/wego-flap&gt;</code>。大小用字級，放在 <code class="ui-num">.ui-board</code> 上。</dd>
+            <dt class="font-bold text-ink">腳本</dt>
+            <dd>改 <code class="ui-num">value</code> 屬性，不同的格子會翻過去；<code class="ui-num">play()</code> 重播。</dd>
+        </dl>
+    </section>
+
+    <!--/* ============ 狀態 ============ */-->
+    <section id="states" data-testid="dev-states" class="mb-12 scroll-mt-6" aria-labelledby="states-h">
+        <h2 id="states-h" class="text-2xl">狀態</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">每個清單與摘要除了「有資料」，都要有這三種：空的、載入中、出錯。出錯時頁面其他部分照常可用。</p>
+        <div class="mt-4 grid gap-4 md:grid-cols-3">
+            <div class="rounded-card border border-line bg-surface p-4">
+                <div th:replace="~{fragments/ui/state :: empty('這天還沒排景點', '加第一站，到下一站的交通時間會自動算好。', ~{::dev-empty-action})}"></div>
+            </div>
+            <div class="rounded-card border border-line bg-surface p-4" role="region" aria-label="花費" aria-busy="true">
+                <div th:replace="~{fragments/ui/state :: skeleton(3, 'row')}"></div>
+            </div>
+            <div class="rounded-card border border-line bg-surface p-4">
+                <div th:replace="~{fragments/ui/state :: error('dev-error', '花費沒有載入', '連線中斷了。你記的帳都還在，沒有變。', null)}"></div>
+            </div>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">fragments/ui/state</code> 的 <code class="ui-num">empty(title, text, action)</code>、<code class="ui-num">skeleton(count, shape)</code>、<code class="ui-num">error(id, title, text, retryHref)</code>。</dd>
+            <dt class="font-bold text-ink">載入中</dt>
+            <dd>骨架的形狀和內容一致（<code class="ui-num">row</code>、<code class="ui-num">card</code>、<code class="ui-num">line</code>）；外層加 <code class="ui-num">aria-busy="true"</code>。不用整頁的轉圈。</dd>
+        </dl>
+    </section>
+
+</main>
+</th:block>
+
+<th:block th:fragment="overlays">
+    <wego-sheet th:replace="~{fragments/ui/sheet :: sheet('dev-sheet', '新增一站', ~{::dev-sheet-form})}"></wego-sheet>
+    <wego-sheet th:replace="~{fragments/ui/sheet :: sheet('dev-sheet-long', '淺草一日', ~{::dev-sheet-long-body})}"></wego-sheet>
+    <wego-dialog th:replace="~{fragments/ui/dialog :: confirm('dev-dialog', '刪除這筆花費？', '淺草寺周邊午餐 ¥4,500。刪除後無法復原，結算會重新計算。', '刪除', true)}"></wego-dialog>
+</th:block>
+
+<th:block th:fragment="scripts">
+    <script type="module" th:src="@{/js/dist/dev-ui.js}"></script>
+</th:block>
+
+<!--/*
+    The contents of the menus and sheets above. They are outside the three blocks the layout
+    takes from this page, so each is rendered only where a fragment names it.
+*/-->
+<th:block th:fragment="dev-menu-items">
+    <button type="button" role="menuitem" data-value="edit"><svg th:replace="~{fragments/ui/icon :: icon('pencil', 20)}"></svg>編輯</button>
+    <button type="button" role="menuitem" data-value="copy"><svg th:replace="~{fragments/ui/icon :: icon('copy', 20)}"></svg>複製</button>
+    <button type="button" role="menuitem" data-value="move" aria-disabled="true"><svg th:replace="~{fragments/ui/icon :: icon('right', 20)}"></svg>移到別天（只有一天）</button>
+    <div class="ui-menu__sep" role="separator"></div>
+    <button type="button" role="menuitem" class="ui-menu__danger" data-value="delete"><svg th:replace="~{fragments/ui/icon :: icon('trash', 20)}"></svg>刪除</button>
+</th:block>
+
+<form th:fragment="dev-sheet-form" data-testid="dev-sheet-form" data-dev-sheet-form class="grid gap-4" novalidate>
+    <div th:replace="~{fragments/ui/form :: text(id='dev-stop-name', name='name', label='地點', autocomplete='off', focus=true, testid='dev-sheet-name')}"></div>
+    <div th:replace="~{fragments/ui/form :: multiline(id='dev-stop-note', name='note', label='備註', rows=3, testid='dev-sheet-note')}"></div>
+    <div class="flex items-center justify-between gap-3 border-t border-line pt-3">
+        <span class="text-md text-ink-2">抽屜裡也可以有選單與確認</span>
+        <wego-menu th:replace="~{fragments/ui/menu :: menu('dev-sheet-menu', '這一站的更多動作', 'end', ~{::dev-sheet-menu-items})}"></wego-menu>
+    </div>
+    <div class="ui-sheet__actions">
+        <button type="button" class="ui-btn" data-sheet-close data-testid="dev-sheet-cancel">取消</button>
+        <button type="submit" class="ui-btn ui-btn--accent" data-testid="dev-sheet-submit">加入路線</button>
+    </div>
+</form>
+
+<th:block th:fragment="dev-sheet-menu-items">
+    <button type="button" role="menuitem" data-value="copy"><svg th:replace="~{fragments/ui/icon :: icon('copy', 20)}"></svg>複製到別天</button>
+    <button type="button" role="menuitem" class="ui-menu__danger" data-value="delete" data-dialog-open="dev-dialog"><svg th:replace="~{fragments/ui/icon :: icon('trash', 20)}"></svg>刪除這一站</button>
+</th:block>
+
+<div th:fragment="dev-sheet-long-body" data-testid="dev-sheet-long-body" class="grid gap-3">
+    <p class="text-ink-2">內容比螢幕高時，抽屜最高到螢幕的 92%，裡面自己捲動，背景不動。</p>
+    <ol class="grid gap-2">
+        <li th:each="stop, at : ${ {'淺草寺', '仲見世通', '隅田公園', '東京晴空塔', '錦糸町', '兩國國技館', '江戶東京博物館', '秋葉原', '神田明神', '御茶之水', '東京巨蛋', '小石川後樂園', '神樂坂', '飯田橋', '九段下', '皇居東御苑', '東京車站', '丸之內', '日比谷公園', '銀座'} }"
+            class="flex min-h-12 items-center gap-3 rounded-ctl border border-line bg-raised px-3">
+            <span class="ui-num w-6 text-ink-3" th:text="${at.count}">1</span>
+            <span th:text="${stop}">淺草寺</span>
+        </li>
+    </ol>
+    <button type="button" class="ui-btn" data-sheet-close data-testid="dev-sheet-long-done">看完了</button>
+</div>
+<!--/* Batch 5: contents passed to the fragments above */-->
+<th:block th:fragment="dev-currency-options">
+    <option th:each="currency : ${ { {'TWD','新台幣 TWD'}, {'JPY','日圓 JPY'}, {'USD','美元 USD'}, {'EUR','歐元 EUR'}, {'KRW','韓元 KRW'}, {'THB','泰銖 THB'}, {'HKD','港幣 HKD'} } }"
+            th:value="${currency[0]}" th:text="${currency[1]}" th:selected="${currency[0] == 'JPY'}">日圓 JPY</option>
+</th:block>
+
+<th:block th:fragment="dev-category-chips">
+    <th:block th:each="category : ${ { {'FOOD','餐飲','food','food'}, {'TRANSPORT','交通','train','move'}, {'STAY','住宿','bed','stay'}, {'SIGHT','景點','sight','sight'}, {'SHOPPING','購物','bag','shop'} } }">
+        <label th:replace="~{fragments/ui/form :: chip(name='category', value=${category[0]}, label=${category[1]}, icon=${category[2]}, line=${category[3]}, checked=${category[0] == 'FOOD'}, testid=|dev-chip-${category[0]}|)}"></label>
+    </th:block>
+</th:block>
+
+<th:block th:fragment="dev-seg-items">
+    <button type="button" role="radio" data-value="EQUAL">均分</button>
+    <button type="button" role="radio" data-value="PERCENT">依比例</button>
+    <button type="button" role="radio" data-value="EXACT">各自金額</button>
+</th:block>
+
+<th:block th:fragment="dev-seg-currencies">
+    <button type="button" role="radio" data-value="TWD">TWD</button>
+    <button type="button" role="radio" data-value="JPY">JPY</button>
+</th:block>
+
+<th:block th:fragment="dev-tab-items">
+    <button type="button" role="tab" id="dev-tab-all" aria-controls="dev-tab-panel-all" aria-selected="true">全部</button>
+    <button type="button" role="tab" id="dev-tab-open" aria-controls="dev-tab-panel-open" aria-selected="false">未開始</button>
+    <button type="button" role="tab" id="dev-tab-doing" aria-controls="dev-tab-panel-doing" aria-selected="false">進行中</button>
+    <button type="button" role="tab" id="dev-tab-done" aria-controls="dev-tab-panel-done" aria-selected="false">已完成</button>
+</th:block>
+
+<wego-segmented th:fragment="dev-amount-currency" th:replace="~{fragments/ui/segmented :: choice-sm('dev-amount-currency', '幣別', 'currency', 'JPY', ~{::dev-amount-currencies})}"></wego-segmented>
+
+<th:block th:fragment="dev-amount-currencies">
+    <button type="button" role="radio" data-value="JPY">JPY</button>
+    <button type="button" role="radio" data-value="TWD">TWD</button>
+    <button type="button" role="radio" data-value="USD">USD</button>
+</th:block>
+
+<th:block th:fragment="dev-header-actions">
+    <a th:replace="~{fragments/ui/button :: link-btn(label='記一筆', href='#page-header', variant='signal', size='sm', icon='plus', testid='dev-header-add')}"></a>
+</th:block>
+
+<th:block th:fragment="dev-header-avatars">
+    <span th:replace="~{fragments/ui/card :: avatars(${ {'小明','小美','大雄'} }, 3, 32)}"></span>
+</th:block>
+
+<th:block th:fragment="dev-summary-parts">
+    <div><dt>我付的</dt><dd>¥62,000</dd></div>
+    <div><dt>我該付的</dt><dd>¥49,800</dd></div>
+    <div><dt>別人欠我</dt><dd>¥12,200</dd></div>
+</th:block>
+
+<th:block th:fragment="dev-meter-levels">
+    <button type="button" role="radio" data-value="62">六成</button>
+    <button type="button" role="radio" data-value="88">快滿</button>
+    <button type="button" role="radio" data-value="112">超支</button>
+</th:block>
+
+<th:block th:fragment="dev-settle-pay">
+    <button type="button" class="ui-btn ui-btn--sm ui-btn--accent" data-dev-pay>標記已付</button>
+</th:block>
+
+<th:block th:fragment="dev-settle-undo">
+    <button type="button" class="ui-btn ui-btn--sm ui-btn--ghost" data-dev-pay>復原</button>
+</th:block>
+
+<th:block th:fragment="dev-empty-action">
+    <button th:replace="~{fragments/ui/button :: btn(label='加第一站', variant='signal', icon='plus', testid='dev-empty-add')}"></button>
+</th:block>
+</body>
+</html>

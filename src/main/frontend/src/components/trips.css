@@ -1,0 +1,83 @@
+/*
+ * The trip list (templates/trip/list.html) and the trip form in its sheet
+ * (templates/trip/fragments.html). The cards themselves are components/card.css.
+ */
+.trips-hello {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+}
+
+/* What the product is for: said once, until the reader closes it */
+.trips-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 14px 8px 14px 16px;
+  border-radius: 16px;
+  background: var(--sunken);
+}
+
+.trips-intro__title {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.trips-intro__list {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  list-style: none;
+}
+
+.trips-intro__list > li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.trips-intro__list .ui-icon {
+  margin-top: 1px;
+  color: var(--accent);
+}
+
+.trips-group {
+  display: grid;
+  gap: 10px;
+}
+
+.trips-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.trips-group__count {
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+/* The trip form: the cover it has now, above the field that replaces it */
+.trips-cover {
+  display: grid;
+  gap: 8px;
+}
+
+.trips-cover__now {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 21 / 9;
+  border-radius: 12px;
+  object-fit: cover;
+  background: var(--sunken);
+}

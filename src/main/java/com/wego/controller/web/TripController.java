@@ -1,39 +1,53 @@
 package com.wego.controller.web;
 
-import com.wego.dto.response.TripResponse;
-import com.wego.entity.User;
-import com.wego.service.ActivityService;
-import com.wego.service.TripViewHelper;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
-import com.wego.security.CurrentUser;
-import com.wego.security.UserPrincipal;
-import org.springframework.stereotype.Controller;
-import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
+import com.wego.dto.response.TripResponse;
+import com.wego.entity.User;
 import com.wego.exception.ValidationException;
+import com.wego.security.CurrentUser;
+import com.wego.security.UserPrincipal;
+import com.wego.service.TripListViewHelper;
+import com.wego.service.TripViewHelper;
+import com.wego.service.external.StorageException;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
- * Controller for Trip-related web pages.
+ * The trip list, a trip's overview, and the trip's own settings: its name, dates,
+ * description and cover, and deleting it.
+ *
+ * Making a trip is a sheet over the trip list (/trips/create); a trip's settings are a
+ * sheet over its overview (/trips/{id}/edit). Both addresses also work opened directly
+ * and without JavaScript (docs/CONTRIB.md, 「抽屜有網址」).
+ *
+ * Only the trip's owner may change its settings or delete it (TripService).
  *
  * @contract
- *   - Handles trip list, detail, create, and edit pages
- *   - Requires authentication for all endpoints
+ *   - pre: user is authenticated
+ *   - calls: TripService, TripListViewHelper, TripOverviewModel, ViewerTime
  *   - calledBy: Web browser requests
- *   - calls: TripService, UserService, ActivityService, TodoService
  */
 @Controller
 @RequestMapping("/trips")
@@ -41,166 +55,182 @@ import java.util.stream.Collectors;
 @Slf4j
 public class TripController extends BaseWebController {
 
-    private final ActivityService activityService;
+    static final String LIST_VIEW = "trip/list";
+    static final String VIEW = "trip/view";
+    static final String FORM_FRAGMENT = "trip/fragments :: settings";
+    static final String SAVED_FRAGMENT = "trip/fragments :: saved";
+    static final String REFRESH_FRAGMENT = "trip/fragments :: refresh";
+    static final String DELETE_FRAGMENT = "trip/fragments :: delete-check";
+
+    static final String NEW_TITLE = "新增行程";
+    static final String EDIT_TITLE = "行程設定";
+    static final String DELETE_TITLE = "刪除行程";
+
+    /** Set once the reader has closed the card that explains the product. */
+    static final String INTRO_COOKIE = "wego_intro";
+
+    static final int TITLE_MAX = 100;
+    static final int DESCRIPTION_MAX = 500;
+    /** How many trips the list shows. */
+    private static final int LIST_SIZE = 50;
+
+    static final String TITLE_NEEDED = "寫上行程名稱。";
+    static final String TITLE_TOO_LONG = "行程名稱最多 " + TITLE_MAX + " 個字。";
+    static final String DESCRIPTION_TOO_LONG = "簡介最多 " + DESCRIPTION_MAX + " 個字。";
+    static final String DATES_NEEDED = "選出發日和回程日。";
+    static final String DATES_BACKWARDS = "回程日不能比出發日早。";
+    static final String COVER_TOO_LARGE = "這張圖片超過 5 MB，換一張小一點的。";
+    static final String COVER_FORMAT = "封面只能是 JPG、PNG 或 WebP。";
+    static final String COVER_NOT_IMAGE = "這個檔案的內容不是圖片，換一個檔案。";
+    static final String COVER_NOT_SAVED = "封面圖片沒有存好，再試一次。";
+
+    static final String CREATED = "已建立行程";
+    static final String CREATED_WITHOUT_COVER = "行程已經建立，但封面圖片沒有存好。可以到行程設定再傳一次。";
+    static final String SAVED = "已儲存行程設定";
+    static final String OWNER_ONLY = "只有行程的建立者可以修改行程設定。";
+    static final String DELETE_OWNER_ONLY = "只有行程的建立者可以刪除行程。";
+
     private final TripViewHelper tripViewHelper;
+    private final TripListViewHelper tripListViewHelper;
+    private final TripOverviewModel tripOverviewModel;
+    private final ViewerTime viewerTime;
 
     /**
-     * List all trips for the current user.
+     * What the trip form holds, as it was typed: shown again when something has to be
+     * corrected.
+     *
+     * @param title the trip's name
+     * @param description what the trip is about
+     * @param startDate the first day as an ISO date, or empty
+     * @param endDate the last day as an ISO date, or empty
      */
-    @GetMapping
-    public String listTrips(@CurrentUser UserPrincipal principal, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+    public record TripForm(String title, String description, String startDate, String endDate) {}
 
-        Page<TripResponse> tripPage = tripService.getUserTrips(user.getId(),
-                PageRequest.of(0, 50, Sort.by(Sort.Direction.DESC, "startDate")));
-        List<TripResponse> trips = tripPage.getContent();
-
-        model.addAttribute("trips", trips);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        return "trip/list";
-    }
+    /** The form's content once it has been checked. */
+    private record Checked(String title, String description, LocalDate start, LocalDate end, boolean ok) {}
 
     /**
-     * Show create trip form.
-     */
-    @GetMapping("/create")
-    public String showCreateForm(@CurrentUser UserPrincipal principal, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-        model.addAttribute("minDate", LocalDate.now());
-        model.addAttribute("isEdit", false);
-        // Add empty trip object for form binding
-        model.addAttribute("trip", CreateTripRequest.builder().build());
-
-        return "trip/create";
-    }
-
-    /**
-     * Handle create trip form submission.
+     * The reader's trips, grouped by where each is in time for the reader.
      *
      * @contract
-     *   - pre: user is authenticated, form data is valid
-     *   - post: Trip is created, cover image uploaded if provided
-     *   - post: redirects to trip detail page
-     *   - calls: TripService#createTrip, TripService#uploadCoverImage
+     *   - post: model has tripList, greeting, viewerName and showIntro
+     *   - calls: TripService#getUserTrips, TripListViewHelper#build
+     */
+    @GetMapping
+    public String listTrips(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        addList(user, request, model);
+        return LIST_VIEW;
+    }
+
+    /**
+     * Closes the card that explains the product, for good.
+     *
+     * @contract
+     *   - post: the response sets {@link #INTRO_COOKIE} for a year
+     *   - post: htmx request: an empty answer (the card is swapped away); otherwise back
+     *           to the trip list
+     */
+    @PostMapping("/intro")
+    public String closeIntro(@CurrentUser UserPrincipal principal, HttpServletRequest request,
+                             HttpServletResponse response) {
+        if (getCurrentUser(principal) == null) {
+            return "redirect:/login";
+        }
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(INTRO_COOKIE, "seen")
+                .path("/")
+                .maxAge(Duration.ofDays(365))
+                .httpOnly(true)
+                .secure(request.isSecure())
+                .sameSite("Lax")
+                .build()
+                .toString());
+        return isHtmx(request) ? NOTHING : "redirect:/trips";
+    }
+
+    /**
+     * The form for a new trip, in the sheet over the trip list.
+     *
+     * @contract
+     *   - post: htmx request: the form fragment; otherwise the trip list with the sheet open
+     */
+    @GetMapping("/create")
+    public String showCreateForm(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        model.addAttribute("tripForm", new TripForm("", "", "", ""));
+        return createForm(user, request, model);
+    }
+
+    /**
+     * Makes a trip.
+     *
+     * @contract
+     *   - post: something to correct: 200 with the form, what was typed kept, the reason
+     *           at the field; nothing is made
+     *   - post: made: the new trip's overview with a message. A cover that could not be
+     *           stored does not undo the trip; the message says so
+     *   - calls: TripService#validateCoverImage, TripService#createTrip,
+     *            TripService#uploadCoverImage, TripService#updateTrip
      */
     @PostMapping("/create")
-    public String createTrip(@RequestParam String title,
+    public String createTrip(@RequestParam(required = false) String title,
                              @RequestParam(required = false) String description,
-                             @RequestParam LocalDate startDate,
-                             @RequestParam LocalDate endDate,
+                             @RequestParam(required = false) String startDate,
+                             @RequestParam(required = false) String endDate,
                              @RequestParam(required = false) MultipartFile coverImage,
                              @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
                              Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
 
-        // Validate dates
-        if (endDate.isBefore(startDate)) {
-            model.addAttribute("dateError", "結束日期不可早於開始日期");
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            model.addAttribute("minDate", LocalDate.now());
-            model.addAttribute("isEdit", false);
-            model.addAttribute("trip", CreateTripRequest.builder()
-                    .title(title)
-                    .description(description)
-                    .startDate(startDate)
-                    .endDate(endDate)
-                    .build());
-            return "trip/create";
+        Checked form = check(title, description, startDate, endDate, coverImage, model);
+        if (!form.ok()) {
+            return createForm(user, request, model);
         }
 
-        try {
-            // Create trip first (without cover image)
-            CreateTripRequest request = CreateTripRequest.builder()
-                    .title(title)
-                    .description(description)
-                    .startDate(startDate)
-                    .endDate(endDate)
-                    .baseCurrency("TWD")
-                    .build();
+        TripResponse created = tripService.createTrip(CreateTripRequest.builder()
+                .title(form.title())
+                .description(form.description())
+                .startDate(form.start())
+                .endDate(form.end())
+                .baseCurrency("TWD")
+                .build(), user);
+        log.info("Created trip {} by user {}", created.getId(), user.getId());
 
-            TripResponse createdTrip = tripService.createTrip(request, user);
-            log.info("Created trip: {} by user: {}", createdTrip.getId(), user.getId());
-
-            // Upload cover image after trip is created (so we have tripId, no orphaned files)
-            if (coverImage != null && !coverImage.isEmpty()) {
-                try {
-                    String coverImageUrl = tripService.uploadCoverImage(createdTrip.getId(), user.getId(), coverImage);
-                    // Update trip with cover image URL
-                    UpdateTripRequest updateRequest = UpdateTripRequest.builder()
-                            .coverImageUrl(coverImageUrl)
-                            .build();
-                    tripService.updateTrip(createdTrip.getId(), updateRequest, user.getId());
-                    log.info("Cover image uploaded successfully for trip {}: {}", createdTrip.getId(), coverImageUrl);
-                } catch (ValidationException e) {
-                    // Cover image upload failed, but trip was created - redirect with warning
-                    log.warn("Cover image validation failed for trip {}: {}", createdTrip.getId(), e.getMessage());
-                    return "redirect:/trips/" + createdTrip.getId() + "?warning=cover_upload_failed";
-                } catch (com.wego.service.external.StorageException e) {
-                    // Storage operation failed, but trip was created - redirect with warning
-                    log.error("Cover image storage failed for trip {}: {}", createdTrip.getId(), e.getMessage());
-                    return "redirect:/trips/" + createdTrip.getId() + "?warning=cover_upload_failed";
-                }
+        String target = "/trips/" + created.getId();
+        if (hasFile(coverImage)) {
+            String cover = storeCover(created.getId(), user.getId(), coverImage);
+            if (cover == null) {
+                return redirectWithError(target, CREATED_WITHOUT_COVER);
             }
-
-            return "redirect:/trips/" + createdTrip.getId();
-        } catch (ValidationException e) {
-            log.warn("Cover image validation failed: {}", e.getMessage());
-            model.addAttribute("coverImageError", e.getMessage());
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            model.addAttribute("minDate", LocalDate.now());
-            model.addAttribute("isEdit", false);
-            model.addAttribute("trip", CreateTripRequest.builder()
-                    .title(title)
-                    .description(description)
-                    .startDate(startDate)
-                    .endDate(endDate)
-                    .build());
-            return "trip/create";
-        } catch (Exception e) {
-            log.error("Failed to create trip: {}", e.getMessage());
-            model.addAttribute("error", "建立行程失敗，請稍後再試");
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            model.addAttribute("minDate", LocalDate.now());
-            model.addAttribute("isEdit", false);
-            model.addAttribute("trip", CreateTripRequest.builder()
-                    .title(title)
-                    .description(description)
-                    .startDate(startDate)
-                    .endDate(endDate)
-                    .build());
-            return "trip/create";
+            tripService.updateTrip(created.getId(), UpdateTripRequest.builder().coverImageUrl(cover).build(),
+                    user.getId());
         }
+        return redirectWithSuccess(target, CREATED);
     }
 
     /**
-     * Show trip detail page.
+     * The trip's overview: one page whose content follows where the trip is in time for
+     * the person looking at it (before it starts, while it is under way, after it is over).
      *
      * @contract
-     *   - pre: id != null, principal != null
-     *   - post: Returns trip detail view with weather coordinates if activities have places
-     *   - calls: TripService#getTrip, ActivityService#getActivitiesByTrip
-     *   - calledBy: Web browser requests
+     *   - pre: id != null, the user is a member of the trip
+     *   - post: model has trip, members, tripBase, canEdit, isOwner and overview
+     *   - calls: TripService#getTrip, TripOverviewModel#fill
      */
     @GetMapping("/{id}")
     public String showTripDetail(@PathVariable UUID id,
                                   @CurrentUser UserPrincipal principal,
+                                  HttpServletRequest request,
                                   Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
@@ -209,200 +239,320 @@ public class TripController extends BaseWebController {
 
         TripResponse trip = loadTrip(id, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
         }
 
-        // Permissions
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        model.addAttribute("trip", trip);
-        model.addAttribute("currentMember", currentMember);
-        model.addAttribute("canEdit", canEdit(currentMember));
-        model.addAttribute("isOwner", isOwner(currentMember));
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-
-        // Trip duration
-        TripViewHelper.TripDuration duration = tripViewHelper.calculateTripDuration(trip);
-        model.addAttribute("tripDays", duration.days());
-        model.addAttribute("tripNights", duration.nights());
-        if (duration.daysUntil() != null) {
-            model.addAttribute("daysUntil", duration.daysUntil());
-        }
-
-        // Members
-        List<TripResponse.MemberSummary> members = trip.getMembers();
-        model.addAttribute("members", members);
-        model.addAttribute("memberCount", members != null ? members.size() : 0);
-
-        // Activities
-        List<com.wego.dto.response.ActivityResponse> activities = List.of();
-        try {
-            activities = activityService.getActivitiesByTrip(id, user.getId());
-        } catch (Exception e) {
-            log.warn("Failed to load activities for trip {}: {}", id, e.getMessage());
-        }
-        model.addAttribute("activityCount", activities.size());
-        model.addAttribute("upcomingActivities", activities.stream().limit(3).collect(Collectors.toList()));
-
-        // Expense & document summary
-        String baseCurrency = trip.getBaseCurrency() != null ? trip.getBaseCurrency() : "TWD";
-        int memberCount = members != null ? members.size() : 0;
-        TripViewHelper.ExpenseSummary expense = tripViewHelper.getExpenseSummary(id, user.getId(), baseCurrency, memberCount);
-        model.addAttribute("expenseCount", expense.expenseCount());
-        model.addAttribute("documentCount", expense.documentCount());
-        model.addAttribute("totalExpense", expense.totalExpense());
-        model.addAttribute("averageExpense", expense.averageExpense());
-
-        // Weather fallback coordinates
-        TripViewHelper.WeatherCoordinates weather = tripViewHelper.getWeatherFallbackCoordinates(activities, trip);
-        model.addAttribute("weatherFallbackLat", weather.latitude());
-        model.addAttribute("weatherFallbackLng", weather.longitude());
-
-        // Todo preview
-        TripViewHelper.TodoPreview todo = tripViewHelper.getTodoPreview(id, user.getId());
-        model.addAttribute("todoCount", todo.totalCount());
-        model.addAttribute("todoCompletedCount", todo.completedCount());
-        model.addAttribute("upcomingTodos", todo.upcomingTodos());
-
-        return "trip/view";
+        addOverview(trip, user, request, model);
+        // An open page asking again (X-WeGo-Refresh): what the overview shows, and its title
+        return isRefresh(request) ? REFRESH_FRAGMENT : VIEW;
     }
 
     /**
-     * Show edit trip form.
+     * The trip's settings, in the sheet over its overview.
+     *
+     * @contract
+     *   - post: not the owner: back to the overview, told why
+     *   - post: htmx request: the form fragment; otherwise the overview with the sheet open
      */
     @GetMapping("/{id}/edit")
     public String showEditForm(@PathVariable UUID id,
-                                @CurrentUser UserPrincipal principal,
-                                Model model) {
+                               @CurrentUser UserPrincipal principal,
+                               HttpServletRequest request,
+                               Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
         TripResponse trip = loadTrip(id, user.getId());
         if (trip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+            return tripNotFound();
+        }
+        if (!isOwner(findCurrentMember(trip, user.getId()))) {
+            return redirectWithError("/trips/" + id, OWNER_ONLY);
         }
 
-        TripResponse.MemberSummary currentMember = findCurrentMember(trip, user.getId());
-        if (!canEdit(currentMember)) {
-            return "redirect:/trips/" + id + "?error=access_denied";
-        }
-
-        model.addAttribute("trip", trip);
-        model.addAttribute("isEdit", true);
-        model.addAttribute("name", user.getNickname());
-        model.addAttribute("picture", user.getAvatarUrl());
-        model.addAttribute("minDate", LocalDate.now());
-
-        return "trip/create";
+        model.addAttribute("tripForm", new TripForm(trip.getTitle(), trip.getDescription(),
+                trip.getStartDate() != null ? trip.getStartDate().toString() : "",
+                trip.getEndDate() != null ? trip.getEndDate().toString() : ""));
+        return editForm(trip, user, request, model);
     }
 
     /**
-     * Handle edit trip form submission.
+     * Saves the trip's settings.
      *
      * @contract
-     *   - pre: id != null, user is authenticated, user has OWNER or EDITOR role
-     *   - post: Trip is updated, cover image replaced if new one provided
-     *   - post: Old cover image deleted if replaced
-     *   - calls: TripService#updateTrip, TripService#uploadCoverImage, TripService#deleteCoverImage
-     *   - calledBy: Web browser form submission
+     *   - post: not the owner: back to the overview, told why; nothing is changed
+     *   - post: something to correct, or a new cover that could not be stored: 200 with
+     *           the form; nothing is changed
+     *   - post: saved, htmx request: the overview's content (the response retargets the
+     *           swap to it and carries the page's new title) and the signal that closes
+     *           the sheet; otherwise a redirect to the overview with a message
+     *   - calls: TripService#validateCoverImage, TripService#uploadCoverImage,
+     *            TripService#updateTrip, TripService#deleteCoverImage
      */
     @PostMapping("/{id}/edit")
     public String updateTrip(@PathVariable UUID id,
-                             @RequestParam String title,
+                             @RequestParam(required = false) String title,
                              @RequestParam(required = false) String description,
-                             @RequestParam LocalDate startDate,
-                             @RequestParam LocalDate endDate,
+                             @RequestParam(required = false) String startDate,
+                             @RequestParam(required = false) String endDate,
                              @RequestParam(required = false) MultipartFile coverImage,
                              @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
+                             HttpServletResponse response,
                              Model model) {
         User user = getCurrentUser(principal);
         if (user == null) {
             return "redirect:/login";
         }
-
-        // Get existing trip to verify permission
-        TripResponse existingTrip = loadTrip(id, user.getId());
-        if (existingTrip == null) {
-            return "redirect:/dashboard?error=trip_not_found";
+        TripResponse trip = loadTrip(id, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        String overview = "/trips/" + id;
+        if (!isOwner(findCurrentMember(trip, user.getId()))) {
+            return redirectWithError(overview, OWNER_ONLY);
         }
 
-        // Check permission
-        TripResponse.MemberSummary currentMember = findCurrentMember(existingTrip, user.getId());
-
-        if (!canEdit(currentMember)) {
-            return "redirect:/trips/" + id + "?error=access_denied";
+        Checked form = check(title, description, startDate, endDate, coverImage, model);
+        if (!form.ok()) {
+            return editForm(trip, user, request, model);
         }
 
-        // Validate dates
-        if (endDate.isBefore(startDate)) {
-            model.addAttribute("dateError", "結束日期不可早於開始日期");
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            model.addAttribute("minDate", LocalDate.now());
-            model.addAttribute("isEdit", true);
-            model.addAttribute("trip", existingTrip);
-            return "trip/create";
-        }
-
-        try {
-            // Handle cover image update
-            String newCoverImageUrl = existingTrip.getCoverImageUrl(); // Keep existing by default
-
-            if (coverImage != null && !coverImage.isEmpty()) {
-                try {
-                    // Upload new cover image
-                    newCoverImageUrl = tripService.uploadCoverImage(id, user.getId(), coverImage);
-                    log.info("Cover image uploaded successfully for trip {}: {}", id, newCoverImageUrl);
-
-                    // Delete old cover image if it exists
-                    if (existingTrip.getCoverImageUrl() != null) {
-                        tripService.deleteCoverImage(existingTrip.getCoverImageUrl());
-                    }
-                } catch (com.wego.service.external.StorageException e) {
-                    log.error("Cover image storage failed for trip {}: {}", id, e.getMessage());
-                    model.addAttribute("coverImageError", "封面圖片上傳失敗：" + e.getMessage());
-                    model.addAttribute("name", user.getNickname());
-                    model.addAttribute("picture", user.getAvatarUrl());
-                    model.addAttribute("minDate", LocalDate.now());
-                    model.addAttribute("isEdit", true);
-                    model.addAttribute("trip", existingTrip);
-                    return "trip/create";
-                }
+        String oldCover = trip.getCoverImageUrl();
+        String newCover = null;
+        if (hasFile(coverImage)) {
+            newCover = storeCover(id, user.getId(), coverImage);
+            if (newCover == null) {
+                model.addAttribute("coverError", COVER_NOT_SAVED);
+                return editForm(trip, user, request, model);
             }
+        }
 
-            UpdateTripRequest request = UpdateTripRequest.builder()
-                    .title(title)
-                    .description(description)
-                    .startDate(startDate)
-                    .endDate(endDate)
-                    .coverImageUrl(newCoverImageUrl)
-                    .build();
+        tripService.updateTrip(id, UpdateTripRequest.builder()
+                .title(form.title())
+                .description(form.description())
+                .startDate(form.start())
+                .endDate(form.end())
+                .coverImageUrl(newCover)
+                .build(), user.getId());
+        log.info("Updated trip {} by user {}", id, user.getId());
+        if (newCover != null && oldCover != null) {
+            tripService.deleteCoverImage(oldCover);
+        }
 
-            tripService.updateTrip(id, request, user.getId());
-            log.info("Updated trip: {} by user: {}", id, user.getId());
+        if (!isHtmx(request)) {
+            return redirectWithSuccess(overview, SAVED);
+        }
+        TripResponse saved = loadTrip(id, user.getId());
+        if (saved == null) {
+            return tripNotFound();
+        }
+        addOverview(saved, user, request, model);
+        response.setHeader("HX-Retarget", "#main-content");
+        response.setHeader("HX-Reswap", "outerHTML");
+        sheetDone(response, SAVED);
+        return SAVED_FRAGMENT;
+    }
 
-            return "redirect:/trips/" + id;
-        } catch (ValidationException e) {
-            log.warn("Cover image validation failed: {}", e.getMessage());
-            model.addAttribute("coverImageError", e.getMessage());
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            model.addAttribute("minDate", LocalDate.now());
-            model.addAttribute("isEdit", true);
-            model.addAttribute("trip", existingTrip);
-            return "trip/create";
-        } catch (Exception e) {
-            log.error("Failed to update trip: {}", e.getMessage());
-            model.addAttribute("error", "更新行程失敗，請稍後再試");
-            model.addAttribute("name", user.getNickname());
-            model.addAttribute("picture", user.getAvatarUrl());
-            model.addAttribute("minDate", LocalDate.now());
-            model.addAttribute("isEdit", true);
-            model.addAttribute("trip", existingTrip);
-            return "trip/create";
+    /**
+     * Deletes a trip, once the owner has said they are sure.
+     *
+     * With the script the page's dialog has asked before the request is sent (hx-confirm on
+     * the form). Without it nothing has asked yet, so the first request is answered with the
+     * question itself, in the sheet over the overview, and nothing is deleted until the
+     * answer comes back with confirmed=true.
+     *
+     * @contract
+     *   - pre: the user is the trip's owner; anyone else is sent back to the overview with
+     *          the reason, a trip that cannot be opened to the trip list
+     *   - post: htmx, or confirmed=true: the trip and everything in it is deleted, and the
+     *           trip list says which trip it was
+     *   - post: otherwise: 200 with the overview and the question in the open sheet; nothing
+     *           is deleted
+     *   - calls: TripService#deleteTrip
+     *
+     * @param id the trip
+     * @param confirmed "true" when the owner has answered the question
+     * @param principal who is asking
+     * @param request the request
+     * @param model the model
+     * @return a redirect, or the overview with the question
+     */
+    @PostMapping("/{id}/delete")
+    public String deleteTrip(@PathVariable UUID id,
+                             @RequestParam(required = false) String confirmed,
+                             @CurrentUser UserPrincipal principal,
+                             HttpServletRequest request,
+                             Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(id, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        String overview = "/trips/" + id;
+        if (!isOwner(findCurrentMember(trip, user.getId()))) {
+            return redirectWithError(overview, DELETE_OWNER_ONLY);
+        }
+        if (!isHtmx(request) && !"true".equals(confirmed)) {
+            model.addAttribute("deleteAction", overview + "/delete");
+            model.addAttribute("editingTitle", trip.getTitle());
+            model.addAttribute("settingsHref", overview + "/edit");
+            openSheet(model, DELETE_FRAGMENT, DELETE_TITLE, overview);
+            addOverview(trip, user, request, model);
+            return VIEW;
+        }
+
+        tripService.deleteTrip(id, user.getId());
+        log.info("Deleted trip {} by user {}", id, user.getId());
+        return redirectWithSuccess("/trips", "已刪除行程：" + trip.getTitle());
+    }
+
+    /** Puts what the trip list shows into the model. */
+    private void addList(User user, HttpServletRequest request, Model model) {
+        List<TripResponse> trips = tripService.getUserTrips(user.getId(),
+                PageRequest.of(0, LIST_SIZE, Sort.by(Sort.Direction.DESC, "startDate"))).getContent();
+        model.addAttribute("tripList", tripListViewHelper.build(trips, viewerTime.today(request)));
+        model.addAttribute("greeting", tripViewHelper.greetingAt(viewerTime.now(request).toLocalTime()));
+        model.addAttribute("viewerName", user.getNickname());
+        model.addAttribute("showIntro", !hasCookie(request, INTRO_COOKIE));
+    }
+
+    /** Puts the overview of a trip into the model. */
+    private void addOverview(TripResponse trip, User user, HttpServletRequest request, Model model) {
+        TripResponse.MemberSummary me = findCurrentMember(trip, user.getId());
+        tripOverviewModel.fill(model, trip, user.getId(), canEdit(me), isOwner(me), request);
+    }
+
+    /** The form for a new trip: the fragment for htmx, otherwise the trip list with the sheet open. */
+    private String createForm(User user, HttpServletRequest request, Model model) {
+        model.addAttribute("formAction", "/trips/create");
+        model.addAttribute("editing", false);
+        model.addAttribute("formToday", viewerTime.today(request));
+        openSheet(model, FORM_FRAGMENT, NEW_TITLE, "/trips");
+        if (isHtmx(request)) {
+            return FORM_FRAGMENT;
+        }
+        addList(user, request, model);
+        return LIST_VIEW;
+    }
+
+    /** The settings of a trip: the fragment for htmx, otherwise its overview with the sheet open. */
+    private String editForm(TripResponse trip, User user, HttpServletRequest request, Model model) {
+        String overview = "/trips/" + trip.getId();
+        model.addAttribute("formAction", overview + "/edit");
+        model.addAttribute("deleteAction", overview + "/delete");
+        model.addAttribute("editing", true);
+        model.addAttribute("editingTitle", trip.getTitle());
+        model.addAttribute("coverUrl", trip.getCoverImageUrl());
+        model.addAttribute("formToday", viewerTime.today(request));
+        openSheet(model, FORM_FRAGMENT, EDIT_TITLE, overview);
+        if (isHtmx(request)) {
+            return FORM_FRAGMENT;
+        }
+        addOverview(trip, user, request, model);
+        return VIEW;
+    }
+
+    /**
+     * Checks what the form sent and puts it back into the model, with the reason at each
+     * field that has to be corrected.
+     *
+     * @contract
+     *   - post: model has tripForm; titleError, descriptionError, datesError, coverError
+     *           where something is wrong
+     *   - post: ok only when nothing is wrong; then start and end are dates in order
+     */
+    private Checked check(String title, String description, String startDate, String endDate,
+                          MultipartFile coverImage, Model model) {
+        String name = title == null ? "" : title.trim();
+        String about = description == null ? "" : description.trim();
+        LocalDate start = parse(startDate);
+        LocalDate end = parse(endDate);
+        model.addAttribute("tripForm", new TripForm(name, about,
+                start != null ? start.toString() : "", end != null ? end.toString() : ""));
+
+        boolean ok = true;
+        if (name.isEmpty()) {
+            model.addAttribute("titleError", TITLE_NEEDED);
+            ok = false;
+        } else if (name.length() > TITLE_MAX) {
+            model.addAttribute("titleError", TITLE_TOO_LONG);
+            ok = false;
+        }
+        if (about.length() > DESCRIPTION_MAX) {
+            model.addAttribute("descriptionError", DESCRIPTION_TOO_LONG);
+            ok = false;
+        }
+        if (start == null || end == null) {
+            model.addAttribute("datesError", DATES_NEEDED);
+            ok = false;
+        } else if (end.isBefore(start)) {
+            model.addAttribute("datesError", DATES_BACKWARDS);
+            ok = false;
+        }
+        if (hasFile(coverImage)) {
+            try {
+                tripService.validateCoverImage(coverImage);
+            } catch (ValidationException e) {
+                model.addAttribute("coverError", coverMessage(e.getErrorCode()));
+                ok = false;
+            }
+        }
+        return new Checked(name, about, start, end, ok);
+    }
+
+    /**
+     * Stores a cover image for a trip.
+     *
+     * @return the cover's address, or null when it could not be stored (logged)
+     */
+    private String storeCover(UUID tripId, UUID userId, MultipartFile coverImage) {
+        try {
+            return tripService.uploadCoverImage(tripId, userId, coverImage);
+        } catch (ValidationException | StorageException e) {
+            log.warn("Cover of trip {} could not be stored", tripId, e);
+            return null;
         }
     }
 
+    private static String coverMessage(String code) {
+        return switch (code == null ? "" : code) {
+            case "FILE_TOO_LARGE" -> COVER_TOO_LARGE;
+            case "UNSUPPORTED_FORMAT" -> COVER_FORMAT;
+            case "INVALID_FILE_CONTENT" -> COVER_NOT_IMAGE;
+            default -> COVER_NOT_SAVED;
+        };
+    }
+
+    private static boolean hasFile(MultipartFile file) {
+        return file != null && !file.isEmpty();
+    }
+
+    private static LocalDate parse(String day) {
+        if (day == null || day.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDate.parse(day.trim());
+        } catch (DateTimeParseException e) {
+            return null;
+        }
+    }
+
+    private static boolean hasCookie(HttpServletRequest request, String name) {
+        Cookie[] cookies = request.getCookies();
+        if (cookies == null) {
+            return false;
+        }
+        for (Cookie cookie : cookies) {
+            if (name.equals(cookie.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

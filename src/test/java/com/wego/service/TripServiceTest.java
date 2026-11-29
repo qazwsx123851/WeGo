@@ -16,6 +16,7 @@ import com.wego.repository.ActivityRepository;
 import com.wego.repository.DocumentRepository;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
+import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.InviteLinkRepository;
 import com.wego.repository.TodoRepository;
@@ -23,6 +24,7 @@ import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
 import com.wego.service.external.StorageClient;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -72,6 +74,9 @@ class TripServiceTest {
     private ExpenseSplitRepository expenseSplitRepository;
 
     @Mock
+    private PaymentRepository paymentRepository;
+
+    @Mock
     private DocumentRepository documentRepository;
 
     @Mock
@@ -91,6 +96,9 @@ class TripServiceTest {
 
     @Mock
     private SupabaseProperties supabaseProperties;
+
+    @Mock
+    private ApplicationEventPublisher events;
 
     @InjectMocks
     private TripService tripService;
@@ -152,6 +160,7 @@ class TripServiceTest {
             ArgumentCaptor<TripMember> memberCaptor = ArgumentCaptor.forClass(TripMember.class);
             verify(tripMemberRepository).save(memberCaptor.capture());
             assertEquals(Role.OWNER, memberCaptor.getValue().getRole());
+            Announced.nothing(events);
         }
 
         @Test
@@ -275,6 +284,7 @@ class TripServiceTest {
             TripResponse response = tripService.updateTrip(tripId, request, testUser.getId());
 
             assertEquals("New Title", response.getTitle());
+            Announced.changed(events, tripId, TripArea.TRIP);
         }
 
         @Test
@@ -297,6 +307,7 @@ class TripServiceTest {
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.updateTrip(tripId, request, testUser.getId()));
+            Announced.nothing(events);
         }
     }
 
@@ -321,7 +332,9 @@ class TripServiceTest {
             tripService.deleteTrip(tripId, testUser.getId());
 
             verify(tripMemberRepository).deleteByTripId(tripId);
+            verify(paymentRepository).deleteByTripId(tripId);
             verify(tripRepository).delete(trip);
+            Announced.changed(events, tripId, TripArea.TRIP);
         }
 
         @Test
@@ -340,6 +353,7 @@ class TripServiceTest {
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.deleteTrip(tripId, testUser.getId()));
+            Announced.nothing(events);
         }
     }
 
@@ -365,6 +379,7 @@ class TripServiceTest {
                     () -> tripService.addMember(tripId, testUser.getId(), Role.EDITOR));
 
             assertEquals("DUPLICATE_MEMBER", exception.getErrorCode());
+            Announced.nothing(events);
         }
 
         @Test
@@ -405,6 +420,9 @@ class TripServiceTest {
             tripService.removeMember(tripId, targetUserId, testUser.getId());
 
             verify(tripMemberRepository).delete(member);
+            Announced.changed(events, tripId, TripArea.MEMBERS);
+            // The next check of what this person may do asks the database again
+            verify(permissionChecker).forget(tripId, targetUserId);
         }
 
         @Test
@@ -422,6 +440,7 @@ class TripServiceTest {
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.removeMember(tripId, targetUserId, testUser.getId()));
+            Announced.nothing(events);
         }
 
         @Test
@@ -443,6 +462,9 @@ class TripServiceTest {
 
             assertEquals(Role.VIEWER, member.getRole());
             verify(tripMemberRepository).save(member);
+            Announced.changed(events, tripId, TripArea.MEMBERS);
+            // The next check of what this person may do asks the database again
+            verify(permissionChecker).forget(tripId, targetUserId);
         }
 
         @Test
@@ -454,6 +476,7 @@ class TripServiceTest {
                     () -> tripService.changeMemberRole(tripId, UUID.randomUUID(), Role.OWNER, testUser.getId()));
 
             assertEquals("INVALID_ROLE_CHANGE", exception.getErrorCode());
+            Announced.nothing(events);
         }
     }
 }

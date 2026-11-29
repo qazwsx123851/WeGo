@@ -12,7 +12,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Stores files in memory.
  *
  * @contract
- *   - Only active when SupabaseStorageClient is not available
+ *   - Only active when SupabaseStorageClient is not available: in the e2e profile, and
+ *     where wego.supabase.url is not defined at all
  *   - Files are stored in memory and lost on restart
  *   - Useful for testing without external dependencies
  */

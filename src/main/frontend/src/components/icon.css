@@ -1,0 +1,24 @@
+/*
+ * Icons from the sprite (static/images/icons.svg): line icons, 16 / 20 / 24 only.
+ * Sizes are in rem so an icon grows with the text beside it.
+ */
+.ui-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ui-icon--16 {
+  width: 1rem;
+  height: 1rem;
+}
+
+.ui-icon--24 {
+  width: 1.5rem;
+  height: 1.5rem;
+}
