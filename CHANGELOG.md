@@ -180,6 +180,7 @@
 - **API**：讀不懂的請求內容（不是 JSON、空的、欄位型別不對）回 400 `VALIDATION_ERROR`，原本是 500 `INTERNAL_ERROR`
 
 ### Fixed - 修正
+- 檢視者不能再從 API 讀到邀請連結（2026-11-29，上線前的資安審查發現，原本就有的問題）：`GET /api/trips/{id}/invites` 原本只要求看得到行程，回應裡帶著連結的 token；檢視者拿到「編輯者」連結的 token 後離開行程再加入，就變成編輯者。現在要有邀請權（擁有者或編輯者）才讀得到
 - 正式環境的腳本檔沒有被壓縮：壓縮清單寫的是 `application/javascript`，而 Spring Framework 6.2 起 `.js` 的 Content-Type 是 `text/javascript`（從升到 3.5.16 那一步開始；還沒上線過）。清單補上，並加了 `ProductionSettingsTest` 拿設定檔對照伺服器實際給的 Content-Type
 - API 收到讀不懂的內容時記一整段 stack trace 並回 500
 - 被移出行程（或被改角色）的人，在接下來的 5 秒內還能用原本的權限讀取與操作：成員身分的檢查結果會被記住 5 秒，而且變動時沒有清掉。現在加入、改角色、移除之後立刻失效（`PermissionChecker#forget`）

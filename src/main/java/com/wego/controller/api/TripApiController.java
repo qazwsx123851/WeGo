@@ -320,7 +320,7 @@ public class TripApiController {
      * Gets all active invite links for a trip.
      *
      * @contract
-     *   - pre: tripId is valid, user can view trip
+     *   - pre: tripId is valid, user can invite (owner or editor; the links carry their tokens)
      *   - post: Returns list of non-expired invite links
      *   - calls: InviteLinkService#getActiveInviteLinks
      *

@@ -307,4 +307,40 @@ class InviteLinkServiceTest {
                     () -> inviteLinkService.deleteInviteLink(linkId, userId));
         }
     }
+
+    @Nested
+    @DisplayName("Get Active Invite Links")
+    class GetActiveInviteLinks {
+
+        @Test
+        @DisplayName("Someone who can invite sees the links")
+        void getActiveInviteLinks_asInviter_shouldReturnLinks() {
+            InviteLink link = InviteLink.builder()
+                    .id(UUID.randomUUID())
+                    .tripId(tripId)
+                    .role(Role.EDITOR)
+                    .expiresAt(Instant.now().plus(7, ChronoUnit.DAYS))
+                    .createdBy(userId)
+                    .build();
+            when(permissionChecker.canInvite(tripId, userId)).thenReturn(true);
+            when(inviteLinkRepository.findActiveByTripId(org.mockito.ArgumentMatchers.eq(tripId),
+                    org.mockito.ArgumentMatchers.any(Instant.class))).thenReturn(java.util.List.of(link));
+
+            var links = inviteLinkService.getActiveInviteLinks(tripId, userId);
+
+            org.junit.jupiter.api.Assertions.assertEquals(1, links.size());
+            org.junit.jupiter.api.Assertions.assertEquals(link.getToken(), links.get(0).getToken());
+        }
+
+        @Test
+        @DisplayName("A viewer does not: the token of an editor's link would let them come back as an editor")
+        void getActiveInviteLinks_asViewer_shouldThrowForbiddenException() {
+            when(permissionChecker.canInvite(tripId, userId)).thenReturn(false);
+
+            assertThrows(ForbiddenException.class,
+                    () -> inviteLinkService.getActiveInviteLinks(tripId, userId));
+
+            org.mockito.Mockito.verifyNoInteractions(inviteLinkRepository);
+        }
+    }
 }

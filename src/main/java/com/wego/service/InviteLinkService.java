@@ -161,19 +161,21 @@ public class InviteLinkService {
      *
      * @contract
      *   - pre: tripId != null, userId != null
-     *   - pre: user must be able to view trip
+     *   - pre: user must be able to invite (owner or editor): a link carries its token, and
+     *          whoever holds the token can join with the link's role. A viewer who could read
+     *          the links could leave the trip and come back as an editor.
      *   - post: Returns list of non-expired invite links
-     *   - calledBy: TripApiController#getInviteLinks
+     *   - calledBy: TripApiController#getActiveInviteLinks, MemberWebController#addEveryone
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
      * @return List of active invite links
-     * @throws ForbiddenException if user cannot view
+     * @throws ForbiddenException if user cannot invite
      */
     @Transactional(readOnly = true)
     public List<InviteLinkResponse> getActiveInviteLinks(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
+        if (!permissionChecker.canInvite(tripId, userId)) {
+            throw new ForbiddenException("您沒有權限查看邀請連結");
         }
 
         return inviteLinkRepository.findActiveByTripId(tripId, Instant.now())
