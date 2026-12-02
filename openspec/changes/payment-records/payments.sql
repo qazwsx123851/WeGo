@@ -4,7 +4,10 @@
 -- entity. Production runs with ddl-auto: validate — without this table the application does
 -- not start. It only adds; the release before does not notice it. Safe to run twice.
 --
--- The statement is what Hibernate generates from com.wego.entity.Payment for PostgreSQL.
+-- The table and the index are what Hibernate generates from com.wego.entity.Payment for
+-- PostgreSQL. The last statement is for Supabase, not for Hibernate.
+--
+-- Done on the production database on 2026-12-02 (migration create_payments_table).
 
 create table if not exists payments (
     id uuid not null,
@@ -20,6 +23,11 @@ create table if not exists payments (
 
 create index if not exists idx_payment_trip_id
     on payments (trip_id);
+
+-- Supabase gives its Data API roles (anon, authenticated) every right on a new table in
+-- public. With row level security on and no policies, they reach no rows. The application
+-- is not affected: it connects as the table's owner, which the policies do not apply to.
+alter table payments enable row level security;
 
 -- To check afterwards:
 --   select count(*) from payments;                                   -- 0 before the first start

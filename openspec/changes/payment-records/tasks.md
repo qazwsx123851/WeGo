@@ -45,5 +45,5 @@
 ## 7. 上線（要使用者做）
 
 - [ ] 7.1 備份資料庫
-- [ ] 7.2 在 Supabase 執行 `payments.sql`
+- [x] 7.2 在 Supabase 執行 `payments.sql` — 2026-12-02 執行（migration `create_payments_table`），欄位、索引和 `Payment` 對過；這張表開了 RLS、沒有 policy（應用程式用擁有者連線，不受影響）。當時 `payments` 0 筆、打勾的分攤 18 筆，第一次啟動會轉換它們，所以 7.1 的備份要在部署之前做
 - [ ] 7.3 部署後看 log 的 `Payment backfill:` 那一行；找一個標過已付的行程確認結算頁

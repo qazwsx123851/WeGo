@@ -594,7 +594,7 @@
 ### 6.2 需要使用者本人做的
 
 - [ ] 6.2.1 push 分支、開 PR；GitHub Actions 上的 E2E 與 Docker 建置通過（這兩項在本機驗證不了）。整個順序與每一步出問題時看哪裡：`docs/RUNBOOK.md`「這一次上線」
-- [ ] 6.2.2 備份正式資料庫；在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（正式環境是 `ddl-auto: validate`，少一張表會啟動失敗；只有新增、可以重複執行，所以可以在部署之前任何時候做）。步驟在 `docs/RUNBOOK.md`「上線前要建的資料表」
+- [ ] 6.2.2 備份正式資料庫；在 Supabase 執行 `openspec/changes/payment-records/payments.sql`（正式環境是 `ddl-auto: validate`，少一張表會啟動失敗；只有新增、可以重複執行，所以可以在部署之前任何時候做）。步驟在 `docs/RUNBOOK.md`「上線前要建的資料表」 — **建表已在 2026-12-02 做完**（migration `create_payments_table`，表開了 RLS）；**備份還沒做**，要在部署之前做：第一次啟動會把 18 筆打勾的分攤轉成付款紀錄，轉換之後只有備份能還原
 - [ ] 6.2.3 部署。部署前：Railway 的服務設定如果填了 Start Command，清掉（`docs/RUNBOOK.md`「JVM 參數」）
 - [ ] 6.2.4 上線後確認：啟動 log（4.1.3、沒有 `Schema validation`）、登入與登入逾時、助手串流、兩個裝置的即時更新、離線可讀、結算的舊資料轉換結果、地圖的圖磚、腳本檔有壓縮（`docs/RUNBOOK.md`「這一次上線」的表）
 - [ ] 6.2.5 觀察一週沒有回報樣式、建置或資料的問題

@@ -59,7 +59,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
-**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、push、在 Supabase 建 `payments` 表、部署、上線後確認。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
+**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、備份正式資料庫、push、部署、上線後確認（`payments` 表已在 2026-12-02 建好）。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
 
 **做法**（寫新頁面或改頁面時照做）：
 - 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊

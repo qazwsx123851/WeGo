@@ -50,7 +50,7 @@ Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml
 |------|--------|----------|
 | 1 | push 分支、開 PR。等 GitHub Actions 的四個工作：`build`（Java 與 JS 測試、建置輸出是不是最新）、`e2e`（Chromium 上全部的 spec，含無障礙）、`docker`（`docker build .`）、`lint` | `e2e` 與 `docker` 在開發的機器上沒有跑過（沒有 Docker；E2E 是在本機跑五個引擎，不是在 runner 上）。`e2e` 失敗先下載 `e2e-report`；`docker` 失敗看是哪一行 `RUN` |
 | 2 | 備份正式資料庫（「資料庫維運」） | — |
-| 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行 | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項） |
+| 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行。**已在 2026-12-02 執行** | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項） |
 | 4 | Railway 的服務設定裡如果填了 Start Command，清掉（「JVM 參數」）。確認 Variables 裡原有的變數都還在；這次**沒有新增必填的變數** | 容器一啟動就結束（第 24 項） |
 | 5 | 合併、部署。照平常的方式：Railway 連著 GitHub 的話，合併到 `main` 就會自動建置；否則用 `railway up`。`.github/workflows/deploy.yml` 是停用的（`if: false`），不會替你部署 | 健康檢查 `/api/health` 300 秒內沒有回應，Railway 會把這次部署標成失敗、留著上一版 |
 | 6 | 看啟動 log（第 24 項的表）：版本是 4.1.3、沒有 `Schema validation`、`Started WegoApplication`。有舊的「已付」標記時會有一行 `Payment backfill: …`（第 23 項） | 第 24 項、第 23 項 |
@@ -553,7 +553,9 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 
 | 版本 | 要執行的 | 說明 |
 |------|----------|------|
-| 付款紀錄（change `payment-records`） | `openspec/changes/payment-records/payments.sql` | 新增 `payments` 表與一個索引。只有新增，舊版本的程式不受影響，所以可以提早執行；可以重複執行 |
+| 付款紀錄（change `payment-records`） | `openspec/changes/payment-records/payments.sql` | 新增 `payments` 表與一個索引，並打開這張表的 RLS。只有新增，舊版本的程式不受影響，所以可以提早執行；可以重複執行。**正式資料庫已在 2026-12-02 執行**（migration `create_payments_table`） |
+
+新的資料表一律打開 RLS（`alter table … enable row level security`）、不加 policy：Supabase 會把 `public` 裡新資料表的全部權限給 Data API 的角色（`anon`、`authenticated`），沒開 RLS 的表拿著 anon key 就能從 `https://[project-ref].supabase.co/rest/v1/` 讀寫。應用程式用資料表的擁有者（`postgres`）連線，RLS 管不到它，所以不受影響。
 
 順序：
 
