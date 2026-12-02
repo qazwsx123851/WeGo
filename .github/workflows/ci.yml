@@ -79,8 +79,12 @@ jobs:
   # The whole E2E suite on Chromium, the accessibility checks included (a11y.spec.ts
   # fails on any violation). The other engines run the cross-engine specs locally
   # (`npm run test:engines`); one engine keeps this job at a length people wait for.
+  # The runner is a named Ubuntu release, not `ubuntu-latest`: Playwright installs the
+  # browser's system packages for the releases it knows, and 1.58 does not know 26.04
+  # ("Playwright does not support chromium on ubuntu26.04-x64"). Move it together with
+  # @playwright/test in e2e/package.json.
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 60
 
     steps:
