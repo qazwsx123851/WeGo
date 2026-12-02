@@ -393,7 +393,7 @@ test.describe('Personal spending page', () => {
     await expect(chart.locator('svg.ui-bars__plot')).toHaveAttribute('aria-label', /每天花多少|平均|最多/);
     await expect(chart.locator('rect.ui-bars__bar')).toHaveCount(2);
     await expect(chart.locator('.ui-bars__days > span')).toHaveCount(2);
-    await expect(chart.locator('.ui-bars__days > span[data-today]')).toHaveText(localDay(0).shown);
+    await expect(chart.locator('.ui-bars__days > span[data-today]')).toHaveText(localDay(0).brief);
     await expect(page.getByTestId('daily-average')).toContainText('¥20,000');
     await expect(page.getByTestId('daily-peak')).toContainText('¥30,000');
 

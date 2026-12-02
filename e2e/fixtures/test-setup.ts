@@ -274,17 +274,25 @@ export async function setupAuthenticatedTrip(
 
 /**
  * A day `offset` days from today in the browser's (and this machine's) own time zone, as
- * the API takes it (`iso`) and as the pages show it (`shown`, MM/dd).
+ * the API takes it (`iso`), as the pages show it (`shown`, MM/dd), and as a chart names it
+ * under its bar, where there is less room (`brief`, M/d: ExpenseChartViewHelper).
+ *
+ * `shown` and `brief` are the same text from the 10th on in October to December, and not
+ * on the other days: a test that takes one for the other passes or fails by the calendar.
  *
  * Not `toISOString()`: that is the UTC day, which is yesterday for the first hours of a
  * day east of Greenwich.
  */
-export function localDay(offset: number): { iso: string; shown: string } {
+export function localDay(offset: number): { iso: string; shown: string; brief: string } {
   const date = new Date();
   date.setDate(date.getDate() + offset);
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
-  return { iso: `${date.getFullYear()}-${month}-${day}`, shown: `${month}/${day}` };
+  return {
+    iso: `${date.getFullYear()}-${month}-${day}`,
+    shown: `${month}/${day}`,
+    brief: `${date.getMonth() + 1}/${date.getDate()}`,
+  };
 }
 
 /**
