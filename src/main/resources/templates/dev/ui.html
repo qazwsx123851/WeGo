@@ -27,7 +27,7 @@
         </p>
         <nav aria-label="本頁內容" class="mt-5">
             <ul class="flex flex-wrap gap-2">
-                <li th:each="item : ${ { {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'}, {'nav','導覽'}, {'menus','選單'}, {'sheets','抽屜'}, {'dialogs','對話框'},
+                <li th:each="item : ${ { {'brand','品牌'}, {'colours','色彩'}, {'type','字級'}, {'icons','圖示'}, {'toasts','通知'}, {'nav','導覽'}, {'menus','選單'}, {'sheets','抽屜'}, {'dialogs','對話框'},
                                         {'buttons','按鈕'}, {'forms','表單'}, {'segmented','分段與分頁'}, {'amount','金額'}, {'dates','日期'},
                                         {'page-header','頁首'}, {'cards','行程卡'}, {'route','路線'}, {'rows','清單'}, {'todos','待辦與結算'},
                                         {'flap','翻牌'}, {'states','狀態'} } }">
@@ -37,6 +37,44 @@
             </ul>
         </nav>
     </header>
+
+    <!--/* ============ 品牌 ============ */-->
+    <section id="brand" data-testid="dev-brand" class="mb-12 scroll-mt-6" aria-labelledby="brand-h">
+        <h2 id="brand-h" class="text-2xl">品牌</h2>
+        <p class="mt-1 max-w-[60ch] text-ink-2">
+            產品叫 Plan Pin。標誌是看板上的一格翻牌，做成地圖上的圖釘；中間那顆黃色的燈就是「Pin」。
+            同一顆燈在首頁的看板上隔開兩個字。標誌在亮色與暗色主題都是同一組顏色。
+        </p>
+        <div class="mt-4 flex flex-wrap items-end gap-x-10 gap-y-6">
+            <div>
+                <p class="flex items-end gap-4" data-testid="dev-brand-marks">
+                    <span class="text-sm"><svg th:replace="~{fragments/ui/brand :: logo}"></svg></span>
+                    <span class="text-xl"><svg th:replace="~{fragments/ui/brand :: logo}"></svg></span>
+                    <span class="text-2xl"><svg th:replace="~{fragments/ui/brand :: logo}"></svg></span>
+                    <span class="text-4xl"><svg th:replace="~{fragments/ui/brand :: logo}"></svg></span>
+                </p>
+                <p class="mt-2 text-sm text-ink-3">標誌：大小跟著字級</p>
+            </div>
+            <div>
+                <p data-testid="dev-brand-lockup"><span th:replace="~{fragments/ui/brand :: lockup}"></span></p>
+                <p class="mt-2 text-sm text-ink-3">標誌加名稱：桌機的導覽</p>
+            </div>
+            <div>
+                <div class="ui-board" data-testid="dev-brand-board">
+                    <p class="m-0"><span class="sr-only">Plan Pin</span><span aria-hidden="true"><wego-flap value="PLAN·PIN" class="text-3xl" data-testid="dev-brand-flap">PLAN·PIN</wego-flap></span></p>
+                </div>
+                <p class="mt-2 text-sm text-ink-3">看板上的名稱：首頁</p>
+            </div>
+        </div>
+        <dl class="mt-5 grid max-w-[70ch] grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-md text-ink-2">
+            <dt class="font-bold text-ink">模板</dt>
+            <dd><code class="ui-num">~{fragments/ui/brand :: lockup}</code>（標誌加名稱）、<code class="ui-num">~{fragments/ui/brand :: logo}</code>（只有標誌；外面的元素要自己有名稱）。</dd>
+            <dt class="font-bold text-ink">燈</dt>
+            <dd><code class="ui-num">&lt;wego-flap&gt;</code> 的值裡寫一個間隔號（·），那一格就是燈。翻牌是圖，名稱另外用 <code class="ui-num">sr-only</code> 的文字寫一次。</dd>
+            <dt class="font-bold text-ink">分頁圖示</dt>
+            <dd><code class="ui-num">static/favicon.svg</code> 是同一張圖，顏色寫死在檔案裡（它讀不到 token）：改一邊，另一邊也要改。</dd>
+        </dl>
+    </section>
 
     <!--/* ============ 色彩 ============ */-->
     <section id="colours" data-testid="dev-colours" class="mb-12 scroll-mt-6" aria-labelledby="colours-h">

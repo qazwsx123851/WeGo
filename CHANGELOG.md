@@ -7,6 +7,16 @@
 
 ## [Unreleased]
 
+### 產品改名為 Plan Pin（2026-12-02）
+
+- **名稱**：畫面上的 WeGo 都改成 Plan Pin——每一頁的標題、首頁、登入頁、導覽、行程清單的說明、助手的自我介紹（提示詞）、`/api/health` 的 `application`、範例行程的機票、訂房確認與兩張票券
+- **標誌**：看板上的一格翻牌，做成地圖上的圖釘，中間一顆指標黃的燈（`fragments/ui/brand.html`、`components/brand.css`、`--brand` 三個 token）。分頁圖示換成同一張圖
+- **首頁的看板**：字樣是 `PLAN·PIN`，中間那一格是燈（`<wego-flap>` 的值裡寫間隔號；`flap.css` 的 `[data-lamp]`）；320px 起八格排成一行
+- **導覽與登入頁**：桌機導覽的頂端是標誌加名稱；登入頁是標誌，名稱在標題裡
+- 瀏覽器上方的顏色（`theme-color`）從重構前的天空藍改成頁面的底色，亮暗各一個
+- **沒有改的**：網址、Railway 的網域、資料庫、程式裡的識別字（`com.wego`、`<wego-*>`、`WeGo.ui`、`X-WeGo-*`、cookie 與快取的名字、`wego.*` 設定、`WEGO_*` 環境變數）。已經登入的人、存在裝置上的離線頁面都不受影響
+- 要另外手動做的：Google OAuth 同意畫面上的應用程式名稱（在 Google Cloud Console 改）
+
 ### 這一版的重點（介面重構，2026-11-18～28；還沒上線）
 
 整個介面重寫了一次。既有的頁面網址照常能用（`/dashboard` 轉到 `/trips`）；資料庫只多一張 `payments` 表，既有的資料表沒有改；沒有頁面使用的四個結算 API 移除了。細節在下面各節；每一批做了什麼、量到什麼數字在 `openspec/changes/ui-refactor/baseline.md`。

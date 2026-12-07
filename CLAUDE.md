@@ -1,6 +1,8 @@
-# WeGo - AI 開發指南
+# Plan Pin - AI 開發指南
 
 > 旅遊規劃協作平台 | Spring Boot 4.1 + Thymeleaf + Tailwind CSS + Supabase
+>
+> 產品在 2026-12-02 從 WeGo 改名為 **Plan Pin**。改的是使用者看得到的名稱與標誌；程式裡的識別字沒有改（套件 `com.wego`、自訂元素 `<wego-*>`、`WeGo.ui`、`X-WeGo-*` 標頭、`wego.*` 設定與 `WEGO_*` 環境變數、資料夾與 repo 名稱），文件裡出現這些地方照舊寫 `wego`。 名稱與標誌的寫法在 `docs/ui-design-guide.md` 6.8。
 
 ## 回覆規則
 **永遠使用繁體中文回覆使用者。** 程式碼、檔名、技術術語可保留英文,但所有對話、說明、註解、commit message 描述等面向使用者的文字皆須使用繁體中文。
@@ -37,7 +39,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
-| 設計規則 | `docs/ui-design-guide.md`（v3.1；第 11 節「常態規則」是一定要守的） |
+| 設計規則 | `docs/ui-design-guide.md`（v3.1；第 11 節「常態規則」是一定要守的；產品名稱與標誌在 6.8） |
 | 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
 | 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
 | 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～010；`openspec/changes/ui-refactor/design.md`、`baseline.md` |

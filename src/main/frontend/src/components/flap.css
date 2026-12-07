@@ -3,6 +3,8 @@
  * elements/wego-flap.js).
  *
  *   <wego-flap>      a row of cells; `font-size` sets its size, `--flap-ink` its ink
+ *   [data-lamp]      a half of a cell that shows the lamp, not a character (a middle dot
+ *                    in the value): the board's signal colour, round in every face
  *   .ui-board        the dark board: the header of a trip. Dark in both themes.
  *
  * Before the element has run, the value is plain text in the same face and size, so the
@@ -101,6 +103,14 @@ wego-flap:not([data-ready]) {
 
 .ui-flap__fold-bottom {
   transform-origin: 50% 0;
+}
+
+/* The lamp: drawn, so that it is round whatever the face, and cut by the seam and turned
+   by the fold like a character. The face is as tall as the whole cell, so the two halves
+   show the upper and the lower half of one circle. */
+.ui-flap > span > i[data-lamp] {
+  background: radial-gradient(circle at 50% 50%, var(--board-signal) 0.2em, transparent calc(0.2em + 0.6px));
+  color: transparent;
 }
 
 /* The seam between the two halves */

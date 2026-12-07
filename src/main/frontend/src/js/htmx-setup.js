@@ -1,5 +1,5 @@
 /**
- * htmx for WeGo: one place for the behaviour every htmx request shares.
+ * htmx for Plan Pin: one place for the behaviour every htmx request shares.
  *
  * htmx sends a request when an element with hx-get / hx-post is used, and puts the HTML the
  * server returns into the page. A template only declares where the response goes; everything

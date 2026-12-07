@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
+<!--/*
+    The product's name and mark: Plan Pin (components/brand.css; docs/ui-design-guide.md, 6.8).
+
+    Usage:
+        <span th:replace="~{fragments/ui/brand :: lockup}"></span>     the mark and the name
+        <svg th:replace="~{fragments/ui/brand :: logo}"></svg>         the mark alone
+
+    The lockup is a <span>: put it in the link or the heading that needs it, and size it
+    with `font-size` there. The mark is decoration (aria-hidden); the name beside it is the
+    text. Where the mark stands alone, the element around it needs its own name.
+
+    The mark is drawn here, not in the icon sprite: it has three colours, and they come from
+    the tokens through the classes. static/favicon.svg is the same drawing.
+
+    Where the name is written for the pages: here, in fragments/head.html (the title of
+    every page) and in the few sentences that say it (index.html, login.html,
+    trip/fragments.html).
+*/-->
+<span th:fragment="lockup" class="ui-brand"><svg th:replace="~{::logo}"></svg><span class="ui-brand__name">Plan Pin</span></span>
+
+<svg th:fragment="logo" class="ui-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path class="ui-mark__cell" d="M10.5 1.5h11A5.5 5.5 0 0 1 27 7v10.2c0 1.5-.6 2.9-1.6 4L16 30.7 6.6 21.2a5.6 5.6 0 0 1-1.6-4V7a5.5 5.5 0 0 1 5.5-5.5Z"/>
+    <path class="ui-mark__lit" d="M5 11.75V7a5.5 5.5 0 0 1 5.5-5.5h11A5.5 5.5 0 0 1 27 7v4.75Z"/>
+    <circle class="ui-mark__lamp" cx="16" cy="11.75" r="4.5"/>
+    <rect class="ui-mark__seam" x="5" y="11.35" width="22" height="0.8"/>
+</svg>
+</html>

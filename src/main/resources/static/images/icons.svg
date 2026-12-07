@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg">
 <!--
-  WeGo icon sprite: every icon of the rebuilt UI, one <symbol> each (docs/ui-design-guide.md, 6.7).
+  Plan Pin icon sprite: every icon of the rebuilt UI, one <symbol> each (docs/ui-design-guide.md, 6.7).
   Line icons on a 24px grid. Colour, stroke width and size come from the element that uses
   them (.ui-icon in src/main/frontend/src/components/icon.css), not from this file.
 

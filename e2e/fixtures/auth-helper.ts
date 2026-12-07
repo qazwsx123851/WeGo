@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 /**
- * Authentication Helper for WeGo E2E Tests
+ * Authentication Helper for the Plan Pin E2E tests
  *
  * Provides utilities for authenticating in E2E tests using the
  * test authentication endpoint (only available in test/e2e profile).

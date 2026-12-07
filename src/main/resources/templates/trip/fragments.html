@@ -25,7 +25,7 @@
 
 <aside th:fragment="intro" id="trip-intro" class="trips-intro" aria-labelledby="trip-intro-h" data-testid="trip-intro">
     <div>
-        <h2 id="trip-intro-h" class="trips-intro__title">WeGo 可以做什麼</h2>
+        <h2 id="trip-intro-h" class="trips-intro__title">Plan Pin 可以做什麼</h2>
         <ul class="trips-intro__list">
             <li><svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg><span>建立行程，把同行的人邀進來。</span></li>
             <li><svg th:replace="~{fragments/ui/icon :: icon('pin', 20)}"></svg><span>在「路線」排每天要去的地方，站與站之間的交通時間會自動算好。</span></li>
@@ -91,7 +91,7 @@
 </div>
 
 <th:block th:fragment="saved">
-    <title th:text="|${trip.title} - WeGo|">東京四天 - WeGo</title>
+    <title th:text="|${trip.title} - Plan Pin|">東京四天 - Plan Pin</title>
     <main th:replace="~{trip/view :: main(false)}"></main>
 </th:block>
 
@@ -101,7 +101,7 @@
     Expects: what templates/trip/view.html expects.
 */-->
 <th:block th:fragment="refresh">
-    <title th:text="|${trip.title} - WeGo|">東京四天 - WeGo</title>
+    <title th:text="|${trip.title} - Plan Pin|">東京四天 - Plan Pin</title>
     <main th:replace="~{trip/view :: main(false)}"></main>
     <a th:replace="~{trip/view :: members-link(true)}"></a>
 </th:block>

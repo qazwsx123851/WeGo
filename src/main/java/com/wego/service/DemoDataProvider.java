@@ -62,8 +62,8 @@ public class DemoDataProvider {
     private static final Instant UPDATED_AT = Instant.parse("2026-03-25T10:30:00Z");
 
     /** The sizes of the sample ticket images in static/images/demo. */
-    private static final long SHIBUYA_TICKET_BYTES = 38273;
-    private static final long TEAMLAB_TICKET_BYTES = 36094;
+    private static final long SHIBUYA_TICKET_BYTES = 37858;
+    private static final long TEAMLAB_TICKET_BYTES = 35668;
 
     // --- Member names ---
     private static final String NAME_XIAOMING = "\u5c0f\u660e";
@@ -190,9 +190,9 @@ public class DemoDataProvider {
      */
     public List<DocumentResponse> getDemoDocuments() {
         return List.of(
-                document(1, "\u96fb\u5b50\u6a5f\u7968 TPE\u2013NRT", "eticket.pdf", "application/pdf", 3529,
+                document(1, "\u96fb\u5b50\u6a5f\u7968 TPE\u2013NRT", "eticket.pdf", "application/pdf", 3540,
                         "tickets", null, null, MEMBER_XIAOMING, NAME_XIAOMING),
-                document(2, "\u98ef\u5e97\u8a02\u623f\u78ba\u8a8d", "hotel-booking.pdf", "application/pdf", 3619,
+                document(2, "\u98ef\u5e97\u8a02\u623f\u78ba\u8a8d", "hotel-booking.pdf", "application/pdf", 3630,
                         "reservations", 1, null, MEMBER_MEIKA, NAME_MEIKA),
                 document(3, "\u6e0b\u8c37 Sky \u5165\u5834\u5238", "shibuya-sky-ticket.png", "image/png", SHIBUYA_TICKET_BYTES,
                         "tickets", null, activityId(2, 3), MEMBER_XIAOMING, NAME_XIAOMING),

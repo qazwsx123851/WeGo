@@ -32,8 +32,8 @@ test.describe('Authentication Flow', () => {
     test('shows app branding on login page', async ({ page }) => {
       await page.goto('/login');
 
-      // Should show WeGo branding
-      const branding = page.getByRole('heading', { name: '登入 WeGo' });
+      // Should show the product's name
+      const branding = page.getByRole('heading', { name: '登入 Plan Pin' });
       await expect(branding).toBeVisible();
     });
   });

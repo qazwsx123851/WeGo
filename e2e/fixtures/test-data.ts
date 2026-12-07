@@ -1,5 +1,5 @@
 /**
- * Test Data Fixtures for WeGo E2E Tests
+ * Test Data Fixtures for the Plan Pin E2E tests
  *
  * Contains reusable test data for trips, activities, expenses, etc.
  */

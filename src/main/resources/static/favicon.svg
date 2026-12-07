@@ -1,16 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <defs>
-    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#0EA5E9"/>
-      <stop offset="100%" style="stop-color:#0284C7"/>
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="8" fill="url(#grad)"/>
-  <path d="M6 22L10 10L16 18L22 10L26 22"
-        stroke="white"
-        stroke-width="2.5"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        fill="none"/>
-  <circle cx="16" cy="8" r="2" fill="#F97316"/>
+  <!--
+    Plan Pin: one cell of the departure board that is also a pin, with its lamp.
+    The same drawing as templates/fragments/ui/brand.html. The colours are the light
+    theme's --brand, --brand-lit, --brand-seam and --signal (src/main/frontend/src/tokens.css):
+    a file on its own cannot read the tokens. Change one, change the other.
+  -->
+  <path fill="#1F47E6" d="M10.5 1.5h11A5.5 5.5 0 0 1 27 7v10.2c0 1.5-.6 2.9-1.6 4L16 30.7 6.6 21.2a5.6 5.6 0 0 1-1.6-4V7a5.5 5.5 0 0 1 5.5-5.5Z"/>
+  <path fill="#3A5DE9" d="M5 11.75V7a5.5 5.5 0 0 1 5.5-5.5h11A5.5 5.5 0 0 1 27 7v4.750Z"/>
+  <circle fill="#FFC629" cx="16" cy="11.75" r="4.5"/>
+  <rect fill="#1838C2" x="5" y="11.35" width="22" height="0.8"/>
 </svg>

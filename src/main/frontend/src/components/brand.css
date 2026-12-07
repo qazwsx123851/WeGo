@@ -1,0 +1,54 @@
+/*
+ * The name and the mark of the product: Plan Pin (templates/fragments/ui/brand.html).
+ *
+ *   .ui-mark    the mark: one cell of the departure board that is also a pin. Its lamp is
+ *               the yellow dot; the seam of the flap runs through it. The same lamp sits
+ *               between the two words on the landing page's board (flap.css, [data-lamp]).
+ *   .ui-brand   the mark and the name side by side: the navigation from 1024px
+ *
+ * The mark keeps its colours in both themes (--brand, --brand-lit, --brand-seam, --signal):
+ * it is a thing, like the board. The name is text and takes the colour of the text around
+ * it. Size the pair with `font-size`; the mark follows.
+ *
+ * static/favicon.svg is the same drawing with the light theme's values written in it (a
+ * file on its own cannot read the tokens): change one, change the other.
+ */
+.ui-mark {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  overflow: visible;
+}
+
+.ui-mark__cell {
+  fill: var(--brand);
+}
+
+/* The upper flap catches the light */
+.ui-mark__lit {
+  fill: var(--brand-lit);
+}
+
+.ui-mark__seam {
+  fill: var(--brand-seam);
+}
+
+.ui-mark__lamp {
+  fill: var(--signal);
+}
+
+.ui-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.36em;
+  color: var(--ink);
+  font: 800 var(--text-xl) / 1 var(--f-ui);
+  letter-spacing: -0.015em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* The name sits a little low beside the mark: the pin's point is below its middle */
+.ui-brand__name {
+  padding-top: 0.06em;
+}

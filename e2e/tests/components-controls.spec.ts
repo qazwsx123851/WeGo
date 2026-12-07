@@ -735,6 +735,32 @@ test.describe('Split-flap', () => {
     expect(await cells(days)).toBe('11');
     expect(await days.locator('.ui-flap [style*="transform"]').count()).toBe(0);
   });
+
+  test('E2E-UI-081b: a middle dot in the value is the lamp; the mark and the name', async ({ page }) => {
+    await openComponentPage(page);
+    const flap = page.getByTestId('dev-brand-flap');
+    await centre(flap);
+
+    expect(await cells(flap)).toBe('PLAN·PIN');
+    // The lamp is drawn on the halves of its cell; it is not a character of the face
+    const lamp = flap.locator('.ui-flap[data-c="·"]');
+    await expect(lamp.locator('i[data-lamp]')).toHaveCount(4);
+    await expect(flap.locator('i[data-lamp]')).toHaveCount(4);
+    const face = lamp.locator('.ui-flap__top > i');
+    expect(await face.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('radial-gradient');
+    // A cell that turns from the lamp to a letter loses it
+    await flap.evaluate((el) => el.setAttribute('value', 'PLANNPIN'));
+    await expect.poll(() => cells(flap), { timeout: 8000 }).toBe('PLANNPIN');
+    await expect(flap.locator('.ui-flap__top > i[data-lamp], .ui-flap__bottom > i[data-lamp]')).toHaveCount(0);
+
+    // The mark: decoration beside the name, the same drawing at every size
+    const lockup = page.getByTestId('dev-brand-lockup');
+    await expect(lockup).toHaveText('Plan Pin');
+    await expect(lockup.locator('svg.ui-mark')).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.getByTestId('dev-brand-marks').locator('svg.ui-mark')).toHaveCount(4);
+    // The words for a screen reader are beside the cells, which are hidden from it
+    await expect(page.getByTestId('dev-brand-board').locator('p > .sr-only')).toHaveText('Plan Pin');
+  });
 });
 
 test.describe('Cards, rows and states', () => {

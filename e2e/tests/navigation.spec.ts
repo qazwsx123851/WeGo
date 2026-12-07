@@ -182,7 +182,14 @@ test.describe('Navigation', () => {
     expect(rail.y).toBe(0);
     expect(rail.height).toBe(DESKTOP.height);
     expect(rail.width).toBeLessThan(220);
-    await expect(page.getByTestId('nav-trip-brand')).toBeVisible();
+    // The mark and the name: the name is the link's text, the mark is decoration
+    const brand = page.getByTestId('nav-trip-brand');
+    await expect(brand).toBeVisible();
+    await expect(brand).toHaveText('Plan Pin');
+    await expect(brand).toHaveAccessibleName('Plan Pin');
+    await expect(brand.locator('svg.ui-mark')).toHaveAttribute('aria-hidden', 'true');
+    const brandBox = await box(brand);
+    expect(brandBox.height).toBeGreaterThanOrEqual(44);
     // Items are stacked
     const first = await box(page.getByTestId('nav-trip-overview'));
     const second = await box(page.getByTestId('nav-trip-activities'));

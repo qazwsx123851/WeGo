@@ -41,11 +41,12 @@ test.describe('Landing page', () => {
   test('E2E-PUB-001: the landing page leads to signing in and to the sample trip', async ({ page }) => {
     await page.goto('/');
 
-    await expect(page).toHaveTitle(/WeGo/);
+    await expect(page).toHaveTitle(/ - Plan Pin$/);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('一群人出門，看同一份行程');
-    // The name is text for a screen reader; the cells over it are decoration
-    await expect(page.getByTestId('home-brand').locator('wego-flap')).toHaveAttribute('value', 'WEGO');
-    await expect(page.getByTestId('home-brand').locator('.sr-only')).toHaveText('WEGO');
+    // The name is words for a screen reader; the cells are a picture of it, hidden from one
+    const brand = page.getByTestId('home-brand');
+    await expect(brand.locator(':scope > .sr-only')).toHaveText('Plan Pin');
+    await expect(brand.locator(':scope > [aria-hidden="true"] wego-flap')).toHaveAttribute('value', 'PLAN·PIN');
     await expect(page.locator('h1')).toHaveCount(1);
 
     const signIn = page.getByTestId('auth-google-login');
@@ -87,9 +88,15 @@ test.describe('Landing page', () => {
     await expect(page.locator('wego-flap[autoplay]')).toHaveCount(1);
     const flap = page.getByTestId('home-brand').locator('wego-flap');
     await expect(flap.locator('.ui-flaps')).toHaveAttribute('aria-hidden', 'true');
-    await expect(flap.locator('.ui-flap')).toHaveCount(4);
+    await expect(flap.locator('.ui-flap')).toHaveCount(8);
     // The cells run through other letters and stop on the name
-    await expect.poll(() => cells(flap)).toBe('WEGO');
+    await expect.poll(() => cells(flap)).toBe('PLAN·PIN');
+    // Between the two words is the lamp, not a character: both halves of that cell draw it
+    const lamp = flap.locator('.ui-flap[data-c="·"]');
+    await expect(lamp).toHaveCount(1);
+    await expect(lamp.locator('.ui-flap__top > i')).toHaveAttribute('data-lamp', '');
+    await expect(lamp.locator('.ui-flap__bottom > i')).toHaveAttribute('data-lamp', '');
+    await expect(flap.locator('.ui-flap:not([data-c="·"]) i[data-lamp]')).toHaveCount(0);
   });
 
   test('E2E-PUB-002b: with reduced motion the name is there at once', async ({ page }) => {
@@ -98,7 +105,8 @@ test.describe('Landing page', () => {
     await page.waitForSelector('html[data-app-js="ready"]');
 
     const flap = page.getByTestId('home-brand').locator('wego-flap');
-    expect(await cells(flap)).toBe('WEGO');
+    expect(await cells(flap)).toBe('PLAN·PIN');
+    await expect(flap.locator('.ui-flap[data-c="·"] .ui-flap__top > i')).toHaveAttribute('data-lamp', '');
     expect(await flap.locator('.ui-flap [style*="transform"]').count()).toBe(0);
   });
 
@@ -303,7 +311,15 @@ test.describe('Sign-in page', () => {
   test('E2E-PUB-006: the sign-in page says what brought the person there, and which browsers work', async ({ page }) => {
     await page.goto('/login');
 
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('登入 WeGo');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('登入 Plan Pin');
+    // The mark alone leads back to the landing page: the link has its own name, 44px to touch
+    const back = page.getByTestId('auth-back-home');
+    await expect(back).toHaveAttribute('href', '/');
+    await expect(back).toHaveAccessibleName('Plan Pin 首頁');
+    await expect(back.locator('svg.ui-mark')).toHaveAttribute('aria-hidden', 'true');
+    const mark = await back.boundingBox();
+    expect(mark!.width).toBeGreaterThanOrEqual(44);
+    expect(mark!.height).toBeGreaterThanOrEqual(44);
     await expect(page.getByTestId('auth-google-login')).toHaveAttribute('href', '/oauth2/authorization/google');
     await expect(page.getByTestId('login-browsers')).toContainText('Safari 16.4、Chrome 111、Firefox 128');
     await expect(page.getByTestId('login-demo-link')).toHaveAttribute('href', '/demo/trip');
@@ -412,7 +428,8 @@ test.describe('Without JavaScript', () => {
     try {
       await page.goto('/');
       // The name is plain text in the same place
-      await expect(page.getByTestId('home-brand')).toHaveText('WEGO');
+      await expect(page.getByTestId('home-brand').locator('wego-flap')).toHaveText('PLAN·PIN');
+      await expect(page.getByTestId('home-brand').locator(':scope > .sr-only')).toHaveText('Plan Pin');
       await expect(page.getByTestId('home-brand')).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await expect(page.getByTestId('home-sample-card')).toBeVisible();

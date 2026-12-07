@@ -197,7 +197,7 @@ export async function apiDelete<T = unknown>(
 }
 
 /**
- * Standard API response wrapper from WeGo backend.
+ * Standard API response wrapper from the backend.
  */
 export interface ApiResponse<T> {
   success: boolean;

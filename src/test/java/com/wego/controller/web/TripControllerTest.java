@@ -870,7 +870,7 @@ class TripControllerTest {
 
             String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
             assertThat(html).doesNotContain("<html").doesNotContain("hx-swap-oob");
-            assertThat(html).contains("<title>Tokyo Trip - WeGo</title>");
+            assertThat(html).contains("<title>Tokyo Trip - Plan Pin</title>");
             assertThat(html).containsPattern("<main id=\"main-content\"[^>]*data-testid=\"trip-overview-page\"");
             verify(tripService).updateTrip(eq(tripId), any(UpdateTripRequest.class), eq(userId));
         }

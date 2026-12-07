@@ -36,7 +36,7 @@
                            {'expenses', '花費', 'receipt', '/expenses'},
                            {'documents', '文件', 'file', '/documents'},
                            {'profile', '我的', 'user', '/profile'} }}">
-    <a class="ui-nav__brand" th:href="${inDemo} ? @{/} : @{/trips}" th:attr="data-testid=|nav-${kind}-brand|">We<b>Go</b></a>
+    <a class="ui-nav__brand" th:href="${inDemo} ? @{/} : @{/trips}" th:attr="data-testid=|nav-${kind}-brand|"><span th:replace="~{fragments/ui/brand :: lockup}"></span></a>
     <nav class="ui-nav__bar" th:aria-label="${kind == 'trip'} ? '行程內導覽' : '全站導覽'" th:attr="data-testid=|nav-${kind}|">
         <span class="ui-nav__thumb" aria-hidden="true"></span>
         <a th:each="item : ${items}" class="ui-nav__item"

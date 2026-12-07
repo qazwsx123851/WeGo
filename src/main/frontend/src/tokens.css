@@ -1,5 +1,5 @@
 /*
- * WeGo design tokens — the single source for colour, type, shape, elevation, motion and layers.
+ * Plan Pin design tokens — the single source for colour, type, shape, elevation, motion and layers.
  *
  * Design language: 航廈 (docs/ui-design-guide.md v3). Values come from the proposal page
  * (docs/design-system/wego-ui-kit.html); change them here, never in a template or component.
@@ -37,6 +37,13 @@
   --signal-hover: #F4B700;
   --signal-soft: #FFF3C7;
   --on-signal: #0E1B3D;
+
+  /* The mark (components/brand.css): a flap cell that is a pin. Its own cobalt, because the
+     accent turns pale in the dark theme and the mark is a thing, not a text colour. The
+     lamp in it is --signal. */
+  --brand: #1F47E6;
+  --brand-lit: #3A5DE9;
+  --brand-seam: #1838C2;
 
   /* Meaning */
   --pos: #086B4B;
@@ -134,6 +141,10 @@
   --signal-soft: #3D3210;
   --on-signal: #0E1B3D;
 
+  --brand: #3D61F5;
+  --brand-lit: #5474F6;
+  --brand-seam: #1F47E6;
+
   --pos: #4FD8A4;
   --pos-soft: #0D3A2C;
   --on-pos: #04231A;
@@ -172,7 +183,7 @@
 
 /*
  * Tokens that share a name with a Tailwind default (see the file comment): `text-sm` is
- * 13px and `ease-out` is the WeGo curve. Not in a cascade layer, so they win over the
+ * 13px and `ease-out` is the curve of this design. Not in a cascade layer, so they win over the
  * values Tailwind writes in its `theme` layer. Sizes are in rem so they follow the reader's
  * font-size setting.
  */

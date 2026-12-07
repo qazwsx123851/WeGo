@@ -16,8 +16,8 @@
 <div class="ui-page pub">
     <main id="main-content" class="ui-page__main" data-testid="login-page">
         <section class="ui-card pub-card" aria-labelledby="login-title">
-            <a class="pub-brand" th:href="@{/}" data-testid="auth-back-home" aria-label="WeGo 首頁">WEGO</a>
-            <h1 id="login-title">登入 WeGo</h1>
+            <a class="pub-brand" th:href="@{/}" data-testid="auth-back-home" aria-label="Plan Pin 首頁"><svg th:replace="~{fragments/ui/brand :: logo}"></svg></a>
+            <h1 id="login-title">登入 Plan Pin</h1>
 
             <p th:if="${param.error}" class="pub-note" data-tone="neg" role="alert" data-testid="login-error">
                 <svg th:replace="~{fragments/ui/icon :: icon('alert', 20)}"></svg>
@@ -33,7 +33,7 @@
                 <span>範例行程只能看，內容不會被更改。登入之後就能建立自己的行程。</span>
             </p>
 
-            <p>用 Google 帳號登入。第一次登入時會建立你的 WeGo 帳號，不用另外註冊。</p>
+            <p>用 Google 帳號登入。第一次登入時會建立你的 Plan Pin 帳號，不用另外註冊。</p>
 
             <div class="pub-actions">
                 <a class="ui-btn ui-btn--lg ui-btn--block ui-btn--google" th:href="@{/oauth2/authorization/google}" data-testid="auth-google-login">

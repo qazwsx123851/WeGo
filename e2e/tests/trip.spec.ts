@@ -268,7 +268,7 @@ test.describe('A trip\'s settings', () => {
     await expect(page.getByTestId('trip-title')).toHaveText('東京五天');
     await expect(page.getByTestId('trip-description')).toHaveText('多留一天');
     await expect(page.getByTestId('overview-day')).toHaveCount(5);
-    await expect(page).toHaveTitle('東京五天 - WeGo');
+    await expect(page).toHaveTitle('東京五天 - Plan Pin');
     expect(path(page)).toBe(`/trips/${tripId}`);
     expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
     // The answer's <title> went to the document's head, not into the page

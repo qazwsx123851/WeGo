@@ -137,7 +137,7 @@ test.describe('Reading without a connection', () => {
     await expect(page.getByTestId('offline-page')).toBeVisible();
     await expect(page.getByTestId('offline-title')).toHaveText('這一頁還沒存下來');
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/todos$`));
-    await expect(page).toHaveTitle('離線中 - WeGo');
+    await expect(page).toHaveTitle('離線中 - Plan Pin');
     // Styled, and nobody's page: no navigation, no name
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.ui-card')!).borderRadius)).not.toBe('0px');
     await expect(page.locator('wego-nav')).toHaveCount(0);

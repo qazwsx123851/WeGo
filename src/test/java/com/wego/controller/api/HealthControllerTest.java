@@ -31,6 +31,6 @@ class HealthControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data.status").value("healthy"))
-            .andExpect(jsonPath("$.data.application").value("WeGo"));
+            .andExpect(jsonPath("$.data.application").value("Plan Pin"));
     }
 }

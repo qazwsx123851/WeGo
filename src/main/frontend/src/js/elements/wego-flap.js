@@ -12,6 +12,10 @@
  * Changing the `value` attribute flips the cells that differ. `play()` runs the arrival
  * again. With reduced motion the characters change at once.
  *
+ * A middle dot (·) in the value is a lamp: the cell shows the board's signal colour as a
+ * round light instead of a character (flap.css draws it on the halves marked `data-lamp`).
+ * It is what stands between the two words of the product's name on the landing page.
+ *
  * Size and colour: `font-size` of the element; `--flap-ink` for the characters.
  */
 import { prefersReducedMotion } from '../lib/reduced-motion.js';
@@ -21,12 +25,20 @@ const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const STEPS = 7; // characters a cell runs through before it arrives
 const STEP_MS = 76;
 const STAGGER_MS = 26;
+const LAMP = '·';
 
 /** The characters a cell runs through for `character`, or null when it just flips once. */
 function reelOf(character) {
   if (DIGITS.includes(character)) return DIGITS;
   if (LETTERS.includes(character)) return LETTERS;
   return null;
+}
+
+/** Writes `character` on one half of a cell. */
+function put(half, character) {
+  const face = half.firstChild;
+  face.textContent = character;
+  face.toggleAttribute('data-lamp', character === LAMP);
 }
 
 function wait(ms) {
@@ -136,7 +148,7 @@ export class WegoFlap extends HTMLElement {
     cell.dataset.c = character;
     cell.toggleAttribute('data-narrow', /[:/,.\s]/.test(character));
     cell.toggleAttribute('data-wide', character.codePointAt(0) > 0x2e7f);
-    for (const half of cell.children) half.firstChild.textContent = character;
+    for (const half of cell.children) put(half, character);
   }
 
   /** One flip: the top half falls away showing the new character behind it. */
@@ -148,9 +160,9 @@ export class WegoFlap extends HTMLElement {
     cell.toggleAttribute('data-narrow', /[:/,.\s]/.test(character));
     cell.toggleAttribute('data-wide', character.codePointAt(0) > 0x2e7f);
 
-    foldTop.firstChild.textContent = before;
-    foldBottom.firstChild.textContent = character;
-    top.firstChild.textContent = character;
+    put(foldTop, before);
+    put(foldBottom, character);
+    put(top, character);
     foldTop.style.visibility = 'visible';
     try {
       await foldTop.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(-90deg)' }], {
@@ -166,7 +178,7 @@ export class WegoFlap extends HTMLElement {
     } catch {
       // The animation was cancelled (the element left the page): finish in place
     }
-    bottom.firstChild.textContent = character;
+    put(bottom, character);
     foldTop.style.visibility = '';
     foldBottom.style.visibility = '';
   }

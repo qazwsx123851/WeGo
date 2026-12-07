@@ -10,28 +10,28 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 420 595] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
 endobj
 4 0 obj
-<< /Length 2817 >>
+<< /Length 2828 >>
 stream
 0.11 0.16 0.25 rg 0 515 420 80 re f
 1 1 1 rg
 BT /F2 20 Tf 32 552 Td (E-TICKET  (SAMPLE)) Tj ET
-BT /F1 10 Tf 32 532 Td (WeGo demo trip - not a real ticket) Tj ET
+BT /F1 10 Tf 32 532 Td (Plan Pin demo trip - not a real ticket) Tj ET
 0.11 0.16 0.25 rg
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 480 Td (PASSENGER) Tj ET
-0.11 0.16 0.25 rg BT /F2 15 Tf 32 464 Td (XIAOMING / WEGO) Tj ET
+0.11 0.16 0.25 rg BT /F2 15 Tf 32 464 Td (XIAOMING / PLAN PIN) Tj ET
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 434 Td (FROM) Tj ET
 0.11 0.16 0.25 rg BT /F2 15 Tf 32 418 Td (TPE  Taipei Taoyuan) Tj ET
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 388 Td (TO) Tj ET
 0.11 0.16 0.25 rg BT /F2 15 Tf 32 372 Td (NRT  Tokyo Narita) Tj ET
 0.82 0.84 0.87 RG 0.8 w [4 4] 0 d 32 350 m 388 350 l S [] 0 d
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 328 Td (FLIGHT) Tj ET
-0.11 0.16 0.25 rg BT /F2 15 Tf 32 312 Td (WG 101) Tj ET
+0.11 0.16 0.25 rg BT /F2 15 Tf 32 312 Td (PP 101) Tj ET
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 282 Td (DEPARTS) Tj ET
 0.11 0.16 0.25 rg BT /F2 15 Tf 32 266 Td (Day 1   08:50) Tj ET
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 236 Td (SEAT) Tj ET
 0.11 0.16 0.25 rg BT /F2 15 Tf 32 220 Td (24A) Tj ET
 0.82 0.84 0.87 RG 0.8 w [4 4] 0 d 32 198 m 388 198 l S [] 0 d
-0.42 0.45 0.5 rg BT /F1 9 Tf 32 176 Td (Booking reference  WEGO-DEMO) Tj ET
+0.42 0.45 0.5 rg BT /F1 9 Tf 32 176 Td (Booking reference  PLANPIN-DEMO) Tj ET
 0.42 0.45 0.5 rg BT /F1 9 Tf 32 162 Td (Show this page at the check-in counter.) Tj ET
 0.11 0.16 0.25 rg
 32.0 48 2.4 46 re f
@@ -128,10 +128,10 @@ xref
 0000000064 00000 n 
 0000000121 00000 n 
 0000000257 00000 n 
-0000003126 00000 n 
-0000003223 00000 n 
+0000003137 00000 n 
+0000003234 00000 n 
 trailer
 << /Size 7 /Root 1 0 R >>
 startxref
-3325
+3336
 %%EOF

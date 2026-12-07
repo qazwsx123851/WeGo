@@ -19,7 +19,10 @@
 <main id="main-content" class="home" data-testid="home-page">
 
     <section class="ui-board home-board" aria-labelledby="home-title" data-testid="home-board">
-        <p class="home-board__brand" data-testid="home-brand"><wego-flap th:replace="~{fragments/ui/flap :: flap('WEGO', true)}"></wego-flap></p>
+        <!--/* The name on the board: PLAN, a lamp, PIN (the middle dot is the lamp:
+             elements/wego-flap.js). The cells are a picture of the name, so the name is
+             there once more as plain words for a screen reader. */-->
+        <p class="home-board__brand" data-testid="home-brand"><span class="sr-only">Plan Pin</span><span aria-hidden="true"><wego-flap th:replace="~{fragments/ui/flap :: flap('PLAN·PIN', true)}"></wego-flap></span></p>
         <div class="home-board__say">
             <h1 id="home-title" class="home-board__title">一群人出門，看同一份行程</h1>
             <p class="home-board__text">路線、花費、文件、待辦都放在行程裡。同行的人都看得到，誰改了什麼，大家看到的都是最新的。</p>
@@ -88,7 +91,7 @@
         </section>
     </div>
 
-    <p class="home-foot">&copy; <span th:text="${#temporals.year(#temporals.createNow())}">2026</span> WeGo</p>
+    <p class="home-foot">&copy; <span th:text="${#temporals.year(#temporals.createNow())}">2026</span> Plan Pin</p>
 </main>
 </th:block>
 </body>

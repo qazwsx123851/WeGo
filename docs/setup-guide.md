@@ -1,6 +1,6 @@
-# WeGo 設定與編碼標準
+# Plan Pin 設定與編碼標準
 
-本文件為 WeGo 專案的統一參考指南，涵蓋外部 API 的申請與設定流程，以及 AI 輔助開發時應遵循的編碼標準與架構規範。
+本文件為 Plan Pin 專案的統一參考指南，涵蓋外部 API 的申請與設定流程，以及 AI 輔助開發時應遵循的編碼標準與架構規範。
 
 ## Part 1: 外部 API 設定
 
@@ -71,7 +71,7 @@
 4. 點擊「Create Credentials」→「OAuth client ID」
 5. 設定：
    - Application type: `Web application`
-   - Name: `WeGo Web Client`
+   - Name: `Plan Pin Web Client`
    - Authorized JavaScript origins: `http://localhost:8080`（部署後加上正式網域）
    - Authorized redirect URIs: `http://localhost:8080/login/oauth2/code/google`（部署後加上正式網域）
 6. 複製 Client ID 和 Client Secret

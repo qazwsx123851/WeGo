@@ -1,4 +1,4 @@
-# WeGo 維運手冊 (Runbook)
+# Plan Pin 維運手冊 (Runbook)
 
 > 最後更新: 2026-02-20 | 部署平台: Railway
 >
@@ -122,7 +122,7 @@ Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml
 
 ### 健康檢查端點
 
-對 `https://your-app.railway.app/api/health` 發送 GET 請求，預期回傳 JSON 包含 `success: true`、`application: "WeGo"`、`status: "healthy"` 及時間戳。
+對 `https://your-app.railway.app/api/health` 發送 GET 請求，預期回傳 JSON 包含 `success: true`、`application: "Plan Pin"`、`status: "healthy"` 及時間戳。
 
 ### Railway 監控
 

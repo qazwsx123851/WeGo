@@ -14,7 +14,7 @@ test.describe('Health Check', () => {
     const body = await response.json();
     expect(body.success).toBe(true);
     expect(body.data.status).toBe('healthy');
-    expect(body.data.application).toBe('WeGo');
+    expect(body.data.application).toBe('Plan Pin');
   });
 
   test('Health response has expected structure', async ({ request }) => {
@@ -31,14 +31,14 @@ test.describe('Health Check', () => {
 test.describe('Basic Page Loading', () => {
   test('Home page loads successfully', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle(/WeGo/);
+    await expect(page).toHaveTitle(/Plan Pin/);
 
     // Check for main content - landing page has body with content
     const heroSection = page.locator('body');
     await expect(heroSection).toBeVisible();
 
     // The name on the board, and what the app is
-    await expect(page.getByTestId('home-brand').locator('wego-flap')).toHaveAttribute('value', 'WEGO');
+    await expect(page.getByTestId('home-brand').locator('wego-flap')).toHaveAttribute('value', 'PLAN·PIN');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
@@ -61,7 +61,7 @@ test.describe('Basic Page Loading', () => {
     // If 200, should show login page or error page
     if (status === 200) {
       // Use .first() to handle multiple matches
-      const hasLoginOrError = await page.locator('text=/Google|WeGo|404|找不到/i').first().isVisible();
+      const hasLoginOrError = await page.locator('text=/Google|Plan Pin|404|找不到/i').first().isVisible();
       expect(hasLoginOrError).toBe(true);
     }
   });

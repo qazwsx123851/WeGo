@@ -14,6 +14,7 @@
  */
 @import './base.css';
 @import './icon.css';
+@import './brand.css';
 @import './button.css';
 @import './toast.css';
 @import './live.css';

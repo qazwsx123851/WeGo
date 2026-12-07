@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW" xmlns:th="http://www.thymeleaf.org">
 <!--
-    WeGo Head Fragment
+    Plan Pin head fragment
     Base HTML head element with meta tags, styles, and scripts.
 
     Usage:
@@ -12,8 +12,12 @@
 <head th:fragment="head(title)">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
-    <meta name="description" content="WeGo - 協作旅遊規劃平台">
-    <meta name="theme-color" content="#0EA5E9">
+    <meta name="description" content="Plan Pin：一群人出門，看同一份行程。路線、花費、文件、待辦都放在行程裡。">
+    <!--/* The colour a phone's browser gives its own bars: the page's ground (--paper in
+         tokens.css, light and dark; a <meta> cannot read a token, so the two values are
+         written here). It follows the device, not the choice on 「我的」. */-->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F1F4F9">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#060B1C">
 
     <!--/* The one script here without `defer`: it must run before the page is first drawn.
          It puts the chosen theme on <html> (so a dark page never flashes light) and sets up
@@ -28,7 +32,7 @@
     <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
     </th:block>
 
-    <title th:text="${title} + ' - WeGo'">WeGo</title>
+    <title th:text="${title} + ' - Plan Pin'">Plan Pin</title>
 
     <!-- Favicon -->
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">

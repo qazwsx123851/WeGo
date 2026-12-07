@@ -29,7 +29,7 @@ public class HealthController {
     public ApiResponse<Map<String, String>> health() {
         return ApiResponse.success(Map.of(
             "status", "healthy",
-            "application", "WeGo"
+            "application", "Plan Pin"
         ));
     }
 }
