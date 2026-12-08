@@ -63,7 +63,7 @@ test.describe('The sample trip', () => {
 
     // In from the landing page
     await page.goto('/');
-    await page.getByTestId('home-sample-card').click();
+    await page.getByTestId('home-demo-link').click();
     await expect(page).toHaveURL(/\/demo\/trip$/);
 
     for (const [address, pageId, item] of PAGES) {

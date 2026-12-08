@@ -1,10 +1,14 @@
 <!DOCTYPE html>
 <!--/*
-    The landing page (HomeController): what the app is, the way in, the sample trip, and
-    what a trip holds. No navigation: the person may never have used the app.
+    The landing page (HomeController): what the app is, the ways in (signing in, the
+    sample trip), and what a trip holds. No navigation: the person may never have used
+    the app.
 
-    Expects: sample (TripListViewHelper.Card, the sample trip, leading to /demo/trip),
-    signedIn.
+    Expects: signedIn.
+
+    Two blocks: the board, and the film. From 1024px they stand side by side, equally
+    wide and equally tall; the film's screen keeps its own proportions (360 by 220) at
+    every width (components/public.css, components/reel.css).
 
     Two things move. The name on the board (<wego-flap autoplay>) runs once when the page
     arrives. What a trip holds is a film of five scenes (fragments/reel.html,
@@ -40,16 +44,7 @@
         </div>
     </section>
 
-    <div class="home-side">
-        <section aria-labelledby="home-sample-h" data-testid="home-sample">
-            <h2 id="home-sample-h" class="home-h">範例行程，不用登入就能看</h2>
-            <a th:replace="~{fragments/ui/card :: pass(href=${sample.href}, title=${sample.title},
-                   fromCode=${sample.fromCode}, fromCity=${sample.fromNote}, toCode=${sample.toCode}, toCity=${sample.toNote},
-                   spoken=${sample.spoken}, dates=${sample.year}, length=${sample.length}, state=${sample.state},
-                   tag=${sample.tag}, tagTone=${sample.tagTone}, members=${sample.members}, testid='home-sample-card')}"></a>
-        </section>
-
-        <section class="ui-card" aria-labelledby="home-in-h" data-testid="home-parts">
+    <section class="ui-card home-film" aria-labelledby="home-in-h" data-testid="home-parts">
             <div class="reel" data-reel data-testid="home-reel">
                 <div class="reel__head">
                     <h2 id="home-in-h" class="home-h">一個行程裡有</h2>
@@ -88,8 +83,7 @@
                     </li>
                 </ul>
             </div>
-        </section>
-    </div>
+    </section>
 
     <p class="home-foot">&copy; <span th:text="${#temporals.year(#temporals.createNow())}">2026</span> Plan Pin</p>
 </main>
