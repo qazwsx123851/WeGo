@@ -10,7 +10,10 @@
  *   network-idle and every test that waits for it times out. The route page's map takes
  *   its tiles from tile.openstreetmap.org: those are answered with an empty picture too,
  *   so no test depends on that host or adds to its load. (A test about tiles that do not
- *   arrive routes them itself: a route of the page comes before this one.)
+ *   arrive routes them itself: a route of the page comes before this one.) The sample
+ *   trip's cover is a photograph on images.unsplash.com, and every page of the sample trip
+ *   waits for it: it had no time limit, so a slow answer from that host was a `page.goto`
+ *   that timed out. It is answered with the empty picture as well.
  * - Fonts and libraries from other hosts (Google Fonts, jsDelivr) are fetched once per worker
  *   and with a time limit. Every page waits for them before its `load` event; when one of
  *   those requests hung, `page.goto` timed out after 30 seconds on a page that was complete.
@@ -39,8 +42,11 @@ const TRANSPARENT_PNG = Buffer.from(
   'base64'
 );
 
-/** Pictures from other hosts: the weather icons, and the tiles of the route page's map */
-const EXTERNAL_IMAGES = /^https?:\/\/(openweathermap\.org\/img\/|tile\.openstreetmap\.org\/)/;
+/**
+ * Pictures from other hosts: the weather icons, the tiles of the route page's map, and the
+ * sample trip's cover (DemoDataProvider)
+ */
+const EXTERNAL_IMAGES = /^https?:\/\/(openweathermap\.org\/img\/|tile\.openstreetmap\.org\/|images\.unsplash\.com\/)/;
 
 /** What every page loads from other hosts (templates/fragments/head.html) */
 const EXTERNAL_ASSETS = /^https:\/\/(fonts\.googleapis\.com|fonts\.gstatic\.com|cdn\.jsdelivr\.net)\//;
