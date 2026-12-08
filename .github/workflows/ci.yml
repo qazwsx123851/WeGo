@@ -1,10 +1,19 @@
 name: CI
 
+# Not for a change that only touches the documentation: nothing that is built or tested
+# reads those files.
 on:
   push:
     branches: [main, develop]
+    paths-ignore: ['docs/**', 'openspec/**', '**/*.md']
   pull_request:
     branches: [main, develop]
+    paths-ignore: ['docs/**', 'openspec/**', '**/*.md']
+
+# A newer push to the same branch or pull request stops the run of the older one
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -19,7 +28,17 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: maven
+
+      # A cache for this job alone, and not the one setup-java keeps (`cache: maven`): that
+      # one has a single key for the whole workflow, and it is written once, by whichever
+      # job ends first. The jobs run different Maven goals and so need different plugins;
+      # every other job then finds the key taken and downloads what it misses on every run.
+      - name: Keep the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-build-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-build-
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -53,14 +72,11 @@ jobs:
             exit 1
           fi
 
-      - name: Build with Maven
-        run: ./mvnw clean verify -DskipTests
-
-      - name: Run tests
-        run: ./mvnw test -Dspring.profiles.active=test
-
-      - name: Generate coverage report
-        run: ./mvnw jacoco:report
+      # One run of Maven. The CSS and JS were built two steps up, so Maven does not build
+      # them again (-Dskip.frontend=true). Packaging is not done here: the docker job builds
+      # the jar the way a deploy does.
+      - name: Run tests and write the coverage report
+        run: ./mvnw -B test jacoco:report -Dspring.profiles.active=test -Dskip.frontend=true
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
@@ -79,13 +95,38 @@ jobs:
   # The whole E2E suite on Chromium, the accessibility checks included (a11y.spec.ts
   # fails on any violation). The other engines run the cross-engine specs locally
   # (`npm run test:engines`); one engine keeps this job at a length people wait for.
+  #
+  # The suite is split over several runners, each with a server of its own, and the length
+  # of CI is the length of the slowest of them. Playwright splits by the number of tests,
+  # so the accessibility checks have parts to themselves: they are few and long, and
+  # among the others they would make one part much slower than the rest. Every one of
+  # their titles starts with "E2E-A11Y-", which is what keeps them out of the other parts.
+  # Together the parts must run every test once: docs/testing-guide.md, section 8, says how
+  # to check that after changing them.
+  #
   # The runner is a named Ubuntu release, not `ubuntu-latest`: Playwright installs the
   # browser's system packages for the releases it knows, and 1.58 does not know 26.04
   # ("Playwright does not support chromium on ubuntu26.04-x64"). Move it together with
   # @playwright/test in e2e/package.json.
   e2e:
+    name: e2e (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: a11y-1
+            args: tests/a11y.spec.ts --shard=1/2
+          - name: a11y-2
+            args: tests/a11y.spec.ts --shard=2/2
+          - name: rest-1
+            args: --grep-invert "E2E-A11Y-" --shard=1/3
+          - name: rest-2
+            args: --grep-invert "E2E-A11Y-" --shard=2/3
+          - name: rest-3
+            args: --grep-invert "E2E-A11Y-" --shard=3/3
 
     steps:
       - name: Checkout code
@@ -96,7 +137,15 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-          cache: maven
+
+      # The parts run the same Maven goals, so they share one cache (see the build job for
+      # why it is not setup-java's)
+      - name: Keep the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-e2e-${{ hashFiles('pom.xml') }}
+          restore-keys: maven-e2e-
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -115,19 +164,24 @@ jobs:
         working-directory: e2e
         run: npm ci
 
+      # Only the headless build: the tests never open a window here. The browser is not
+      # cached: restoring it takes about as long as downloading it, and the system packages
+      # (--with-deps) cannot be cached at all.
       - name: Install Chromium
         working-directory: e2e
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Run E2E and accessibility tests
         working-directory: e2e
-        run: npx playwright test --project=chromium
+        run: npx playwright test --project=chromium ${{ matrix.args }}
 
+      # One report per part: results.json has how long each test took, which is what to
+      # look at before changing the number of parts or of workers
       - name: Upload the E2E report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: e2e-report
+          name: e2e-report-${{ matrix.name }}
           path: |
             e2e/test-results/html-report/
             e2e/test-results/results.json
@@ -145,20 +199,3 @@ jobs:
 
       - name: Build the image
         run: docker build -t wego:ci .
-
-  lint:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
-          cache: maven
-
-      - name: Check code style
-        run: ./mvnw checkstyle:check || true

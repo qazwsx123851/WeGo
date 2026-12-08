@@ -48,7 +48,7 @@ Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml
 
 | 步驟 | 做什麼 | 出問題時 |
 |------|--------|----------|
-| 1 | push 分支、開 PR。等 GitHub Actions 的四個工作：`build`（Java 與 JS 測試、建置輸出是不是最新）、`e2e`（Chromium 上全部的 spec，含無障礙）、`docker`（`docker build .`）、`lint` | `e2e` 與 `docker` 在開發的機器上沒有跑過（沒有 Docker；E2E 是在本機跑五個引擎，不是在 runner 上）。`e2e` 失敗先下載 `e2e-report`；`docker` 失敗看是哪一行 `RUN` |
+| 1 | push 分支、開 PR。等 GitHub Actions 的工作：`build`（Java 與 JS 測試、建置輸出是不是最新）、`e2e`（Chromium 上全部的 spec，含無障礙；分成 `a11y-1`、`a11y-2`、`rest-1`～`rest-3` 五份同時跑）、`docker`（`docker build .`） | `e2e` 與 `docker` 在開發的機器上沒有跑過（沒有 Docker；E2E 是在本機跑五個引擎，不是在 runner 上）。`e2e` 失敗先下載失敗那一份的 `e2e-report-<名稱>`；`docker` 失敗看是哪一行 `RUN` |
 | 2 | 備份正式資料庫（「資料庫維運」） | — |
 | 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行。**已在 2026-12-02 執行** | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項） |
 | 4 | Railway 的服務設定裡如果填了 Start Command，清掉（「JVM 參數」）。確認 Variables 裡原有的變數都還在；這次**沒有新增必填的變數** | 容器一啟動就結束（第 24 項） |

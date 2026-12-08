@@ -5,6 +5,7 @@
 > 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.1；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
+> - 2026-12-07: CI 縮短（原本一輪約 21 分鐘）— `e2e` job 分成五份同時跑（`a11y-1`、`a11y-2`、`rest-1`～`rest-3`），每份兩個 worker；`a11y.spec.ts` 原本一個案例掃完全部頁面，改成一個區塊一個案例（E2E-A11Y-011～034，掃的狀態不變）；E2E-A11Y-001／002 與 `A11Y_REPORT_ONLY`、`test:a11y:report` 移除（它們掃的頁面都在 011 之後的案例裡）；`build` job 的 Maven 從三次併成一次；`lint` job 移除（`checkstyle:check || true` 不會失敗，專案也沒有 checkstyle 規則）；只改文件的提交不跑 CI。分法與改了之後怎麼檢查見 `docs/testing-guide.md` 第 8 節
 > - 2026-12-02: 產品改名為 Plan Pin — 名稱與標誌在 `fragments/ui/brand.html`（`lockup`、`logo`）與 `components/brand.css`；首頁看板的字樣是 `<wego-flap>` 的值 `PLAN·PIN`（間隔號那一格是燈，`flap.css` 的 `[data-lamp]`）；`static/favicon.svg` 是同一張圖。程式裡的識別字（`com.wego`、`<wego-*>`、`WeGo.ui`、`X-WeGo-*`、`wego.*`、`WEGO_*`）沒有改
 > - 2026-11-29: 首頁的短片 — 「一個行程裡有」從清單變成五個場景的輪播：`fragments/reel.html`（場景的 SVG）、`components/reel.css`（所有動作）、`js/pages/home.js`（換場、暫停、停住的條件）；`first-paint.js` 在 `<html>` 加上 `js`。見「首頁的短片」
 > - 2026-11-28: 付款紀錄（change `payment-records`，ADR-010）— 結算＝分攤 − 付款：`Payment`、`PaymentRepository`、`domain/settlement/Balances`、`PaymentBackfill`；`SettlementService#recordPayment`／`removePayment`／`getPayments`；外幣花費的匯率在記帳時固定（`ExchangeRateService#rateToFix`、`Expense#atFixedRate`）；四個標記分攤的 API 移除。**新增資料表 `payments`，部署前要先執行 `openspec/changes/payment-records/payments.sql`**

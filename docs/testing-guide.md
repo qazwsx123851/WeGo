@@ -281,23 +281,42 @@ JaCoCo 排除以下類別的覆蓋率計算：
 
 #### GitHub Actions 工作流程
 
-CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 到 `main`/`develop` 時觸發。
+CI 工作流程定義於 `.github/workflows/ci.yml`，在 push 和 pull request 到 `main`/`develop` 時觸發。只改文件的提交（只動到 `docs/`、`openspec/`、`*.md`）不觸發。同一個分支或 PR 有新的 push 時，還在跑的那一輪會被取消。
+
+三個 job 同時跑，所以 CI 的長度就是最慢那個 job 的長度。
 
 **執行步驟（`build` job）：**
 
 1. 設定 JDK 17（Temurin 發行版）與 Node 20，啟用 Maven 與 npm 快取
 2. 安裝前端相依套件（`npm ci`），執行 JS 單元測試（`npm test`）
 3. 建置 CSS 與 JS（`npm run build`），並檢查提交的 `static/css/` 與 `static/js/dist/` 是不是最新的；過期、或有新的輸出檔沒加進版控就失敗
-4. `./mvnw clean verify -DskipTests`，再執行 `./mvnw test`
-5. 產生 JaCoCo 覆蓋率報告並上傳；低於 80% 只發出警告
+4. `./mvnw -B test jacoco:report -Dspring.profiles.active=test -Dskip.frontend=true`：Maven 只跑一次，測試與 JaCoCo 覆蓋率報告一起做（CSS／JS 用上一步建好的；打包由 `docker` job 驗證）
+5. 上傳覆蓋率報告；低於 80% 只發出警告
 
-**`e2e` job**：在 Chromium 上跑全部的 Playwright spec，包含無障礙檢查（`a11y.spec.ts` 有違規就失敗）。先編譯，再由 Playwright 自己啟動 e2e profile 的伺服器（`CI` 環境變數存在時不重建 CSS／JS，直接用提交的輸出；一次一個 worker、失敗重試兩次）。報告上傳成 `e2e-report`。其他引擎（WebKit、mobile Safari、Firefox）的跨引擎 spec 仍在本機跑：`npm run test:engines`。
+**`e2e` job**：在 Chromium 上跑全部的 Playwright spec，包含無障礙檢查（`a11y.spec.ts` 有違規就失敗）。先編譯，再由 Playwright 自己啟動 e2e profile 的伺服器（`CI` 環境變數存在時不重建 CSS／JS，直接用提交的輸出；一次兩個 worker、失敗重試兩次）。其他引擎（WebKit、mobile Safari、Firefox）的跨引擎 spec 仍在本機跑：`npm run test:engines`。
+
+全部的 spec 分給五台 runner 同時跑（job 的 `matrix`），每台有自己的伺服器，各自上傳報告 `e2e-report-<名稱>`（裡面的 `results.json` 有每個測試花多久）：
+
+| 名稱 | 跑什麼 |
+|------|--------|
+| `a11y-1`、`a11y-2` | `tests/a11y.spec.ts`，分兩份（`--shard=n/2`） |
+| `rest-1`～`rest-3` | 其餘的 spec，分三份（`--grep-invert "E2E-A11Y-" --shard=n/3`） |
+
+無障礙檢查自己一組，是因為 Playwright 照「測試的個數」平分，而它的案例少、每個都長，混在一起會讓其中一份特別慢。它和其他案例靠標題分開：**`a11y.spec.ts` 每個案例的標題都要以 `E2E-A11Y-` 開頭，其他 spec 的標題不能有這個字串。**
+
+改了分法之後，確認每個測試都剛好跑一次（在 `e2e/` 底下；後兩個數字相加要等於第一個）：
+
+```bash
+npx playwright test --project=chromium --list | tail -1
+npx playwright test --project=chromium tests/a11y.spec.ts --list | tail -1
+npx playwright test --project=chromium --grep-invert "E2E-A11Y-" --list | tail -1
+```
+
+要不要多分幾份、worker 要不要調高（`playwright.config.ts` 的 `workers`），先看各份報告裡的耗時。runner 是 4 核心，伺服器與瀏覽器共用。
 
 **`docker` job**：`docker build .`，也就是 Railway 部署時會做的建置。映像檔用提交的 CSS／JS（`-Dskip.frontend=true`），不在裡面跑 Node。
 
-另有 `lint` job 執行 checkstyle（不擋合併）。
-
-在本機模擬 `e2e` job：先停掉 8080 上的伺服器，再 `cd e2e && CI=1 npx playwright test --project=chromium`。
+在本機模擬 `e2e` job 的其中一份：先停掉 8080 上的伺服器，再 `cd e2e && CI=1 npx playwright test --project=chromium --grep-invert "E2E-A11Y-" --shard=1/3`（無障礙那一組是 `CI=1 npx playwright test --project=chromium tests/a11y.spec.ts`）。
 
 ---
 
@@ -742,15 +761,15 @@ grep -nE "locator\(['\"]\.|\[class" e2e/tests/*.ts   # 應該沒有結果
 
 **無障礙檢查**（`e2e/tests/a11y.spec.ts`，使用 `@axe-core/playwright`）
 
-- 掃描 12 個主要頁面，亮、暗主題各一次，規則為 WCAG 2.2 AA。
-- **有任何違規就失敗**。違規清單印在輸出，並附在報告的 `a11y-light.json`、`a11y-dark.json`。
-- 想一次看完全部違規、不要在第一個失敗就停：`A11Y_REPORT_ONLY=1`（只影響 E2E-A11Y-001／002；其他案例一律會失敗）。
+- 每一頁在使用者會遇到的每一種狀態各掃一次（有內容、空的、抽屜打開、欄位有錯、demo 行程裡的同一頁），亮、暗主題各一次，規則為 WCAG 2.2 AA。
+- 案例照產品的區塊分，單數是亮色、雙數是暗色：E2E-A11Y-003～010 是 `/dev/ui`；011～034 依序是待辦、總覽、路線、花費、統計與結算、個人花費、文件、成員與邀請、行程清單與行程設定、助手、全站花費／文件與「我的」、首頁／登入／錯誤頁。一個區塊一個案例，它們才能同時跑；每個案例用自己的帳號、自己建資料。
+- **有任何違規就失敗**。一個案例會掃完它全部的狀態再失敗，失敗訊息列出每一筆：哪個狀態、哪條規則、哪個元素（對比不足時連同量到的顏色）。
+- 頁面多了一種狀態：加進那個區塊的案例。案例的標題要以 `E2E-A11Y-` 開頭（CI 靠它把無障礙檢查分到自己的 runner，見第 8 節的 `e2e` job）。
 - axe 的 `violations` 是確定的違規；`incomplete` 需要人工判斷。違規數為 0 不代表頁面就是無障礙的。
 
 ```bash
 cd e2e
 npm run test:a11y          # 有違規就失敗
-npm run test:a11y:report   # 只報告
 ```
 
 **跨引擎**
@@ -822,7 +841,7 @@ VISUAL_BASELINE=1 npx playwright test tests/visual-baseline.spec.ts --project=ch
 - 不用 jsdom。它沒有 `inert`、版面與 Web Animations，測得過不代表瀏覽器裡是對的；元件的行為直接在五個引擎上測。
 - 要讓邏輯能在 Node 測，就不要在模組載入時碰 `document`、`window`；時間來源用參數傳入（範例：`lib/motion.js` 的 `run({ clock })` 與 `test/motion.test.js`）。
 - `/dev/ui` 只在 `dev` 與 `e2e` profile 存在（`DevUiController`），用真的片段與打包檔渲染每個元件。新增元件時在這一頁加一節，並在這兩支 spec 之一補鍵盤與焦點的測試。
-- `a11y.spec.ts` 的 E2E-A11Y-003～010 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**，不受 `A11Y_REPORT_ONLY` 影響。003／004 是剛載入的樣子；操作後才有的狀態另外掃：通知（005／006）、選單與抽屜與對話框（007／008）、控制項的其他狀態（009／010：送出中的按鈕、缺日期的錯誤、移動中的一站、勾掉的待辦、已付的結算、超支的預算條）。元件多了一種看得到的狀態，就加進 009／010。
+- `a11y.spec.ts` 的 E2E-A11Y-003～010 掃 `/dev/ui`（亮、暗），**有任何違規就失敗**。003／004 是剛載入的樣子；操作後才有的狀態另外掃：通知（005／006）、選單與抽屜與對話框（007／008）、控制項的其他狀態（009／010：送出中的按鈕、缺日期的錯誤、移動中的一站、勾掉的待辦、已付的結算、超支的預算條）。元件多了一種看得到的狀態，就加進 009／010。
 - 在元件頁上寫測試時要知道的事：
   - 開頭關掉平滑捲動（兩支 spec 的 `openComponentPage` 都有），否則 WebKit 滿載時會在捲動動畫還沒結束時點擊。
   - `getByLabel('金額')` 也會比對到 `aria-label`、`aria-labelledby` 含這兩個字的區塊與按鈕；用 `{ exact: true }` 或 `getByRole('textbox', { name: … })`。
@@ -877,7 +896,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 #### 12.1 現有的 spec（2026-11-28）
 
-`e2e/tests/` 有 32 支 spec；五個 project 合計 1437 個測試。每個案例的名字以編號開頭，要找某個行為的測試就搜編號的字首。
+`e2e/tests/` 有 32 支 spec；五個 project 合計 1547 個測試。每個案例的名字以編號開頭，要找某個行為的測試就搜編號的字首。
 
 | spec | 編號 | 測什麼 |
 |------|------|--------|

@@ -54,8 +54,12 @@ export default defineConfig({
   /* Retry on CI only */
   retries: process.env.CI ? 2 : 0,
 
-  /* Opt out of parallel tests on CI */
-  workers: process.env.CI ? 1 : undefined,
+  /*
+   * On CI two at a time: the runner has four cores, and the server under test and the
+   * browsers share them. The suite is also split over several runners there (the matrix of
+   * the e2e job in .github/workflows/ci.yml), each with a server of its own.
+   */
+  workers: process.env.CI ? 2 : undefined,
 
   /* Reporter to use */
   reporter: [

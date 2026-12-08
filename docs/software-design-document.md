@@ -1124,7 +1124,7 @@ Google Maps API 已從 Distance Matrix API 遷移至 Routes API（computeRouteMa
 |------|------|
 | Java 測試 | 2033 個，143 個測試檔案 |
 | JS 單元測試 | 155 個 |
-| E2E 測試 | 32 個 spec 檔案；五個 project（Chromium、桌機與手機的 WebKit、Firefox、手機 Chromium）合計 1437 個 |
+| E2E 測試 | 32 個 spec 檔案；五個 project（Chromium、桌機與手機的 WebKit、Firefox、手機 Chromium）合計 1547 個 |
 | REST API 端點（`controller/api`） | 67 個 |
 | Web 端點（`controller/web`，含片段） | 87 個 |
 | Service 類別 | 44 個（其中 12 個 ViewHelper） |
