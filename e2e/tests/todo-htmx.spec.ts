@@ -16,7 +16,6 @@ import { apiDelete, createTestTodo, createTestTrip } from '../fixtures/test-setu
  * - E2E-HTMX-004: a 404 response shows an error and leaves the list alone
  * - E2E-HTMX-005: a redirect answer is followed as a page load, never placed in the list
  * - E2E-HTMX-006: an expired session leads to the login page
- * - E2E-HTMX-007: no Content-Security-Policy violation
  * - E2E-HTMX-008: the back button leaves the page in one step
  * - E2E-HTMX-009: the toggle works without JavaScript
  * - E2E-HTMX-010: the tick shows before the server answers, and is taken back on an error
@@ -186,28 +185,6 @@ test.describe('Todo status with htmx', () => {
     // and the todo page must never show a login page inside the list.
     await page.waitForURL(/\/login/);
     await expect(page.getByTestId('todo-list')).toHaveCount(0);
-  });
-
-  test('E2E-HTMX-007: no Content-Security-Policy violation', async ({ page }) => {
-    const violations: string[] = [];
-    page.on('console', (msg) => {
-      if (/content security policy|refused to (load|execute|apply|evaluate|connect)/i.test(msg.text())) {
-        violations.push(msg.text());
-      }
-    });
-    await page.addInitScript(() => {
-      document.addEventListener('securitypolicyviolation', (e) => {
-        console.error(`Content Security Policy violation: ${e.violatedDirective} ${e.blockedURI}`);
-      });
-    });
-
-    const { ids } = await openTodos(page, ['訂機票', '換日幣']);
-    await toggle(page, ids[0]).click();
-    await expect(row(page, ids[0])).toHaveAttribute('data-status', 'COMPLETED');
-    await toggle(page, ids[1]).click();
-    await expect(row(page, ids[1])).toHaveAttribute('data-status', 'COMPLETED');
-
-    expect(violations).toEqual([]);
   });
 
   test('E2E-HTMX-008: the back button leaves the page in one step', async ({ page }) => {

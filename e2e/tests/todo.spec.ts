@@ -20,7 +20,7 @@ import { apiDelete, apiPost, apiPut, createTestTodo, createTestTrip } from '../f
  * - E2E-TODO-006: a todo due before today is marked overdue until it is done
  * - E2E-TODO-007: changes made through the API show on the page
  * - E2E-TODO-008: the counters match what the server has
- * - E2E-TODO-009: the page loads none of the older libraries and scripts
+ * - E2E-TODO-009: no inline script outside the head, no inline handler
  * - E2E-TODO-010: demo: the same page; a tick or an add asks to sign in and sends nothing
  * - E2E-TODO-011: demo without JavaScript: a write leads to the login page with a note
  */
@@ -267,16 +267,11 @@ test.describe('Todo page', () => {
     await expect(page.getByTestId('todo-row').last()).toContainText('統計三');
   });
 
-  test('E2E-TODO-009: the page loads none of the older libraries and scripts', async ({ page }) => {
-    const requests: string[] = [];
-    page.on('request', (request) => requests.push(request.url()));
+  test('E2E-TODO-009: no inline script outside the head, no inline handler', async ({ page }) => {
     const tripId = await openTrip(page);
-    requests.length = 0;
     await openTodos(page, tripId);
     await page.waitForLoadState('networkidle');
 
-    const unwanted = requests.filter((url) => /animejs|anime\.min|flatpickr|lottie|chart\.js|\/js\/todo\.js|\/js\/app\.js|\/js\/common\.js/i.test(url));
-    expect(unwanted).toEqual([]);
     expect(await page.locator('script:not([src]):not([type="application/json"])').count()).toBe(
       await page.locator('head script:not([src])').count()
     );

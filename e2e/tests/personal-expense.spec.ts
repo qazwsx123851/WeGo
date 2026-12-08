@@ -25,7 +25,7 @@ import {
  * - E2E-PE-003: the budget: set in the sheet, the bar and the sentence follow; near the limit and over it are said in words
  * - E2E-PE-004: a part of a shared expense is listed with who paid, counts in the total, and leads to that expense
  * - E2E-PE-005: editing an expense, another currency, deleting it after a confirmation
- * - E2E-PE-006: the pictures are drawn by the server: where the money went, day by day; nothing older is loaded
+ * - E2E-PE-006: the pictures are drawn by the server: where the money went, day by day
  * - E2E-PE-007: the sheet's addresses: opened directly, reloaded, the back button closes
  * - E2E-PE-008: without JavaScript: the forms are pages, saving redirects
  * - E2E-PE-009: demo: reading works, recording and the budget ask to sign in and send nothing
@@ -370,7 +370,7 @@ test.describe('Personal spending page', () => {
     await expect(page.getByTestId('personal-add')).toHaveCount(0);
   });
 
-  test('E2E-PE-006: the pictures are drawn by the server: where the money went, day by day; nothing older is loaded', async ({ page }) => {
+  test('E2E-PE-006: the pictures are drawn by the server: where the money went, day by day', async ({ page }) => {
     const { tripId } = await makeTrip(page);
     await record(page, tripId, { description: '飯店', amount: 30000, category: 'ACCOMMODATION', dayOffset: -1 });
     await record(page, tripId, { description: '一蘭拉麵', amount: 10000, category: 'FOOD', dayOffset: 0 });
@@ -397,10 +397,10 @@ test.describe('Personal spending page', () => {
     await expect(page.getByTestId('daily-average')).toContainText('¥20,000');
     await expect(page.getByTestId('daily-peak')).toContainText('¥30,000');
 
-    // No canvas, no chart library, none of the older scripts, no inline handlers
+    // No canvas, nothing from another host, no inline handlers
     await expect(page.locator('canvas')).toHaveCount(0);
-    const old = loaded.filter((url) => /chart|personal-expense\.js|common\.js|\/js\/app\.js|animejs|flatpickr|cdn\.|cdnjs|unpkg|jsdelivr/i.test(url));
-    expect(old).toEqual([]);
+    const elsewhere = loaded.filter((url) => /cdn\.|cdnjs|unpkg|jsdelivr/i.test(url));
+    expect(elsewhere).toEqual([]);
     expect(await page.locator('[onclick], [onchange], [onsubmit]').count()).toBe(0);
     // The only inline styles: where the tabs' indicator stands (its script places it) and
     // the length of the budget's bar

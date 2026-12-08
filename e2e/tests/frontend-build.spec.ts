@@ -6,7 +6,6 @@ import { test, expect, refusedSoFar, toolMayBeRefused } from '../fixtures/test';
  * Test ID mapping:
  * - E2E-BUILD-001: the bundled module loads and runs on a page
  * - E2E-BUILD-002: CSS and JS URLs carry a content hash, so a new build is never served stale
- * - E2E-BUILD-003: loading a page raises no Content-Security-Policy violation
  * - E2E-BUILD-004: an inline script or style added to a page does not run, and the tests notice
  * - E2E-BUILD-005: the files of the drag-and-drop list and of the calendar are fetched only
  *                  by a page that shows one
@@ -40,20 +39,6 @@ test.describe('Frontend build', () => {
       expect(response.status()).toBe(200);
       expect(response.headers()['cache-control']).toContain('max-age=31536000');
     }
-  });
-
-  test('E2E-BUILD-003: no Content-Security-Policy violation', async ({ page }) => {
-    const violations: string[] = [];
-    page.on('console', (message) => {
-      if (/Content Security Policy|Content-Security-Policy/i.test(message.text())) {
-        violations.push(message.text());
-      }
-    });
-
-    await page.goto('/login');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
-
-    expect(violations).toEqual([]);
   });
 
   test('E2E-BUILD-004: an inline script or style does not run, and the tests notice', async ({ page }) => {

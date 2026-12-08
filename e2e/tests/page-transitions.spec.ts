@@ -12,7 +12,7 @@ import { createTestTrip } from '../fixtures/test-setup';
  * asks the browser what it can do and checks the matching behaviour.
  *
  * Test ID mapping:
- * - E2E-VT-001: pages opt in with CSS; the old <meta name="view-transition"> is gone
+ * - E2E-VT-001: pages opt in with CSS; the script that decides direction does not wait for the page
  * - E2E-VT-002: between items of the trip bar the content moves forward or back; the bar stays
  * - E2E-VT-003: between items of the global bar likewise; between the two bars it cross-fades
  * - E2E-VT-004: a trip card and the header of its trip page are shared, there and back
@@ -95,9 +95,8 @@ async function travel(page: Page, from: string, testId: string, url: string, sup
 }
 
 test.describe('Page transitions', () => {
-  test('E2E-VT-001: pages opt in with CSS; the old meta tag is gone', async ({ page }) => {
+  test('E2E-VT-001: pages opt in with CSS; the script that decides direction does not wait', async ({ page }) => {
     await page.goto('/login');
-    await expect(page.locator('meta[name="view-transition"]')).toHaveCount(0);
     // The script that decides direction is in the head and does not wait for the page
     const script = page.locator('head script[src*="first-paint"]');
     await expect(script).toHaveCount(1);

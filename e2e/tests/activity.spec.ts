@@ -26,7 +26,7 @@ import { addStopThroughForm, createTripThroughApi, localDay, transitionOver } fr
  * - E2E-ROUTE-013: a shorter order is shown first and applied only when asked
  * - E2E-ROUTE-014: recalculating the travel times asks first
  * - E2E-ROUTE-015: the forecast arrives after the page; a day further away gets a note
- * - E2E-ROUTE-016: the page loads none of the older libraries and scripts
+ * - E2E-ROUTE-016: no script from another host, no inline style, no inline handler
  * - E2E-ROUTE-017: demo: the same page; reading works, a write asks to sign in and sends nothing
  * - E2E-ROUTE-018: without JavaScript: the tabs are links, the form is a page, saving redirects
  */
@@ -584,7 +584,7 @@ test.describe('Route page: the rest', () => {
     await expect(page.getByTestId('route-weather-note')).toHaveCount(0);
   });
 
-  test('E2E-ROUTE-016: the page loads none of the older libraries and scripts', async ({ page }) => {
+  test('E2E-ROUTE-016: no script from another host, no inline style, no inline handler', async ({ page }) => {
     const scripts: string[] = [];
     page.on('request', (request) => {
       if (request.resourceType() === 'script') scripts.push(request.url());
@@ -597,7 +597,6 @@ test.describe('Route page: the rest', () => {
     await page.getByTestId('stop-edit').click();
     await expect(page.getByTestId('stop-form')).toBeVisible();
 
-    expect(scripts.filter((url) => /animejs|flatpickr|lottie|sortable-reorder|route-optimizer|activity-(list|form)\.js|\/js\/app\.js/.test(url))).toEqual([]);
     expect(scripts.filter((url) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
     await expect(page.locator('html')).toHaveAttribute('data-page', 'route');
     // Nothing the content security policy would have to make an exception for

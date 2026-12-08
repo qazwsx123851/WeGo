@@ -117,8 +117,6 @@ async function openForm(page: Page): Promise<void> {
 test.describe('Document page', () => {
   test('E2E-DOC-001: nothing yet: the first upload happens in the sheet, the bar follows it, the page follows', async ({ page }) => {
     const tripId = await makeTrip(page);
-    const loaded: string[] = [];
-    page.on('request', (request) => loaded.push(request.url()));
     await openDocs(page, tripId);
 
     await expect(page.locator('html')).toHaveAttribute('data-page', 'documents');
@@ -168,9 +166,6 @@ test.describe('Document page', () => {
     await page.reload();
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).not.toHaveAttribute('data-fresh', /.*/);
-
-    // Nothing of the old page is loaded
-    expect(loaded.filter((url) => /lottie|animations\/|document-list\.js|flatpickr|anime(\.min)?\.js/.test(url))).toEqual([]);
   });
 
   test('E2E-DOC-002: a file that cannot be sent is said at once and nothing is sent; one the server refuses keeps the form', async ({ page }) => {

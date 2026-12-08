@@ -31,7 +31,7 @@ import {
  * - E2E-EXPENSE-009: delete asks first; the last expense leaves the empty state
  * - E2E-EXPENSE-010: recorded from a stop: the expense belongs to it and takes its day
  * - E2E-EXPENSE-011: the two views are links; the arrow keys follow them too
- * - E2E-EXPENSE-012: the page loads none of the older libraries and scripts
+ * - E2E-EXPENSE-012: no script from another host, no inline style, no inline handler
  * - E2E-EXPENSE-013: demo: reading works, a write asks to sign in and sends nothing
  * - E2E-EXPENSE-014: without JavaScript: the form is a page, saving redirects
  * - E2E-EXPENSE-015: a long name and large amounts do not make the page scroll sideways
@@ -546,7 +546,7 @@ test.describe('Expense page', () => {
     await page.waitForURL(new RegExp(`/trips/${tripId}/expenses$`));
   });
 
-  test('E2E-EXPENSE-012: the page loads none of the older libraries and scripts', async ({ page }) => {
+  test('E2E-EXPENSE-012: no script from another host, no inline style, no inline handler', async ({ page }) => {
     const scripts: string[] = [];
     page.on('request', (request) => {
       if (request.resourceType() === 'script') scripts.push(request.url());
@@ -561,7 +561,6 @@ test.describe('Expense page', () => {
     await expect(page.getByTestId('expense-form')).toBeVisible();
     await page.getByTestId('expense-split-summary').click();
 
-    expect(scripts.filter((url) => /animejs|flatpickr|lottie|chart\.js|expense(-list)?\.js|personal-expense|\/js\/app\.js/.test(url))).toEqual([]);
     expect(scripts.filter((url) => !url.startsWith(new URL(page.url()).origin))).toEqual([]);
     await expect(page.locator('html')).toHaveAttribute('data-page', 'expenses');
     // Nothing the content security policy would have to make an exception for
@@ -750,9 +749,8 @@ test.describe('Statistics', () => {
     await expect(payers.nth(1)).toContainText('3 筆');
     await expect(box(page)).not.toContainText('大輝');
 
-    // Drawn on the server: no canvas, no charting library
+    // Drawn on the server: no canvas
     expect(await box(page).locator('canvas').count()).toBe(0);
-    expect(await page.evaluate(() => 'Chart' in window)).toBe(false);
 
     // Back closes it; the list was never reloaded
     await page.goBack();

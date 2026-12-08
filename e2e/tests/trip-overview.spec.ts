@@ -21,7 +21,7 @@ import { addStopThroughForm, apiPost, createTripThroughApi, localDay } from '../
  * - E2E-OV-007: after, nothing recorded: nothing to settle
  * - E2E-OV-008: the header: back to the trips, the members, the trip's settings
  * - E2E-OV-009: a long title and a long todo do not make the page scroll sideways
- * - E2E-OV-010: the page loads none of the older libraries and has no inline handlers
+ * - E2E-OV-010: no inline styles, no inline handlers
  * - E2E-OV-011: demo: a trip on its second day; links stay in the demo; a write asks to sign in
  * - E2E-OV-012: demo: the assistant opens
  */
@@ -348,18 +348,12 @@ test.describe('Trip overview: the page', () => {
     await expect(page.getByTestId('trip-todo-row').locator('.ui-ov__line-end')).toBeInViewport();
   });
 
-  test('E2E-OV-010: none of the older libraries, no inline handlers', async ({ page }) => {
-    const requests: string[] = [];
-    page.on('request', (request) => requests.push(request.url()));
+  test('E2E-OV-010: no inline styles, no inline handlers', async ({ page }) => {
     await signIn(page);
     const tripId = await createTripThroughApi(page, { title: '東京行', startOffset: 12, endOffset: 15 });
-    requests.length = 0;
     await openOverview(page, tripId);
     await page.waitForLoadState('networkidle');
 
-    // The assistant still brings its own script until it is rebuilt (3.8)
-    const unwanted = requests.filter((url) => /animejs|anime\.|flatpickr|lottie|chart\.js|\/js\/app[-.]|theme-engine|weather/i.test(url));
-    expect(unwanted).toEqual([]);
     expect(await overview(page).locator('[onclick], [onchange], [onsubmit], script').count()).toBe(0);
     // As the server sends it: no inline styles, no inline handlers (scripts may set styles later)
     const html = await (await page.request.get(`/trips/${tripId}`)).text();

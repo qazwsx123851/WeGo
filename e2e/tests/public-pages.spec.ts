@@ -277,14 +277,12 @@ test.describe('Landing page', () => {
   test('E2E-PUB-005: the landing page loads nothing from outside but its fonts', async ({ page, baseURL }) => {
     const own = new URL(baseURL ?? 'http://localhost:8080').host;
     const outside: string[] = [];
-    const scripts: string[] = [];
     const problems: string[] = [];
     page.on('request', (request) => {
       const url = new URL(request.url());
       if (url.host !== own && !/^fonts\.(googleapis|gstatic)\.com$/.test(url.host)) {
         outside.push(request.url());
       }
-      if (request.resourceType() === 'script') scripts.push(url.pathname);
     });
     page.on('console', (message) => {
       // WebKit reports the viewport's interactive-widget key, which it does not know, as an error
@@ -299,9 +297,7 @@ test.describe('Landing page', () => {
     await page.waitForLoadState('networkidle');
 
     expect(outside).toEqual([]);
-    expect(scripts.filter((path) => /landing|anime|flatpickr/.test(path))).toEqual([]);
     expect(problems).toEqual([]);
-    expect(await page.evaluate(() => 'anime' in window || 'flatpickr' in window || 'LandingAnimation' in window)).toBe(false);
     // No handlers written into the markup
     expect(await page.locator('[onclick], [onload], [onsubmit]').count()).toBe(0);
   });

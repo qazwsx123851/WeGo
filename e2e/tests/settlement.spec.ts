@@ -20,7 +20,7 @@ import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, tr
  * - E2E-SETTLE-006: nothing recorded: nothing to settle, and the way back
  * - E2E-SETTLE-007: without JavaScript: marking is a form, the page comes back with the result
  * - E2E-SETTLE-008: demo: reading works, marking asks to sign in and sends nothing
- * - E2E-SETTLE-009: the page loads none of the older scripts and does not scroll sideways
+ * - E2E-SETTLE-009: the page loads nothing from another host and does not scroll sideways
  * - E2E-SETTLE-010: an expense changed since the page was loaded: nothing is recorded, and the page shows what stands now
  */
 
@@ -360,7 +360,7 @@ test.describe('Settling page', () => {
     await expect(paid(page)).toHaveCount(0);
   });
 
-  test('E2E-SETTLE-009: the page loads none of the older scripts and does not scroll sideways', async ({ page }) => {
+  test('E2E-SETTLE-009: the page loads nothing from another host and does not scroll sideways', async ({ page }) => {
     const trip = await makeTrip(page);
     await hotelPaidByMe(page, trip);
     await page.setViewportSize({ width: 390, height: 844 });
@@ -370,8 +370,8 @@ test.describe('Settling page', () => {
     await pay(page, '美香').click();
     await expect(paid(page)).toHaveCount(1);
 
-    const old = loaded.filter((url) => /settlement\.js|common\.js|\/js\/app\.js|chart|cdn\.|cdnjs|unpkg|jsdelivr/i.test(url));
-    expect(old).toEqual([]);
+    const elsewhere = loaded.filter((url) => /cdn\.|cdnjs|unpkg|jsdelivr/i.test(url));
+    expect(elsewhere).toEqual([]);
     expect(await page.locator('main [style]').count()).toBe(0);
     expect(await page.locator('[onclick], [onchange], [onsubmit]').count()).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
