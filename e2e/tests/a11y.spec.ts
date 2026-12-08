@@ -216,10 +216,19 @@ test.describe('Accessibility: component page', () => {
 /**
  * Colours are scanned at rest. A fixed wait is not enough when the machine is busy (a full
  * run of five projects): a sheet that is still fading in is measured with half its colour.
- * So: the usual wait, then until nothing that ends is still moving.
+ * So: until what was just set in motion has started, then until nothing that ends is still
+ * moving.
+ *
+ * The first part is two frames and a moment, not a wait as long as the longest transition:
+ * a transition starts with the frame after the change that causes it, and from then on the
+ * second part sees it. (It was 700 ms before every scan, which was a third of the time the
+ * scans of the pages took.)
  */
 async function atRest(page: Page): Promise<void> {
-  await page.waitForTimeout(700);
+  await page
+    .evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+    .catch(() => undefined); // the page was replaced meanwhile: the next two waits are for the new one
+  await page.waitForTimeout(100);
   await page
     .waitForFunction(
       () =>
