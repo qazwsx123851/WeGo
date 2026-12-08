@@ -5,6 +5,7 @@
 > 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.1；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
+> - 2026-12-08: 分享連結（ADR-011）— `ShareLink`、`ShareLinkService`、`ShareController`、`security/ShareViewerFilter`、`ShareAccess`、`ShareViewerPrincipal`、`js/lib/share.js`；建表 SQL 在 `docs/sql/share_links.sql`。見「分享連結：不登入、只能看的人」
 > - 2026-12-07: CI 縮短（原本一輪約 21 分鐘）— `e2e` job 分成五份同時跑（`a11y-1`、`a11y-2`、`rest-1`～`rest-3`），每份兩個 worker；`a11y.spec.ts` 原本一個案例掃完全部頁面，改成一個區塊一個案例（E2E-A11Y-011～034，掃的狀態不變）；E2E-A11Y-001／002 與 `A11Y_REPORT_ONLY`、`test:a11y:report` 移除（它們掃的頁面都在 011 之後的案例裡）；`build` job 的 Maven 從三次併成一次；`lint` job 移除（`checkstyle:check || true` 不會失敗，專案也沒有 checkstyle 規則）；只改文件的提交不跑 CI。分法與改了之後怎麼檢查見 `docs/testing-guide.md` 第 8 節
 > - 2026-12-02: 產品改名為 Plan Pin — 名稱與標誌在 `fragments/ui/brand.html`（`lockup`、`logo`）與 `components/brand.css`；首頁看板的字樣是 `<wego-flap>` 的值 `PLAN·PIN`（間隔號那一格是燈，`flap.css` 的 `[data-lamp]`）；`static/favicon.svg` 是同一張圖。程式裡的識別字（`com.wego`、`<wego-*>`、`WeGo.ui`、`X-WeGo-*`、`wego.*`、`WEGO_*`）沒有改
 > - 2026-11-29: 首頁的短片 — 「一個行程裡有」從清單變成五個場景的輪播：`fragments/reel.html`（場景的 SVG）、`components/reel.css`（所有動作）、`js/pages/home.js`（換場、暫停、停住的條件）；`first-paint.js` 在 `<html>` 加上 `js`。見「首頁的短片」
@@ -481,6 +482,30 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 - 助手：行程的頁面在版面傳 `assistant=true`，版面就會掛上面板（`fragments/assistant :: assistant`），頁首片段會在最右邊放入口（`fragments/assistant :: entry`；自己寫頁首的總覽直接引用它）。demo 與正式是同一份模板與同一個模組（`js/pages/assistant.js`），差別只在面板上的 `data-endpoint` 與 `data-limit`。頁面不用載任何腳本。
 - `templates/demo/` 已經不存在，不要再建。demo 的頁面要多顯示什麼，改正式模板（用 `isDemo` 判斷），不要複製一份。
 - demo 沒有新增與編輯用的頁面：`/demo/trip/activities/new` 這類網址回 404（`DemoWebController#noSuchDemoPage`）。
+
+### 分享連結：不登入、只能看的人
+
+行程的建立者與編輯者可以在成員抽屜開啟分享連結；拿到連結的人不用登入就能看那個行程的每一頁，不能修改，也不是成員（ADR-011）。和 demo 一樣，他看的是正式模板、由正式的 controller 回應——沒有第二套頁面。
+
+怎麼運作：
+
+- `GET /share/{token}`（`ShareController`）驗過連結後在 session 記下「這個瀏覽器可以看這個行程」（`ShareAccess`），轉向 `/trips/{id}`。之後的網址沒有 token。
+- `ShareViewerFilter` 對 `/trips/{id}/**` 與 `/api/trips/{id}/**` 把這個請求的身分換成 `ShareViewerPrincipal`（`UserPrincipal` 的子類別，`isShareViewer()` 是 true；id 是連結的 id）。controller 照常用 `@CurrentUser UserPrincipal`，不用知道這件事。
+- 能不能看由 `PermissionChecker#canView` 決定（查不到成員時問是不是這個行程現在的分享連結）。`isMember`、`canEdit`、`canInvite` 對這個人都是 false。
+- 這個身分所有不是 GET 的請求都被 `ShareViewerFilter` 拒絕（htmx：200 與 `HX-Trigger: wego:share-prompt`；其他：403），頁面上由 `js/lib/share.js` 在送出前先攔下並說明。
+- 模板拿得到 `shareView`（`ShareViewAdvice`）。版面據此放最上面那一句說明、拿掉助手、在 `<body>` 加 `data-share`；即時更新與離線都不給這個人（`LiveUpdatesAdvice`、`OfflineReading`、`TripEventsController`）。
+
+寫頁面時要注意的：
+
+- **讀取的頁面不用為他做任何事**，只要權限檢查用的是 `canView`、寫入的入口用 `canEdit`／`isOwner` 包著（本來就該這樣）。不要用 `shareView` 來藏寫入的入口。
+- **看的人可能不是成員、也不在 `users` 表裡**。`findCurrentMember` 之類的查詢對他回空值；頁面不能因此當成找不到行程或丟例外。
+- **只給成員的讀取用 `isMember`**（例如個人花費），不要用 `canView`；頁面上對應的入口用 `shareView != true` 藏起來。
+- **寫入一定不是 GET**（離線可讀已經要求這一點）：filter 只看方法。
+- 同一個連結的所有人是同一個 id，「一個使用者最多幾次」的限制他們共用。新功能要按人計數時，先想這個人該不該用。
+- 會把連結交出去的畫面只給 `canInvite` 的人（`ShareLinkService#addressOf`）；成員只知道「連結分享中」（`#isShared`）。
+- 新增行程底下的讀取頁面時，在 `share.spec.ts` 的 E2E-SHARE-002 加一行；新的寫入端點不用加（filter 不分端點）。
+
+測試：`ShareLinkServiceTest`、`ShareViewerFilterTest`、`ShareAccessTest`、`ShareLinkIntegrationTest`（真的安全設定、filter、controller、版面一起）、`MemberWebControllerTest` 的「the share link」、`e2e/tests/share.spec.ts`。
 
 ### 「今天」是看的人的今天
 

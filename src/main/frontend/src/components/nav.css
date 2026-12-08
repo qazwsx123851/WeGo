@@ -211,9 +211,12 @@ body:is([data-nav='global'], [data-nav='trip']) {
   }
 }
 
-/* ---------- The demo trip's note ---------- */
+/* ---------- The note of a trip that can only be read ---------- */
 
-/* First thing on every page of the demo trip: what this is, and the way to sign up */
+/*
+ * First thing on every page of the demo trip: what this is, and the way to sign up.
+ * The same on every page of a trip read through its share link: that it can only be read.
+ */
 .ui-demo-note {
   display: flex;
   flex-wrap: wrap;

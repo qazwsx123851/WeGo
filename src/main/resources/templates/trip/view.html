@@ -7,7 +7,8 @@
     it is over. Every row leads to the page it is a glance of.
 
     Expects: trip, overview (TripOverviewViewHelper.Overview), canEdit, isOwner, tripBase,
-    isDemo (demo only).
+    tripShared (the trip can be read through a share link), isDemo (demo only); shareView
+    from the layout's model (the reader came through that link).
 
     The trip's settings are a sheet over this page too (trip/fragments.html :: settings); when
     they are saved the answer is `main` again.
@@ -30,7 +31,8 @@
 <div class="ui-page" th:attr="data-vt-detail=${isDemo} ? null : @{/trips}">
     <header class="ui-phead" data-testid="page-header">
         <a class="ui-btn ui-btn--icon ui-btn--ghost" data-testid="nav-back"
-           th:href="${isDemo} ? @{/} : @{/trips}" th:attr="aria-label=${isDemo} ? '返回首頁' : '返回行程列表'">
+           th:href="${isDemo == true or shareView == true} ? @{/} : @{/trips}"
+           th:attr="aria-label=${isDemo == true or shareView == true} ? '返回首頁' : '返回行程列表'">
             <svg th:replace="~{fragments/ui/icon :: icon('left', 20)}"></svg>
         </a>
         <span></span>
@@ -48,7 +50,8 @@
                th:href="|${tripBase}/edit|" aria-label="行程設定">
                 <svg th:replace="~{fragments/ui/icon :: icon('pencil', 20)}"></svg>
             </a>
-            <button th:replace="~{fragments/assistant :: entry}"></button>
+            <!--/* Someone reading through a share link has no assistant (fragments/layout.html) */-->
+            <th:block th:if="${shareView != true}"><button th:replace="~{fragments/assistant :: entry}"></button></th:block>
         </div>
     </header>
 
@@ -66,6 +69,9 @@
                     <svg th:replace="~{fragments/ui/icon :: icon('plane', 20)}"></svg>
                     <th:block th:text="${overview.phaseLabel}">出發前</th:block>
                 </span>
+                <!--/* For the trip's members: anyone who holds the share link reads this
+                     trip. The reader who came through it is told by the layout instead. */-->
+                <span th:if="${tripShared == true and shareView != true}" class="ui-board__note" data-testid="trip-shared">連結分享中</span>
             </div>
             <div class="grid gap-1">
                 <h1 id="trip-title" class="ui-tripboard__title w-fit" data-vt-part="title" data-testid="trip-title"

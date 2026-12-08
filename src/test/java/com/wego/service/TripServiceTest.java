@@ -19,6 +19,7 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.InviteLinkRepository;
+import com.wego.repository.ShareLinkRepository;
 import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
@@ -84,6 +85,9 @@ class TripServiceTest {
 
     @Mock
     private InviteLinkRepository inviteLinkRepository;
+
+    @Mock
+    private ShareLinkRepository shareLinkRepository;
 
     @Mock
     private GhostMemberRepository ghostMemberRepository;

@@ -6,12 +6,16 @@
 
     Two contents, each with an address (data-sheet-address: after a form's answer took the
     other's place, the address bar says what is in the sheet):
-      list    everyone, the invite link, and — for the owner — a form that gives someone
-              without an account a place in the trip
+      list    everyone, the invite link, the share link, and — for the owner — a form that
+              gives someone without an account a place in the trip
       person  one person, for the owner: their role, taking them out, and for someone
               without an account giving their records to a member who has joined
 
     People without an account (the entity calls them ghost members) are 「還沒加入」.
+
+    Two links, two purposes. The invite link makes whoever opens it and signs in a member
+    who edits. The share link makes nobody a member: whoever holds it reads the trip without
+    signing in, until sharing is stopped (ADR-011).
 
     Every form answers into the sheet. Nothing here has a script of its own except the
     copy button (js/lib/copy.js).
@@ -58,6 +62,35 @@
         </button>
         <input class="mem-invite__url" id="member-invite-link" type="text" readonly aria-label="邀請連結的網址"
                data-testid="member-invite-link" th:value="${memberSheet.invite.url}">
+        </th:block>
+    </section>
+
+    <section th:if="${memberSheet.canInvite}" class="mem-invite" aria-labelledby="member-share-h" data-testid="member-share"
+             th:attr="data-shared=${memberSheet.shareUrl != null} ? 'true'">
+        <div class="mem-invite__text">
+            <h3 id="member-share-h">分享連結<span th:if="${memberSheet.shareUrl != null}" class="ui-tag ui-tag--pos" data-testid="member-share-on">分享中</span></h3>
+            <p data-testid="member-share-about">拿到連結的人不用登入，就能看這個行程的全部內容，包含花費與文件，但不能修改。</p>
+        </div>
+        <form th:if="${memberSheet.shareUrl == null}" method="post" data-testid="member-share-form"
+              th:action="|${tripBase}/members/share|" th:attr="hx-post=|${tripBase}/members/share|"
+              hx-target="#route-sheet-body" hx-swap="innerHTML">
+            <button th:replace="~{fragments/ui/button :: btn(label='開啟分享', size='sm', type='submit', testid='member-share-start')}"></button>
+        </form>
+        <th:block th:if="${memberSheet.shareUrl != null}">
+        <button type="button" class="ui-btn ui-btn--sm" data-copy="member-share-link" data-copied="已複製分享連結"
+                data-testid="member-share-copy">
+            <th:block th:replace="~{fragments/ui/button :: content('複製', 'copy')}"></th:block>
+        </button>
+        <input class="mem-invite__url" id="member-share-link" type="text" readonly aria-label="分享連結的網址"
+               data-testid="member-share-link" th:value="${memberSheet.shareUrl}">
+        <form class="mem-invite__wide" method="post" data-testid="member-share-stop-form"
+              th:action="|${tripBase}/members/share/stop|"
+              th:attr="hx-post=|${tripBase}/members/share/stop|" hx-confirm="停止分享？"
+              hx-target="#route-sheet-body" hx-swap="innerHTML"
+              data-confirm-text="現在的連結會失效，拿到連結的人不能再看。之後要再分享，會是一個新的連結。"
+              data-confirm-label="停止分享" data-confirm-danger>
+            <button th:replace="~{fragments/ui/button :: btn(label='停止分享', variant='ghost', type='submit', block=true, testid='member-share-stop')}"></button>
+        </form>
         </th:block>
     </section>
 

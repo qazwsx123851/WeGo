@@ -16,7 +16,7 @@ import java.util.UUID;
  *              recalculation)
  *   - calledBy: the write methods of ActivityService, ExpenseService, TodoService,
  *               DocumentService, SettlementService, TripService, InviteLinkService,
- *               GhostMemberService
+ *               GhostMemberService, ShareLinkService
  */
 public record TripChanged(UUID tripId, TripArea area, UUID actorId) {
 

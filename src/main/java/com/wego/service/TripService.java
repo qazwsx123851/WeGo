@@ -21,6 +21,7 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.InviteLinkRepository;
+import com.wego.repository.ShareLinkRepository;
 import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
@@ -81,6 +82,7 @@ public class TripService {
     private final DocumentRepository documentRepository;
     private final TodoRepository todoRepository;
     private final InviteLinkRepository inviteLinkRepository;
+    private final ShareLinkRepository shareLinkRepository;
     private final GhostMemberRepository ghostMemberRepository;
     private final PermissionChecker permissionChecker;
     private final StorageClient storageClient;
@@ -341,6 +343,7 @@ public class TripService {
 
         // 6. InviteLinks (depends on Trip)
         inviteLinkRepository.deleteByTripId(tripId);
+        shareLinkRepository.deleteByTripId(tripId);
 
         // 6.5 GhostMembers (depends on Trip)
         ghostMemberRepository.deleteByTripId(tripId);

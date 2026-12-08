@@ -40,7 +40,10 @@ const CROSS_ENGINE_SPECS = ['**/user-journey.spec.ts', '**/a11y.spec.ts', '**/fr
   // watched (ResizeObserver), and a rule that only holds without scripting
   '**/map.spec.ts',
   // Live updates: an EventSource that is refused, closed and opened again, in two browsers
-  '**/live.spec.ts'];
+  '**/live.spec.ts',
+  // A share link: a session that starts on a redirect for someone not signed in, a
+  // clipboard, and a write stopped in the page before it is sent
+  '**/share.spec.ts'];
 
 export default defineConfig({
   testDir: './tests',

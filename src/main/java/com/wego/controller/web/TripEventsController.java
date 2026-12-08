@@ -63,7 +63,7 @@ public class TripEventsController {
     /**
      * @contract
      *   - post: 404 when live updates are turned off, or the reader may not see the trip
-     *           (which includes a trip that does not exist)
+     *           (which includes a trip that does not exist), or reads it through a share link
      *   - post: 204 when the reader already has as many pages listening as one person may
      *           (TripEventHub.LISTENERS_PER_USER): the browser does not try again
      *   - post: otherwise 200, text/event-stream: the trip's position at once, then its
@@ -76,7 +76,8 @@ public class TripEventsController {
     public ResponseEntity<SseEmitter> events(@PathVariable UUID tripId,
                                              @RequestParam(required = false) String tab,
                                              @CurrentUser UserPrincipal principal) {
-        if (!featureFlags.isLiveUpdates() || principal == null || principal.getUser() == null) {
+        if (!featureFlags.isLiveUpdates() || principal == null || principal.getUser() == null
+                || principal.isShareViewer()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).build();
         }
         UUID userId = principal.getUser().getId();

@@ -6,6 +6,7 @@ import com.wego.service.ActivityService;
 import com.wego.service.DocumentService;
 import com.wego.service.ExpenseService;
 import com.wego.service.SettlementService;
+import com.wego.service.ShareLinkService;
 import com.wego.service.StatisticsService;
 import com.wego.service.TodoService;
 import com.wego.service.TripOverviewViewHelper;
@@ -43,6 +44,7 @@ public class TripOverviewModel {
     private final DocumentService documentService;
     private final SettlementService settlementService;
     private final StatisticsService statisticsService;
+    private final ShareLinkService shareLinkService;
     private final TripViewHelper tripViewHelper;
     private final TripOverviewViewHelper tripOverviewViewHelper;
     private final ViewerTime viewerTime;
@@ -52,7 +54,8 @@ public class TripOverviewModel {
      *
      * @contract
      *   - pre: trip was loaded for userId, who is a member of it
-     *   - post: model has trip, members, tripBase, canEdit, isOwner and overview
+     *   - post: model has trip, members, tripBase, canEdit, isOwner, tripShared and overview
+     *   - post: tripShared says whether the trip can be read through a share link
      *   - post: only what the phase shows is loaded: stops and todos before the trip; stops,
      *           expenses and documents during it; the settlement and the totals after it
      *   - post: a part that cannot be loaded is left out and the page is still shown
@@ -73,6 +76,7 @@ public class TripOverviewModel {
         model.addAttribute("tripBase", tripBase);
         model.addAttribute("canEdit", canEdit);
         model.addAttribute("isOwner", isOwner);
+        model.addAttribute("tripShared", Boolean.TRUE.equals(load("sharing", id, () -> shareLinkService.isShared(id, userId))));
 
         LocalDateTime now = viewerTime.now(request);
         TripPhase phase = tripViewHelper.phaseOf(trip, now.toLocalDate());

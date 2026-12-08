@@ -64,11 +64,12 @@
 
 <!--/*
     The trip's expenses, or the viewer's own: two pages, so the tabs are links. The page of
-    the viewer's own spending sets tabPersonal.
+    the viewer's own spending sets tabPersonal. A reader who came through a share link
+    (shareView) is nobody in the trip and has no spending of their own.
 */-->
 <th:block th:fragment="view-tabs">
     <a role="tab" id="expense-tab-team" th:attr="aria-selected=${tabPersonal != true}" th:href="|${tripBase}/expenses|" data-testid="expense-tab-team">團隊</a>
-    <a role="tab" id="expense-tab-personal" th:attr="aria-selected=${tabPersonal == true}" th:href="${personalHref}" data-testid="expense-tab-personal">個人</a>
+    <a th:if="${shareView != true}" role="tab" id="expense-tab-personal" th:attr="aria-selected=${tabPersonal == true}" th:href="${personalHref}" data-testid="expense-tab-personal">個人</a>
 </th:block>
 
 <!--/*

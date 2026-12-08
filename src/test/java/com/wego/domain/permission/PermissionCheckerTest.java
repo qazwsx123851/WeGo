@@ -2,6 +2,7 @@ package com.wego.domain.permission;
 
 import com.wego.entity.Role;
 import com.wego.entity.TripMember;
+import com.wego.repository.ShareLinkRepository;
 import com.wego.repository.TripMemberRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +34,9 @@ class PermissionCheckerTest {
     @Mock
     private TripMemberRepository tripMemberRepository;
 
+    @Mock
+    private ShareLinkRepository shareLinkRepository;
+
     private PermissionChecker permissionChecker;
 
     private UUID tripId;
@@ -45,7 +49,7 @@ class PermissionCheckerTest {
     void setUp() {
         // Use NoOpCacheManager so tests always hit the repository mock
         CacheManager cacheManager = new NoOpCacheManager();
-        permissionChecker = new PermissionChecker(tripMemberRepository, cacheManager);
+        permissionChecker = new PermissionChecker(tripMemberRepository, shareLinkRepository, cacheManager);
 
         tripId = UUID.randomUUID();
         ownerId = UUID.randomUUID();
@@ -302,13 +306,77 @@ class PermissionCheckerTest {
     }
 
     @Nested
+    @DisplayName("someone reading through the trip's share link")
+    class ShareViewerTests {
+
+        @Test
+        @DisplayName("may view, as a viewer, and nothing else: they are not a member")
+        void shareViewer_shouldOnlyView() {
+            UUID linkId = UUID.randomUUID();
+            when(tripMemberRepository.findByTripIdAndUserId(tripId, linkId)).thenReturn(Optional.empty());
+            when(shareLinkRepository.existsByIdAndTripId(linkId, tripId)).thenReturn(true);
+
+            assertTrue(permissionChecker.canView(tripId, linkId));
+            assertTrue(permissionChecker.isShareViewer(tripId, linkId));
+            assertEquals(Optional.of(Role.VIEWER), permissionChecker.getRole(tripId, linkId));
+
+            assertFalse(permissionChecker.isMember(tripId, linkId));
+            assertFalse(permissionChecker.canEdit(tripId, linkId));
+            assertFalse(permissionChecker.canInvite(tripId, linkId));
+            assertFalse(permissionChecker.canManageMembers(tripId, linkId));
+            assertFalse(permissionChecker.canDelete(tripId, linkId));
+        }
+
+        @Test
+        @DisplayName("a link opens its own trip only")
+        void shareViewer_ofAnotherTrip_shouldSeeNothing() {
+            UUID linkId = UUID.randomUUID();
+            UUID otherTrip = UUID.randomUUID();
+            when(tripMemberRepository.findByTripIdAndUserId(otherTrip, linkId)).thenReturn(Optional.empty());
+            when(shareLinkRepository.existsByIdAndTripId(linkId, otherTrip)).thenReturn(false);
+
+            assertFalse(permissionChecker.canView(otherTrip, linkId));
+            assertEquals(Optional.empty(), permissionChecker.getRole(otherTrip, linkId));
+        }
+
+        @Test
+        @DisplayName("a member is not asked about share links at all")
+        void member_shouldNotTouchShareLinks() {
+            when(tripMemberRepository.findByTripIdAndUserId(tripId, viewerId))
+                    .thenReturn(Optional.of(createMember(viewerId, Role.VIEWER)));
+
+            assertTrue(permissionChecker.canView(tripId, viewerId));
+            assertEquals(Optional.of(Role.VIEWER), permissionChecker.getRole(tripId, viewerId));
+
+            org.mockito.Mockito.verifyNoInteractions(shareLinkRepository);
+        }
+
+        @Test
+        @DisplayName("the answer is remembered; after forget (sharing was stopped) the reader is refused at once")
+        void forget_shouldAskAboutTheLinkAgain() {
+            PermissionChecker remembering = new PermissionChecker(tripMemberRepository, shareLinkRepository,
+                    new org.springframework.cache.concurrent.ConcurrentMapCacheManager("permission-check"));
+            UUID linkId = UUID.randomUUID();
+            when(tripMemberRepository.findByTripIdAndUserId(tripId, linkId)).thenReturn(Optional.empty());
+            when(shareLinkRepository.existsByIdAndTripId(linkId, tripId)).thenReturn(true, false);
+
+            assertTrue(remembering.canView(tripId, linkId));
+            assertTrue(remembering.canView(tripId, linkId), "remembered: the repository now says no");
+
+            remembering.forget(tripId, linkId);
+
+            assertFalse(remembering.canView(tripId, linkId));
+        }
+    }
+
+    @Nested
     @DisplayName("forget")
     class ForgetTests {
 
         @Test
         @DisplayName("an answer is remembered; after forget the next check asks again, so someone taken out is refused at once")
         void forget_shouldReadTheMembershipAgain() {
-            PermissionChecker remembering = new PermissionChecker(tripMemberRepository,
+            PermissionChecker remembering = new PermissionChecker(tripMemberRepository, shareLinkRepository,
                     new org.springframework.cache.concurrent.ConcurrentMapCacheManager("permission-check"));
             UUID memberId = UUID.randomUUID();
             TripMember member = TripMember.builder().tripId(tripId).userId(memberId).role(Role.EDITOR).build();

@@ -16,6 +16,7 @@ import com.wego.service.ExpenseService;
 import com.wego.service.GhostMemberService;
 import com.wego.service.InviteLinkService;
 import com.wego.service.MemberViewHelper;
+import com.wego.service.ShareLinkService;
 import com.wego.service.SettlementService;
 import com.wego.service.StatisticsService;
 import com.wego.service.TodoService;
@@ -45,6 +46,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,6 +93,8 @@ class MemberWebControllerTest {
     private GhostMemberService ghostMemberService;
     @MockitoBean
     private InviteLinkService inviteLinkService;
+    @MockitoBean
+    private ShareLinkService shareLinkService;
     @MockitoBean
     private ActivityService activityService;
     @MockitoBean
@@ -453,6 +457,130 @@ class MemberWebControllerTest {
                     .thenThrow(new ForbiddenException("您沒有權限建立邀請連結"));
 
             mockMvc.perform(htmx(post(page() + "/invite"))).andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("the share link")
+    class ShareTests {
+
+        private static final String ADDRESS = "https://wego.example/share/tok-share";
+
+        @Test
+        @DisplayName("a trip that is not shared: what sharing means, and the button that starts it")
+        void list_notShared() throws Exception {
+            String html = body(mockMvc.perform(htmx(get(page()))).andExpect(status().isOk()));
+
+            assertThat(html).contains("data-testid=\"member-share\"");
+            assertThat(html).contains("拿到連結的人不用登入，就能看這個行程的全部內容，包含花費與文件，但不能修改。");
+            assertThat(html).contains("data-testid=\"member-share-start\"").contains("hx-post=\"" + page() + "/share\"");
+            assertThat(html).doesNotContain("member-share-on").doesNotContain("member-share-link")
+                    .doesNotContain("member-share-stop");
+        }
+
+        @Test
+        @DisplayName("a shared trip: that it is shared, the address to copy, and the way to stop, which asks first")
+        void list_shared() throws Exception {
+            when(shareLinkService.addressOf(tripId, userId)).thenReturn(Optional.of(ADDRESS));
+
+            String html = body(mockMvc.perform(htmx(get(page()))).andExpect(status().isOk()));
+
+            assertThat(html).contains("data-testid=\"member-share-on\"").contains("分享中");
+            assertThat(html).contains("value=\"" + ADDRESS + "\"").contains("data-copy=\"member-share-link\"");
+            assertThat(html).contains("hx-post=\"" + page() + "/share/stop\"").contains("hx-confirm=\"停止分享？\"")
+                    .contains("data-confirm-danger");
+            assertThat(html).doesNotContain("member-share-start");
+        }
+
+        @Test
+        @DisplayName("editor: may share and stop, like the owner")
+        void list_editor() throws Exception {
+            as(Role.EDITOR);
+            when(shareLinkService.addressOf(tripId, userId)).thenReturn(Optional.of(ADDRESS));
+
+            String html = body(mockMvc.perform(htmx(get(page()))).andExpect(status().isOk()));
+
+            assertThat(html).contains("data-testid=\"member-share-stop\"");
+        }
+
+        @Test
+        @DisplayName("viewer: nothing about the share link, and the address is not even read")
+        void list_viewer() throws Exception {
+            as(Role.VIEWER);
+
+            String html = body(mockMvc.perform(htmx(get(page()))).andExpect(status().isOk()));
+
+            assertThat(html).doesNotContain("member-share");
+            verify(shareLinkService, never()).addressOf(any(), any());
+        }
+
+        @Test
+        @DisplayName("the address cannot be read: the people are still shown")
+        void list_addressFails() throws Exception {
+            when(shareLinkService.addressOf(tripId, userId)).thenThrow(new IllegalStateException("database"));
+
+            String html = body(mockMvc.perform(htmx(get(page()))).andExpect(status().isOk()));
+
+            assertThat(html).contains("美香").contains("data-testid=\"member-share-start\"");
+        }
+
+        @Test
+        @DisplayName("sharing answers with everyone and the overview's parts, which now say that the trip is shared")
+        void share_starts() throws Exception {
+            when(shareLinkService.addressOf(tripId, userId)).thenReturn(Optional.of(ADDRESS));
+            when(shareLinkService.isShared(tripId, userId)).thenReturn(true);
+
+            MvcResult result = mockMvc.perform(htmx(post(page() + "/share")))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(MemberWebController.CHANGED_FRAGMENT))
+                    .andReturn();
+
+            verify(shareLinkService).start(tripId, userId);
+            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            assertThat(html).contains(ADDRESS);
+            assertOverviewParts(html);
+            assertThat(html).contains("data-testid=\"trip-shared\"").contains("連結分享中");
+            assertThat(noticeMessage(result)).isEqualTo("分享連結好了，複製後傳給要看的人。");
+        }
+
+        @Test
+        @DisplayName("stopping answers the same way, without the address and without the word on the board")
+        void share_stops() throws Exception {
+            MvcResult result = mockMvc.perform(htmx(post(page() + "/share/stop")))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name(MemberWebController.CHANGED_FRAGMENT))
+                    .andReturn();
+
+            verify(shareLinkService).stop(tripId, userId);
+            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            assertThat(html).contains("data-testid=\"member-share-start\"").doesNotContain("trip-shared");
+            assertOverviewParts(html);
+            assertThat(noticeMessage(result)).isEqualTo("已停止分享，原本的連結不能用了。");
+        }
+
+        @Test
+        @DisplayName("without JavaScript: back to everyone with the message")
+        void share_plain() throws Exception {
+            mockMvc.perform(plain(post(page() + "/share")))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl(page()))
+                    .andExpect(flash().attribute("success", "分享連結好了，複製後傳給要看的人。"));
+            mockMvc.perform(plain(post(page() + "/share/stop")))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl(page()))
+                    .andExpect(flash().attribute("success", "已停止分享，原本的連結不能用了。"));
+        }
+
+        @Test
+        @DisplayName("viewer: refused, both ways")
+        void share_viewer() throws Exception {
+            as(Role.VIEWER);
+            when(shareLinkService.start(tripId, userId)).thenThrow(new ForbiddenException("您沒有權限分享這個行程"));
+            doThrow(new ForbiddenException("您沒有權限分享這個行程"))
+                    .when(shareLinkService).stop(tripId, userId);
+
+            mockMvc.perform(htmx(post(page() + "/share"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(post(page() + "/share/stop"))).andExpect(status().isForbidden());
         }
     }
 
