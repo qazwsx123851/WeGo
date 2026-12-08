@@ -107,6 +107,28 @@ class MemberViewHelperTest {
         }
 
         @Test
+        @DisplayName("someone reading through the share link is nobody on the list: nothing to manage, nothing to leave")
+        void sheet_shareReader() {
+            MemberViewHelper.Sheet sheet = helper.sheet(members, UUID.randomUUID(), false, false, null,
+                    "https://wego.example/share/tok", BASE, TAIPEI);
+
+            assertThat(sheet.people()).hasSize(members.size()).noneMatch(MemberViewHelper.Person::me);
+            assertThat(sheet.people()).allSatisfy(person -> assertThat(person.href()).isNull());
+            assertThat(sheet.canLeave()).isFalse();
+            // The address is the key to the trip: not for someone who may not hand it out
+            assertThat(sheet.shareUrl()).isNull();
+        }
+
+        @Test
+        @DisplayName("the share link's address is given to those who may invite, and only when the trip is shared")
+        void sheet_shareUrl() {
+            assertThat(helper.sheet(members, ming, true, true, null, "https://wego.example/share/tok", BASE, TAIPEI).shareUrl())
+                    .isEqualTo("https://wego.example/share/tok");
+            assertThat(helper.sheet(members, ming, true, true, null, null, BASE, TAIPEI).shareUrl()).isNull();
+            assertThat(helper.sheet(members, ming, true, true, null, BASE, TAIPEI).shareUrl()).isNull();
+        }
+
+        @Test
         @DisplayName("nobody waiting: only how many people")
         void sheet_countPlain() {
             MemberViewHelper.Sheet sheet = helper.sheet(List.of(member(ming, "小明", Role.OWNER, false)), ming, true, true,

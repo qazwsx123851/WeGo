@@ -15,6 +15,9 @@
       tripId   the trip, for kind='trip' outside the demo
       demo     true on demo pages: the items lead to /demo/trip…
 
+    The brand leads to the trip list; in the demo, and for a reader who came through a
+    share link (the model's shareView), to the home page: they have no trip list.
+
     Test ids: nav-global / nav-trip on the <nav>, nav-{kind}-{item} on each link.
 
     Below 1024px it is a bar floating at the bottom; from 1024px a rail on the left
@@ -36,7 +39,7 @@
                            {'expenses', '花費', 'receipt', '/expenses'},
                            {'documents', '文件', 'file', '/documents'},
                            {'profile', '我的', 'user', '/profile'} }}">
-    <a class="ui-nav__brand" th:href="${inDemo} ? @{/} : @{/trips}" th:attr="data-testid=|nav-${kind}-brand|"><span th:replace="~{fragments/ui/brand :: lockup}"></span></a>
+    <a class="ui-nav__brand" th:href="${inDemo or shareView == true} ? @{/} : @{/trips}" th:attr="data-testid=|nav-${kind}-brand|"><span th:replace="~{fragments/ui/brand :: lockup}"></span></a>
     <nav class="ui-nav__bar" th:aria-label="${kind == 'trip'} ? '行程內導覽' : '全站導覽'" th:attr="data-testid=|nav-${kind}|">
         <span class="ui-nav__thumb" aria-hidden="true"></span>
         <a th:each="item : ${items}" class="ui-nav__item"

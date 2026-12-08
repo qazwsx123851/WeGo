@@ -90,6 +90,17 @@ public class UserPrincipal implements OAuth2User {
         return user.getAvatarUrl();
     }
 
+    /**
+     * Whether this is someone reading a trip through its share link, not a person with an
+     * account (ShareViewerPrincipal).
+     *
+     * @contract
+     *   - post: false for everyone who signed in
+     */
+    public boolean isShareViewer() {
+        return false;
+    }
+
     @Override
     public Map<String, Object> getAttributes() {
         return attributes;

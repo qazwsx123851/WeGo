@@ -2,11 +2,17 @@
  * The pages outside the app: the landing page, signing in, and the error page
  * (templates/index.html, login.html, error/error.html). None of them has navigation.
  *
- *   .home          the landing page: the board, then the sample trip and what a trip holds
+ *   .home          the landing page: the board, then what a trip holds. From 1024px the
+ *                  two stand side by side, equally wide and equally tall, in the middle
+ *                  of the window
  *   .home-board    the board: the name on split-flap cells (they run once on arrival;
  *                  the lamp between its two words is the pin of the mark), what the app
  *                  is, and the way in
- *   .home-side     the column beside the board from 1024px
+ *   .home-film     the card with the film of what a trip holds (components/reel.css): the
+ *                  whole column beside the board from 1024px. Its screen is as wide as
+ *                  the card and keeps its own proportions, so the card's height follows
+ *                  from its width; when the board is the taller one, the film stands in
+ *                  the middle of the card
  *   .home-in       what a trip holds: one row for each part. With script it is the
  *                  chapters of the film above it (components/reel.css)
  *   .pub           a narrow page with one card: signing in, an error
@@ -20,7 +26,7 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   width: 100%;
-  max-width: 1120px;
+  max-width: 1280px;
   margin-inline: auto;
   padding: 16px 16px 32px;
 }
@@ -72,11 +78,10 @@
   gap: 10px 12px;
 }
 
-.home-side {
+.home-film {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
-  gap: 16px;
-  min-width: 0;
 }
 
 .home-h {
@@ -144,14 +149,28 @@
 
 @media (min-width: 1024px) {
   .home {
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
     gap: 24px;
-    padding-top: clamp(24px, 8vh, 72px);
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-block: 24px;
   }
 
   .home-board {
-    min-height: 560px;
     padding: 48px;
+  }
+
+  /* Eight cells in one row in half the page: at 1024px the board leaves the row 380px,
+     which is 5.92em and seven gaps of 3px */
+  .home-board__brand {
+    font-size: min(4.5rem, 8.4vw - 26px);
+  }
+
+  /* With the film (first-paint.entry.js sets .js): in the middle when the board is taller.
+     Without script the card holds the list, which starts at the top */
+  .js .home-film {
+    align-content: center;
   }
 
   .home-foot {

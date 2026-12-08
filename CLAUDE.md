@@ -42,7 +42,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | 設計規則 | `docs/ui-design-guide.md`（v3.1；第 11 節「常態規則」是一定要守的；產品名稱與標誌在 6.8） |
 | 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
 | 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
-| 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～010；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
+| 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～011；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
 | 當初的設計提案與 token 數值的來源 | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
 
 **做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
@@ -61,7 +61,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
-**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、備份正式資料庫、push、部署、上線後確認（`payments` 表已在 2026-12-02 建好）。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
+**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、備份正式資料庫、push、部署、上線後確認（`payments` 表已在 2026-12-02 建好、`share_links` 表已在 2026-12-08 建好）。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
 
 **做法**（寫新頁面或改頁面時照做）：
 - 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊
@@ -82,6 +82,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - 離線可讀：行程底下的 GET 頁面會被存在使用者的裝置上，離線時唯讀地顯示。寫入一定要是「不是 GET 的表單」或通往表單的連結（網址結尾是 `new`、`create`、`edit`、`duplicate`、`upload`、`optimize`），離線時才擋得下來、也才不會被存；用腳本直接送的寫入要自己處理離線（`isOffline()`）。只給使用者看一次的訊息放 `success`／`error`（帶這兩個的頁面不會被存）。E2E 全域擋掉 service worker，只有 `offline.spec.ts` 打開（`docs/CONTRIB.md`「離線可讀」、ADR-009）
 - 結算＝分攤 − 付款紀錄（`payments`）：誰欠多少只從 `Balances`／`SettlementService#calculateSettlement` 算，不讀 `is_settled`；外幣金額先用 `expense.atFixedRate()`；記付款只走 `SettlementService#recordPayment`。加資料表或欄位要附 SQL 並寫進 RUNBOOK——正式環境是 `ddl-auto: validate`，沒有 migration 工具（`docs/CONTRIB.md`「結算與付款紀錄」）
 - 路線頁的地圖是清單的圖，不是另一份資料：畫什麼從清單的 DOM 讀（`data-lat`、`data-lng`），不另開 API；地圖沒有、載不到、沒有 JavaScript 時頁面都要完整。Leaflet 只在 `js/map.entry.js` 匯入，地圖出現在畫面上才下載。第三方套件的樣式一律包進 `@layer components.vendor`（不在層裡的樣式會贏過專案所有樣式）（`docs/CONTRIB.md`「路線頁的地圖」）
+- 分享連結（拿到連結的人不登入就能看一個行程，只能看，不是成員）：他看的是正式的頁面，身分是 `ShareViewerPrincipal`（id 是連結的 id，不在 `users` 表裡）。能看由 `PermissionChecker#canView` 決定，寫入全部由 `ShareViewerFilter` 擋掉。讀取的頁面不要假設看的人是成員；只給成員的讀取用 `isMember`；寫入的入口用 `canEdit`／`isOwner` 包，不用 `shareView` 藏；新的讀取頁面在 `share.spec.ts` 加一行（`docs/CONTRIB.md`「分享連結」、ADR-011）
 - 串流的回應（`SseEmitter`）：會拒絕請求的檢查都在回 emitter 之前、在請求的執行緒上做完；`SseEmitter` 不出 controller 這一層，service 只收一個輸出介面；對方斷線不算上游失敗（`ListenerGoneException`）。範例是助手（`docs/CONTRIB.md`「助手回覆串流」）
 
 ---
@@ -98,6 +99,9 @@ User ─┬─< TripMember >─── Trip ──< Activity, Expense, Document, 
 | 檢視行程 | ✅ | ✅ | ✅ |
 | 編輯景點/支出 | ✅ | ✅ | ❌ |
 | 移除成員/刪除行程 | ✅ | ❌ | ❌ |
+| 邀請、開關分享連結 | ✅ | ✅ | ❌ |
+
+拿著分享連結、沒有登入的人不是成員：只能看（含花費與文件），其餘都不行。
 
 ---
 

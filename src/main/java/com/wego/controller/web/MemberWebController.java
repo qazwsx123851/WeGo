@@ -14,6 +14,7 @@ import com.wego.security.UserPrincipal;
 import com.wego.service.GhostMemberService;
 import com.wego.service.InviteLinkService;
 import com.wego.service.MemberViewHelper;
+import com.wego.service.ShareLinkService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,9 @@ import java.util.UUID;
 /**
  * The members of a trip: a sheet over the trip's overview.
  *
+ * Everyone is also where the trip is shared from: the invite link (join as an editor) and
+ * the share link (read without signing in).
+ *
  * The sheet has two contents, each with an address: everyone (…/members) and one person
  * (…/members/{memberId}, for the trip's owner). An htmx request is answered with the
  * sheet's content; anything else with the overview and the sheet open over it. A change is
@@ -44,8 +48,8 @@ import java.util.UUID;
  * @contract
  *   - pre: the user is signed in and a member of the trip
  *   - calledBy: Web browser requests
- *   - calls: TripService, GhostMemberService, InviteLinkService, MemberViewHelper,
- *            TripOverviewModel
+ *   - calls: TripService, GhostMemberService, InviteLinkService, ShareLinkService,
+ *            MemberViewHelper, TripOverviewModel
  */
 @Controller
 @RequestMapping("/trips/{tripId}/members")
@@ -68,9 +72,12 @@ public class MemberWebController extends BaseWebController {
     static final String HAS_RECORDS = "有花費記在這個人身上，不能直接移除。先把紀錄併給已經加入的成員，或刪掉那些花費。";
     static final String NOT_MERGED = "沒有合併，請再試一次。";
     static final String TARGET_NEEDED = "選一位要接手紀錄的成員。";
+    static final String SHARED = "分享連結好了，複製後傳給要看的人。";
+    static final String SHARING_STOPPED = "已停止分享，原本的連結不能用了。";
 
     private final GhostMemberService ghostMemberService;
     private final InviteLinkService inviteLinkService;
+    private final ShareLinkService shareLinkService;
     private final MemberViewHelper memberViewHelper;
     private final TripOverviewModel tripOverviewModel;
     private final ViewerTime viewerTime;
@@ -159,6 +166,64 @@ public class MemberWebController extends BaseWebController {
                 .expiryDays(MemberViewHelper.INVITE_DAYS)
                 .build(), user.getId());
         return done(tripId, user, false, "邀請連結好了，複製後傳給朋友。", request, response, model);
+    }
+
+    /**
+     * Shares the trip: makes the link that lets whoever holds it read the trip without
+     * signing in (ADR-011).
+     *
+     * @contract
+     *   - pre: the user owns the trip or may edit it, otherwise 403
+     *   - post: the trip has a share link (the one it had is kept); everyone again with the
+     *           link, and the overview's parts, which say that the trip is shared (htmx),
+     *           or a redirect
+     *   - calls: ShareLinkService#start
+     *   - calledBy: POST /trips/{tripId}/members/share
+     */
+    @PostMapping("/share")
+    public String share(@PathVariable UUID tripId,
+                        @CurrentUser UserPrincipal principal,
+                        HttpServletRequest request,
+                        HttpServletResponse response,
+                        Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        shareLinkService.start(tripId, user.getId());
+        return done(tripId, user, true, SHARED, request, response, model);
+    }
+
+    /**
+     * Stops sharing the trip: the link stops working, for good.
+     *
+     * @contract
+     *   - pre: the user owns the trip or may edit it, otherwise 403
+     *   - post: the trip has no share link; everyone again and the overview's parts (htmx),
+     *           or a redirect
+     *   - calls: ShareLinkService#stop
+     *   - calledBy: POST /trips/{tripId}/members/share/stop
+     */
+    @PostMapping("/share/stop")
+    public String stopSharing(@PathVariable UUID tripId,
+                              @CurrentUser UserPrincipal principal,
+                              HttpServletRequest request,
+                              HttpServletResponse response,
+                              Model model) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            return "redirect:/login";
+        }
+        TripResponse trip = loadTrip(tripId, user.getId());
+        if (trip == null) {
+            return tripNotFound();
+        }
+        shareLinkService.stop(tripId, user.getId());
+        return done(tripId, user, true, SHARING_STOPPED, request, response, model);
     }
 
     /**
@@ -412,6 +477,7 @@ public class MemberWebController extends BaseWebController {
         TripResponse.MemberSummary me = findCurrentMember(trip, user.getId());
         boolean canInvite = canEdit(me);
         InviteLinkResponse link = null;
+        String shareUrl = null;
         if (canInvite) {
             try {
                 List<InviteLinkResponse> links = inviteLinkService.getActiveInviteLinks(tripId, user.getId());
@@ -420,10 +486,15 @@ public class MemberWebController extends BaseWebController {
                 // The people are still worth showing; making a link again will say what is wrong
                 log.warn("Invite links of trip {} could not be read", tripId, e);
             }
+            try {
+                shareUrl = shareLinkService.addressOf(tripId, user.getId()).orElse(null);
+            } catch (RuntimeException e) {
+                log.warn("The share link of trip {} could not be read", tripId, e);
+            }
         }
         String base = "/trips/" + tripId;
         model.addAttribute("memberSheet", memberViewHelper.sheet(trip.getMembers(), user.getId(), isOwner(me),
-                canInvite, link, base, viewerTime.zone(request)));
+                canInvite, link, shareUrl, base, viewerTime.zone(request)));
         model.addAttribute("trip", trip);
         model.addAttribute("tripBase", base);
         model.addAttribute("sheetAddress", page(tripId));

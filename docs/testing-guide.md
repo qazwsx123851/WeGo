@@ -774,7 +774,7 @@ npm run test:a11y          # 有違規就失敗
 
 **跨引擎**
 
-`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts`、`public-pages.spec.ts`、`demo.spec.ts`、`dock.spec.ts`、`map.spec.ts` 與 `live.spec.ts`。`offline.spec.ts`（離線可讀）只在 `chromium`、`mobile-chrome` 上跑，也是唯一開著 service worker 的 spec（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
+`playwright.config.ts` 有五個 project：`chromium`、`mobile-chrome` 跑全部 spec；`webkit`、`mobile-safari`、`firefox` 只跑 `user-journey.spec.ts`、`a11y.spec.ts`、`frontend-build.spec.ts`、`server-messages.spec.ts`、`todo-htmx.spec.ts`、`sheet-route.spec.ts`、`components.spec.ts`、`components-controls.spec.ts`、`navigation.spec.ts`、`page-transitions.spec.ts`、`document.spec.ts`、`member.spec.ts`、`trip.spec.ts`、`dark-mode.spec.ts`、`profile.spec.ts`、`chat.spec.ts`、`public-pages.spec.ts`、`demo.spec.ts`、`dock.spec.ts`、`map.spec.ts`、`live.spec.ts` 與 `share.spec.ts`。`offline.spec.ts`（離線可讀）只在 `chromium`、`mobile-chrome` 上跑，也是唯一開著 service worker 的 spec（模組載入、htmx、通知、元件、導覽、換頁轉場、有進度的上傳與 PDF 預覽、剪貼簿、帶檔案的 htmx 表單與日曆元件、第一次繪製前就要定下來的主題這些和瀏覽器引擎有關的行為；清單在 `playwright.config.ts` 的 `CROSS_ENGINE_SPECS`）。第一次執行前要安裝瀏覽器：
 
 ```bash
 cd e2e
@@ -921,6 +921,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `profile.spec.ts` | E2E-PROFILE | 我的 |
 | `chat.spec.ts` | E2E-CHAT | 助手：串流、退回一次送出、錯誤、額度 |
 | `live.spec.ts` | E2E-LIVE | 別人修改時即時更新（兩個瀏覽器） |
+| `share.spec.ts` | E2E-SHARE | 分享連結：開啟與複製、沒登入的人每一頁都能看、寫入被擋下、停止後失效（兩個瀏覽器 context，其中一個沒有登入） |
 | `offline.spec.ts` | E2E-OFFLINE | 離線可讀（只跑 Chromium；唯一打開 service worker 的 spec） |
 | `demo.spec.ts` | E2E-DEMO | 範例行程：每一頁都看得到、寫入被擋下 |
 | `server-messages.spec.ts` | E2E-MSG | 伺服器訊息只顯示一次 |

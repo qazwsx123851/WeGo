@@ -1,7 +1,6 @@
 package com.wego.controller.web;
 
 import com.wego.entity.User;
-import com.wego.service.TripListViewHelper;
 import jakarta.servlet.RequestDispatcher;
 import com.wego.security.UserPrincipal;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,18 +73,21 @@ class HomeControllerTest {
     }
 
     @Test
-    @DisplayName("the landing page shows the sample trip as a boarding pass that leads to it")
-    void home_shouldShowTheSampleTrip() throws Exception {
+    @DisplayName("beside the board there is the film of what a trip holds and nothing else; the sample trip is one link away")
+    void home_shouldShowTheFilmOnly() throws Exception {
         MvcResult result = mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andReturn();
 
-        TripListViewHelper.Card sample = (TripListViewHelper.Card) result.getModelAndView().getModel().get("sample");
-        assertThat(sample.href()).isEqualTo("/demo/trip");
-        assertThat(sample.state()).isEqualTo("ongoing");
-        assertThat(sample.members()).isNotEmpty();
+        assertThat(result.getModelAndView().getModel()).doesNotContainKey("sample");
         String html = result.getResponse().getContentAsString();
-        assertThat(html).contains("data-testid=\"home-sample-card\"").contains(sample.title());
+        // The sample trip is not shown as a card: the board's link leads to it
+        assertThat(html).doesNotContain("home-sample").doesNotContain("ui-pass");
+        assertThat(html).containsOnlyOnce("href=\"/demo/trip\"");
+        assertThat(html).containsOnlyOnce("data-testid=\"home-reel\"");
+        // Five scenes, and the five sentences that say what they show
+        assertThat(html.split("class=\"reel-scene", -1)).hasSize(6);
+        assertThat(html.split("class=\"home-in__text\"", -1)).hasSize(6);
         assertThat(html).containsOnlyOnce("<wego-flap");
         assertThat(html).containsOnlyOnce(" autoplay=");
     }

@@ -52,6 +52,11 @@
     write is answered with the sign-in prompt instead of being sent), and the page starts
     with the note that this is a sample trip and the way to sign up.
 
+    Shared: when the reader came through a trip's share link (the model's shareView, set by
+    ShareViewAdvice, not a parameter) the body carries data-share, which switches on
+    js/lib/share.js; the page starts with the note that the trip can only be read, and the
+    assistant is left out whatever the page asked for.
+
     Order inside <body>: skip link and notifications, live region, navigation, demo note,
     content, assistant, overlays, the route sheet, scripts. The skip link jumps over the
     navigation.
@@ -60,8 +65,8 @@
       th:attr="data-page=${pageId}, data-nav-kind=${nav ?: 'none'}, data-nav-item=${navItem}">
 <head th:replace="~{fragments/head :: head(title=${title})}"></head>
 <body data-testid="app-shell" th:class="${bodyClass}"
-      th:with="isDemo=${demo ?: false}, hasAssistant=${assistant ?: false}"
-      th:attr="data-nav=${nav ?: 'none'}, data-demo=${demo == true} ? 'true'">
+      th:with="isDemo=${demo ?: false}, hasAssistant=${(assistant ?: false) and shareView != true}"
+      th:attr="data-nav=${nav ?: 'none'}, data-demo=${demo == true} ? 'true', data-share=${shareView == true} ? 'true'">
     <!--/* Skip link and notification region */-->
     <th:block th:replace="~{fragments/components :: toast-container}"></th:block>
     <!--/* What scripts announce to screen readers (lib/announce.js). data-layer-keep: stays
@@ -78,6 +83,11 @@
         <a class="ui-btn ui-btn--accent ui-btn--sm" th:href="@{/login}" data-testid="demo-signup">
             <span class="ui-btn__label">免費註冊</span>
         </a>
+    </aside>
+
+    <!--/* A trip read through its share link says so on every page (ShareViewAdvice) */-->
+    <aside th:if="${shareView == true}" class="ui-demo-note" data-testid="share-note" aria-label="分享的行程">
+        <p>這是分享給你的行程，只能看，不能修改。</p>
     </aside>
 
     <th:block th:replace="${content}"></th:block>

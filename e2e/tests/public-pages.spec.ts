@@ -22,7 +22,8 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
  * - E2E-PUB-009: an address that does not exist, for someone not signed in: 404, not the sign-in page
  * - E2E-PUB-010: the three pages without JavaScript
  * - E2E-PUB-011: an address that has a page still leads to signing in
- * - E2E-PUB-012: the film shows one part at a time, goes on by itself, and a part can be chosen
+ * - E2E-PUB-012: the film shows one part at a time, goes on by itself, and a part can be chosen;
+ *   under the parts runs one route, and a plane flies the leg of the part that is showing
  * - E2E-PUB-013: the film can be stopped; stopped, nothing on the page moves
  * - E2E-PUB-014: with reduced motion the film is five still pictures and does not go on by itself
  */
@@ -63,21 +64,18 @@ test.describe('Landing page', () => {
     await expect(page.getByTestId('home-parts')).toContainText('待辦');
     await expect(page.getByTestId('home-parts')).not.toContainText(/分帳|代辦/);
 
-    // The sample trip is shown as the card it is in the app, and is under way today
-    const card = page.getByTestId('home-sample-card');
-    await expect(card).toHaveAttribute('href', '/demo/trip');
-    await expect(card).toHaveAttribute('data-state', 'ongoing');
-    await expect(page.getByTestId('home-sample-card-tag')).toHaveText('第 2 天');
-    const title = (await card.locator('.ui-pass__title').innerText()).trim();
+    // Beside the board there is the film and nothing else: the sample trip is not shown as
+    // a card, the board's link leads to it
+    await expect(page.getByTestId('home-sample')).toHaveCount(0);
+    await expect(page.locator('.ui-pass')).toHaveCount(0);
+    const sample = page.getByTestId('home-demo-link');
+    await expect(sample).toHaveText('先看範例行程');
+    await expect(sample).toHaveAttribute('href', '/demo/trip');
 
-    await card.click();
+    await sample.click();
     await expect(page).toHaveURL(/\/demo\/trip$/);
-    await expect(page.getByTestId('trip-title')).toHaveText(title);
+    await expect(page.getByTestId('trip-title')).not.toBeEmpty();
     await expect(page.getByTestId('demo-note')).toBeVisible();
-
-    await page.goto('/');
-    await page.getByTestId('home-demo-link').click();
-    await expect(page).toHaveURL(/\/demo\/trip$/);
   });
 
   test('E2E-PUB-002: the name on the board runs to its letters once', async ({ page }) => {
@@ -141,6 +139,58 @@ test.describe('Landing page', () => {
     // A scene moves: something in it is running shortly after it shows
     expect(await scene('route').evaluate((svg) => svg.getAnimations({ subtree: true }).length)).toBeGreaterThan(5);
 
+    // Under the parts runs one route: a leg for each, every leg starting where the one before
+    // ends, drawn in the page's own pixels. It is a picture: the words are the buttons
+    const legs = reel.locator('.reel__leg');
+    await expect(legs).toHaveCount(5);
+    expect(await legs.evaluateAll((all) => all.every((leg) => leg.getAttribute('aria-hidden') === 'true'))).toBe(true);
+    const edges = await legs.evaluateAll((all) => all.map((leg) => {
+      const box = leg.getBoundingClientRect();
+      return [box.left, box.right];
+    }));
+    for (let index = 0; index < edges.length - 1; index += 1) {
+      expect(Math.abs(edges[index][1] - edges[index + 1][0])).toBeLessThan(0.5);
+    }
+    const drawnAsWide = () => legs.evaluateAll((all) => all.every((leg) => {
+      const way = leg.querySelector('.reel__way')?.getAttribute('d') ?? '';
+      // M0 y Q cx cy x y: the fourth number is where the leg ends
+      const end = Number(way.split(/[ MQ]/).filter(Boolean)[4]);
+      return Math.abs(end - leg.getBoundingClientRect().width) < 0.1;
+    }));
+    expect(await drawnAsWide()).toBe(true);
+    // Over and under by turns
+    expect(await legs.evaluateAll((all) => all.map((leg) => {
+      const numbers = (leg.querySelector('.reel__way')?.getAttribute('d') ?? '').split(/[ MQ]/).filter(Boolean).map(Number);
+      return numbers[3] < numbers[1] ? 'over' : 'under';
+    }))).toEqual(['over', 'under', 'over', 'under', 'over']);
+    // One plane, on the leg of the part that is showing, and it flies
+    const shown = (selector: string) => reel.locator(selector).evaluateAll((all) => all.map((one) => getComputedStyle(one).opacity).join(' '));
+    await expect.poll(() => shown('.reel__plane')).toBe('1 0 0 0 0');
+    await expect.poll(() => shown('.reel__flown')).toBe('1 0 0 0 0');
+    const plane = page.getByTestId('home-reel-tab-route').locator('.reel__plane');
+    const along = () => plane.evaluate((one) => parseFloat(getComputedStyle(one).offsetDistance));
+    const from = await along();
+    await expect.poll(async () => (await along()) - from).toBeGreaterThan(0);
+    // The plane is where the flown line ends, all the way: at the start, on the way and at
+    // the stop it flies to (held at each moment; how far apart they are, in pixels)
+    const apart = (part: number) => page.getByTestId('home-reel-tab-route').evaluate((tab, at) => {
+      const held = tab.getAnimations({ subtree: true }).filter((one) => /^reel-(fly|flown|climb)$/.test((one as CSSAnimation).animationName));
+      for (const one of held) {
+        one.pause();
+        one.currentTime = Number(one.effect?.getComputedTiming().duration) * at;
+      }
+      const flown = tab.querySelector('.reel__flown') as SVGPathElement;
+      const done = 1 - parseFloat(getComputedStyle(flown).strokeDashoffset);
+      const end = flown.getPointAtLength(flown.getTotalLength() * done).matrixTransform(flown.getScreenCTM()!);
+      const box = tab.querySelector('.reel__plane')!.getBoundingClientRect();
+      const gap = Math.hypot(box.left + box.width / 2 - end.x, box.top + box.height / 2 - end.y);
+      for (const one of held) one.play();
+      return gap;
+    }, part);
+    for (const part of [0.02, 0.3, 0.5, 0.85, 0.99]) {
+      expect(await apart(part), `at ${part} of the leg`).toBeLessThan(1.5);
+    }
+
     // Choosing a part shows its scene and its sentence
     await page.getByTestId('home-reel-tab-todo').click();
     await expect(reel).toHaveAttribute('data-scene', 'todo');
@@ -150,6 +200,9 @@ test.describe('Landing page', () => {
     await expect(scene('route')).toBeHidden();
     await expect(sentence('todo')).toHaveCSS('opacity', '1');
     await expect(sentence('route')).toHaveCSS('opacity', '0');
+    // The route has been flown up to that part; the plane is on its leg
+    await expect.poll(() => shown('.reel__flown')).toBe('1 1 1 1 0');
+    await expect.poll(() => shown('.reel__plane')).toBe('0 0 0 1 0');
 
     // It goes on by itself (the pointer leaves the chapters first: over them it waits), and
     // after the last part comes the first. Faster than for a person, so the test is short.
@@ -161,6 +214,14 @@ test.describe('Landing page', () => {
     await expect(reel).toHaveAttribute('data-scene', 'assistant');
     await expect(reel).toHaveAttribute('data-scene', 'route');
     expect(await sideways(page)).toBe(0);
+
+    // In a window of another width the route is drawn again: the legs still meet
+    const size = page.viewportSize();
+    if (size) {
+      await page.setViewportSize({ width: size.width - 40, height: size.height });
+      await expect.poll(drawnAsWide).toBe(true);
+      expect(await sideways(page)).toBe(0);
+    }
   });
 
   test('E2E-PUB-013: the film can be stopped; stopped, nothing on the page moves', async ({ page, browserName }) => {
@@ -229,6 +290,12 @@ test.describe('Landing page', () => {
     await expect(stage.locator('[data-scene="route"]')).toBeVisible();
     await expect(stage.locator('[data-scene="route"] .rs-route__way--new')).toHaveCSS('stroke-dashoffset', '0px');
     await expect(stage.locator('[data-scene="route"] .rs-route__way--old')).toHaveCSS('opacity', '0');
+    // The route under the parts is still too: the plane over the middle of its part, half
+    // of that leg flown
+    const leg = page.getByTestId('home-reel-tab-route').locator('.reel__leg');
+    await expect(leg.locator('.reel__plane')).toHaveCSS('offset-distance', '50%');
+    await expect(leg.locator('.reel__plane')).toHaveCSS('opacity', '1');
+    await expect(leg.locator('.reel__flown')).toHaveCSS('stroke-dashoffset', /^0\.5(px)?$/);
 
     await page.waitForTimeout(1200);
     await expect(reel).toHaveAttribute('data-scene', 'route');
@@ -254,24 +321,52 @@ test.describe('Landing page', () => {
     await page.goto('/');
     expect(await sideways(page)).toBe(0);
     const board = page.getByTestId('home-board');
-    const sample = page.getByTestId('home-sample');
+    const film = page.getByTestId('home-parts');
+    const stage = page.getByTestId('home-reel-stage');
+    /** The screen keeps the proportions its scenes are drawn in (360 by 220), at any width */
+    const proportions = async () => {
+      const box = (await stage.boundingBox())!;
+      return box.width / box.height;
+    };
     let boardBox = (await board.boundingBox())!;
-    let sampleBox = (await sample.boundingBox())!;
-    // One column: the board, then the sample trip. Both ways in are on the first screen
-    expect(sampleBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
+    let filmBox = (await film.boundingBox())!;
+    // One column: the board, then the film. Both ways in are on the first screen
+    expect(filmBox.y).toBeGreaterThanOrEqual(boardBox.y + boardBox.height);
+    expect(await proportions()).toBeCloseTo(360 / 220, 1);
     for (const id of ['auth-google-login', 'home-demo-link']) {
       const box = (await page.getByTestId(id).boundingBox())!;
       expect(box.y + box.height, id).toBeLessThanOrEqual(844);
       expect(box.height, id).toBeGreaterThanOrEqual(44);
     }
 
-    await page.setViewportSize({ width: 1280, height: 800 });
-    expect(await sideways(page)).toBe(0);
-    boardBox = (await board.boundingBox())!;
-    sampleBox = (await sample.boundingBox())!;
-    // Two columns: the sample trip beside the board
-    expect(sampleBox.x).toBeGreaterThanOrEqual(boardBox.x + boardBox.width);
-    expect(Math.abs(sampleBox.y - boardBox.y)).toBeLessThan(8);
+    // Two columns: the film is the whole column beside the board — as wide, as tall, and
+    // all of it on the first screen. At 1024px the board is the taller of the two and the
+    // film stands in the middle of its card; from 1280px the film's screen sets the height
+    for (const [width, height] of [[1024, 768], [1280, 800], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      expect(await sideways(page), `${width}`).toBe(0);
+      boardBox = (await board.boundingBox())!;
+      filmBox = (await film.boundingBox())!;
+      expect(filmBox.x, `${width}`).toBeGreaterThanOrEqual(boardBox.x + boardBox.width);
+      expect(Math.abs(filmBox.y - boardBox.y), `${width}: tops`).toBeLessThan(1);
+      expect(Math.abs(filmBox.height - boardBox.height), `${width}: heights`).toBeLessThan(1);
+      expect(Math.abs(filmBox.width - boardBox.width), `${width}: widths`).toBeLessThan(1);
+      expect(filmBox.y + filmBox.height, `${width}: on the first screen`).toBeLessThanOrEqual(height);
+      expect(await proportions(), `${width}`).toBeCloseTo(360 / 220, 1);
+      const stageBox = (await stage.boundingBox())!;
+      // The screen is as wide as its card allows
+      expect(filmBox.width - stageBox.width, `${width}: the screen fills the card`).toBeLessThanOrEqual(34);
+      // The name stays on one row of cells
+      const rows = await page.getByTestId('home-brand').locator('.ui-flap').evaluateAll(
+        (cells) => new Set(cells.map((cell) => Math.round(cell.getBoundingClientRect().y))).size
+      );
+      expect(rows, `${width}: the name on one row`).toBe(1);
+    }
+    // The two blocks stand in the middle of a tall window
+    const above = boardBox.y;
+    const below = 1080 - (await page.getByTestId('home-page').locator('.home-foot').boundingBox())!.y;
+    expect(above).toBeGreaterThan(150);
+    expect(Math.abs(above - below)).toBeLessThan(80);
   });
 
   test('E2E-PUB-005: the landing page loads nothing from outside but its fonts', async ({ page, baseURL }) => {
@@ -428,7 +523,7 @@ test.describe('Without JavaScript', () => {
       await expect(page.getByTestId('home-brand').locator(':scope > .sr-only')).toHaveText('Plan Pin');
       await expect(page.getByTestId('home-brand')).toBeVisible();
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-      await expect(page.getByTestId('home-sample-card')).toBeVisible();
+      await expect(page.getByTestId('home-demo-link')).toBeVisible();
       // What a trip holds is the list of its five parts: no film, nothing to press
       await expect(page.getByTestId('home-reel-stage')).toBeHidden();
       await expect(page.getByTestId('home-reel-pause')).toBeHidden();

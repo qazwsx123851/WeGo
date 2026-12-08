@@ -50,7 +50,7 @@ Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml
 |------|--------|----------|
 | 1 | push 分支、開 PR。等 GitHub Actions 的工作：`build`（Java 與 JS 測試、建置輸出是不是最新）、`e2e`（Chromium 上全部的 spec，含無障礙；分成 `a11y-1`、`a11y-2`、`rest-1`～`rest-3` 五份同時跑）、`docker`（`docker build .`） | `e2e` 與 `docker` 在開發的機器上沒有跑過（沒有 Docker；E2E 是在本機跑五個引擎，不是在 runner 上）。`e2e` 失敗先下載失敗那一份的 `e2e-report-<名稱>`；`docker` 失敗看是哪一行 `RUN` |
 | 2 | 備份正式資料庫（「資料庫維運」） | — |
-| 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行。**已在 2026-12-02 執行** | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項） |
+| 3 | 在 Supabase 的 SQL Editor 執行 `openspec/changes/payment-records/payments.sql`。只有新增一張表與一個索引，舊版本的程式不受影響，可以提早做、可以重複執行。**已在 2026-12-02 執行**。版本裡有分享連結（2026-12-08 起）時，再執行 `docs/sql/share_links.sql`（同樣只有新增、可以重複執行；**已在 2026-12-08 執行**） | 沒做就部署：啟動失敗，`Schema validation: missing table [payments]`（第 23 項）或 `missing table [share_links]`（第 25 項） |
 | 4 | Railway 的服務設定裡如果填了 Start Command，清掉（「JVM 參數」）。確認 Variables 裡原有的變數都還在；這次**沒有新增必填的變數** | 容器一啟動就結束（第 24 項） |
 | 5 | 合併、部署。照平常的方式：Railway 連著 GitHub 的話，合併到 `main` 就會自動建置；否則用 `railway up`。`.github/workflows/deploy.yml` 是停用的（`if: false`），不會替你部署 | 健康檢查 `/api/health` 300 秒內沒有回應，Railway 會把這次部署標成失敗、留著上一版 |
 | 6 | 看啟動 log（第 24 項的表）：版本是 4.1.3、沒有 `Schema validation`、`Started WegoApplication`。有舊的「已付」標記時會有一行 `Payment backfill: …`（第 23 項） | 第 24 項、第 23 項 |
@@ -74,7 +74,7 @@ Railway 收到原始碼之後用 `Dockerfile` 在它那邊建置（`railway.toml
 出問題時的三種退路，由小到大：
 
 1. **關掉一個功能**（即時更新、離線、助手串流）：Railway 的 Variables，不用重新部署（「功能開關」）。
-2. **退回上一個部署**：Railway 的 Rollback。`payments` 表留著沒關係（舊版本不認得它，`validate` 不在意多出來的表）；啟動時已經轉換掉的「已付」標記不會自己回來，要連資料一起退就從備份還原 `expense_splits`（第 23 項）。
+2. **退回上一個部署**：Railway 的 Rollback。`payments`、`share_links` 表留著沒關係（舊版本不認得它們，`validate` 不在意多出來的表）；啟動時已經轉換掉的「已付」標記不會自己回來，要連資料一起退就從備份還原 `expense_splits`（第 23 項）。
 3. **只退 Spring Boot 的升級**：升級是分支上獨立的幾個提交（`chore(deps): 重構收尾批 10 之一／之二`），可以單獨 revert；退到「之一」（3.5.16）或升級前（3.2.2）都是通過完整驗證的狀態。只退「之二」時，`application-prod.yml` 壓縮清單裡的 `text/javascript` 要留著（3.5.16 就需要它）。
 
 ---
@@ -499,12 +499,30 @@ Payment backfill: 3 rates fixed, 2 trips converted into 5 payments, 0 trips left
 | 訊息 | 意思 | 處理 |
 |------|------|------|
 | `missing table [payments]` | 還沒建表 | 第 23 項 |
+| `missing table [share_links]` | 還沒建表 | 第 25 項 |
 | `missing column [x] in table [y]` | 資料庫少一個欄位 | 這次升級沒有加欄位；正式資料庫和程式本來就對不上，升級前只是沒被用到。補上那個欄位（照 entity 的定義） |
 | `wrong column type encountered in column [x] in table [y]; found [a], but expecting [b]` | Hibernate 7 對這個欄位期待的型別和資料庫不同 | **不要改資料庫**。在 entity 的 `@Column` 上寫明定義，讓程式去配合資料庫（`Activity.startTime` 的 `secondPrecision = 6` 就是這樣來的），重新部署 |
 
 本機已經做過的：用升級前的程式產生的 13 張表（PostgreSQL 17），讓 4.1.3 以 `prod` 設定檔啟動，`validate` 通過；少一個欄位時會被擋下來。沒做到的：正式資料庫的實際定義（它是更早的版本陸續建出來的）。
 
 之後升 4.2.x 是小版本：改 `pom.xml` 的 parent，跑完整驗證，照上表看一次。
+
+### 25. 分享連結
+
+行程的建立者與編輯者可以在成員抽屜開啟「分享連結」。拿到連結的人不用登入就能看那個行程的每一頁（含花費與文件的檔案），不能修改，也不會成為成員。一個行程最多一個連結，沒有期限，按「停止分享」才失效；再分享是新的連結。資料表是 `share_links`，一列就是一個有效的連結。設計在 `docs/software-design-document.md` 的 ADR-011。
+
+| 症狀 | 原因與處理 |
+|------|------------|
+| 啟動失敗，log 有 `Schema validation: missing table [share_links]` | 還沒建表。在 Supabase 執行 `docs/sql/share_links.sql`（見下方「上線前要建的資料表」）再重新部署 |
+| 拿到連結的人看到「這個分享連結已經停止」 | 連結被停止了（或行程被刪除），或網址被截斷。請分享的人在成員抽屜複製現在的連結；停止過再分享，舊的連結不會復活 |
+| 拿到連結的人原本看得到，隔一陣子被帶去登入頁 | 預期中：「這個瀏覽器可以看哪個行程」記在 session 裡，session 過期（預設 7 天沒有活動，`wego.session.signed-in-timeout`）或重新部署之後要再開一次連結。連結本身沒有失效 |
+| 拿到連結的人按了東西，出現「這個行程只能看」 | 預期中：寫入在頁面上就被攔下（`js/lib/share.js`），伺服器再擋一次（`ShareViewerFilter`：htmx 請求回 200 與 `HX-Trigger: wego:share-prompt`，其他回 403） |
+| 拿到連結的人看不到別人剛做的修改 | 預期中：透過連結看的頁面不連即時更新，重新整理才是最新的。也不能離線看、沒有助手、沒有「個人」花費 |
+| 成員開了分享連結，畫面和平常一樣 | 預期中：已經是成員的人照自己的身分進行程，不會變成只能看 |
+| 想知道哪些行程正在分享、誰開的 | `select trip_id, created_by, created_at from share_links;`。log 裡每次有人開連結會有一行 `Share link <連結 id> opened for trip <行程 id>`（不含 token） |
+| 要立刻收回連結，但進不了畫面 | `delete from share_links where trip_id = '…';`，最慢 5 秒後生效（權限檢查的快取 `permission-check`）。全部收回：`delete from share_links;` |
+
+這個功能沒有開關。要整個停用：刪掉 `share_links` 的所有列（已經開著的頁面在下一個請求失效），成員抽屜裡的「開啟分享」仍然看得到。
 
 ### 18. Rate Limiting 觸發
 
@@ -554,8 +572,11 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 | 版本 | 要執行的 | 說明 |
 |------|----------|------|
 | 付款紀錄（change `payment-records`） | `openspec/changes/payment-records/payments.sql` | 新增 `payments` 表與一個索引，並打開這張表的 RLS。只有新增，舊版本的程式不受影響，所以可以提早執行；可以重複執行。**正式資料庫已在 2026-12-02 執行**（migration `create_payments_table`） |
+| 分享連結（ADR-011，2026-12-08） | `docs/sql/share_links.sql` | 新增 `share_links` 表（兩個唯一限制：一個行程一個連結、token 不重複），並打開這張表的 RLS。只有新增，舊版本的程式不受影響，所以可以提早執行；可以重複執行。**正式資料庫已在 2026-12-08 執行**（migration `create_share_links_table`） |
 
 新的資料表一律打開 RLS（`alter table … enable row level security`）、不加 policy：Supabase 會把 `public` 裡新資料表的全部權限給 Data API 的角色（`anon`、`authenticated`），沒開 RLS 的表拿著 anon key 就能從 `https://[project-ref].supabase.co/rest/v1/` 讀寫。應用程式用資料表的擁有者（`postgres`）連線，RLS 管不到它，所以不受影響。
+
+早期建的 12 張表（`users`、`trips`、`places`、`trip_members`、`invite_links`、`activities`、`expenses`、`expense_splits`、`documents`、`todos`、`personal_expenses`、`ghost_members`）原本沒有開 RLS，**已在 2026-12-08 全部打開**（migration `enable_rls_on_application_tables`，同樣不加 policy）。現在 `public` 裡每一張表都開著：`anon` 與 `authenticated` 看到的是 0 列，`postgres` 照舊。之後如果有東西要經由 Data API 讀某一張表，為那張表加 policy，不要關掉 RLS。萬一要退回某一張表：`alter table public.<表> disable row level security;`。
 
 順序：
 
@@ -564,7 +585,7 @@ Supabase Pro 方案自動備份。手動備份可使用 `pg_dump -h db.[project-
 3. 部署
 4. 看啟動的 log 有沒有 `Schema validation` 的錯誤（第 24 項），以及 `Payment backfill:` 那一行（第 23 項；有東西要轉換時才會出現）
 
-退版：舊版本不認得 `payments`，但 `validate` 不在意多出來的表，可以直接退。退版之後，啟動時轉換掉的「已付」標記不會回來——要連資料一起退就從備份還原 `expense_splits`。
+退版：舊版本不認得 `payments` 與 `share_links`，但 `validate` 不在意多出來的表，可以直接退（退版之後分享連結打不開，是 404；表裡的列留著，再升回來時連結照舊能用）。退版之後，啟動時轉換掉的「已付」標記不會回來——要連資料一起退就從備份還原 `expense_splits`。
 
 ---
 

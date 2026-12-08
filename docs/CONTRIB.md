@@ -5,6 +5,8 @@
 > 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.1；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
+> - 2026-12-08: 首頁右欄只放短片 — 範例行程的登機證卡移除（入口是看板上的「先看範例行程」），`HomeController` 不再準備 `sample`；≥ 1024px 兩欄等寬等高、在視窗中間，整頁最寬 1280px（`components/public.css` 的 `.home`、`.home-film`）。見「首頁的短片」
+> - 2026-12-08: 分享連結（ADR-011）— `ShareLink`、`ShareLinkService`、`ShareController`、`security/ShareViewerFilter`、`ShareAccess`、`ShareViewerPrincipal`、`js/lib/share.js`；建表 SQL 在 `docs/sql/share_links.sql`。見「分享連結：不登入、只能看的人」
 > - 2026-12-07: CI 縮短（原本一輪約 21 分鐘）— `e2e` job 分成五份同時跑（`a11y-1`、`a11y-2`、`rest-1`～`rest-3`），每份兩個 worker；`a11y.spec.ts` 原本一個案例掃完全部頁面，改成一個區塊一個案例（E2E-A11Y-011～034，掃的狀態不變）；E2E-A11Y-001／002 與 `A11Y_REPORT_ONLY`、`test:a11y:report` 移除（它們掃的頁面都在 011 之後的案例裡）；`build` job 的 Maven 從三次併成一次；`lint` job 移除（`checkstyle:check || true` 不會失敗，專案也沒有 checkstyle 規則）；只改文件的提交不跑 CI。分法與改了之後怎麼檢查見 `docs/testing-guide.md` 第 8 節
 > - 2026-12-02: 產品改名為 Plan Pin — 名稱與標誌在 `fragments/ui/brand.html`（`lockup`、`logo`）與 `components/brand.css`；首頁看板的字樣是 `<wego-flap>` 的值 `PLAN·PIN`（間隔號那一格是燈，`flap.css` 的 `[data-lamp]`）；`static/favicon.svg` 是同一張圖。程式裡的識別字（`com.wego`、`<wego-*>`、`WeGo.ui`、`X-WeGo-*`、`wego.*`、`WEGO_*`）沒有改
 > - 2026-11-29: 首頁的短片 — 「一個行程裡有」從清單變成五個場景的輪播：`fragments/reel.html`（場景的 SVG）、`components/reel.css`（所有動作）、`js/pages/home.js`（換場、暫停、停住的條件）；`first-paint.js` 在 `<html>` 加上 `js`。見「首頁的短片」
@@ -482,6 +484,30 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 - `templates/demo/` 已經不存在，不要再建。demo 的頁面要多顯示什麼，改正式模板（用 `isDemo` 判斷），不要複製一份。
 - demo 沒有新增與編輯用的頁面：`/demo/trip/activities/new` 這類網址回 404（`DemoWebController#noSuchDemoPage`）。
 
+### 分享連結：不登入、只能看的人
+
+行程的建立者與編輯者可以在成員抽屜開啟分享連結；拿到連結的人不用登入就能看那個行程的每一頁，不能修改，也不是成員（ADR-011）。和 demo 一樣，他看的是正式模板、由正式的 controller 回應——沒有第二套頁面。
+
+怎麼運作：
+
+- `GET /share/{token}`（`ShareController`）驗過連結後在 session 記下「這個瀏覽器可以看這個行程」（`ShareAccess`），轉向 `/trips/{id}`。之後的網址沒有 token。
+- `ShareViewerFilter` 對 `/trips/{id}/**` 與 `/api/trips/{id}/**` 把這個請求的身分換成 `ShareViewerPrincipal`（`UserPrincipal` 的子類別，`isShareViewer()` 是 true；id 是連結的 id）。controller 照常用 `@CurrentUser UserPrincipal`，不用知道這件事。
+- 能不能看由 `PermissionChecker#canView` 決定（查不到成員時問是不是這個行程現在的分享連結）。`isMember`、`canEdit`、`canInvite` 對這個人都是 false。
+- 這個身分所有不是 GET 的請求都被 `ShareViewerFilter` 拒絕（htmx：200 與 `HX-Trigger: wego:share-prompt`；其他：403），頁面上由 `js/lib/share.js` 在送出前先攔下並說明。
+- 模板拿得到 `shareView`（`ShareViewAdvice`）。版面據此放最上面那一句說明、拿掉助手、在 `<body>` 加 `data-share`；即時更新與離線都不給這個人（`LiveUpdatesAdvice`、`OfflineReading`、`TripEventsController`）。
+
+寫頁面時要注意的：
+
+- **讀取的頁面不用為他做任何事**，只要權限檢查用的是 `canView`、寫入的入口用 `canEdit`／`isOwner` 包著（本來就該這樣）。不要用 `shareView` 來藏寫入的入口。
+- **看的人可能不是成員、也不在 `users` 表裡**。`findCurrentMember` 之類的查詢對他回空值；頁面不能因此當成找不到行程或丟例外。
+- **只給成員的讀取用 `isMember`**（例如個人花費），不要用 `canView`；頁面上對應的入口用 `shareView != true` 藏起來。
+- **寫入一定不是 GET**（離線可讀已經要求這一點）：filter 只看方法。
+- 同一個連結的所有人是同一個 id，「一個使用者最多幾次」的限制他們共用。新功能要按人計數時，先想這個人該不該用。
+- 會把連結交出去的畫面只給 `canInvite` 的人（`ShareLinkService#addressOf`）；成員只知道「連結分享中」（`#isShared`）。
+- 新增行程底下的讀取頁面時，在 `share.spec.ts` 的 E2E-SHARE-002 加一行；新的寫入端點不用加（filter 不分端點）。
+
+測試：`ShareLinkServiceTest`、`ShareViewerFilterTest`、`ShareAccessTest`、`ShareLinkIntegrationTest`（真的安全設定、filter、controller、版面一起）、`MemberWebControllerTest` 的「the share link」、`e2e/tests/share.spec.ts`。
+
 ### 「今天」是看的人的今天
 
 打包檔在每一頁把瀏覽器的時區寫進 cookie `wego_tz`（`js/lib/timezone.js`）。controller 需要「今天」或「現在」時注入 `ViewerTime`，用 `viewerTime.today(request)`／`now(request)`，再傳給 ViewHelper；不要在 service 或 helper 裡用 `LocalDate.now()`。沒有 cookie（第一次造訪的第一個請求）或值不是有效的時區時用台北時間。行程在出發前、旅途中還是回程後用 `TripViewHelper#phaseOf(trip, today)`：出發日與回程日當天都算旅途中。
@@ -541,7 +567,7 @@ Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
 
 ### 首頁的短片
 
-首頁右邊的「一個行程裡有」是一段輪播的短片：五個場景（路線、花費、文件、待辦、助手），每個場景用縮小的介面演一段操作，演完換下一個。這是全站唯一會自己換內容的地方，條件寫在 `docs/ui-design-guide.md` 第 8 節。
+首頁右邊整欄（手機是看板下面）的「一個行程裡有」是一段輪播的短片：五個場景（路線、花費、文件、待辦、助手），每個場景用縮小的介面演一段操作，演完換下一個。這是全站唯一會自己換內容的地方，條件寫在 `docs/ui-design-guide.md` 第 8 節。
 
 | 檔案 | 放什麼 |
 |------|--------|
@@ -550,9 +576,11 @@ Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
 | `js/pages/home.js` | 把清單變成章節的按鈕、換場、暫停、什麼時候停住 |
 
 - **畫的是最後一格，動作寫的是「從哪裡來」**。SVG 與基本樣式是演完的畫面，所以沒有腳本、樣式沒載完、開了「減少動態效果」時看到的都是一張完整的圖。動作全部在 `@media (prefers-reduced-motion: no-preference)` 裡，用 `[data-on]` 觸發：只做一件事的零件用共用的 keyframes（`rl-up`、`rl-pop`、`rl-draw`…）加延遲；連續做好幾件事的零件有自己的 keyframes，一律用六秒的時鐘（1% = 60ms），兩個零件的百分比才能互相對照。
-- **換場靠 CSS 動畫的結束事件**：章節底下那條線填滿（`reel-fill`）就換下一個。所以「停住」就是暫停那個動畫（拿掉 `data-playing`），不需要計時器；「減少動態效果」時那條線不會動，自然不換場。
+- **換場靠 CSS 動畫的結束事件**：章節底下的飛機飛完這一段（`reel-fly`）就換下一個。所以「停住」就是暫停那個動畫（拿掉 `data-playing`），不需要計時器；「減少動態效果」時飛機不飛，自然不換場。
+- **章節底下是一條航線**（`.reel__leg`，2026-12-08 取代原本的進度條）：每個章節一段，上、下交替地從一站彎到下一站，五段首尾相接成一條波浪；還沒飛的是虛線，飛過的是實線，目前這一章的那段有一架飛機沿著線飛。飛機停在一段的終點、也就是下一段的起點，方向相同，所以換章時看起來是同一架飛機接著飛。線與飛機的路徑由 `home.js` 的 `legPath` 用頁面當下的像素算出來（SVG 的 `d` 與 `--reel-over`／`--reel-under` 兩個 `path()`），章節變寬變窄時重算（`ResizeObserver`）——虛線與飛機不能像長條那樣拉伸。高度寫在兩個地方要一致：`home.js` 的 `LEG_HEIGHT` 與 `.reel__leg` 的 `height`；腳本執行前清單先留同樣的空間（`.reel:not([data-ready]) … li` 的 `padding-bottom`），章節變成按鈕時下面的東西不會跳。飛機的大小（進站時縮小）縮放的是裡面的圖形，不是帶 `offset-path` 的那個元素：`scale` 寫在帶路徑的元素上會連沿路徑的位移一起縮，飛機就到不了實線的盡頭（E2E-PUB-012 量這個距離）。它是裝飾（`aria-hidden`）；顏色只用 token（走過的那幾段用 `color-mix` 調淡，不用透明度，底下的虛線才不會透出來）。
 - **沒有腳本時是清單**：`first-paint.js` 在 `<html>` 加上 `js`，樣式用它在第一次繪製前就排成短片的版面（不會先看到清單再跳一下）；沒有這個 class 時舞台不顯示，五個部分照原本的清單排。
 - **場景裡的 SVG 不寫 `transform` 屬性、不寫色碼**：位置直接寫在座標上（CSS 的 `transform` 會蓋掉屬性），顏色只用 class（看板的 token，亮暗主題下舞台都是深色）。要「畫出來」的線加 `pathLength="1"`。
+- **舞台的比例固定是 360：220**（`.reel__stage` 的 `aspect-ratio`，和場景的 `viewBox` 相同）：寬度跟著卡片，高度由寬度算出來，所以畫面不會被拉伸或裁切。≥ 1024px 時短片的卡片和看板等寬等高（`.home` 兩欄各半、整頁最寬 1280px）：卡片比看板高時由它決定這一列的高度，看板比較高時（1024px 附近）短片在卡片裡垂直置中。不要給舞台固定的高度，也不要讓它 `flex` 撐高；要讓短片更大就加寬那一欄。看板上的名稱在這個寬度會縮小字級，八格才排得進半頁（`.home-board__brand`）。
 - **改動作時怎麼看**：場景可以單獨凍結在任一個時間點——把所有動畫 `pause()` 後設 `currentTime`，再截圖。改完跑 `public-pages.spec.ts`（E2E-PUB-012～014）並重錄首頁的截圖基準。
 
 ## 開發工作流程

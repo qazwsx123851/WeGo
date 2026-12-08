@@ -6,6 +6,7 @@
  *   [data-lamp]      a half of a cell that shows the lamp, not a character (a middle dot
  *                    in the value): the board's signal colour, round in every face
  *   .ui-board        the dark board: the header of a trip. Dark in both themes.
+ *   .ui-board__note  a quiet word beside the board's tag: 「連結分享中」
  *
  * Before the element has run, the value is plain text in the same face and size, so the
  * row takes about the same room.
@@ -161,6 +162,12 @@ wego-flap:not([data-ready]) {
   color: var(--board-signal);
   font-size: var(--text-md);
   font-weight: 700;
+}
+
+.ui-board__note {
+  color: var(--board-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 .ui-board__route {

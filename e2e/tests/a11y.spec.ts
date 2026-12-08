@@ -1,4 +1,4 @@
-import { addStyles, expect, test, toolMayBeRefused } from '../fixtures/test';
+import { addStyles, expect, prepareContext, test, toolMayBeRefused } from '../fixtures/test';
 import type { Browser, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { authenticateTestUser, DEFAULT_TEST_USER, uniqueEmail } from '../fixtures/auth-helper';
@@ -33,6 +33,7 @@ import {
  * - E2E-A11Y-029/030: The assistant
  * - E2E-A11Y-031/032: Expenses and documents across trips, and the profile
  * - E2E-A11Y-033/034: The landing page, signing in, and the error pages
+ * - E2E-A11Y-035/036: A trip shared with a link: for who shares it, and for who reads it without signing in
  *
  * Every title starts with "E2E-A11Y-": on CI that is what gives these checks runners of
  * their own (the e2e job in .github/workflows/ci.yml).
@@ -1027,5 +1028,57 @@ test.describe('Accessibility: pages in every state', () => {
     await page.goto('/login?error=true&expired=true&demo');
     await expect(page.getByTestId('login-demo-note')).toBeVisible();
     await check('sign-in page with every message');
+  });
+
+  everyState(35, 'a trip shared with a link', async ({ page, browser, theme, check, ready }) => {
+    const me = await signIn(page);
+    const trip = await createTripThroughApi(page, { title: '東京四天', startOffset: -1, endOffset: 2, baseCurrency: 'JPY' });
+    await shareExpenses(page, trip, me.userId);
+    await addStopThroughForm(page, trip, { name: '淺草寺', date: localDay(0).iso, startTime: '10:00' });
+    await apiPost(page, `/api/trips/${trip}/todos`, { title: '訂機票' });
+
+    // --- 分享的人：分享中的成員抽屜、停止前的確認、看板上的「連結分享中」 ---
+    await page.goto(`/trips/${trip}/members`);
+    await ready();
+    await page.getByTestId('member-share-start').click();
+    await expect(page.getByTestId('member-share-link')).toBeVisible();
+    const link = new URL(await page.getByTestId('member-share-link').inputValue()).pathname;
+    await check('members, a trip that is shared, and the notification');
+    await page.getByTestId('member-share-stop').click();
+    await expect(page.getByTestId('confirm-dialog')).toBeVisible();
+    await check('members, the question before sharing stops');
+    await page.getByTestId('confirm-dialog-cancel').click();
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden();
+    await page.goto(`/trips/${trip}`);
+    await ready();
+    await expect(page.getByTestId('trip-shared')).toBeVisible();
+    await check('the overview of a trip that is shared');
+
+    // --- 沒有登入、拿著連結的人：每一頁、成員抽屜、失效頁 ---
+    const reader = await browser.newContext({ baseURL: process.env.BASE_URL || 'http://localhost:8080' });
+    await prepareContext(reader);
+    try {
+      const view = await reader.newPage();
+      await setTheme(view, theme);
+      await view.goto(link);
+      await view.waitForURL(new RegExp(`/trips/${trip}$`));
+      const pages: Array<[string, string]> = [
+        ['', 'trip-overview-page'], ['/activities', 'route-page'], ['/expenses', 'expense-page'],
+        ['/expenses/statistics', 'share-note'], ['/settlement', 'settlement-page'],
+        ['/documents', 'document-page'], ['/todos', 'todo-page'], ['/members', 'member-sheet'],
+      ];
+      for (const [address, shown] of pages) {
+        await view.goto(`/trips/${trip}${address}`);
+        await expect(view.locator('html')).toHaveAttribute('data-app-js', 'ready');
+        await expect(view.getByTestId(shown)).toBeVisible();
+        await expect(view.getByTestId('share-note')).toBeVisible();
+        await check(`a shared trip read without signing in: ${address || 'the overview'}`, view);
+      }
+      await view.goto('/share');
+      await expect(view.getByTestId('share-ended')).toBeVisible();
+      await check('a share link that no longer works', view);
+    } finally {
+      await reader.close();
+    }
   });
 });

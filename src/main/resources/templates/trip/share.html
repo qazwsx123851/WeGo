@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!--/*
+    A share link that no longer works (ShareController): sharing was stopped, or the address
+    is not a share link. A page of its own, with no navigation: the reader may never have
+    used the app.
+
+    A link that works has no page here: it leads straight to the trip.
+
+    Expects nothing. The page has no script of its own.
+*/-->
+<html lang="zh-TW" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: page(title='分享的行程', bodyClass='min-h-screen', pageId='share', content=~{::content})}">
+<body>
+<th:block th:fragment="content">
+<div class="ui-page inv">
+    <main id="main-content" class="ui-page__main" data-testid="share-page">
+        <section class="ui-card inv-none" aria-labelledby="share-ended-title" data-testid="share-ended">
+            <svg th:replace="~{fragments/ui/icon :: icon('alert', 24)}"></svg>
+            <h1 id="share-ended-title">這個分享連結已經停止</h1>
+            <p>請分享的人再給你一個新的連結。</p>
+            <a class="ui-btn" th:href="@{/}" data-testid="share-home">
+                <th:block th:replace="~{fragments/ui/button :: content('回首頁', null)}"></th:block>
+            </a>
+        </section>
+    </main>
+</div>
+</th:block>
+</body>
+</html>

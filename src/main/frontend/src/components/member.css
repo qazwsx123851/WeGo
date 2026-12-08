@@ -3,7 +3,8 @@
  *
  *   .mem          the sheet's content: one column
  *   .mem-row      a person: avatar, name, what they are in the trip; a link for the owner
- *   .mem-invite   the invite link: what it does, the button, the address once there is one
+ *   .mem-invite   a link to hand out — the invite link, the share link: what it does, the
+ *                 button, the address once there is one; __wide spans both columns
  *   .mem-more     a form that stays folded until it is asked for
  *   .mem-part     a form with its fields and its button
  *   .mem-back     the way from one person back to everyone
@@ -87,6 +88,15 @@ a.mem-row:hover {
   margin: 0;
   font-size: var(--text-base);
   font-weight: 700;
+}
+
+.mem-invite h3 > .ui-tag {
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
+.mem-invite__wide {
+  grid-column: 1 / -1;
 }
 
 .mem-invite p {

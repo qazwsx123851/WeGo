@@ -40,7 +40,8 @@ import java.util.regex.Pattern;
  * {@code offlineWorker}), on every page a signed-in person sees.
  *
  * @contract
- *   - invariant: nothing is marked when the feature is off or nobody is signed in
+ *   - invariant: nothing is marked when the feature is off or nobody is signed in;
+ *                a share link's reader counts as nobody
  *   - invariant: the header never contains the person's id itself
  *   - calledBy: Spring MVC, after a controller has chosen its view
  */
@@ -139,7 +140,10 @@ public class OfflineReading implements HandlerInterceptor, WebMvcConfigurer {
     private static UUID signedIn() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || !authentication.isAuthenticated()
-                || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
+                || !(authentication.getPrincipal() instanceof UserPrincipal principal)
+                // A trip read through a share link is not kept: sharing can be stopped,
+                // and what a device kept would go on being readable
+                || principal.isShareViewer()) {
             return null;
         }
         return principal.getId();

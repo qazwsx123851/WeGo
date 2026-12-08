@@ -16,6 +16,7 @@ import com.wego.service.ActivityService;
 import com.wego.service.DocumentService;
 import com.wego.service.ExpenseService;
 import com.wego.service.SettlementService;
+import com.wego.service.ShareLinkService;
 import com.wego.service.StatisticsService;
 import com.wego.service.TodoService;
 import com.wego.service.TripOverviewViewHelper;
@@ -128,6 +129,9 @@ class TripControllerTest {
 
     @MockitoBean
     private StatisticsService statisticsService;
+
+    @MockitoBean
+    private ShareLinkService shareLinkService;
 
     private UUID userId;
     private UUID tripId;

@@ -66,10 +66,13 @@ public class MemberViewHelper {
      * @param owner the person looking owns the trip
      * @param canInvite the person looking may make an invite link
      * @param invite the link in use; null when there is none
-     * @param canLeave the person looking may leave (everyone but the owner)
+     * @param shareUrl the address of the link the trip is shared with (anyone who holds it
+     *                 reads the trip without signing in); null when the trip is not shared
+     *                 or the person looking may not hand it out
+     * @param canLeave the person looking may leave (every member but the owner)
      */
     public record Sheet(String count, List<Person> people, boolean owner, boolean canInvite, Invite invite,
-                        boolean canLeave) {}
+                        String shareUrl, boolean canLeave) {}
 
     /**
      * Someone the owner can merge a placeholder's records into.
@@ -89,26 +92,42 @@ public class MemberViewHelper {
     public record Detail(Person person, boolean editor, List<Target> targets) {}
 
     /**
+     * Builds the sheet with everyone, for a trip that is not shared with a link.
+     *
+     * @contract
+     *   - post: as the sheet with shareUrl null
+     */
+    public Sheet sheet(List<TripResponse.MemberSummary> members, UUID viewerId, boolean owner, boolean canInvite,
+                       InviteLinkResponse link, String tripBase, ZoneId zone) {
+        return sheet(members, viewerId, owner, canInvite, link, null, tripBase, zone);
+    }
+
+    /**
      * Builds the sheet with everyone.
      *
      * @contract
-     *   - pre: members is the trip's member list, viewerId is one of them
+     *   - pre: members is the trip's member list; viewerId is one of them, or the id of
+     *          the share link the person looking reads through
      *   - post: people has the owner first, then who has joined, then who is waiting, each
      *           group in the list's order; a person's tone is their place in the list
      *   - post: only the owner gets a link to manage each of the others
      *   - post: invite is null unless canInvite and link != null; it says the link's own role
+     *   - post: shareUrl is null unless canInvite
+     *   - post: canLeave only for a member who does not own the trip: someone reading
+     *           through a share link has nothing to leave
      *
      * @param members the trip's members, placeholders included
      * @param viewerId who is looking
      * @param owner whether they own the trip
      * @param canInvite whether they may invite
      * @param link the invite link in use, may be null
+     * @param shareUrl the address of the trip's share link, null when it is not shared
      * @param tripBase where the trip's pages start
      * @param zone the viewer's time zone, for the link's last moment
      * @return the sheet
      */
     public Sheet sheet(List<TripResponse.MemberSummary> members, UUID viewerId, boolean owner, boolean canInvite,
-                       InviteLinkResponse link, String tripBase, ZoneId zone) {
+                       InviteLinkResponse link, String shareUrl, String tripBase, ZoneId zone) {
         List<TripResponse.MemberSummary> all = members != null ? members : List.of();
         List<Person> people = new ArrayList<>();
         int waiting = 0;
@@ -127,7 +146,9 @@ public class MemberViewHelper {
                 ? new Invite(link.getInviteUrl(), until(link, zone),
                         roleLabel(link.getRole() != null ? link.getRole() : Role.EDITOR))
                 : null;
-        return new Sheet(count, List.copyOf(people), owner, canInvite, invite, !owner);
+        boolean member = people.stream().anyMatch(Person::me);
+        return new Sheet(count, List.copyOf(people), owner, canInvite, invite, canInvite ? shareUrl : null,
+                member && !owner);
     }
 
     /**

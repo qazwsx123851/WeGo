@@ -9,7 +9,13 @@
  *   .reel__stage     the screen: dark in both themes, like the board beside it
  *   .reel-scene      one scene (an <svg>, 360 by 220): [data-on] the one showing,
  *                    [data-out] the one leaving
- *   .reel__tab       a chapter: its tile, its name, and the line that fills while it plays
+ *   .reel__tab       a chapter: its tile, its name, and its leg of the route
+ *   .reel__leg       the route under the chapters, one leg each: a dashed way that winds
+ *                    over and under from stop to stop (.reel__way, .reel__stop), drawn
+ *                    solid where it has been flown (.reel__flown), and the plane that
+ *                    flies the leg of the chapter that is showing (.reel__plane). The legs
+ *                    reach into the gaps between the chapters, so the five read as one
+ *                    route. Drawn by js/pages/home.js in the page's own pixels
  *   .reel__pause     stops and starts the going-on by itself
  *   .rl-…            what the scenes are drawn with (colours from the board's tokens)
  *   .rs-…            the parts of one scene that move
@@ -196,26 +202,155 @@
   color: var(--on-accent);
 }
 
-.reel__track {
+/* ---------- The route under the chapters ---------- */
+/* A leg is as wide as its chapter and half the gap on either side (the chapter's own
+   padding is 2px, the gap between two chapters 6px), so each ends where the next starts.
+   As tall as LEG_HEIGHT in js/pages/home.js: the stops are on its middle. */
+.reel__leg {
+  position: relative;
   display: block;
-  overflow: hidden;
+  align-self: stretch;
+  height: 30px;
+  margin-inline: -5px;
+  pointer-events: none;
+}
+
+/* Before the chapters are buttons there are no legs: their room is kept, so that nothing
+   below moves when they arrive */
+.js .reel:not([data-ready]) .home-in > li {
+  padding-bottom: 35px;
+}
+
+.reel__map {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
   width: 100%;
-  height: 3px;
-  border-radius: var(--r-pill);
-  background: var(--line);
-}
-
-.reel__fill {
-  display: block;
   height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transform: scaleX(0);
-  transform-origin: left;
+  fill: none;
 }
 
-.reel__tab[aria-current='true'] .reel__fill {
-  transform: scaleX(1);
+/* The way ahead: planned, so dashed */
+.reel__way {
+  stroke: color-mix(in srgb, var(--line-ctl) 62%, var(--surface));
+  stroke-dasharray: 2.5 4.5;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+}
+
+/* The way behind: flown, so solid. Whole on the legs before the one that is showing
+   (fainter: they are over; a colour of its own, not a see-through one, so that the dashes
+   under it do not show), growing behind the plane on that one, not there on the rest */
+.reel__flown {
+  opacity: 0;
+  stroke: var(--accent);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  stroke-width: 2;
+  transition: opacity var(--t3) var(--ease), stroke var(--t3) var(--ease);
+}
+
+.home-in > li:has(~ li[data-on]) .reel__flown {
+  opacity: 1;
+  stroke: color-mix(in srgb, var(--accent) 48%, var(--surface));
+}
+
+.reel__tab[aria-current='true'] .reel__flown {
+  opacity: 1;
+}
+
+/* A stop: a ring until the route has reached it */
+.reel__stop {
+  fill: var(--surface);
+  stroke: color-mix(in srgb, var(--line-ctl) 62%, var(--surface));
+  stroke-width: 1.5;
+  transition: fill var(--t3) var(--ease), stroke var(--t3) var(--ease);
+}
+
+.home-in > li:has(~ li[data-on]) .reel__stop:not(.reel__stop--end) {
+  fill: color-mix(in srgb, var(--accent) 48%, var(--surface));
+  stroke: color-mix(in srgb, var(--accent) 48%, var(--surface));
+}
+
+.reel__tab[aria-current='true'] .reel__stop:not(.reel__stop--end) {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+
+/* The plane. It rests where its leg ends, which is where the next leg's plane starts:
+   from one chapter to the next the one fades into the other in the same place, heading
+   the same way, and it reads as one plane flying on.
+   (--reel-over and --reel-under are the two arcs, set by js/pages/home.js) */
+/* (z-index: the stop a plane arrives at is drawn by the next leg, which comes later in the
+   page and would be on top of it. The plane goes over the stop, the line stays under it) */
+.reel__plane {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent));
+  opacity: 0;
+  offset-path: var(--reel-over);
+  offset-rotate: auto;
+  offset-distance: 100%;
+  transition: opacity var(--t2) var(--ease);
+}
+
+.home-in > li:nth-child(even) .reel__plane {
+  offset-path: var(--reel-under);
+}
+
+.reel__tab[aria-current='true'] .reel__plane {
+  opacity: 1;
+}
+
+/* An edge in the card's own colour: the plane stands clear of the line it flies on.
+   The size (smaller at a stop, see reel-climb) is on the drawing, never on .reel__plane:
+   `scale` on the element that has the path also scales how far along the path it is, and
+   the plane would be short of where the flown line ends */
+.reel__plane > svg {
+  display: block;
+  scale: 0.8;
+  overflow: visible;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+/* Beside the board the legs are long enough for a larger plane */
+@media (min-width: 1024px) {
+  .reel__plane {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* Still (reduced motion): the plane is over the middle of its chapter, half its leg flown */
+@media (prefers-reduced-motion: reduce) {
+  .reel__tab[aria-current='true'] .reel__flown {
+    stroke-dashoffset: 0.5;
+  }
+
+  .reel__tab[aria-current='true'] .reel__plane {
+    offset-distance: 50%;
+  }
+
+  .reel__tab[aria-current='true'] .reel__plane > svg {
+    scale: 1;
+  }
+
+  .reel__flown,
+  .reel__stop,
+  .reel__plane {
+    transition: none;
+  }
 }
 
 .js .reel .home-in__text {
@@ -703,11 +838,24 @@
 
 /* ---------- Movement ---------- */
 @media (prefers-reduced-motion: no-preference) {
-  .reel__tab[aria-current='true'] .reel__fill {
-    animation: reel-fill var(--reel-ms, 7500ms) linear both;
+  /* The flight of one leg: slower away from a stop and into the next one. The line behind
+     the plane and the plane share the clock and the curve, so the line ends at the plane.
+     (reel-fly ending is what shows the next chapter: js/pages/home.js) */
+  .reel__tab[aria-current='true'] .reel__flown {
+    animation: reel-flown var(--reel-ms, 7500ms) cubic-bezier(0.4, 0, 0.6, 1) both;
   }
 
-  .reel:not([data-playing]) .reel__fill {
+  .reel__tab[aria-current='true'] .reel__plane {
+    animation: reel-fly var(--reel-ms, 7500ms) cubic-bezier(0.4, 0, 0.6, 1) both;
+  }
+
+  .reel__tab[aria-current='true'] .reel__plane > svg {
+    animation: reel-climb var(--reel-ms, 7500ms) cubic-bezier(0.4, 0, 0.6, 1) both;
+  }
+
+  .reel:not([data-playing]) .reel__flown,
+  .reel:not([data-playing]) .reel__plane,
+  .reel:not([data-playing]) .reel__plane > svg {
     animation-play-state: paused;
   }
 
@@ -1166,13 +1314,35 @@
 }
 
 /* ---------- Keyframes: one arrival each ---------- */
-@keyframes reel-fill {
+@keyframes reel-flown {
   from {
-    transform: scaleX(0);
+    stroke-dashoffset: 1;
   }
 
   to {
-    transform: scaleX(1);
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes reel-fly {
+  from {
+    offset-distance: 0%;
+  }
+
+  to {
+    offset-distance: 100%;
+  }
+}
+
+/* Nearer at the middle of a leg than at its stops */
+@keyframes reel-climb {
+  0%,
+  100% {
+    scale: 0.8;
+  }
+
+  50% {
+    scale: 1;
   }
 }
 

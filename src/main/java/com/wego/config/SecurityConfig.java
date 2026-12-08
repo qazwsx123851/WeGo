@@ -2,7 +2,9 @@ package com.wego.config;
 
 import jakarta.servlet.DispatcherType;
 import com.wego.security.CustomOAuth2UserService;
+import com.wego.domain.permission.PermissionChecker;
 import com.wego.security.KnownPages;
+import com.wego.security.ShareViewerFilter;
 import com.wego.security.SignedInSuccessHandler;
 import com.wego.security.UnknownPageEntryPoint;
 import lombok.RequiredArgsConstructor;
@@ -13,6 +15,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
@@ -81,6 +84,7 @@ public class SecurityConfig {
      * @contract
      *   - pre: HttpSecurity is injected by Spring
      *   - post: OAuth2 login enabled, public endpoints accessible
+     *   - post: a trip whose share link was opened in the session can be read, not changed
      *   - post: a refused visitor gets the sign-in page, or 404 where no page exists
      *   - post: a session is kept for wego.session.signed-in-timeout once signed in
      *   - post: CSRF protection enabled with cookie-based token repository
@@ -144,11 +148,19 @@ public class SecurityConfig {
                     "/api/test/auth/**",  // Test auth endpoint (only available in test/e2e profile)
                     "/dev/**",            // Component page (DevUiController exists in dev/e2e profile only)
                     "/demo/**",
-                    "/api/demo/**"
+                    "/api/demo/**",
+                    // Where a share link leads (ShareController). Opening one signs nobody
+                    // in: it lets this browser read that one trip (ShareViewerFilter)
+                    "/share",
+                    "/share/*"
                 ).permitAll()
                 // All other requests require authentication
                 .anyRequest().authenticated()
             )
+            // Someone who opened a trip's share link reads that trip as the link's reader,
+            // for this request only; the rules above then see a reader, not a stranger
+            .addFilterBefore(new ShareViewerFilter(applicationContext.getBeanProvider(PermissionChecker.class)),
+                    AuthorizationFilter.class)
             // Not signed in: the sign-in page for an address that has a page,
             // 404 for one that has none. The rules above are untouched; this
             // only chooses what a refused visitor is shown.

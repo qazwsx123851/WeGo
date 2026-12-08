@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
  *   - post: liveEvents and liveAt are in the model of a GET for a page under
  *           /trips/{tripId} when live updates are on; otherwise neither is
  *   - invariant: the sample trip (/demo/**) never listens: its address is not under /trips
+ *   - invariant: a share link's reader never listens: everyone reading through one link is
+ *                the same reader to the hub, which allows one reader only a few listeners
  */
 @ControllerAdvice(basePackages = "com.wego.controller.web")
 public class LiveUpdatesAdvice {
@@ -44,7 +46,7 @@ public class LiveUpdatesAdvice {
 
     @ModelAttribute
     public void livePosition(HttpServletRequest request, Model model) {
-        if (!featureFlags.isLiveUpdates() || !"GET".equals(request.getMethod())) {
+        if (!featureFlags.isLiveUpdates() || !"GET".equals(request.getMethod()) || ShareViewAdvice.isShareViewer()) {
             return;
         }
         UUID tripId = tripOf(request);

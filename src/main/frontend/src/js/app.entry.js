@@ -24,6 +24,7 @@ import { announce } from './lib/announce.js';
 import { busy, setButtonState, setupButtons } from './lib/button-state.js';
 import { setupCopy } from './lib/copy.js';
 import { setupDemo } from './lib/demo.js';
+import { setupShare } from './lib/share.js';
 import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
 import { setupLazyElements } from './lib/lazy-elements.js';
@@ -62,6 +63,8 @@ setupFields();
 setupHtmx();
 // Before the sheet route: in the demo a link to a form is answered with the sign-in prompt
 setupDemo();
+// Before the sheet route as well: a trip read through its share link cannot be changed
+setupShare();
 // Before the sheet route as well: without a connection nothing can be changed
 setupOffline();
 setupCopy({ toast, setButtonState });
