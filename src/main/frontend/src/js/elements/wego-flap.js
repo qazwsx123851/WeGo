@@ -16,7 +16,7 @@
  * round light instead of a character (flap.css draws it on the halves marked `data-lamp`).
  * It is what stands between the two words of the product's name on the landing page.
  *
- * Size and colour: `font-size` of the element; `--flap-ink` for the characters.
+ * Size and colour: `font-size` of the element; the cells take the flap tokens (--flap, --flap-ink).
  */
 import { prefersReducedMotion } from '../lib/reduced-motion.js';
 

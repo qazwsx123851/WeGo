@@ -1,29 +1,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
-<title>WeGo UI 工具頁</title>
+<title>Plan Pin UI 系統 v4.0 — 旅誌航廈優化版</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Sofia+Sans:wght@400;500;600;700;800&family=Sofia+Sans+Condensed:wght@500;600;700;800&display=swap">
 <style>
 /* 版面：頂部固定列 + 桌機左側索引；內容單欄；每個元件一張展示卡，卡片類元件放在下沉的展示台上。
    語言：機場與車站的指標系統。實心表面、路線色、翻牌數字；玻璃只給浮動層。 */
 :root{
-  /* 表面與文字 */
-  --paper:#F1F4F9;--surface:#FFFFFF;--sunken:#E6EBF3;--raised:#F8FAFD;
-  --ink:#0E1B3D;--ink-2:#44506C;--ink-3:#5E6983;--line:#D7DEEA;--line-2:#B7C1D3;--line-ctl:#717E9A;
-  /* 品牌：鈷藍主色、指標黃行動色 */
-  --accent:#1F47E6;--accent-hover:#1838C2;--accent-soft:#E4EAFF;--on-accent:#FFFFFF;--accent-ink:#1F47E6;
-  --signal:#FFC629;--signal-hover:#F4B700;--signal-soft:#FFF3C7;--on-signal:#0E1B3D;
-  /* 語意 */
-  --pos:#086B4B;--pos-soft:#D9F3E8;--on-pos:#FFFFFF;--neg:#B3261C;--neg-soft:#FBE3E0;--on-neg:#FFFFFF;--warn:#934900;--warn-soft:#FFE8CC;
-  /* 路線色（分類） */
-  --l-sight:#0A84CF;--l-food:#E8591F;--l-stay:#7648D1;--l-move:#0C9A78;--l-shop:#D6397A;--l-fun:#96633A;--l-health:#3A9A49;--l-other:#6B7690;
-  /* 看板：實體物件，亮暗主題都是深色 */
-  --board:#0A1126;--board-cell:#18233F;--board-seam:#050917;--board-ink:#F4F6FB;--board-dim:#8B99BA;--board-signal:#FFCE3A;--board-line:#1F2C52;
-  /* 浮動層 */
-  --glass:rgb(255 255 255 / .74);--glass-line:rgb(255 255 255 / .7);--scrim:rgb(14 27 61 / .44);--knob:#FFFFFF;
-  --e1:0 1px 2px rgb(14 27 61 / .08),0 0 0 1px rgb(14 27 61 / .04);
-  --e2:0 10px 22px -8px rgb(14 27 61 / .20),0 2px 4px rgb(14 27 61 / .06);
-  --e3:0 28px 56px -16px rgb(14 27 61 / .36),0 8px 16px -8px rgb(14 27 61 / .16);
+  /* v4.0 旅誌航廈 (Editorial Terminal) — 亮色：溫暖活潑的日系現代雜誌風 */
+  --paper:#F6F1E7;--surface:#FFFDF9;--sunken:#ECE5D7;--raised:#FAF6EE;
+  --ink:#1F1C18;--ink-2:#554E46;--ink-3:#6C6358;--line:#E3DACB;--line-2:#CBBFA9;--line-ctl:#837A6E;
+  /* 品牌：活潑朱柿紅（可放暖白字且達 AA 4.65:1）× 柚子指標黃 */
+  --accent:#D13F1E;--accent-hover:#BA3517;--accent-soft:#FCE7DF;--on-accent:#FFFDF9;--accent-ink:#B53314;
+  --signal:#F5BE2E;--signal-hover:#E5AD1C;--signal-soft:#FDF2CF;--on-signal:#1F1C18;
+  /* 標誌：實體翻牌圖釘 */
+  --brand:#C73318;--brand-lit:#DC4A2E;--brand-seam:#9E230D;
+  /* 語意：常磐綠、山茶莓紅、焦糖琥珀（皆與朱柿紅拉開色相與明度） */
+  --pos:#1D6B4F;--pos-soft:#DFEFE7;--on-pos:#FFFDF9;--neg:#B3244A;--neg-soft:#FBE4EA;--on-neg:#FFFDF9;--warn:#8A5608;--warn-soft:#FAF0D4;
+  /* 路線色（和色現代化）：淺蔥藍、柚子琥珀、藤紫、山手綠、茜桃、焦糖磚、抹茶、暖石灰 */
+  --l-sight:#1D6FA5;--l-food:#B8710B;--l-stay:#6D4EA6;--l-move:#177D67;--l-shop:#C23867;--l-fun:#9B5628;--l-health:#3F7D34;--l-other:#6B645B;
+  /* 看板：旅券亞麻紙感（取代偏冷薄荷綠，讓翻牌格與朱柿紅跳出來） */
+  --board:#EAE0CE;--board-cell:#FFFDF9;--board-ink:#1F1C18;--board-dim:#595147;--board-signal:#B53314;--board-line:#D2C5AE;--board-paper:#FFFDF9;--board-print:#1F1C18;
+  --board-elev:0 12px 28px -12px rgb(31 28 24 / .14),0 2px 6px rgb(31 28 24 / .05),inset 0 1px 0 rgb(255 253 249 / .7);
+  /* 翻牌格：實體烤漆炭黑，上半格微受光 */
+  --flap:#221F1B;--flap-lit:#302B26;--flap-ink:#FAF6EE;--flap-seam:#0E0C0A;--flap-lamp:#F7C63E;
+  /* 地圖河川專用色（修正舊版誤用 --accent-soft 變成粉紅河川的問題） */
+  --map-water:#CADCE0;
+  /* 浮動層與暖褐陰影（去冷青影、增印刷俐落感） */
+  --glass:rgb(255 253 249 / .80);--glass-line:rgb(227 218 203 / .85);--scrim:rgb(31 28 24 / .42);--knob:#FFFDF9;
+  --e1:0 1px 2px rgb(31 28 24 / .05),0 0 0 1px rgb(31 28 24 / .06);
+  --e2:0 10px 24px -10px rgb(31 28 24 / .14),0 2px 6px rgb(31 28 24 / .05),0 0 0 1px rgb(31 28 24 / .05);
+  --e3:0 24px 48px -14px rgb(31 28 24 / .24),0 6px 16px -6px rgb(31 28 24 / .10),0 0 0 1px rgb(31 28 24 / .06);
   /* 字體 */
   --f-ui:"Sofia Sans","Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
   --f-cond:"Sofia Sans Condensed","Sofia Sans","Noto Sans TC",system-ui,sans-serif;
@@ -37,32 +44,24 @@
   --z-sticky:20;--z-nav:30;--z-fab:40;--z-overlay:50;--z-sheet:60;--z-toast:70;
   /* 字級九階與間距單位 */
   --text-xs:12px;--text-sm:13px;--text-md:14px;--text-base:16px;--text-lg:18px;--text-xl:20px;--text-2xl:24px;--text-3xl:28px;--text-4xl:34px;--space:4px;
-}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --paper:#060B1C;--surface:#0E1730;--sunken:#0A1228;--raised:#16224A;
-  --ink:#EEF2FB;--ink-2:#B2BDD8;--ink-3:#8D9BBB;--line:#23325A;--line-2:#3A4B7C;--line-ctl:#6F80B3;
-  --accent:#8499FF;--accent-hover:#9DAEFF;--accent-soft:#1A2759;--on-accent:#0A1126;--accent-ink:#9DAEFF;
-  --signal:#FFCE3A;--signal-hover:#FFD95E;--signal-soft:#3D3210;--on-signal:#0E1B3D;
-  --pos:#4FD8A4;--pos-soft:#0D3A2C;--on-pos:#04231A;--neg:#FF8175;--neg-soft:#4A1A19;--on-neg:#2A0907;--warn:#FFB25E;--warn-soft:#45290A;
-  --l-sight:#4DB5F5;--l-food:#FF8A57;--l-stay:#A98BFF;--l-move:#3FD0AC;--l-shop:#FF74AC;--l-fun:#CF9A6B;--l-health:#6FCB7C;--l-other:#93A0BF;
-  --board:#0B132B;--board-cell:#1A2646;--board-seam:#050917;--board-ink:#F4F6FB;--board-dim:#8B99BA;--board-signal:#FFCE3A;--board-line:#24335C;
-  --glass:rgb(22 33 68 / .7);--glass-line:rgb(255 255 255 / .12);--scrim:rgb(2 5 14 / .62);--knob:#EEF2FB;
-  --e1:0 1px 2px rgb(0 0 0 / .4),0 0 0 1px rgb(255 255 255 / .06);
-  --e2:0 10px 24px -6px rgb(0 0 0 / .6),0 0 0 1px rgb(255 255 255 / .07);
-  --e3:0 28px 60px -12px rgb(0 0 0 / .75),0 0 0 1px rgb(255 255 255 / .08);
-  color-scheme:dark}}
+  color-scheme:light}
+/* 深色主題：夜行炭墨航廈（燒杉炭黑 × 暖新聞紙白 × 燈籠柿橘 × 黃銅指標，完全屏除 AI 藍青螢光感） */
 :root[data-theme="dark"]{
-  --paper:#060B1C;--surface:#0E1730;--sunken:#0A1228;--raised:#16224A;
-  --ink:#EEF2FB;--ink-2:#B2BDD8;--ink-3:#8D9BBB;--line:#23325A;--line-2:#3A4B7C;--line-ctl:#6F80B3;
-  --accent:#8499FF;--accent-hover:#9DAEFF;--accent-soft:#1A2759;--on-accent:#0A1126;--accent-ink:#9DAEFF;
-  --signal:#FFCE3A;--signal-hover:#FFD95E;--signal-soft:#3D3210;--on-signal:#0E1B3D;
-  --pos:#4FD8A4;--pos-soft:#0D3A2C;--on-pos:#04231A;--neg:#FF8175;--neg-soft:#4A1A19;--on-neg:#2A0907;--warn:#FFB25E;--warn-soft:#45290A;
-  --l-sight:#4DB5F5;--l-food:#FF8A57;--l-stay:#A98BFF;--l-move:#3FD0AC;--l-shop:#FF74AC;--l-fun:#CF9A6B;--l-health:#6FCB7C;--l-other:#93A0BF;
-  --board:#0B132B;--board-cell:#1A2646;--board-seam:#050917;--board-ink:#F4F6FB;--board-dim:#8B99BA;--board-signal:#FFCE3A;--board-line:#24335C;
-  --glass:rgb(22 33 68 / .7);--glass-line:rgb(255 255 255 / .12);--scrim:rgb(2 5 14 / .62);--knob:#EEF2FB;
-  --e1:0 1px 2px rgb(0 0 0 / .4),0 0 0 1px rgb(255 255 255 / .06);
-  --e2:0 10px 24px -6px rgb(0 0 0 / .6),0 0 0 1px rgb(255 255 255 / .07);
-  --e3:0 28px 60px -12px rgb(0 0 0 / .75),0 0 0 1px rgb(255 255 255 / .08);
+  --paper:#141210;--surface:#1E1B18;--sunken:#0F0D0C;--raised:#282420;
+  --ink:#F2ECE1;--ink-2:#BDB4A6;--ink-3:#968D80;--line:#302B26;--line-2:#453F38;--line-ctl:#7B7267;
+  --accent:#E66745;--accent-hover:#F07E5F;--accent-soft:#382018;--on-accent:#161210;--accent-ink:#F28B6B;
+  --signal:#F2C144;--signal-hover:#F7CE66;--signal-soft:#382D12;--on-signal:#161210;
+  --brand:#CF3B1F;--brand-lit:#E05136;--brand-seam:#A32812;
+  --pos:#6AC496;--pos-soft:#163024;--on-pos:#0F1C15;--neg:#EE6E82;--neg-soft:#3A1920;--on-neg:#1F0C10;--warn:#E5B052;--warn-soft:#36270F;
+  --l-sight:#6BB3DF;--l-food:#E5AE54;--l-stay:#B296E6;--l-move:#5CC4A8;--l-shop:#E87EA0;--l-fun:#CF9668;--l-health:#84C475;--l-other:#9C948A;
+  --board:#24201B;--board-cell:#2E2923;--board-ink:#F4EFE6;--board-dim:#ABA194;--board-signal:#F2C144;--board-line:#3B342C;--board-paper:#F4EFE6;--board-print:#1A1714;
+  --board-elev:0 16px 36px -12px rgb(0 0 0 / .55),0 0 0 1px rgb(242 236 225 / .07),inset 0 1px 0 rgb(242 236 225 / .06);
+  --flap:#12100E;--flap-lit:#1D1916;--flap-ink:#F4EFE6;--flap-seam:#050404;--flap-lamp:#F2C144;
+  --map-water:#202D31;
+  --glass:rgb(30 27 24 / .80);--glass-line:rgb(242 236 225 / .11);--scrim:rgb(8 7 6 / .66);--knob:#F2ECE1;
+  --e1:0 1px 2px rgb(0 0 0 / .36),0 0 0 1px rgb(242 236 225 / .06);
+  --e2:0 10px 24px -8px rgb(0 0 0 / .56),0 0 0 1px rgb(242 236 225 / .08);
+  --e3:0 28px 56px -12px rgb(0 0 0 / .72),0 0 0 1px rgb(242 236 225 / .10);
   color-scheme:dark}
 
 /* ---------- 基底 ---------- */
@@ -72,7 +71,7 @@ body{margin:0;background:var(--paper);color:var(--ink);font:400 1rem/1.6 var(--f
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 96px}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:calc(var(--z-sticky) + 1);background:var(--paper)}
 h1,h2,h3,h4,p,ul,ol,dl,dd{margin:0}ul,ol{padding:0;list-style:none}
-h1,h2{font-weight:900;letter-spacing:.01em;text-wrap:balance}
+h1,h2{font-weight:900;letter-spacing:-.015em;text-wrap:balance}
 button,input{font:inherit;color:inherit}
 button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}
@@ -119,28 +118,30 @@ section{display:grid;gap:20px;min-width:0}
 .hero h1{font-size:clamp(34px,5.4vw,56px);line-height:1.12}
 .hero .lead{margin-top:16px;font-size:18px;color:var(--ink-2);max-width:34ch}
 @media (max-width:860px){.hero{grid-template-columns:minmax(0,1fr);gap:24px;padding-top:24px}}
-.board{background:var(--board);color:var(--board-ink);border-radius:24px;padding:22px;box-shadow:var(--e3);display:grid;gap:18px;min-width:0}
+.board{background:var(--board);color:var(--board-ink);border:1px solid var(--board-line);border-radius:24px;padding:24px;box-shadow:var(--board-elev);display:grid;gap:18px;min-width:0}
 .board-top{display:flex;justify-content:space-between;align-items:center}
 .board-tag{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;color:var(--board-signal)}
 .board-tag .ic{transform:rotate(45deg)}
 .board-route{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .board-arrow{width:24px;height:24px;color:var(--board-dim)}
 .board-stats{display:flex;flex-wrap:wrap;gap:16px 24px;padding-top:16px;border-top:1px solid var(--board-line)}
-.board-stats dt{font-size:12px;color:var(--board-dim);margin-bottom:6px}
+.board-stats dt{font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--board-dim);margin-bottom:6px}
 .board-stats dd{display:flex;align-items:flex-end;gap:6px}
 .board-stats .unit{font-size:13px;color:var(--board-dim);padding-bottom:3px}
-.board-replay{justify-self:start;height:36px;padding:0 14px;border-radius:var(--r-pill);border:1px solid var(--board-dim);background:none;color:var(--board-dim);font-weight:600;font-size:13px;cursor:pointer;transition:color var(--t2),border-color var(--t2),transform var(--spring-t) var(--spring)}
-.board-replay:hover{color:var(--board-ink);border-color:var(--board-dim)}.board-replay:active{transform:scale(.95)}
+.board-replay{justify-self:start;height:36px;padding:0 14px;border-radius:var(--r-pill);border:1px solid var(--board-line);background:var(--board-cell);color:var(--board-ink);font-weight:700;font-size:13px;cursor:pointer;transition:background-color var(--t2),border-color var(--t2),transform var(--spring-t) var(--spring)}
+.board-replay:hover{border-color:var(--board-dim)}.board-replay:active{transform:scale(.95)}
 .board :focus-visible{outline-color:var(--board-signal)}
 .flaps{display:inline-flex;gap:3px;flex-wrap:wrap}
-.flap{position:relative;display:inline-block;width:.74em;height:1.24em;font:700 var(--fs,28px)/1.24 var(--f-cond);color:var(--fc,var(--board-ink));perspective:320px;font-variant-numeric:tabular-nums}
+.flap{position:relative;display:inline-block;width:.74em;height:1.24em;font:700 var(--fs,28px)/1.24 var(--f-cond);color:var(--fc,var(--flap-ink));perspective:320px;font-variant-numeric:tabular-nums}
 .flap--n{width:.42em}.flap--w{width:1.34em;font-family:var(--f-ui);font-weight:900}
-.flap>span{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:var(--board-cell);backface-visibility:hidden}
+.flap>span{position:absolute;left:0;right:0;height:50%;overflow:hidden;background:var(--flap);backface-visibility:hidden}
+.flap .t,.flap .ft{background:linear-gradient(180deg,var(--flap-lit) 0%,var(--flap) 100%);box-shadow:inset 0 1px 0 rgb(255 250 240 / .09)}
+.flap .b,.flap .fb{box-shadow:inset 0 2px 3px rgb(0 0 0 / .28)}
 .flap>span>i{position:absolute;left:0;right:0;height:200%;text-align:center;font-style:normal}
 .flap .t,.flap .ft{top:0;border-radius:.12em .12em 0 0}.flap .t>i,.flap .ft>i{top:0}
 .flap .b,.flap .fb{bottom:0;border-radius:0 0 .12em .12em}.flap .b>i,.flap .fb>i{bottom:0}
 .flap .ft{transform-origin:50% 100%;visibility:hidden;z-index:2}.flap .fb{transform-origin:50% 0;visibility:hidden;z-index:2}
-.flap::after{content:"";position:absolute;left:0;right:0;top:calc(50% - .5px);height:1px;background:var(--board-seam);z-index:3}
+.flap::after{content:"";position:absolute;left:0;right:0;top:calc(50% - .5px);height:1px;background:var(--flap-seam);z-index:3}
 
 /* 現況對照 */
 .cmp-wrap{overflow-x:auto;background:var(--surface);border-radius:var(--r-card);box-shadow:var(--e1)}
@@ -347,7 +348,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px;margin:0}
 .pass-main{padding:18px 20px 16px}
 .pass-route{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px}
 .pass-code{font:800 34px/1 var(--f-cond);letter-spacing:.02em}
-.pass-city{font-size:12px;color:var(--ink-3);margin-top:2px}
+.pass-city{font-size:12px;font-weight:500;letter-spacing:.04em;color:var(--ink-3);margin-top:2px}
 .pass-track{position:relative;height:28px}
 .pass-track::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px dashed var(--line-2)}
 .pass-plane{position:absolute;top:50%;left:0;right:28px;height:28px;margin-top:-14px;color:var(--accent-ink);transition:transform var(--t5) var(--ease)}
@@ -355,10 +356,10 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px;margin:0}
 .pass:hover .pass-plane,.pass:focus-visible .pass-plane,.pass[data-state="ended"] .pass-plane{transform:translateX(100%)}
 .pass[data-state="ended"] .pass-plane{color:var(--ink-3)}
 .pass[data-state="ended"] .pass-code{color:var(--ink-2)}
-.pass-title{font:900 18px/1.35 var(--f-ui);margin-top:14px}
+.pass-title{font:700 18px/1.35 var(--f-ui);letter-spacing:-.01em;margin-top:14px}
 .pass-meta{font-size:13px;color:var(--ink-2);margin-top:2px}.pass-meta .num{font-size:16px;color:var(--ink)}
 .pass-stub{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px 14px;border-top:2px dashed var(--line)}
-.pass-stub::before,.pass-stub::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--behind,var(--paper))}
+.pass-stub::before,.pass-stub::after{content:"";position:absolute;top:-11px;width:20px;height:20px;border-radius:50%;background:var(--behind,var(--paper));box-shadow:inset 0 0 0 1px var(--line)}
 .pass-stub::before{left:-10px}.pass-stub::after{right:-10px}
 .av{--s:32px;width:var(--s);height:var(--s);flex:none;border-radius:50%;display:inline-grid;place-items:center;font:700 max(12px,calc(var(--s) * .44))/1 var(--f-ui);background:var(--accent-soft);color:var(--accent-ink);box-shadow:0 0 0 2px var(--ring,var(--surface))}
 .av--b{background:color-mix(in srgb,var(--l-shop) 18%,var(--surface));color:color-mix(in srgb,var(--l-shop) 62%,var(--ink))}
@@ -459,7 +460,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px;margin:0}
 .dialog-card{position:relative;width:min(100%,380px);padding:24px;border-radius:24px;background:var(--surface);box-shadow:var(--e3);display:grid;gap:10px;opacity:0;transform:scale(.8);transition:transform var(--t2) var(--ease-in),opacity var(--t2)}
 .dialog[data-state="open"] .scrim{opacity:1}
 .dialog[data-state="open"] .dialog-card{opacity:1;transform:none;transition:transform var(--spring-soft-t) var(--spring-soft),opacity var(--t2)}
-.dialog-card h3{font:900 20px/1.35 var(--f-ui)}.dialog-card p{color:var(--ink-2);font-size:14px}
+.dialog-card h3{font:700 20px/1.35 var(--f-ui);letter-spacing:-.01em}.dialog-card p{color:var(--ink-2);font-size:14px}
 .dialog-act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .tip{position:relative;display:inline-flex}
 .tip::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 8px);left:50%;translate:-50% 0;padding:6px 10px;border-radius:8px;background:var(--ink);color:var(--surface);font-size:12px;font-weight:600;white-space:nowrap;opacity:0;transform:translateY(4px) scale(.94);transform-origin:50% 100%;pointer-events:none;transition:opacity var(--t2),transform var(--t2) var(--ease)}
@@ -606,7 +607,7 @@ button.st:hover i,button.st:focus-visible i{scale:1.3}
 /* ---------- 畫面：手機原型 ---------- */
 .proto{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:32px;align-items:start}
 @media (max-width:760px){.proto{grid-template-columns:minmax(0,1fr)}}
-.device{position:relative;width:100%;max-width:380px;height:700px;margin-inline:auto;border-radius:40px;background:var(--paper);border:9px solid var(--board);box-shadow:var(--e3);overflow:hidden;isolation:isolate}
+.device{position:relative;width:100%;max-width:380px;height:700px;margin-inline:auto;border-radius:40px;background:var(--paper);border:9px solid var(--flap);box-shadow:var(--e3);overflow:hidden;isolation:isolate}
 .dv-view{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--paper)}
 #dv-trip{z-index:1}
 .dv-head{flex:none;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:2px;min-height:60px;padding:8px 10px 8px 6px;background:var(--paper);border-bottom:1px solid var(--line)}
@@ -636,7 +637,7 @@ button.st:hover i,button.st:focus-visible i{scale:1.3}
 .card-h .dv-h{margin:0}
 .card .big{font-size:34px;line-height:1.15}
 .pos{color:var(--pos)}.negc{color:var(--neg)}
-.count{background:var(--board);color:var(--board-ink);border-radius:var(--r-card);padding:16px 18px;display:grid;gap:8px}
+.count{background:var(--board);color:var(--board-ink);border:1px solid var(--board-line);border-radius:var(--r-card);padding:16px 18px;display:grid;gap:8px}
 .count small{color:var(--board-dim)}
 .count-row{display:flex;align-items:flex-end;gap:10px}
 .count-row b{font-size:18px;padding-bottom:6px}
@@ -695,7 +696,7 @@ button.mini-row{cursor:pointer}
 .sheet-grab::before{content:"";width:40px;height:5px;border-radius:3px;background:var(--line-ctl)}
 .sheet-grab:active{cursor:grabbing}
 .sheet-title{display:flex;justify-content:space-between;align-items:center;width:100%;gap:12px}
-.sheet-title b{font:900 18px/1.3 var(--f-ui)}.sheet-title .num{font-size:24px}
+.sheet-title b{font:700 18px/1.3 var(--f-ui);letter-spacing:-.01em}.sheet-title .num{font-size:24px}
 .sheet-body{display:grid;gap:14px;padding:8px 20px 24px;overflow-y:auto;scrollbar-width:none}
 .sheet-body,.sheet-body form{grid-template-columns:minmax(0,1fr)}
 .sheet-body>*{min-width:0}
@@ -757,7 +758,7 @@ button.mini-row{cursor:pointer}
 .desk-list>b{font:900 18px/1.3 var(--f-ui)}
 .desk-map{position:relative;background:var(--sunken);border-left:1px solid var(--line)}
 .desk-map svg{display:block;width:100%;height:100%}
-.m-block{fill:var(--surface)}.m-water{fill:var(--accent-soft)}
+.m-block{fill:var(--surface);stroke:var(--line);stroke-width:1}.m-water{fill:var(--map-water)}
 .m-road{fill:none;stroke:var(--paper);stroke-width:10;stroke-linecap:round}
 .m-route{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
 .m-walk{fill:none;stroke:var(--accent);stroke-width:5;stroke-linecap:round;stroke-dasharray:1 10}
@@ -915,7 +916,7 @@ a.pass{color:inherit;text-decoration:none}
 </svg>
 
 <header class="top">
-  <a class="brand" href="#sec-overview"><span class="brand-mark">We<b>Go</b></span><span class="brand-sub">重構提案</span></a>
+  <a class="brand" href="#sec-overview"><span class="brand-mark">Plan <b>Pin</b></span><span class="brand-sub">v4.0 旅誌航廈</span></a>
   <button class="theme" id="theme-toggle" role="switch" aria-checked="false" aria-label="深色模式">
     <span class="theme-knob"><svg viewBox="0 0 24 24" aria-hidden="true"><mask id="mm"><rect x="-6" y="-6" width="36" height="36" fill="#fff"/><circle class="mm-cut" cx="31" cy="3" r="7" fill="#000"/></mask><circle class="sm-core" cx="12" cy="12" r="4.5" fill="currentColor" mask="url(#mm)"/><path class="sm-rays" d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
   </button>
@@ -935,18 +936,18 @@ a.pass{color:inherit;text-decoration:none}
 <section id="sec-overview">
   <div class="hero" style="display:grid">
     <div>
-      <h1>WeGo 介面重構提案</h1>
+      <h1>Plan Pin <span style="white-space:nowrap">介面重構提案</span></h1>
       <p class="lead">行程、路線、票券、帳目，本來就是機場和車站的語言。這份提案從三個沒被決定的問題開始，每個主張都配一個可以操作的示範。</p>
     </div>
     <div class="board" id="board">
       <div class="board-top"><span class="board-tag"><svg class="ic" aria-hidden="true"><use href="#i-plane"/></svg>提案</span><span class="flaps" id="board-clock" data-flap="00:00" style="--fs:20px" aria-hidden="true"></span></div>
-      <div class="board-route" aria-hidden="true"><span class="flaps" data-flap="NOW" style="--fs:clamp(38px,8vw,60px)"></span><svg class="ic board-arrow"><use href="#i-right"/></svg><span class="flaps" data-flap="NEXT" style="--fs:clamp(38px,8vw,60px);--fc:var(--board-signal)"></span></div>
+      <div class="board-route" aria-hidden="true"><span class="flaps" data-flap="NOW" style="--fs:clamp(38px,8vw,60px)"></span><svg class="ic board-arrow"><use href="#i-right"/></svg><span class="flaps" data-flap="NEXT" style="--fs:clamp(38px,8vw,60px);--fc:var(--flap-lamp)"></span></div>
       <div class="flaps" data-flap="介面重構提案" style="--fs:clamp(18px,3.6vw,24px)" aria-hidden="true"></div>
       <dl class="board-stats" aria-hidden="true">
         <div><dt>沒被決定的問題</dt><dd><span class="flaps" data-flap="03" style="--fs:24px"></span><span class="unit">個</span></dd></div>
         <div><dt>原則</dt><dd><span class="flaps" data-flap="07" style="--fs:24px"></span><span class="unit">條</span></dd></div>
         <div><dt>畫面</dt><dd><span class="flaps" data-flap="05" style="--fs:24px"></span><span class="unit">個</span></dd></div>
-        <div><dt>階段</dt><dd><span class="flaps" data-flap="06" style="--fs:24px;--fc:var(--board-signal)"></span><span class="unit">站</span></dd></div>
+        <div><dt>階段</dt><dd><span class="flaps" data-flap="06" style="--fs:24px;--fc:var(--flap-lamp)"></span><span class="unit">站</span></dd></div>
       </dl>
       <button class="board-replay" id="board-replay">重新翻牌</button>
       <p class="vh">提案摘要：3 個沒被決定的問題、7 條原則、5 個畫面、6 個階段。</p>
@@ -1135,7 +1136,7 @@ a.pass{color:inherit;text-decoration:none}
           </div>
           <div class="dv-tab" data-home="3" hidden>
             <div class="card"><div class="me"><span class="av" style="--s:48px">小</span><span><b>小明</b><small>以 Google 帳號登入</small></span></div>
-              <div class="mini"><div class="mini-row"><span>外觀</span><small>跟隨系統</small></div><div class="mini-row"><span>預設幣別</span><small>TWD</small></div><div class="mini-row"><span>登出</span></div></div>
+              <div class="mini"><div class="mini-row"><span>外觀</span><small>淺色</small></div><div class="mini-row"><span>預設幣別</span><small>TWD</small></div><div class="mini-row"><span>登出</span></div></div>
             </div>
           </div>
         </div>
@@ -1227,8 +1228,8 @@ a.pass{color:inherit;text-decoration:none}
         <div class="sheet-grab" id="sheet-grab"><div class="sheet-title"><b id="sheet-t"></b><span class="num" id="sheet-a"></span></div></div>
         <div class="sheet-body" id="sheet-body"></div>
       </div>
-      <div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="WeGo 旅遊助手" aria-hidden="true">
-        <div class="chat-head"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><b>WeGo 旅遊助手</b><button class="btn btn--icon btn--ghost" id="chat-close" aria-label="關閉助手"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+      <div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="旅遊助手" aria-hidden="true">
+        <div class="chat-head"><svg class="ic" aria-hidden="true"><use href="#i-spark"/></svg><b>旅遊助手</b><button class="btn btn--icon btn--ghost" id="chat-close" aria-label="關閉助手"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
         <div class="chat-log" id="chat-log" aria-live="polite"><div class="msg msg--bot">嗨，我看得到這趟行程的景點和時間。想問美食、交通，還是幫你調整順序？</div></div>
         <div class="chat-sug" id="chat-sug"><button>東京有什麼必吃？</button><button>第一天會不會太趕？</button></div>
         <form class="chat-form" id="chat-form"><button type="button" class="toggle-chip" id="chat-search" aria-pressed="true" aria-label="即時搜尋"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></button><input id="chat-in" placeholder="輸入問題" maxlength="500" autocomplete="off" aria-label="輸入問題"><button class="btn btn--accent btn--icon" aria-label="送出"><svg class="ic" aria-hidden="true"><use href="#i-send"/></svg></button></form>
@@ -1246,7 +1247,7 @@ a.pass{color:inherit;text-decoration:none}
     <p class="hint">導覽列移到左側直欄，路線清單旁邊放地圖。這一張只示範版面，不能操作；地圖是示意圖。</p>
     <div class="desk-scroll" tabindex="0" aria-label="桌機版面示意，可左右捲動">
       <div class="desk" aria-hidden="true">
-        <div class="desk-rail"><span class="brand-mark">We<b>Go</b></span><span><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>總覽</span><span data-on><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>路線</span><span><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>花費</span><span><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>文件</span><span><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>待辦</span></div>
+        <div class="desk-rail"><span class="brand-mark">Plan <b>Pin</b></span><span><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg>總覽</span><span data-on><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>路線</span><span><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg>花費</span><span><svg class="ic" aria-hidden="true"><use href="#i-file"/></svg>文件</span><span><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg>待辦</span></div>
         <div class="desk-list"><b>第 1 天　<span class="num">04/10</span></b><ol class="route" id="desk-route"></ol></div>
         <div class="desk-map">
           <svg viewBox="0 0 400 470" preserveAspectRatio="xMidYMid slice">
@@ -1863,8 +1864,7 @@ toastHost.addEventListener('focusout', e => { if (!toastHost.contains(e.relatedT
 document.addEventListener('pointerdown', e => { if (toastOpen && e.pointerType !== 'mouse' && !toastHost.contains(e.target)) toastExpand(false); });
 window.WeGo = {motion, toast};
 /* ================= 主題 ================= */
-const mqDark = matchMedia('(prefers-color-scheme: dark)');
-const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : mqDark.matches;
+const isDark = () => root.dataset.theme === 'dark';
 const themeBtn = $('#theme-toggle');
 const rgb = s => (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
 const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
@@ -1886,15 +1886,15 @@ themeBtn.addEventListener('click', () => {
   vt.ready.then(() => root.animate({clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${rad}px at ${x}px ${y}px)`]}, {duration: 620, easing: ease.std, pseudoElement: '::view-transition-new(root)'})).catch(() => {});
   vt.finished.finally(() => root.classList.remove('vt-theme'));
 });
-mqDark.addEventListener('change', syncTheme);
 new MutationObserver(syncTheme).observe(root, {attributes: true, attributeFilter: ['data-theme']});
 
 /* ================= 色票與路線色 ================= */
 const SW = [
   ['表面', [['--paper', '紙面', '--ink'], ['--surface', '卡片表面', '--ink'], ['--sunken', '下沉', '--ink-2'], ['--raised', '浮起', '--ink'], ['--line', '分隔線'], ['--line-2', '裝飾線'], ['--line-ctl', '控制項邊框']]],
   ['文字', [['--ink', '主要文字', '--surface'], ['--ink-2', '次要文字', '--surface'], ['--ink-3', '輔助文字', '--surface']]],
-  ['品牌', [['--accent', '鈷藍，主色', '--on-accent'], ['--accent-soft', '主色淡底', '--accent-ink'], ['--signal', '指標黃，行動色', '--on-signal'], ['--signal-soft', '行動色淡底', '--ink']]],
-  ['語意', [['--pos', '可收回、完成', '--on-pos'], ['--pos-soft', '完成淡底', '--pos'], ['--neg', '需支付、錯誤', '--on-neg'], ['--neg-soft', '錯誤淡底', '--neg'], ['--warn', '提醒', '--surface'], ['--warn-soft', '提醒淡底', '--warn']]]
+  ['品牌', [['--accent', '朱柿紅，主色', '--on-accent'], ['--accent-soft', '主色淡底', '--accent-ink'], ['--surface', '主色的文字', '--accent-ink'], ['--signal', '柚子黃，行動色', '--on-signal'], ['--signal-soft', '行動色淡底', '--ink']]],
+  ['語意', [['--pos', '可收回、完成', '--on-pos'], ['--pos-soft', '完成淡底', '--pos'], ['--neg', '需支付、錯誤', '--on-neg'], ['--neg-soft', '錯誤淡底', '--neg'], ['--warn', '提醒', '--surface'], ['--warn-soft', '提醒淡底', '--warn']]],
+  ['看板與翻牌', [['--board', '旅券亞麻／胡桃炭看板', '--board-ink'], ['--board-cell', '看板上的面板', '--board-dim'], ['--board-signal', '看板上跳出來的', '--board'], ['--board-line', '看板上的線'], ['--flap', '翻牌格', '--flap-ink'], ['--flap-lamp', '翻牌上的燈', '--flap'], ['--map-water', '地圖河川'], ['--brand', '標誌的底'], ['--signal', '標誌上的燈']]]
 ];
 $('#swatches').innerHTML = SW.map(([g, items]) => `<div class="sw-group"><b>${g}</b><div class="sw-list">${items.map(([t, n, on]) =>
   `<div class="sw"><span class="sw-chip" style="background:var(${t});color:var(${on || '--ink'})">${on ? 'Aa' : ''}</span><span class="sw-name">${n}</span><span class="sw-hex"><code>${t}</code> <span data-hex></span></span></div>`).join('')}</div></div>`).join('');

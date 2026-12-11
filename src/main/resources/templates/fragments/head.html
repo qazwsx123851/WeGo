@@ -15,9 +15,9 @@
     <meta name="description" content="Plan Pin：一群人出門，看同一份行程。路線、花費、文件、待辦都放在行程裡。">
     <!--/* The colour a phone's browser gives its own bars: the page's ground (--paper in
          tokens.css, light and dark; a <meta> cannot read a token, so the two values are
-         written here). It follows the device, not the choice on 「我的」. */-->
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F1F4F9">
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#060B1C">
+         written here). Light, like the page, until the script below says dark
+         (js/lib/theme.js, applyTheme). */-->
+    <meta name="theme-color" content="#F6F1E7" data-light="#F6F1E7" data-dark="#141210">
 
     <!--/* The one script here without `defer`: it must run before the page is first drawn.
          It puts the chosen theme on <html> (so a dark page never flashes light) and sets up

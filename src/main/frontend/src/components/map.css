@@ -226,9 +226,10 @@
   outline-offset: -3px;
 }
 
-/* A dark page: the tiles are turned dark with it; pins and lines keep their colours */
+/* A dark page: the tiles are turned dark with it, and a little sepia warms them to the
+   charcoal of the page; pins and lines keep their colours */
 .dark .route-map .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+  filter: invert(1) hue-rotate(180deg) sepia(0.16) brightness(0.86) contrast(0.92) saturate(0.6);
 }
 
 .route-map .leaflet-bar {

@@ -6,7 +6,8 @@
  *                    (.home-in in public.css); `.js` on <html> (first-paint.entry.js) lays
  *                    it out as a film before anything is drawn, [data-ready] is set once
  *                    it runs, [data-playing] while it goes from scene to scene by itself
- *   .reel__stage     the screen: dark in both themes, like the board beside it
+ *   .reel__stage     the screen: the board's colours, so it follows the theme like the
+ *                    board beside it
  *   .reel-scene      one scene (an <svg>, 360 by 220): [data-on] the one showing,
  *                    [data-out] the one leaving
  *   .reel__tab       a chapter: its tile, its name, and its leg of the route
@@ -444,19 +445,19 @@
   dominant-baseline: central;
 }
 
-/* The chapter's number, on two cells of the board */
+/* The chapter's number, on two flap cells: dark in both themes (flap.css) */
 .rl-flap {
-  fill: var(--board-cell);
+  fill: var(--flap);
 }
 
 .rl-flapc {
-  fill: var(--board-signal);
+  fill: var(--flap-lamp);
   font: 800 12px var(--f-cond);
 }
 
 .rl-seam {
   fill: none;
-  stroke: var(--board-seam);
+  stroke: var(--flap-seam);
 }
 
 .rl-slate__name {
@@ -481,7 +482,7 @@
 
 .rl-water {
   fill: none;
-  stroke: color-mix(in srgb, var(--l-sight) 34%, var(--board-cell));
+  stroke: var(--map-water);
   stroke-width: 9;
 }
 
@@ -575,7 +576,7 @@
 }
 
 .rl-ok--paper {
-  stroke: var(--board-ink);
+  stroke: var(--board-paper);
   stroke-width: 2.5;
 }
 
@@ -631,9 +632,10 @@
   stroke-width: 1.5;
 }
 
-/* Paper: light on the dark screen, printed in the screen's colour */
+/* Paper: light in both themes, printed dark (--board-paper, --board-print). A hole in it
+   shows the screen. */
 .rl-paper {
-  fill: var(--board-ink);
+  fill: var(--board-paper);
 }
 
 .rl-hole {
@@ -642,31 +644,31 @@
 
 .rl-perf {
   fill: none;
-  stroke: color-mix(in srgb, var(--board) 36%, transparent);
+  stroke: color-mix(in srgb, var(--board-print) 36%, transparent);
   stroke-dasharray: 2.5 2.5;
   stroke-width: 1.2;
 }
 
 .rl-perf--fly {
-  stroke: color-mix(in srgb, var(--board) 62%, transparent);
+  stroke: color-mix(in srgb, var(--board-print) 62%, transparent);
   stroke-dasharray: none;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .rl-code {
-  fill: var(--board);
+  fill: var(--board-print);
   font: 800 17px var(--f-cond);
 }
 
 .rl-pt {
-  fill: color-mix(in srgb, var(--board) 72%, transparent);
+  fill: color-mix(in srgb, var(--board-print) 72%, transparent);
   font-size: 8px;
   font-weight: 500;
 }
 
 .rl-pt--b {
-  fill: var(--board);
+  fill: var(--board-print);
   font-size: 9.5px;
   font-weight: 700;
 }
@@ -688,15 +690,16 @@
 }
 
 .rl-rule {
-  fill: color-mix(in srgb, var(--board) 15%, transparent);
+  fill: color-mix(in srgb, var(--board-print) 15%, transparent);
 }
 
+/* The band across the ticket carries print, so it is the yellow in both themes */
 .rl-band {
-  fill: var(--board-signal);
+  fill: var(--signal);
 }
 
 .rl-qr {
-  fill: var(--board);
+  fill: var(--board-print);
 }
 
 .rl-scan {

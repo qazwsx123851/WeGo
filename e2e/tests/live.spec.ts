@@ -215,7 +215,8 @@ test.describe('Live updates', () => {
     expect(Math.round(box?.width ?? 0)).toBeGreaterThanOrEqual(44);
     toolMayBeRefused(/^connect-src: https:\/\/fonts\.googleapis\.com\//);
     for (const scheme of ['light', 'dark'] as const) {
-      await mika.page.emulateMedia({ colorScheme: scheme });
+      // The default theme is light whatever the device asks for: set the theme itself
+      await mika.page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
       // Colours change over a moment; measured half-way they are neither theme's
       await mika.page.waitForTimeout(700);
       const found = await new AxeBuilder({ page: mika.page }).include('[data-testid="live-note"]')

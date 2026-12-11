@@ -210,6 +210,8 @@
   margin-top: 2px;
   color: var(--ink-2);
   font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .ui-pass__to {
@@ -279,7 +281,8 @@
 
 .ui-pass__title {
   margin: 14px 0 0;
-  font: 900 var(--text-lg) / 1.35 var(--f-ui);
+  font: 700 var(--text-lg) / 1.35 var(--f-ui);
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 
@@ -304,7 +307,10 @@
   border-top: 2px dashed var(--line);
 }
 
-/* The notches where the stub tears off: the colour of whatever the card lies on */
+/* The notches where the stub tears off: the colour of whatever the card lies on. The half
+   inside the card has a hairline, so the cut reads as a cut on paper of nearly the same
+   colour; the half outside is plain, so nothing sticks out of the card (--cut-to points
+   from the page into the card). */
 .ui-pass__stub::before,
 .ui-pass__stub::after {
   position: absolute;
@@ -312,15 +318,21 @@
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  background: var(--behind, var(--paper));
+  background:
+    linear-gradient(to var(--cut-to), var(--behind, var(--paper)) 50%, transparent 0),
+    radial-gradient(circle closest-side, var(--behind, var(--paper)) calc(100% - 1.5px), var(--line) calc(100% - 1px));
   content: '';
 }
 
 .ui-pass__stub::before {
+  --cut-to: right;
+
   left: -10px;
 }
 
 .ui-pass__stub::after {
+  --cut-to: left;
+
   right: -10px;
 }
 

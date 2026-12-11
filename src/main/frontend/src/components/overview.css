@@ -24,7 +24,7 @@
 
 .ui-tripboard__cover {
   max-height: 200px;
-  margin: -22px -22px 2px;
+  margin: -24px -24px 2px;
   overflow: hidden;
   aspect-ratio: 21 / 9;
   /* As wide as the board, also where the height stops at its limit: a grid item with an

@@ -72,11 +72,20 @@
 
   --color-board: var(--board);
   --color-board-cell: var(--board-cell);
-  --color-board-seam: var(--board-seam);
   --color-board-ink: var(--board-ink);
   --color-board-dim: var(--board-dim);
   --color-board-signal: var(--board-signal);
   --color-board-line: var(--board-line);
+  --color-board-paper: var(--board-paper);
+  --color-board-print: var(--board-print);
+
+  --color-flap: var(--flap);
+  --color-flap-lit: var(--flap-lit);
+  --color-flap-ink: var(--flap-ink);
+  --color-flap-seam: var(--flap-seam);
+  --color-flap-lamp: var(--flap-lamp);
+
+  --color-map-water: var(--map-water);
 
   --color-glass: var(--glass);
   --color-glass-line: var(--glass-line);
@@ -91,6 +100,7 @@
   --shadow-e1: var(--e1);
   --shadow-e2: var(--e2);
   --shadow-e3: var(--e3);
+  --shadow-board: var(--board-elev);
 
   --font-ui: var(--f-ui);
   --font-cond: var(--f-cond);

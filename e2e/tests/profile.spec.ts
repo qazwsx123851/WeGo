@@ -56,7 +56,8 @@ test.describe('Profile', () => {
     await expect(page.getByTestId('profile-trip-count')).toHaveText('1');
     await expect(page.getByTestId('profile-document-count')).toHaveText('0');
     await expect(page.getByTestId('profile-expense-count')).toHaveText('0');
-    await expect(page.getByTestId('profile-look')).toBeVisible();
+    // The choice of look is not offered for now (templates/profile/index.html)
+    await expect(page.getByTestId('profile-look')).toHaveCount(0);
     await expect(page.getByTestId('auth-logout')).toBeVisible();
     // The sheet is there, closed
     await expect(sheet(page)).toBeHidden();
@@ -164,7 +165,7 @@ test.describe('Profile', () => {
       await bare.goto('/profile');
       await expect(bare.getByTestId('profile-name')).toHaveText('小明');
       // There is nothing to choose a look with: the choice is not shown
-      await expect(bare.getByTestId('profile-look')).toBeHidden();
+      await expect(bare.getByTestId('profile-look')).toHaveCount(0);
 
       await bare.getByTestId('profile-edit').click();
       await expect(bare).toHaveURL(/\/profile\/edit$/);
@@ -220,10 +221,6 @@ test.describe('Profile', () => {
       const box = await page.getByTestId(id).boundingBox();
       expect(Math.round(box!.height), id).toBeGreaterThanOrEqual(44);
       expect(box!.x + box!.width, id).toBeLessThanOrEqual(390);
-    }
-    for (const item of await page.locator('#theme-choice [role="radio"]').all()) {
-      const box = await item.boundingBox();
-      expect(Math.round(box!.height)).toBeGreaterThanOrEqual(40);
     }
 
     await openEditor(page);

@@ -130,8 +130,8 @@ class ProfileControllerTest {
                     .contains("data-testid=\"profile-document-count\">10<")
                     .contains("data-testid=\"profile-expense-count\">20<");
             assertThat(page).contains("href=\"/profile/edit\" data-sheet-link");
-            assertThat(page).contains("id=\"theme-choice\"").contains("data-value=\"system\"")
-                    .contains("data-value=\"light\"").contains("data-value=\"dark\"");
+            // The choice of look is not offered for now (the section is inside a comment)
+            assertThat(page).doesNotContain("theme-choice").doesNotContain("profile-look");
             assertThat(page).containsPattern("<form class=\"me-out\" method=\"post\" action=\"/logout\"[^>]*>\\s*<input type=\"hidden\" name=\"_csrf\"");
             // The sheet is closed
             assertThat(page).doesNotContain("data-testid=\"profile-form\"");

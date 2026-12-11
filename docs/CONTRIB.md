@@ -2,7 +2,7 @@
 
 > 最後更新: 2026-12-02
 >
-> 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.1；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
+> 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.2；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
 > - 2026-12-08: 首頁右欄只放短片 — 範例行程的登機證卡移除（入口是看板上的「先看範例行程」），`HomeController` 不再準備 `sample`；≥ 1024px 兩欄等寬等高、在視窗中間，整頁最寬 1280px（`components/public.css` 的 `.home`、`.home-film`）。見「首頁的短片」
@@ -579,7 +579,7 @@ Tailwind 4 沒有 `tailwind.config.js`，設定都在 CSS 裡：
 - **換場靠 CSS 動畫的結束事件**：章節底下的飛機飛完這一段（`reel-fly`）就換下一個。所以「停住」就是暫停那個動畫（拿掉 `data-playing`），不需要計時器；「減少動態效果」時飛機不飛，自然不換場。
 - **章節底下是一條航線**（`.reel__leg`，2026-12-08 取代原本的進度條）：每個章節一段，上、下交替地從一站彎到下一站，五段首尾相接成一條波浪；還沒飛的是虛線，飛過的是實線，目前這一章的那段有一架飛機沿著線飛。飛機停在一段的終點、也就是下一段的起點，方向相同，所以換章時看起來是同一架飛機接著飛。線與飛機的路徑由 `home.js` 的 `legPath` 用頁面當下的像素算出來（SVG 的 `d` 與 `--reel-over`／`--reel-under` 兩個 `path()`），章節變寬變窄時重算（`ResizeObserver`）——虛線與飛機不能像長條那樣拉伸。高度寫在兩個地方要一致：`home.js` 的 `LEG_HEIGHT` 與 `.reel__leg` 的 `height`；腳本執行前清單先留同樣的空間（`.reel:not([data-ready]) … li` 的 `padding-bottom`），章節變成按鈕時下面的東西不會跳。飛機的大小（進站時縮小）縮放的是裡面的圖形，不是帶 `offset-path` 的那個元素：`scale` 寫在帶路徑的元素上會連沿路徑的位移一起縮，飛機就到不了實線的盡頭（E2E-PUB-012 量這個距離）。它是裝飾（`aria-hidden`）；顏色只用 token（走過的那幾段用 `color-mix` 調淡，不用透明度，底下的虛線才不會透出來）。
 - **沒有腳本時是清單**：`first-paint.js` 在 `<html>` 加上 `js`，樣式用它在第一次繪製前就排成短片的版面（不會先看到清單再跳一下）；沒有這個 class 時舞台不顯示，五個部分照原本的清單排。
-- **場景裡的 SVG 不寫 `transform` 屬性、不寫色碼**：位置直接寫在座標上（CSS 的 `transform` 會蓋掉屬性），顏色只用 class（看板的 token，亮暗主題下舞台都是深色）。要「畫出來」的線加 `pathLength="1"`。
+- **場景裡的 SVG 不寫 `transform` 屬性、不寫色碼**：位置直接寫在座標上（CSS 的 `transform` 會蓋掉屬性），顏色只用 class（看板的 token：舞台跟著主題走，亮色是旅券亞麻紙、暗色是暖胡桃炭；畫紙張用 `--board-paper`／`--board-print`，翻牌格用 `--flap…`，這兩組在兩個主題下都是「淺色的紙、深色的格子」；畫出來的河川用 `--map-water`）。要「畫出來」的線加 `pathLength="1"`。
 - **舞台的比例固定是 360：220**（`.reel__stage` 的 `aspect-ratio`，和場景的 `viewBox` 相同）：寬度跟著卡片，高度由寬度算出來，所以畫面不會被拉伸或裁切。≥ 1024px 時短片的卡片和看板等寬等高（`.home` 兩欄各半、整頁最寬 1280px）：卡片比看板高時由它決定這一列的高度，看板比較高時（1024px 附近）短片在卡片裡垂直置中。不要給舞台固定的高度，也不要讓它 `flex` 撐高；要讓短片更大就加寬那一欄。看板上的名稱在這個寬度會縮小字級，八格才排得進半頁（`.home-board__brand`）。
 - **改動作時怎麼看**：場景可以單獨凍結在任一個時間點——把所有動畫 `pause()` 後設 `currentTime`，再截圖。改完跑 `public-pages.spec.ts`（E2E-PUB-012～014）並重錄首頁的截圖基準。
 
@@ -934,8 +934,9 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 ### 深色模式
 
 支援深色模式切換：
-- 在「我的」選擇：跟著裝置、淺色、深色（`js/lib/theme.js`；選擇只記在這個瀏覽器）
-- 沒有選過時跟著裝置的偏好設定，裝置切換時頁面跟著變
+- 預設是淺色。**切換的入口目前收起來了**（2026-12-10：「我的」的「外觀」區塊在 `templates/profile/index.html` 裡包在註解中），暗色主題本身與 `js/lib/theme.js` 都還在；重新開放時把區塊從註解拿出來、把 `e2e/tests/dark-mode.spec.ts` 的 `CHOICE_OFFERED` 改回 `true`
+- 開放時在「我的」選擇：淺色、深色、跟著裝置（`js/lib/theme.js`；選擇只記在這個瀏覽器）
+- 選「跟著裝置」時照裝置的偏好設定，裝置切換時頁面跟著變。E2E 要測暗色時在 `localStorage` 寫 `theme = dark`，只模擬裝置的 `colorScheme` 不會變暗
 - FOUC (Flash of Unstyled Content) 防護
 - 圖表是伺服器輸出的 SVG，顏色跟著主題的 token
 - localStorage 記住使用者偏好

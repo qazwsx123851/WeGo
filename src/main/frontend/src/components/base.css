@@ -26,7 +26,7 @@ html:root body {
 
 html:root :is(h1, h2) {
   font-weight: 900;
-  letter-spacing: 0.01em;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 

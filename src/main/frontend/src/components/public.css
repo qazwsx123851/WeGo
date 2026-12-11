@@ -18,7 +18,7 @@
  *   .pub           a narrow page with one card: signing in, an error
  *   .pub-card      the card
  *   .pub-note      a message inside the card: [data-tone] neg, warn or none
- *   .ui-btn--google  the button that signs in with Google: white on the board, a neutral
+ *   .ui-btn--google  the button that signs in with Google: the board's ink on the board, a neutral
  *                  button elsewhere. Google's mark keeps its own colours (images/google-g.svg)
  */
 .home {

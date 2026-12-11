@@ -2,10 +2,16 @@
  * Split-flap cells and the board they sit on (docs/ui-design-guide.md, sections 1 and 8;
  * elements/wego-flap.js).
  *
- *   <wego-flap>      a row of cells; `font-size` sets its size, `--flap-ink` its ink
+ *   <wego-flap>      a row of cells; `font-size` sets its size. Lacquered charcoal in both
+ *                    themes (--flap, --flap-lit, --flap-ink, --flap-seam): a cell is a
+ *                    thing. Its upper half catches the light, its lower half lies in the
+ *                    shade of the seam.
  *   [data-lamp]      a half of a cell that shows the lamp, not a character (a middle dot
  *                    in the value): the board's signal colour, round in every face
- *   .ui-board        the dark board: the header of a trip. Dark in both themes.
+ *   .ui-board        the board: the header of a trip. It follows the theme (--board…):
+ *                    passport linen in the light theme, walnut charcoal in the dark one.
+ *                    A hairline and its own light shadow (--board-elev) set it apart:
+ *                    it is print, not a layer.
  *   .ui-board__note  a quiet word beside the board's tag: 「連結分享中」
  *
  * Before the element has run, the value is plain text in the same face and size, so the
@@ -13,7 +19,7 @@
  */
 wego-flap {
   display: inline-block;
-  color: var(--flap-ink, var(--board-ink));
+  color: var(--flap-ink);
   font: 700 1.75rem / 1.24 var(--f-cond);
   font-variant-numeric: tabular-nums;
   vertical-align: middle;
@@ -22,7 +28,7 @@ wego-flap {
 wego-flap:not([data-ready]) {
   padding: 0 0.2em;
   border-radius: 0.12em;
-  background: var(--board-cell);
+  background: var(--flap);
   letter-spacing: 0.12em;
 }
 
@@ -57,7 +63,7 @@ wego-flap:not([data-ready]) {
   left: 0;
   height: 50%;
   overflow: hidden;
-  background: var(--board-cell);
+  background: var(--flap);
   backface-visibility: hidden;
 }
 
@@ -92,6 +98,19 @@ wego-flap:not([data-ready]) {
   bottom: 0;
 }
 
+/* The upper half catches the light: lit at its top edge, down to the cell's own colour at
+   the seam. The lower half is in the seam's shade. Both from the flap's own tokens. */
+.ui-flap > .ui-flap__top,
+.ui-flap > .ui-flap__fold-top {
+  background: linear-gradient(180deg, var(--flap-lit) 0%, var(--flap) 100%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--flap-ink) 9%, transparent);
+}
+
+.ui-flap > .ui-flap__bottom,
+.ui-flap > .ui-flap__fold-bottom {
+  box-shadow: inset 0 2px 3px color-mix(in srgb, var(--flap-seam) 28%, transparent);
+}
+
 .ui-flap__fold-top,
 .ui-flap__fold-bottom {
   z-index: 2;
@@ -110,7 +129,7 @@ wego-flap:not([data-ready]) {
    by the fold like a character. The face is as tall as the whole cell, so the two halves
    show the upper and the lower half of one circle. */
 .ui-flap > span > i[data-lamp] {
-  background: radial-gradient(circle at 50% 50%, var(--board-signal) 0.2em, transparent calc(0.2em + 0.6px));
+  background: radial-gradient(circle at 50% 50%, var(--flap-lamp) 0.2em, transparent calc(0.2em + 0.6px));
   color: transparent;
 }
 
@@ -122,14 +141,21 @@ wego-flap:not([data-ready]) {
   right: 0;
   left: 0;
   height: 1px;
-  background: var(--board-seam);
+  background: var(--flap-seam);
   content: '';
 }
 
-/* A quiet button on the board takes the board's signal colour: the accent is too dark here */
+/* A quiet button on the board is a small panel of the board: the accent is tuned for the
+   page's surfaces, not for the board */
 .ui-board .ui-btn--ghost {
-  --btn-fg: var(--board-signal);
+  --btn-bg: var(--board-cell);
   --btn-bg-hover: var(--board-cell);
+  --btn-fg: var(--board-ink);
+  --btn-line: var(--board-line);
+}
+
+.ui-board .ui-btn--ghost:hover {
+  border-color: var(--board-dim);
 }
 
 /* The board */
@@ -137,10 +163,11 @@ wego-flap:not([data-ready]) {
   display: grid;
   gap: 18px;
   min-width: 0;
-  padding: 22px;
+  padding: 24px;
+  border: 1px solid var(--board-line);
   border-radius: 24px;
   background: var(--board);
-  box-shadow: var(--e3);
+  box-shadow: var(--board-elev);
   color: var(--board-ink);
 }
 
@@ -196,6 +223,8 @@ wego-flap:not([data-ready]) {
   margin-bottom: 6px;
   color: var(--board-dim);
   font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 
 .ui-board__stats dd {

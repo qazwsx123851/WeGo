@@ -7,8 +7,10 @@
     sheetView, and the layout renders the sheet open. After saving, the answer replaces
     <main> (the `profile` fragment below).
 
-    The look (light, dark, as the device) is kept in this browser only: js/lib/theme.js.
-    Without the script there is nothing to choose with, so the choice is not shown.
+    The look (light, dark, as the device) is NOT offered for now (2026-12-10): the section
+    is inside a comment below and the page is light. Nothing else was taken away: the dark
+    theme (tokens.css), js/lib/theme.js and a choice a browser made earlier all still work.
+    To offer it again, take the section out of its comment (and see e2e/tests/dark-mode.spec.ts).
 
     Expects: profile (UserProfileResponse).
 */-->
@@ -48,11 +50,14 @@
             <div><dt>記的花費</dt><dd class="ui-num" th:text="${profile.expensesCreated}" data-testid="profile-expense-count">24</dd></div>
         </dl>
 
+        <!--/* Hidden for now (see the top of this file). Kept in this browser only; without
+             script there is nothing to choose with, so it is not shown (components/profile.css).
         <section class="me-look" aria-labelledby="me-look-h" data-testid="profile-look">
             <h2 id="me-look-h" class="me-block__title">外觀</h2>
-            <wego-segmented th:replace="~{fragments/ui/segmented :: choice('theme-choice', '外觀', 'theme', 'system', ~{::theme-items})}"></wego-segmented>
+            <wego-segmented th:replace="~{fragments/ui/segmented :: choice('theme-choice', '外觀', 'theme', 'light', ~{::theme-items})}"></wego-segmented>
             <p class="me-block__hint">只記在這台裝置的這個瀏覽器裡。</p>
         </section>
+        */-->
 
         <form class="me-out" method="post" th:action="@{/logout}" data-testid="auth-logout-form">
             <button th:replace="~{fragments/ui/button :: btn(label='登出', type='submit', block=true, testid='auth-logout')}"></button>
@@ -61,10 +66,11 @@
 </div>
 </th:block>
 
+<!--/* The choices of the look: used by the section that is hidden for now */-->
 <th:block th:fragment="theme-items">
-    <button type="button" role="radio" data-value="system">跟著裝置</button>
     <button type="button" role="radio" data-value="light">淺色</button>
     <button type="button" role="radio" data-value="dark">深色</button>
+    <button type="button" role="radio" data-value="system">跟著裝置</button>
 </th:block>
 </body>
 </html>

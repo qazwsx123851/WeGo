@@ -358,7 +358,9 @@ CSP 的 `script-src` 是 `'self'`，沒有 `'unsafe-inline'`：不要為了這�
 
 **修復**: 圖表（花費的統計、個人花費、行程總覽）是伺服器輸出的 SVG，顏色來自 CSS 的 token（`components/expense.css`、`tokens.css`），不需要腳本。顏色不對時檢查 `<html>` 的 `dark` class 與 `styles.css` 是否是最新的建置。
 
-深色模式偏好儲存於 localStorage 的 `theme` 鍵，值為 `light`、`dark` 或 `system`。
+深色模式偏好儲存於 localStorage 的 `theme` 鍵，值為 `dark` 或 `system`（跟著裝置）；沒有這個鍵（或值是 `light`）就是淺色，淺色是預設。
+
+2026-12-10 起「我的」上不顯示外觀的切換（入口收起來了，暗色主題還在）。有人回報「頁面是深色的、找不到地方切回來」：他之前在這個瀏覽器選過深色。請他在瀏覽器的 console 執行 `localStorage.removeItem('theme')` 後重新整理，或清除這個網站的資料。
 
 ### 17. E2E 測試失敗
 

@@ -15,7 +15,8 @@
                 One per page at most (the design allows a single self-starting animation).
 
     The value is in the page as text; the cells are decoration on top of it. Size with
-    `font-size` on the element (a text-* utility), colour with `--flap-ink`.
+    `font-size` on the element (a text-* utility). The cells are dark in both themes
+    (the flap tokens), so a row can sit on the board or on any surface.
 */-->
 <wego-flap th:fragment="flap(value, autoplay)" th:attr="value=${value}, autoplay=${autoplay == true} ? 'true'" th:text="${value}">NRT</wego-flap>
 </html>

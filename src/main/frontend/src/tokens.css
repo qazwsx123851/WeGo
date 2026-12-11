@@ -1,8 +1,11 @@
 /*
  * Plan Pin design tokens — the single source for colour, type, shape, elevation, motion and layers.
  *
- * Design language: 航廈 (docs/ui-design-guide.md v3). Values come from the proposal page
- * (docs/design-system/wego-ui-kit.html); change them here, never in a template or component.
+ * Design language: 旅誌航廈 (Editorial Terminal; docs/ui-design-guide.md, v4.0, 2026-12-09):
+ * washi paper, charcoal ink, persimmon red and yuzu yellow in the light theme; charred
+ * cedar, newsprint white, lantern persimmon and brass in the dark one. Shape, type and motion come
+ * from the proposal page (docs/design-system/wego-ui-kit.html), which carries a copy of these
+ * colours: change a colour here, copy it there. Never in a template or component.
  *
  * How it is used
  * - input.css imports this file and maps the tokens to Tailwind utilities in `@theme inline`
@@ -15,75 +18,96 @@
  */
 
 :root {
-  /* Surfaces and text */
-  --paper: #F1F4F9;
-  --surface: #FFFFFF;
-  --sunken: #E6EBF3;
-  --raised: #F8FAFD;
-  --ink: #0E1B3D;
-  --ink-2: #44506C;
-  --ink-3: #5E6983;
-  --line: #D7DEEA;
-  --line-2: #B7C1D3;
-  --line-ctl: #717E9A;
+  /* Surfaces and text: uncoated washi paper, charcoal ink. Paper and ink are both warm. */
+  --paper: #F6F1E7;
+  --surface: #FFFDF9;
+  --sunken: #ECE5D7;
+  --raised: #FAF6EE;
+  --ink: #1F1C18;
+  --ink-2: #554E46;
+  --ink-3: #6C6358;
+  --line: #E3DACB;
+  --line-2: #CBBFA9;
+  --line-ctl: #837A6E;
 
-  /* Brand: cobalt for primary actions, signal yellow for the one call to action */
-  --accent: #1F47E6;
-  --accent-hover: #1838C2;
-  --accent-soft: #E4EAFF;
-  --on-accent: #FFFFFF;
-  --accent-ink: #1F47E6;
-  --signal: #FFC629;
-  --signal-hover: #F4B700;
-  --signal-soft: #FFF3C7;
-  --on-signal: #0E1B3D;
+  /* Brand: persimmon red for primary actions, yuzu yellow for the one call to action.
+     The red carries warm white text (--on-accent, 4.65:1); text in the accent's colour is
+     the darker --accent-ink, never --accent itself. */
+  --accent: #D13F1E;
+  --accent-hover: #BA3517;
+  --accent-soft: #FCE7DF;
+  --on-accent: #FFFDF9;
+  --accent-ink: #B53314;
+  --signal: #F5BE2E;
+  --signal-hover: #E5AD1C;
+  --signal-soft: #FDF2CF;
+  --on-signal: #1F1C18;
 
-  /* The mark (components/brand.css): a flap cell that is a pin. Its own cobalt, because the
-     accent turns pale in the dark theme and the mark is a thing, not a text colour. The
-     lamp in it is --signal. */
-  --brand: #1F47E6;
-  --brand-lit: #3A5DE9;
-  --brand-seam: #1838C2;
+  /* The mark (components/brand.css): a flap cell that is a pin. Its own red, deeper than
+     the accent so that the lamp (--signal) stands out on it, and red in both themes: the
+     mark is a thing, not a text colour. */
+  --brand: #C73318;
+  --brand-lit: #DC4A2E;
+  --brand-seam: #9E230D;
 
-  /* Meaning */
-  --pos: #086B4B;
-  --pos-soft: #D9F3E8;
-  --on-pos: #FFFFFF;
-  --neg: #B3261C;
-  --neg-soft: #FBE3E0;
-  --on-neg: #FFFFFF;
-  --warn: #934900;
-  --warn-soft: #FFE8CC;
+  /* Meaning. Danger is a camellia red and the warning a caramel amber: both stay clear of
+     the persimmon, in hue and in lightness. */
+  --pos: #1D6B4F;
+  --pos-soft: #DFEFE7;
+  --on-pos: #FFFDF9;
+  --neg: #B3244A;
+  --neg-soft: #FBE4EA;
+  --on-neg: #FFFDF9;
+  --warn: #8A5608;
+  --warn-soft: #FAF0D4;
 
-  /* Line colours (categories) */
-  --l-sight: #0A84CF;
-  --l-food: #E8591F;
-  --l-stay: #7648D1;
-  --l-move: #0C9A78;
-  --l-shop: #D6397A;
-  --l-fun: #96633A;
-  --l-health: #3A9A49;
-  --l-other: #6B7690;
+  /* Line colours (categories). Food is amber, not orange: orange would read as the accent. */
+  --l-sight: #1D6FA5;
+  --l-food: #B8710B;
+  --l-stay: #6D4EA6;
+  --l-move: #177D67;
+  --l-shop: #C23867;
+  --l-fun: #9B5628;
+  --l-health: #3F7D34;
+  --l-other: #6B645B;
 
-  /* Departure board: a physical object, dark in both themes */
-  --board: #0A1126;
-  --board-cell: #18233F;
-  --board-seam: #050917;
-  --board-ink: #F4F6FB;
-  --board-dim: #8B99BA;
-  --board-signal: #FFCE3A;
-  --board-line: #1F2C52;
+  /* The board: the header of a trip, the landing page's panel and screen. It follows the
+     theme: passport linen here, warm walnut charcoal in the dark theme. --board-signal is
+     what stands out on it, as text and as a fill under text in the board's own colour:
+     deep persimmon here, brass in the dark theme. --board-elev is the board's own shadow:
+     light, like print (not the shadow of a layer, --e3). */
+  --board: #EAE0CE;
+  --board-cell: #FFFDF9;
+  --board-ink: #1F1C18;
+  --board-dim: #595147;
+  --board-signal: #B53314;
+  --board-line: #D2C5AE;
+  /* Paper shown on the board (the film's tickets): light in both themes, printed dark */
+  --board-paper: #FFFDF9;
+  --board-print: #1F1C18;
+  --board-elev: 0 12px 28px -12px rgb(31 28 24 / 0.14), 0 2px 6px rgb(31 28 24 / 0.05), inset 0 1px 0 rgb(255 253 249 / 0.7);
+
+  /* Split-flap cells: a lacquered object, darker than the board in both themes. The upper
+     half catches the light (--flap-lit). */
+  --flap: #221F1B;
+  --flap-lit: #302B26;
+  --flap-ink: #FAF6EE;
+  --flap-seam: #0E0C0A;
+  --flap-lamp: #F7C63E;
+
+  /* Water on a drawn map: its own colour, never --accent-soft */
+  --map-water: #CADCE0;
 
   /* Floating layers */
-  --glass: rgb(255 255 255 / 0.74);
-  --glass-line: rgb(255 255 255 / 0.7);
-  --scrim: rgb(14 27 61 / 0.44);
-  --knob: #FFFFFF;
+  --glass: rgb(255 253 249 / 0.8);
+  --glass-line: rgb(227 218 203 / 0.85);
+  --scrim: rgb(31 28 24 / 0.42);
+  --knob: #FFFDF9;
 
-  /* Elevation */
-  --e1: 0 1px 2px rgb(14 27 61 / 0.08), 0 0 0 1px rgb(14 27 61 / 0.04);
-  --e2: 0 10px 22px -8px rgb(14 27 61 / 0.2), 0 2px 4px rgb(14 27 61 / 0.06);
-  --e3: 0 28px 56px -16px rgb(14 27 61 / 0.36), 0 8px 16px -8px rgb(14 27 61 / 0.16);
+  /* Elevation: the shadow is the ink's warm brown, not black */
+  --e1: 0 1px 2px rgb(31 28 24 / 0.05), 0 0 0 1px rgb(31 28 24 / 0.06);
+  --e2: 0 10px 24px -10px rgb(31 28 24 / 0.14), 0 2px 6px rgb(31 28 24 / 0.05), 0 0 0 1px rgb(31 28 24 / 0.05);
+  --e3: 0 24px 48px -14px rgb(31 28 24 / 0.24), 0 6px 16px -6px rgb(31 28 24 / 0.1), 0 0 0 1px rgb(31 28 24 / 0.06);
 
   /* Type families */
   --f-ui: "Sofia Sans", "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
@@ -118,67 +142,79 @@
   --space: 4px;
 }
 
-/* Dark theme: same names, other values */
+/* Dark theme: same names, other values. Charred cedar, warm newsprint, lantern persimmon,
+   brass: no blue in the surfaces, and the hairlines are a warm ivory, not white. */
 :root.dark {
-  --paper: #060B1C;
-  --surface: #0E1730;
-  --sunken: #0A1228;
-  --raised: #16224A;
-  --ink: #EEF2FB;
-  --ink-2: #B2BDD8;
-  --ink-3: #8D9BBB;
-  --line: #23325A;
-  --line-2: #3A4B7C;
-  --line-ctl: #6F80B3;
+  --paper: #141210;
+  --surface: #1E1B18;
+  --sunken: #0F0D0C;
+  --raised: #282420;
+  --ink: #F2ECE1;
+  --ink-2: #BDB4A6;
+  --ink-3: #968D80;
+  --line: #302B26;
+  --line-2: #453F38;
+  --line-ctl: #7B7267;
 
-  --accent: #8499FF;
-  --accent-hover: #9DAEFF;
-  --accent-soft: #1A2759;
-  --on-accent: #0A1126;
-  --accent-ink: #9DAEFF;
-  --signal: #FFCE3A;
-  --signal-hover: #FFD95E;
-  --signal-soft: #3D3210;
-  --on-signal: #0E1B3D;
+  /* The accent is light here, so what stands on it is dark ink */
+  --accent: #E66745;
+  --accent-hover: #F07E5F;
+  --accent-soft: #382018;
+  --on-accent: #161210;
+  --accent-ink: #F28B6B;
+  --signal: #F2C144;
+  --signal-hover: #F7CE66;
+  --signal-soft: #382D12;
+  --on-signal: #161210;
 
-  --brand: #3D61F5;
-  --brand-lit: #5474F6;
-  --brand-seam: #1F47E6;
+  --brand: #CF3B1F;
+  --brand-lit: #E05136;
+  --brand-seam: #A32812;
 
-  --pos: #4FD8A4;
-  --pos-soft: #0D3A2C;
-  --on-pos: #04231A;
-  --neg: #FF8175;
-  --neg-soft: #4A1A19;
-  --on-neg: #2A0907;
-  --warn: #FFB25E;
-  --warn-soft: #45290A;
+  --pos: #6AC496;
+  --pos-soft: #163024;
+  --on-pos: #0F1C15;
+  --neg: #EE6E82;
+  --neg-soft: #3A1920;
+  --on-neg: #1F0C10;
+  --warn: #E5B052;
+  --warn-soft: #36270F;
 
-  --l-sight: #4DB5F5;
-  --l-food: #FF8A57;
-  --l-stay: #A98BFF;
-  --l-move: #3FD0AC;
-  --l-shop: #FF74AC;
-  --l-fun: #CF9A6B;
-  --l-health: #6FCB7C;
-  --l-other: #93A0BF;
+  --l-sight: #6BB3DF;
+  --l-food: #E5AE54;
+  --l-stay: #B296E6;
+  --l-move: #5CC4A8;
+  --l-shop: #E87EA0;
+  --l-fun: #CF9668;
+  --l-health: #84C475;
+  --l-other: #9C948A;
 
-  --board: #0B132B;
-  --board-cell: #1A2646;
-  --board-seam: #050917;
-  --board-ink: #F4F6FB;
-  --board-dim: #8B99BA;
-  --board-signal: #FFCE3A;
-  --board-line: #24335C;
+  --board: #24201B;
+  --board-cell: #2E2923;
+  --board-ink: #F4EFE6;
+  --board-dim: #ABA194;
+  --board-signal: #F2C144;
+  --board-line: #3B342C;
+  --board-paper: #F4EFE6;
+  --board-print: #1A1714;
+  --board-elev: 0 16px 36px -12px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(242 236 225 / 0.07), inset 0 1px 0 rgb(242 236 225 / 0.06);
 
-  --glass: rgb(22 33 68 / 0.7);
-  --glass-line: rgb(255 255 255 / 0.12);
-  --scrim: rgb(2 5 14 / 0.62);
-  --knob: #EEF2FB;
+  --flap: #12100E;
+  --flap-lit: #1D1916;
+  --flap-ink: #F4EFE6;
+  --flap-seam: #050404;
+  --flap-lamp: #F2C144;
 
-  --e1: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.06);
-  --e2: 0 10px 24px -6px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.07);
-  --e3: 0 28px 60px -12px rgb(0 0 0 / 0.75), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --map-water: #202D31;
+
+  --glass: rgb(30 27 24 / 0.8);
+  --glass-line: rgb(242 236 225 / 0.11);
+  --scrim: rgb(8 7 6 / 0.66);
+  --knob: #F2ECE1;
+
+  --e1: 0 1px 2px rgb(0 0 0 / 0.36), 0 0 0 1px rgb(242 236 225 / 0.06);
+  --e2: 0 10px 24px -8px rgb(0 0 0 / 0.56), 0 0 0 1px rgb(242 236 225 / 0.08);
+  --e3: 0 28px 56px -12px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(242 236 225 / 0.1);
 }
 
 /*

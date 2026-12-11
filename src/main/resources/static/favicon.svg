@@ -5,8 +5,8 @@
     theme's --brand, --brand-lit, --brand-seam and --signal (src/main/frontend/src/tokens.css):
     a file on its own cannot read the tokens. Change one, change the other.
   -->
-  <path fill="#1F47E6" d="M10.5 1.5h11A5.5 5.5 0 0 1 27 7v10.2c0 1.5-.6 2.9-1.6 4L16 30.7 6.6 21.2a5.6 5.6 0 0 1-1.6-4V7a5.5 5.5 0 0 1 5.5-5.5Z"/>
-  <path fill="#3A5DE9" d="M5 11.75V7a5.5 5.5 0 0 1 5.5-5.5h11A5.5 5.5 0 0 1 27 7v4.750Z"/>
-  <circle fill="#FFC629" cx="16" cy="11.75" r="4.5"/>
-  <rect fill="#1838C2" x="5" y="11.35" width="22" height="0.8"/>
+  <path fill="#C73318" d="M10.5 1.5h11A5.5 5.5 0 0 1 27 7v10.2c0 1.5-.6 2.9-1.6 4L16 30.7 6.6 21.2a5.6 5.6 0 0 1-1.6-4V7a5.5 5.5 0 0 1 5.5-5.5Z"/>
+  <path fill="#DC4A2E" d="M5 11.75V7a5.5 5.5 0 0 1 5.5-5.5h11A5.5 5.5 0 0 1 27 7v4.750Z"/>
+  <circle fill="#F5BE2E" cx="16" cy="11.75" r="4.5"/>
+  <rect fill="#9E230D" x="5" y="11.35" width="22" height="0.8"/>
 </svg>

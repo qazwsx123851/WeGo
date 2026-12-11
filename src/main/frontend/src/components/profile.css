@@ -3,7 +3,8 @@
  *
  *   .me-card   who is signed in: picture, name, address, and the way to change the name
  *   .me-stats  three counts side by side
- *   .me-look   the choice of light, dark, or as the device (js/lib/theme.js)
+ *   .me-look   the choice of light, dark, or as the device (js/lib/theme.js). Not on the
+ *              page for now: templates/profile/index.html keeps it in a comment
  *   .me-out    signing out
  */
 .me-card {

@@ -357,7 +357,8 @@ test.describe('Reading without a connection', () => {
     toolMayBeRefused(/^connect-src: https:\/\/fonts\.googleapis\.com\//);
     const scan = async (selector: string, what: string) => {
       for (const scheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme: scheme });
+        // The default theme is light whatever the device asks for: set the theme itself
+        await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), scheme === 'dark');
         // Colours change over a moment; measured half-way they are neither theme's
         await page.waitForTimeout(700);
         const found = await new AxeBuilder({ page }).include(selector).withTags(WCAG_TAGS).analyze();

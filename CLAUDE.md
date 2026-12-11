@@ -39,15 +39,15 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
-| 設計規則 | `docs/ui-design-guide.md`（v3.1；第 11 節「常態規則」是一定要守的；產品名稱與標誌在 6.8） |
+| 設計規則 | `docs/ui-design-guide.md`（v4.0「旅誌航廈」；第 11 節「常態規則」是一定要守的；產品名稱與標誌在 6.8） |
 | 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
 | 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
 | 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～011；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
-| 當初的設計提案與 token 數值的來源 | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
+| 設計提案頁（形狀、字體、動效數值的來源；2026-12-09 換成 v4.0 的版本，帶色票的對比驗證；色值仍以 `tokens.css` 為準） | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
 
 **做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
 
-**範例頁面**：待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單（有進度的上傳）看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`；沒有導覽的頁面看首頁、登入、錯誤頁（`components/public.css`、`controller/web/ErrorPage`）；只用 CSS 與伺服器輸出的 SVG 做的動態看首頁的短片（`fragments/reel.html`、`components/reel.css`、`js/pages/home.js`；它是「每頁一個自動播放」的唯一例外，條件在 `docs/ui-design-guide.md` 第 8 節）。
+**範例頁面**：待辦頁是其他頁面的範例；有網址的細節抽屜、排序、一頁多個片段看路線頁；欄位多、有第二層選項的表單看花費頁；伺服器輸出的 SVG 圖表看 `ExpenseChartViewHelper`；要自己送請求的表單（有進度的上傳）看文件頁的 `js/pages/documents.js`；一個抽屜有好幾種內容、做完不關抽屜看成員的 `MemberWebController`；帶檔案的 htmx 表單、存檔後抽屜底下整頁跟著換、沒有 JavaScript 時也要先問的刪除看行程的 `TripController`；只讀、每一列連到行程裡對應頁面的全站頁看 `GlobalExpenseController` 與 `GlobalDocumentController`；自己送請求、把回覆一則一則加進對話的面板看 `js/pages/assistant.js`；沒有導覽的頁面看首頁、登入、錯誤頁（`components/public.css`、`controller/web/ErrorPage`）；只用 CSS 與伺服器輸出的 SVG 做的動態看首頁的短片（`fragments/reel.html`、`components/reel.css`、`js/pages/home.js`；章節底下的航線是例外中的例外：路徑要跟著寬度，所以由腳本依頁面的像素畫、動作仍然是 CSS 的 `offset-path`；它是「每頁一個自動播放」的唯一例外，條件在 `docs/ui-design-guide.md` 第 8 節）。
 
 **一定要守的**：
 - ❌ 不用 `location.reload()`：寫入之後用 htmx 換掉受影響的區塊
@@ -61,7 +61,9 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
-**上線前還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收、備份正式資料庫、push、部署、上線後確認（`payments` 表已在 2026-12-02 建好、`share_links` 表已在 2026-12-08 建好）。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節。
+**已經上線**：介面重構（含付款紀錄、Spring Boot 4.1）在 2026-12-02 上線，分享連結與首頁短片的航線在 2026-12-08 上線。正式站在 Railway，連著 GitHub 的 `main`：push 到 `main` 之後，CI（build、E2E 五份、docker）全過 Railway 才會建置部署，失敗就不部署；`.github/workflows/deploy.yml` 是停用的，不是它在部署。所以 **push 到 `main` 就是上線**，只有使用者開口才做。正式資料庫的 `payments` 表（2026-12-02）、`share_links` 表（2026-12-08）已建好，全部的資料表都開了 RLS（2026-12-08）；之後加資料表一樣先在正式資料庫建好、打開 RLS，再部署。
+
+**上線後還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收（iOS Safari、桌機 Safari 與 Firefox、VoiceOver）、上線後用瀏覽器確認的項目（登入與登入逾時、助手串流、兩個裝置的即時更新、離線可讀、地圖的圖磚、結算的舊資料、用分享連結看行程；啟動 log 與腳本檔的壓縮已在 2026-12-08 看過）、觀察一週。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節、`docs/RUNBOOK.md`「這一次上線」。
 
 **做法**（寫新頁面或改頁面時照做）：
 - 每個頁面都用 `fragments/layout :: page`，不自己寫 `<head>`、通知區、導覽列；對話框放 `overlays` 區塊
@@ -275,8 +277,8 @@ GEMINI_API_KEY=
 | `docs/testing-guide.md` | TDD 方法論、測試案例、API 端點清單 |
 | `docs/setup-guide.md` | 外部 API 設定、編碼標準 |
 | `docs/quality-review-report.md` | 品質審查報告（架構/安全/前端/效能/測試）|
-| `docs/ui-design-guide.md` | UI 設計指南 v3.1（現行規格） |
-| `docs/design-system/wego-ui-kit.html` | 當初的設計提案頁（可操作的原型；token 數值的來源） |
+| `docs/ui-design-guide.md` | UI 設計指南 v4.0（現行規格） |
+| `docs/design-system/wego-ui-kit.html` | 設計提案頁（可操作的原型；形狀、字體、動效數值的來源；2026-12-09 換成 v4.0「旅誌航廈」的版本） |
 | `openspec/changes/ui-refactor/tasks.md` | 介面重構的 checklist（含上線前要使用者做的事） |
 | `docs/RUNBOOK.md` | 部署、功能開關、上線要看什麼、常見問題 |
 | `~/.claude/skills/thymeleaf-spel.md` | Thymeleaf 完整參考 |
