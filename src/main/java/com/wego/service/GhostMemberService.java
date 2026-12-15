@@ -110,19 +110,32 @@ public class GhostMemberService {
                 .build();
 
         GhostMember saved = ghostMemberRepository.save(ghost);
-        log.info("Created ghost member {} '{}' in trip {}", saved.getId(), sanitizedName, tripId);
+        log.info("Created ghost member {} in trip {}", saved.getId(), tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
         return saved;
     }
 
     /**
-     * Lists all active (non-merged) ghost members for a trip.
+     * Lists all active (non-merged) ghost members for a trip, with what the owner noted
+     * about each. For the trip's members only: the note is the owner's own words about
+     * someone, so whoever reads through a share link does not get it (their names are in
+     * the member list, which is what the link shows).
+     *
+     * @contract
+     *   - pre: userId is a member of the trip (any role)
+     *   - post: returns the trip's ghosts that have not been merged into a member
+     *   - throws: ForbiddenException if userId is not a member, a share link's reader included
+     *   - calls: PermissionChecker#isMember, GhostMemberRepository#findByTripIdAndMergedToUserIdIsNull
      *
      * @param tripId The trip ID
+     * @param userId Who is asking
      * @return List of active ghost members
      */
     @Transactional(readOnly = true)
-    public List<GhostMember> getActiveGhosts(UUID tripId) {
+    public List<GhostMember> getActiveGhosts(UUID tripId, UUID userId) {
+        if (!permissionChecker.isMember(tripId, userId)) {
+            throw new ForbiddenException("您沒有權限查看此行程");
+        }
         return ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId);
     }
 
@@ -164,7 +177,7 @@ public class GhostMemberService {
         }
 
         ghostMemberRepository.delete(ghost);
-        log.info("Removed ghost member {} '{}' from trip {}", ghostId, ghost.getDisplayName(), tripId);
+        log.info("Removed ghost member {} from trip {}", ghostId, tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
     }
 
@@ -236,8 +249,8 @@ public class GhostMemberService {
         // 5. Evict settlement cache
         evictSettlementCache(tripId);
 
-        log.info("Merged ghost {} '{}' to user {} in trip {}. Updated {} expenses, {} splits.",
-                ghostId, ghost.getDisplayName(), targetUserId, tripId, updatedExpenses, updatedSplits);
+        log.info("Merged ghost {} to user {} in trip {}. Updated {} expenses, {} splits.",
+                ghostId, targetUserId, tripId, updatedExpenses, updatedSplits);
         events.publishEvent(new TripChanged(tripId, TripArea.MEMBERS, ownerId));
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, ownerId));
     }

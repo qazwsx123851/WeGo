@@ -1,5 +1,9 @@
 package com.wego.security;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wego.entity.User;
 import com.wego.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
@@ -21,6 +26,7 @@ import org.springframework.security.oauth2.core.user.OAuth2User;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -44,6 +50,7 @@ import static org.mockito.Mockito.when;
  * - U-003: Missing email throws exception
  * - U-004: Missing name uses email prefix
  * - U-005: Unsupported provider throws exception
+ * - U-006, U-007: Signing in is logged by user id, never with the email address
  *
  * @contract
  *   - tests: CustomOAuth2UserService
@@ -300,6 +307,60 @@ class CustomOAuth2UserServiceTest {
             assertThatThrownBy(() -> testableService.loadUser(userRequest))
                     .isInstanceOf(OAuth2AuthenticationException.class)
                     .hasMessageContaining("Email is required");
+        }
+    }
+
+    @Nested
+    @DisplayName("what signing in writes to the log")
+    class LogTests {
+
+        @Test
+        @DisplayName("U-006: a first sign-in is logged by id, without the email address")
+        void newUser_isLoggedWithoutEmail() {
+            when(userRepository.findByProviderAndProviderId("google", "google-123456"))
+                    .thenReturn(Optional.empty());
+            when(userRepository.save(any(User.class))).thenAnswer(invocation -> {
+                User user = invocation.getArgument(0);
+                user.setId(UUID.randomUUID());
+                return user;
+            });
+
+            List<String> lines = logOfSigningIn();
+
+            assertThat(lines).anyMatch(line -> line.startsWith("Created new user: id="));
+            assertThat(lines).noneMatch(line -> line.contains("test@example.com"));
+        }
+
+        @Test
+        @DisplayName("U-007: a returning sign-in is logged by id, without the email address")
+        void existingUser_isLoggedWithoutEmail() {
+            when(userRepository.findByProviderAndProviderId("google", "google-123456"))
+                    .thenReturn(Optional.of(existingUser));
+            when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            List<String> lines = logOfSigningIn();
+
+            assertThat(lines).anyMatch(line -> line.equals("Updated existing user: id=" + existingUser.getId()));
+            assertThat(lines).noneMatch(line -> line.contains("test@example.com"));
+        }
+
+        /** Signs in once and returns every line the service logged, debug included. */
+        private List<String> logOfSigningIn() {
+            Logger logger = (Logger) LoggerFactory.getLogger(CustomOAuth2UserService.class);
+            Level before = logger.getLevel();
+            ListAppender<ILoggingEvent> appender = new ListAppender<>();
+            appender.start();
+            logger.addAppender(appender);
+            logger.setLevel(Level.DEBUG);
+            try {
+                TestableOAuth2UserService testableService = new TestableOAuth2UserService(userRepository);
+                testableService.setMockOAuth2User(createMockOAuth2User(googleAttributes));
+                testableService.loadUser(createUserRequest("google"));
+                return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+            } finally {
+                logger.detachAppender(appender);
+                logger.setLevel(before);
+            }
         }
     }
 

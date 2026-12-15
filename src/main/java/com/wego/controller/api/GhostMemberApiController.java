@@ -33,7 +33,8 @@ import java.util.UUID;
  * @contract
  *   - All endpoints require authentication
  *   - Create/Delete/Merge require OWNER permission
- *   - GET requires VIEWER+ permission (validated in service)
+ *   - GET is for the trip's members, any role (validated in service); not for whoever
+ *     reads through a share link
  *   - Returns ApiResponse wrapper for all responses
  *
  * @see GhostMemberService
@@ -73,13 +74,16 @@ public class GhostMemberApiController {
      * Lists all active ghost members for a trip.
      *
      * @param tripId The trip ID
+     * @param principal The authenticated user, who has to be a member of the trip
      * @return List of active ghost members
      */
     @GetMapping
     public ResponseEntity<ApiResponse<List<GhostMemberResponse>>> getGhostMembers(
-            @PathVariable UUID tripId) {
+            @PathVariable UUID tripId,
+            @CurrentUser UserPrincipal principal) {
 
-        List<GhostMemberResponse> ghosts = ghostMemberService.getActiveGhosts(tripId).stream()
+        UUID userId = principal.getUser().getId();
+        List<GhostMemberResponse> ghosts = ghostMemberService.getActiveGhosts(tripId, userId).stream()
                 .map(GhostMemberResponse::fromEntity)
                 .toList();
 

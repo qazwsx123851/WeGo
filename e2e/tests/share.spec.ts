@@ -3,6 +3,8 @@ import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi,
+  apiDelete,
+  apiPost,
   createTestActivity,
   createTestTodo,
   createTripThroughApi,
@@ -28,6 +30,7 @@ import {
  * - E2E-SHARE-005: an editor may share and stop; a viewing member sees nothing of it
  * - E2E-SHARE-006: without JavaScript: sharing and stopping redirect, and the reader's pages are whole
  * - E2E-SHARE-007: on a phone nothing scrolls sideways and what can be pressed is large enough
+ * - E2E-SHARE-008: what the owner noted about people not yet joined is for members: not for a reader, not for someone who was removed
  */
 
 const everyone = (page: Page) => page.getByTestId('member-sheet');
@@ -393,6 +396,46 @@ test.describe('Sharing a trip with a link', () => {
       expect(home).toBeGreaterThanOrEqual(44);
     } finally {
       await reader.context.close();
+    }
+  });
+
+  test('E2E-SHARE-008: what the owner noted about people not yet joined is for members: not for a reader, not for someone who was removed', async ({ page, browser, baseURL }) => {
+    const { tripId } = await makeTrip(page);
+    const added = await apiPost(page, `/api/trips/${tripId}/ghost-members`, { displayName: '阿嬤', note: '坐輪椅，電話問小明' });
+    expect(added.status).toBe(201);
+    const link = await share(page, tripId);
+    const notes = `/api/trips/${tripId}/ghost-members`;
+
+    // A member reads it
+    const meika = await joinTrip(browser, page, tripId, { name: '美香', role: 'VIEWER' });
+    const reader = await stranger(browser, baseURL);
+    try {
+      const asMember = await meika.page.request.get(notes);
+      expect(asMember.status()).toBe(200);
+      expect(await asMember.text()).toContain('坐輪椅');
+
+      // Whoever holds the link reads the trip and who is in it, without the notes
+      const view = reader.page;
+      await view.goto(link);
+      await view.waitForURL(new RegExp(`/trips/${tripId}$`));
+      const people = await view.request.get(`/api/trips/${tripId}/members`);
+      expect(people.status()).toBe(200);
+      expect(await people.text()).toContain('阿嬤');
+      const asReader = await view.request.get(notes);
+      expect(asReader.status()).toBe(403);
+      expect(await asReader.text()).not.toContain('坐輪椅');
+
+      // Removed from the trip: still signed in, still knows the trip's id, gets nothing
+      await page.goto(`/trips/${tripId}`);
+      const removed = await apiDelete(page, `/api/trips/${tripId}/members/${meika.userId}`);
+      expect(removed.status).toBeLessThan(300);
+      const afterwards = await meika.page.request.get(notes);
+      expect(afterwards.status()).toBe(403);
+      expect(await afterwards.text()).not.toContain('阿嬤');
+      expect((await meika.page.request.get(`/api/trips/${tripId}/members`)).status()).toBe(403);
+    } finally {
+      await reader.context.close();
+      await meika.context.close();
     }
   });
 });

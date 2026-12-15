@@ -357,7 +357,7 @@ public class TripApiController {
             @PathVariable String token,
             @CurrentUser UserPrincipal principal) {
 
-        log.info("User: {} accepting invite: {}", principal.getId(), token);
+        log.info("User: {} accepting an invite", principal.getId());
 
         UUID joinedTripId = inviteLinkService.acceptInvite(token, principal.getId());
 

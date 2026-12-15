@@ -101,10 +101,10 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
         User user;
         if (existingUser.isPresent()) {
             user = updateExistingUser(existingUser.get(), picture);
-            log.info("Updated existing user: id={}, email={}", user.getId(), user.getEmail());
+            log.info("Updated existing user: id={}", user.getId());
         } else {
             user = createNewUser(provider, providerId, email, name, picture);
-            log.info("Created new user: id={}, email={}", user.getId(), user.getEmail());
+            log.info("Created new user: id={}", user.getId());
         }
 
         return new UserPrincipal(user, attributes);
