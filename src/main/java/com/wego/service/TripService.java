@@ -207,17 +207,10 @@ public class TripService {
             TripResponse response = TripResponse.fromEntity(trip);
             List<TripMember> tripMembers = membersByTripId.getOrDefault(trip.getId(), List.of());
 
+            // The people with an account; the ones added by name only appear inside the trip
             List<TripResponse.MemberSummary> memberSummaries = tripMembers.stream()
-                    .map(member -> {
-                        User user = userMap.get(member.getUserId());
-                        return TripResponse.MemberSummary.builder()
-                                .userId(member.getUserId())
-                                .nickname(user != null ? user.getNickname() : TripConstants.UNKNOWN_USER_NAME)
-                                .avatarUrl(user != null ? user.getAvatarUrl() : null)
-                                .role(member.getRole())
-                                .build();
-                    })
-                    .collect(Collectors.toList());
+                    .map(member -> summaryOf(member, userMap.get(member.getUserId())))
+                    .toList();
 
             response.setMembers(memberSummaries);
             response.setMemberCount(memberSummaries.size());
@@ -514,6 +507,23 @@ public class TripService {
     }
 
     /**
+     * A member as the pages show them.
+     *
+     * @contract
+     *   - pre: member != null; user may be null (the account is gone)
+     *   - post: the user's name and picture, or the name for an unknown person and no picture
+     */
+    private static TripResponse.MemberSummary summaryOf(TripMember member, User user) {
+        return TripResponse.MemberSummary.builder()
+                .userId(member.getUserId())
+                .nickname(user != null ? user.getNickname() : TripConstants.UNKNOWN_USER_NAME)
+                .avatarUrl(user != null ? user.getAvatarUrl() : null)
+                .role(member.getRole())
+                .isGhost(false)
+                .build();
+    }
+
+    /**
      * Gets the member count for a trip.
      *
      * @param tripId The trip ID
@@ -549,16 +559,7 @@ public class TripService {
                 .collect(Collectors.toMap(User::getId, java.util.function.Function.identity()));
 
         List<TripResponse.MemberSummary> summaries = members.stream()
-                .map(member -> {
-                    User user = userMap.get(member.getUserId());
-                    return TripResponse.MemberSummary.builder()
-                            .userId(member.getUserId())
-                            .nickname(user != null ? user.getNickname() : TripConstants.UNKNOWN_USER_NAME)
-                            .avatarUrl(user != null ? user.getAvatarUrl() : null)
-                            .role(member.getRole())
-                            .isGhost(false)
-                            .build();
-                })
+                .map(member -> summaryOf(member, userMap.get(member.getUserId())))
                 .collect(Collectors.toCollection(ArrayList::new));
 
         // Append active ghost members

@@ -39,7 +39,8 @@
   - 結果：`ActivityService#requireDayOfTrip`：建立與移動時檢查 1 ≤ day ≤ 行程天數，不合丟 `ValidationException("INVALID_DAY")`（API 回 400）。web 表單自己的檢查保留（它給的是欄位旁的訊息）
 - [x] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
   - 結果：只有代碼是 `PersonalExpenseService.DATE_OUTSIDE_TRIP` 的才顯示在日期欄；其他的照常往外丟（400 的「沒有做成」頁）。目前 service 在這兩個方法只會丟日期這一種，所以使用者看到的不變；改的是之後加檢查時不會被顯示成日期錯誤
-- [ ] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）
+- [x] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）
+  - 結果：查過：不是缺陷。清單的卡片只列有帳號的人，行程裡才列只有名字的成員（`getTrip` 的 `memberCount` 也只算有帳號的）。兩處的對應收成 `summaryOf(member, user)`，差別寫在註解裡
 - [x] 1.17 （做 1.4 時發現）不是均分的花費只改金額、沒給分攤時，原本的分攤不動，加起來不等於新金額
   - 結果：`SplitCalculator#rescale`：每個人照原本的比例分新的金額。測試 `ExpenseServiceTest#update_custom_newAmountOnly`、`SplitCalculatorTest.Rescaled`
 - [x] 1.18 （做 1.14 時發現）刪掉一站、把一站移到另一天之後，原本排在它後面那一站的交通沒有重算；移到另一天時沿用舊的順序號，會和那一天的站點撞號；「下一站」是用順序號 +1 找的，刪過站點之後號碼不連續就找不到
