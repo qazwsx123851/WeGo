@@ -5,7 +5,9 @@
 ## 0. 規則
 
 - [x] 0.1 `CLAUDE.md`「方法契約」：只寫 `pre`／`post`（需要時 `throws`、`invariant`），不寫 `calls`、`calledBy`；`docs/ai-coding-guidelines.md` 與 `docs/setup-guide.md` 的同一段也改了
+  - 結果：三份文件的同一段都改了；範例只剩 `pre`、`post`
 - [x] 0.2 刪掉現有的 `calledBy:` 與 `calls:`（158 個檔、587 行，含續行；只剩這兩項的 `@contract` 標頭一併拿掉）。三處寫著原因的改成說明文字留下：`KnownPages`、`ShareViewerFilter`（不是 bean 的原因）、`DemoActivityController#demoWeather`
+  - 結果：`src/main/java`、`src/test/java` 裡已經沒有 `calledBy:`、`calls:`；整套 Java 測試通過
 
 ## 1. 先修的缺陷
 
@@ -164,4 +166,5 @@
   - 結果：Java 整套 2264 個測試通過（含 `ArchitectureTest` 12 條）；`npm test` 169 個通過；`npm run build` 之後輸出與已提交的相同
 - [x] 8.2 E2E（Chromium）
   - 結果：Chromium：398 通過、0 失敗、5 跳過（`dark-mode.spec.ts` 四個是「外觀選擇目前不提供」本來就跳過；`visual-baseline` 要 `VISUAL_BASELINE=1`）。伺服器是另外用 `-Dskip.frontend=true` 啟動的：Playwright 自己啟動時 Maven 的前端外掛在 `src/main/frontend/node/` 找不到 npm（本機環境的問題，與這次改動無關，沒有處理）。mobile-chrome、WebKit、Firefox 沒有跑
-- [ ] 8.3 這份清單每一項寫上結果；沒做的寫明原因
+- [x] 8.3 這份清單每一項寫上結果；沒做的寫明原因
+  - 結果：每一項都有結果。沒做的：5.7 只列出沒有呼叫者的 API 端點，沒有刪（要不要留是產品的決定）；6.4 做法與原本寫的不同（例外處理放在各自的 controller 旁邊、filter 放 `security/`）；E2E 只跑 Chromium；沒有連正式資料庫確認任何事
