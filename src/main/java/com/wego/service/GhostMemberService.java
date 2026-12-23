@@ -16,6 +16,7 @@ import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
+import com.wego.util.Text;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -80,8 +81,8 @@ public class GhostMemberService {
         tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
 
-        String sanitizedName = sanitizeField(displayName, 50);
-        String sanitizedNote = note != null ? sanitizeField(note, 200) : null;
+        String sanitizedName = Text.oneLine(displayName, 50);
+        String sanitizedNote = note != null ? Text.oneLine(note, 200) : null;
 
         if (sanitizedName.isEmpty()) {
             throw new ValidationException("INVALID_NAME", "名稱不可為空");
@@ -289,22 +290,5 @@ public class GhostMemberService {
             log.info("Consolidated {} duplicate splits for user {} in trip {}",
                     toDelete.size(), userId, tripId);
         }
-    }
-
-    /**
-     * Sanitizes user input by removing control characters and collapsing whitespace.
-     * Same pattern as ChatService.sanitizeField().
-     */
-    static String sanitizeField(String input, int maxLength) {
-        if (input == null) {
-            return "";
-        }
-        String sanitized = input.replaceAll("[\\r\\n\\t]", " ");
-        sanitized = sanitized.replaceAll("[\\p{Cf}]", "");
-        sanitized = sanitized.replaceAll(" {2,}", " ").trim();
-        if (sanitized.length() > maxLength) {
-            sanitized = sanitized.substring(0, maxLength);
-        }
-        return sanitized;
     }
 }

@@ -20,7 +20,6 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
-import com.wego.repository.UserRepository;
 import com.wego.testsupport.TestUsers;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
@@ -48,9 +47,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -80,9 +77,6 @@ class ExpenseServiceTest {
 
     @Mock
     private TripMemberRepository tripMemberRepository;
-
-    @Mock
-    private UserRepository userRepository;
 
     @Mock
     private GhostMemberRepository ghostMemberRepository;
@@ -197,7 +191,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser, testUser2));
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);
@@ -291,7 +284,6 @@ class ExpenseServiceTest {
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Arrays.asList(member1, member2));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
                 Expense expense = invocation.getArgument(0);
                 expense.setId(expenseId);
@@ -299,7 +291,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);
@@ -443,8 +434,6 @@ class ExpenseServiceTest {
                     .thenReturn(Collections.singletonList(split));
             when(expenseSplitRepository.findByExpenseId(expenseId))
                     .thenReturn(Collections.singletonList(split));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
 
             // When
             List<ExpenseResponse> responses = expenseService.getExpensesByTrip(tripId, userId);
@@ -503,7 +492,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
         }
 
         private CreateExpenseRequest spending(String currency) {
@@ -585,9 +573,7 @@ class ExpenseServiceTest {
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.updateExpense(expenseId, request, userId);
@@ -646,9 +632,7 @@ class ExpenseServiceTest {
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.updateExpense(expenseId, request, userId);
@@ -919,7 +903,6 @@ class ExpenseServiceTest {
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Collections.singletonList(member));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
                 Expense expense = invocation.getArgument(0);
                 expense.setId(expenseId);
@@ -927,7 +910,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);
@@ -971,7 +953,6 @@ class ExpenseServiceTest {
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Arrays.asList(member1, member2));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
                 Expense expense = invocation.getArgument(0);
                 expense.setId(expenseId);
@@ -979,7 +960,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);

@@ -1,6 +1,5 @@
 package com.wego.service;
 
-import com.wego.config.SupabaseProperties;
 import com.wego.domain.TripConstants;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTripRequest;
@@ -13,16 +12,7 @@ import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
-import com.wego.repository.ActivityRepository;
-import com.wego.repository.DocumentRepository;
-import com.wego.repository.ExpenseRepository;
-import com.wego.repository.ExpenseSplitRepository;
-import com.wego.repository.PaymentRepository;
-import com.wego.repository.PersonalExpenseRepository;
 import com.wego.repository.GhostMemberRepository;
-import com.wego.repository.InviteLinkRepository;
-import com.wego.repository.ShareLinkRepository;
-import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
@@ -64,20 +54,10 @@ public class TripService {
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
-    private final ActivityRepository activityRepository;
-    private final ExpenseRepository expenseRepository;
-    private final ExpenseSplitRepository expenseSplitRepository;
-    private final PaymentRepository paymentRepository;
-    private final PersonalExpenseRepository personalExpenseRepository;
-    private final DocumentRepository documentRepository;
-    private final TodoRepository todoRepository;
-    private final InviteLinkRepository inviteLinkRepository;
-    private final ShareLinkRepository shareLinkRepository;
     private final GhostMemberRepository ghostMemberRepository;
     private final PermissionChecker permissionChecker;
-    private final StorageCleanup storageCleanup;
     private final CoverImageService coverImages;
-    private final SupabaseProperties supabaseProperties;
+    private final TripDeletion tripDeletion;
     private final ApplicationEventPublisher events;
 
     /**
@@ -281,9 +261,8 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - pre: user must be OWNER
-     *   - post: Trip and all related entities are deleted
-     *   - post: its files are removed after the commit (StorageCleanup); when the
-     *           transaction rolls back they stay
+     *   - post: the trip and everything that belongs to it are deleted (TripDeletion);
+     *           its files are removed after the commit
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -296,51 +275,7 @@ public class TripService {
 
         permissionChecker.requireOwner(tripId, userId, "刪除行程");
 
-        // Delete related entities (in proper order for FK constraints)
-        // 1. ExpenseSplits first (depends on Expenses)
-        expenseSplitRepository.deleteByTripId(tripId);
-
-        // 2. Expenses (depends on Trip)
-        expenseRepository.deleteByTripId(tripId);
-
-        // 2b. Payments between the trip's people
-        paymentRepository.deleteByTripId(tripId);
-
-        // 2c. What each person spent on their own (no table refers to these)
-        personalExpenseRepository.deleteByTripId(tripId);
-
-        // 3. Documents: collect storage paths, then delete DB records
-        List<String> storagePaths = new ArrayList<>();
-        documentRepository.findByTripIdOrderByCreatedAtDesc(tripId).forEach(doc ->
-            storagePaths.add(tripId + "/" + doc.getFileName())
-        );
-        documentRepository.deleteByTripId(tripId);
-
-        // 4. Activities (depends on Trip)
-        activityRepository.deleteByTripId(tripId);
-
-        // 5. Todos (depends on Trip)
-        todoRepository.deleteByTripId(tripId);
-
-        // 6. InviteLinks (depends on Trip)
-        inviteLinkRepository.deleteByTripId(tripId);
-        shareLinkRepository.deleteByTripId(tripId);
-
-        // 6.5 GhostMembers (depends on Trip)
-        ghostMemberRepository.deleteByTripId(tripId);
-
-        // 7. TripMembers (depends on Trip)
-        tripMemberRepository.deleteByTripId(tripId);
-
-        // 8. Collect cover image path for async deletion
-        String coverImageUrl = trip.getCoverImageUrl();
-
-        // 9. Finally delete the Trip itself
-        tripRepository.delete(trip);
-
-        // 10. The files go once this transaction has committed, off this thread
-        storageCleanup.removeAfterCommit(supabaseProperties.getStorageBucket(), storagePaths, tripId);
-        coverImages.removeAfterCommit(tripId, coverImageUrl);
+        tripDeletion.erase(trip);
 
         log.info("Deleted trip and all related data: {} by user: {}", tripId, userId);
         events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));

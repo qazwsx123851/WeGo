@@ -8,7 +8,6 @@ import com.wego.dto.response.DocumentResponse;
 import com.wego.entity.Activity;
 import com.wego.entity.Document;
 import com.wego.entity.Place;
-import com.wego.entity.Role;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
@@ -32,7 +31,6 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Arrays;
 import java.util.Collections;

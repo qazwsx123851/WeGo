@@ -19,7 +19,6 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
-import com.wego.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -57,7 +56,6 @@ public class ExpenseService {
     private final ExpenseSplitRepository expenseSplitRepository;
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
-    private final UserRepository userRepository;
     private final GhostMemberRepository ghostMemberRepository;
     private final ParticipantResolver participantResolver;
     private final PermissionChecker permissionChecker;

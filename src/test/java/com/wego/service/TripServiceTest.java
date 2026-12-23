@@ -1,29 +1,18 @@
 package com.wego.service;
 
 import com.wego.testsupport.TestPermissions;
-import com.wego.config.SupabaseProperties;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
-import com.wego.entity.Document;
 import com.wego.entity.Trip;
 import com.wego.entity.TripMember;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
-import com.wego.repository.ActivityRepository;
-import com.wego.repository.DocumentRepository;
-import com.wego.repository.ExpenseRepository;
-import com.wego.repository.ExpenseSplitRepository;
-import com.wego.repository.PaymentRepository;
-import com.wego.repository.PersonalExpenseRepository;
 import com.wego.repository.GhostMemberRepository;
-import com.wego.repository.InviteLinkRepository;
-import com.wego.repository.ShareLinkRepository;
-import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
@@ -75,33 +64,6 @@ class TripServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private ActivityRepository activityRepository;
-
-    @Mock
-    private ExpenseRepository expenseRepository;
-
-    @Mock
-    private ExpenseSplitRepository expenseSplitRepository;
-
-    @Mock
-    private PaymentRepository paymentRepository;
-
-    @Mock
-    private PersonalExpenseRepository personalExpenseRepository;
-
-    @Mock
-    private DocumentRepository documentRepository;
-
-    @Mock
-    private TodoRepository todoRepository;
-
-    @Mock
-    private InviteLinkRepository inviteLinkRepository;
-
-    @Mock
-    private ShareLinkRepository shareLinkRepository;
-
-    @Mock
     private GhostMemberRepository ghostMemberRepository;
 
     @Mock
@@ -111,10 +73,7 @@ class TripServiceTest {
     private CoverImageService coverImages;
 
     @Mock
-    private StorageCleanup storageCleanup;
-
-    @Mock
-    private SupabaseProperties supabaseProperties;
+    private TripDeletion tripDeletion;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -437,34 +396,8 @@ class TripServiceTest {
 
             tripService.deleteTrip(tripId, testUser.getId());
 
-            verify(tripMemberRepository).deleteByTripId(tripId);
-            verify(paymentRepository).deleteByTripId(tripId);
-            verify(personalExpenseRepository).deleteByTripId(tripId);
-            verify(tripRepository).delete(trip);
+            verify(tripDeletion).erase(trip);
             Announced.changed(events, tripId, TripArea.TRIP);
-        }
-
-        @Test
-        @DisplayName("the trip's files are left to StorageCleanup (after the commit), not removed inside the transaction")
-        void deleteTrip_filesAreRemovedAfterTheCommit() {
-            Trip trip = Trip.builder()
-                    .id(tripId)
-                    .title("Test")
-                    .startDate(LocalDate.now().plusDays(1))
-                    .endDate(LocalDate.now().plusDays(5))
-                    .ownerId(testUser.getId())
-                    .coverImageUrl("https://x.supabase.co/storage/v1/object/public/covers/covers/" + tripId + "/cover.jpg")
-                    .build();
-            when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
-            when(supabaseProperties.getStorageBucket()).thenReturn("documents");
-            when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(List.of(Document.builder().tripId(tripId).fileName("ticket.pdf").build()));
-
-            tripService.deleteTrip(tripId, testUser.getId());
-
-            verify(storageCleanup).removeAfterCommit("documents", List.of(tripId + "/ticket.pdf"), tripId);
-            verify(coverImages).removeAfterCommit(tripId, trip.getCoverImageUrl());
         }
 
         @Test
@@ -483,6 +416,7 @@ class TripServiceTest {
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.deleteTrip(tripId, testUser.getId()));
+            verify(tripDeletion, never()).erase(any());
             Announced.nothing(events);
         }
     }

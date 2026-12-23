@@ -109,9 +109,12 @@
 
 ## 5. 拆類別、刪掉沒人用的程式
 
-- [ ] 5.1 `TripService`：`TripDeletion`（八個只給刪除用的 repository）、`CoverImageService`（:628–767，含 1.2）
-- [ ] 5.2 `ExpenseService`：拿掉沒用到的 `userRepository` 與沒人呼叫的 `validateSplitUserIds(List, UUID)`（:544）；`updateExpense` 三次「刪分攤、造一個假的建立請求、重建」收成一個方法
-- [ ] 5.3 `ChatService`：組行程資料的那一半（:312–608）搬到 `TripContextBuilder`
+- [x] 5.1 `TripService`：`TripDeletion`（八個只給刪除用的 repository）、`CoverImageService`（:628–767，含 1.2）
+  - 結果：`TripDeletion#erase(trip)`：十二個 repository 與檔案清理搬過去，`TripService` 少了 11 個只給刪除用的欄位（556 → 約 500 行）；順序與「檔案在 commit 之後才刪」由 `TripDeletionTest` 驗。`CoverImageService` 先前已拆
+- [x] 5.2 `ExpenseService`：拿掉沒用到的 `userRepository` 與沒人呼叫的 `validateSplitUserIds(List, UUID)`（:544）；`updateExpense` 三次「刪分攤、造一個假的建立請求、重建」收成一個方法
+  - 結果：`userRepository` 拿掉（測試裡 14 個餵它的 stub 一起刪）。另外兩項在第 2 節做結算與分攤時已經收掉：`validateSplitUserIds(List, UUID)` 不存在了，`updateExpense` 的重建是 `sharesToReplaceWith`／`replaceSplits`／`rescaleSplits`
+- [x] 5.3 `ChatService`：組行程資料的那一半（:312–608）搬到 `TripContextBuilder`
+  - 結果：`TripContextBuilder`（寫給助手看的行程資料：進度、每一站、今天的空檔）從 `ChatService` 拆出，`ChatService` 594 → 約 290 行，只剩問答、頻率限制與 demo 的次數。`sanitizeField` 在 `GhostMemberService` 有一份一模一樣的（註解寫著「跟 ChatService 的一樣」），兩份收成 `Text.oneLine`。測試跟著搬：`TripContextBuilderTest`、`TextTest`
 - [ ] 5.4 `DocumentService`：回應的組裝與簽名網址（:80–97、:516）各自一個類別；`buildDocumentResponses(docs, includeSignedUrls)` 的旗標拿掉
 - [ ] 5.5 `GoogleMapsClientImpl`（840 行）依 API 家族分開
 - [ ] 5.6 沒人呼叫的：`TransportCalculationService#recalculateForActivityAndNext`（:581）、`ActivityService#recalculateAllTransportAsync`（:682）、`Place#distanceTo`、`Expense`／`PersonalExpense#getAmountInBaseCurrency`；`e2e` fixtures 13 個沒人用的 export
