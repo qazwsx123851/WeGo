@@ -1,5 +1,6 @@
 package com.wego.dto.request;
 
+import com.wego.domain.expense.SplitCalculator;
 import com.wego.constant.ExpenseCategories;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.ExpenseSplitResponse;
@@ -48,7 +49,6 @@ public class ExpenseForm {
     public static final String CUSTOM = "CUSTOM";
 
     private static final BigDecimal HUNDRED = new BigDecimal("100");
-    private static final BigDecimal TOLERANCE = new BigDecimal("0.01");
 
     @NotNull(message = "請輸入金額。")
     @DecimalMin(value = "0.01", message = "金額要大於 0。")
@@ -227,9 +227,9 @@ public class ExpenseForm {
             if (shares.isEmpty()) {
                 return "填每個人要分攤的百分比，加起來要是 100%。";
             }
-            return sum.subtract(HUNDRED).abs().compareTo(TOLERANCE) > 0
-                    ? "百分比加起來要是 100%，現在是 " + plain(sum) + "%。"
-                    : null;
+            return SplitCalculator.makeUpTheWhole(shares.values())
+                    ? null
+                    : "百分比加起來要是 100%，現在是 " + plain(sum) + "%。";
         }
         if (shares.isEmpty()) {
             return "填每個人要分攤的金額，加起來要等於總金額。";
@@ -237,10 +237,10 @@ public class ExpenseForm {
         if (amount == null || amount.signum() <= 0) {
             return null;
         }
-        return sum.compareTo(amount) != 0
-                ? "每個人的金額加起來要等於 " + MoneyFormat.format(amount, currency)
-                        + "，現在是 " + MoneyFormat.format(sum, currency) + "。"
-                : null;
+        return SplitCalculator.addUpTo(amount, shares.values())
+                ? null
+                : "每個人的金額加起來要等於 " + MoneyFormat.format(amount, currency)
+                        + "，現在是 " + MoneyFormat.format(sum, currency) + "。";
     }
 
     /**

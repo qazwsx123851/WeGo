@@ -6,6 +6,7 @@ import com.wego.exception.ValidationException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -97,10 +98,37 @@ public final class SplitCalculator {
         return inProportion(newTotal, parts, nothing ? part -> BigDecimal.ONE : SplitCalculator::amountOf);
     }
 
+    /**
+     * Whether these amounts can be the shares of an expense of `total`. A form asks this
+     * to say what is wrong next to the field; split() refuses the same shares.
+     *
+     * @contract
+     *   - pre: total != null, amounts != null and without nulls
+     *   - post: true when none is below zero and they add up to exactly total
+     */
+    public static boolean addUpTo(BigDecimal total, Collection<BigDecimal> amounts) {
+        BigDecimal sum = amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return amounts.stream().noneMatch(amount -> amount.signum() < 0) && sum.compareTo(total) == 0;
+    }
+
+    /**
+     * Whether these percentages can be the shares of an expense.
+     *
+     * @contract
+     *   - pre: percentages != null and without nulls
+     *   - post: true when none is below zero and they add up to 100, give or take 0.01
+     *           (three people at 33.33 each)
+     */
+    public static boolean makeUpTheWhole(Collection<BigDecimal> percentages) {
+        BigDecimal sum = percentages.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        return percentages.stream().noneMatch(percentage -> percentage.signum() < 0)
+                && sum.subtract(HUNDRED).abs().compareTo(PERCENT_TOLERANCE) <= 0;
+    }
+
     private static List<Share> byAmount(BigDecimal total, List<Part> parts) {
-        BigDecimal sum = parts.stream().map(SplitCalculator::amountOf).reduce(BigDecimal.ZERO, BigDecimal::add);
-        boolean negative = parts.stream().anyMatch(part -> amountOf(part).signum() < 0);
-        if (negative || sum.compareTo(total) != 0) {
+        List<BigDecimal> amounts = parts.stream().map(SplitCalculator::amountOf).toList();
+        BigDecimal sum = amounts.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (!addUpTo(total, amounts)) {
             throw new ValidationException("SPLIT_AMOUNT_MISMATCH",
                     String.format("每個人的金額加起來（%s）要等於這筆花費的金額（%s）。",
                             sum.setScale(SCALE, RoundingMode.HALF_UP), total.setScale(SCALE, RoundingMode.HALF_UP)));
@@ -109,9 +137,9 @@ public final class SplitCalculator {
     }
 
     private static List<Share> byPercentage(BigDecimal total, List<Part> parts) {
-        BigDecimal sum = parts.stream().map(SplitCalculator::percentageOf).reduce(BigDecimal.ZERO, BigDecimal::add);
-        boolean negative = parts.stream().anyMatch(part -> percentageOf(part).signum() < 0);
-        if (negative || sum.subtract(HUNDRED).abs().compareTo(PERCENT_TOLERANCE) > 0) {
+        List<BigDecimal> percentages = parts.stream().map(SplitCalculator::percentageOf).toList();
+        BigDecimal sum = percentages.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (!makeUpTheWhole(percentages)) {
             throw new ValidationException("PERCENTAGE_SUM_INVALID",
                     String.format("百分比加起來要是 100%%，現在是 %s%%。", sum.setScale(SCALE, RoundingMode.HALF_UP)));
         }

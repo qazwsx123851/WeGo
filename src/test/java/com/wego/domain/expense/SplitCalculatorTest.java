@@ -233,4 +233,31 @@ class SplitCalculatorTest {
                     .isInstanceOf(ValidationException.class);
         }
     }
+
+    @Nested
+    @DisplayName("the rule a form can ask before anything is saved")
+    class Rules {
+
+        @Test
+        @DisplayName("amounts: none below zero, adding up to exactly the expense")
+        void addUpTo() {
+            BigDecimal total = new BigDecimal("100.00");
+
+            assertThat(SplitCalculator.addUpTo(total, List.of(new BigDecimal("60"), new BigDecimal("40")))).isTrue();
+            assertThat(SplitCalculator.addUpTo(total, List.of(new BigDecimal("60"), new BigDecimal("39.99")))).isFalse();
+            assertThat(SplitCalculator.addUpTo(total, List.of(new BigDecimal("120"), new BigDecimal("-20")))).isFalse();
+            assertThat(SplitCalculator.addUpTo(total, List.of())).isFalse();
+        }
+
+        @Test
+        @DisplayName("percentages: none below zero, adding up to 100 give or take a hundredth")
+        void makeUpTheWhole() {
+            BigDecimal third = new BigDecimal("33.33");
+
+            assertThat(SplitCalculator.makeUpTheWhole(List.of(third, third, third))).isTrue();
+            assertThat(SplitCalculator.makeUpTheWhole(List.of(new BigDecimal("50"), new BigDecimal("50.01")))).isTrue();
+            assertThat(SplitCalculator.makeUpTheWhole(List.of(new BigDecimal("50"), new BigDecimal("49.98")))).isFalse();
+            assertThat(SplitCalculator.makeUpTheWhole(List.of(new BigDecimal("150"), new BigDecimal("-50")))).isFalse();
+        }
+    }
 }
