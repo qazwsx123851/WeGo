@@ -23,7 +23,6 @@ public class HealthController {
      * @contract
      *   - pre: Application is running
      *   - post: Returns success response with status "healthy"
-     *   - calledBy: Load balancers, monitoring systems
      */
     @GetMapping("/health")
     public ApiResponse<Map<String, String>> health() {

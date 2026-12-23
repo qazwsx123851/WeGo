@@ -13,25 +13,25 @@ import com.wego.entity.TodoStatus;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
+import com.wego.service.CoverImageService;
 import com.wego.service.DocumentService;
 import com.wego.service.ExpenseService;
 import com.wego.service.SettlementService;
 import com.wego.service.ShareLinkService;
 import com.wego.service.StatisticsService;
 import com.wego.service.TodoService;
-import com.wego.service.TripOverviewViewHelper;
+import com.wego.view.TripOverviewViewHelper;
 import com.wego.service.TripService;
-import com.wego.service.TripViewHelper;
+import com.wego.view.TripViewHelper;
 import com.wego.service.UserService;
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
 import com.wego.exception.ValidationException;
-import com.wego.service.TripListViewHelper;
+import com.wego.view.TripListViewHelper;
 import com.wego.service.external.StorageException;
 import org.mockito.ArgumentCaptor;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,7 +42,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
@@ -55,11 +54,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
 import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
@@ -71,7 +70,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -86,7 +84,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
@@ -111,6 +108,9 @@ class TripControllerTest {
 
     @MockitoBean
     private TripService tripService;
+
+    @MockitoBean
+    private CoverImageService coverImageService;
 
     @MockitoBean
     private ActivityService activityService;
@@ -174,10 +174,6 @@ class TripControllerTest {
 
     private SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor oidcLogin() {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private <B extends AbstractMockHttpServletRequestBuilder<B>> B htmx(B request) {
@@ -434,7 +430,7 @@ class TripControllerTest {
                     .andExpect(content().string(containsString("href=\"/trips/" + tripId + "/expenses/create\"")))
                     .andExpect(content().string(containsString("¥4,500")));
 
-            verify(documentService).getDocumentsByTrip(tripId, userId, false);
+            verify(documentService).getDocumentsByTrip(tripId, userId);
             verify(todoService, never()).getTodosByTrip(any(), any());
             verify(settlementService, never()).calculateSettlement(any(), any());
         }
@@ -621,7 +617,7 @@ class TripControllerTest {
             assertThat(request.getValue().getStartDate()).hasToString(start);
             assertThat(request.getValue().getEndDate()).hasToString(end);
             assertThat(request.getValue().getBaseCurrency()).isEqualTo("TWD");
-            verify(tripService, never()).uploadCoverImage(any(), any(), any());
+            verify(coverImageService, never()).store(any(), any(), any());
         }
 
         @Test
@@ -702,7 +698,7 @@ class TripControllerTest {
                     "INVALID_FILE_CONTENT", TripController.COVER_NOT_IMAGE);
             for (Map.Entry<String, String> reason : reasons.entrySet()) {
                 doThrow(new ValidationException(reason.getKey(), "service wording"))
-                        .when(tripService).validateCoverImage(any());
+                        .when(coverImageService).check(any());
 
                 String html = body(mockMvc.perform(htmx(multipart("/trips/create").file(picture())
                                 .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -717,7 +713,7 @@ class TripControllerTest {
         @Test
         @DisplayName("with a cover: stored after the trip exists, then made the trip's")
         void createTrip_withCover() throws Exception {
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenReturn("https://files.example/cover.png");
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenReturn("https://files.example/cover.png");
 
             mockMvc.perform(plain(multipart("/trips/create").file(picture())
                             .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -733,7 +729,7 @@ class TripControllerTest {
         @Test
         @DisplayName("a cover that could not be stored does not undo the trip; the message says what is missing")
         void createTrip_coverNotStored() throws Exception {
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
 
             mockMvc.perform(plain(multipart("/trips/create").file(picture())
                             .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -857,8 +853,7 @@ class TripControllerTest {
             assertThat(request.getValue().getStartDate()).hasToString(start);
             assertThat(request.getValue().getEndDate()).hasToString(end);
             assertThat(request.getValue().getCoverImageUrl()).isNull();
-            verify(tripService, never()).uploadCoverImage(any(), any(), any());
-            verify(tripService, never()).deleteCoverImage(any());
+            verify(coverImageService, never()).store(any(), any(), any());
         }
 
         @Test
@@ -872,7 +867,7 @@ class TripControllerTest {
                     .andExpect(header().string("HX-Trigger", containsString(BaseWebController.SHEET_DONE_EVENT)))
                     .andReturn();
 
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).doesNotContain("<html").doesNotContain("hx-swap-oob");
             assertThat(html).contains("<title>Tokyo Trip - Plan Pin</title>");
             assertThat(html).containsPattern("<main id=\"main-content\"[^>]*data-testid=\"trip-overview-page\"");
@@ -893,10 +888,10 @@ class TripControllerTest {
         }
 
         @Test
-        @DisplayName("a new cover replaces the old one, which is removed from storage")
+        @DisplayName("a new cover is stored and handed to the trip (which removes the one it replaces)")
         void updateTrip_newCover() throws Exception {
             testTrip.setCoverImageUrl("https://files.example/old.png");
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenReturn("https://files.example/new.png");
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenReturn("https://files.example/new.png");
 
             mockMvc.perform(plain(multipart("/trips/{id}/edit", tripId).file(picture())
                             .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -905,13 +900,12 @@ class TripControllerTest {
             ArgumentCaptor<UpdateTripRequest> request = ArgumentCaptor.forClass(UpdateTripRequest.class);
             verify(tripService).updateTrip(eq(tripId), request.capture(), eq(userId));
             assertThat(request.getValue().getCoverImageUrl()).isEqualTo("https://files.example/new.png");
-            verify(tripService).deleteCoverImage("https://files.example/old.png");
         }
 
         @Test
         @DisplayName("a new cover that could not be stored: said at the field; nothing is changed")
         void updateTrip_coverNotStored() throws Exception {
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
 
             String html = body(mockMvc.perform(htmx(multipart("/trips/{id}/edit", tripId).file(picture())
                             .param("title", "Osaka Trip").param("startDate", start).param("endDate", end)))

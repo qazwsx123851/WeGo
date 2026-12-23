@@ -6,6 +6,7 @@ import {
   setTripDates,
 } from '../fixtures/test-setup';
 import type { ApiResponse } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The whole way through the product, in the page, the way a person does it (runs in every
@@ -72,7 +73,7 @@ test.describe('User Journey: Complete Happy Path', () => {
 
     // === Step 6: Add a stop to the route, in the sheet ===
     await page.goto(`/trips/${tripId}/activities`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('route-add-first').click();
     await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
     await page.getByTestId('stop-name').fill('旅程測試景點');
@@ -87,7 +88,7 @@ test.describe('User Journey: Complete Happy Path', () => {
 
     // === Step 8: Record an expense (the form opens in the expense page's sheet) ===
     await page.goto(`/trips/${tripId}/expenses`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('expense-add-first').click();
     await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
     await page.getByTestId('expense-amount').fill('1500');
@@ -100,7 +101,7 @@ test.describe('User Journey: Complete Happy Path', () => {
 
     // === Step 9: Upload a document, in the sheet ===
     await page.goto(`/trips/${tripId}/documents`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('document-upload-first').click();
     await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
     await page.getByTestId('document-file').setInputFiles({ name: 'ticket.png', mimeType: 'image/png', buffer: PICTURE });
@@ -113,7 +114,7 @@ test.describe('User Journey: Complete Happy Path', () => {
     // === Step 10: Add a todo, in the sheet, and tick it ===
     const todoTitle = `旅程待辦 ${Date.now()}`;
     await page.goto(`/trips/${tripId}/todos`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('todo-add-first').click();
     await expect(page.getByTestId('route-sheet')).toHaveAttribute('data-open', /.*/);
     await page.getByTestId('todo-title').fill(todoTitle);
@@ -128,7 +129,7 @@ test.describe('User Journey: Complete Happy Path', () => {
 
     // === Step 11: Settle up: 阿哲 owes half of the expense; marked as paid, all is settled ===
     await page.goto(`/trips/${tripId}/settlement`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expect(page.getByTestId('settle-card')).toHaveCount(1);
     await expect(page.getByTestId('settle-card')).toContainText('阿哲');
     await expect(page.getByTestId('settle-card')).toContainText('750');
@@ -143,7 +144,7 @@ test.describe('User Journey: Complete Happy Path', () => {
     await page.waitForLoadState('networkidle');
     await expect(page).not.toHaveURL(/login/);
     await expect(page.getByTestId('profile-page')).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     // === Step 13: Change the name, in the page's sheet ===
     const newNickname = `旅程測試者 ${Date.now()}`;
@@ -197,7 +198,7 @@ test.describe('User Journey: Complete Happy Path', () => {
         const response = await page.goto(address);
         expect(response?.status(), address).toBe(200);
         await expect(page.locator('html')).toHaveAttribute('data-page', under);
-        await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+        await appReady(page);
         const sheet = page.getByTestId('route-sheet');
         await expect(sheet).toHaveAttribute('data-open', /.*/);
         await expect(sheet.getByTestId(inside)).toBeVisible();

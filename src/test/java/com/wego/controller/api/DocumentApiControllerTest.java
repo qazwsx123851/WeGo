@@ -2,6 +2,7 @@ package com.wego.controller.api;
 
 import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateDocumentRequest;
+import com.wego.dto.response.DocumentPreview;
 import com.wego.dto.response.DocumentResponse;
 import com.wego.entity.Document;
 import com.wego.entity.User;
@@ -9,9 +10,8 @@ import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.security.UserPrincipal;
-import com.wego.config.SupabaseProperties;
 import com.wego.service.DocumentService;
-import com.wego.service.external.StorageClient;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -43,6 +43,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -67,12 +70,6 @@ class DocumentApiControllerTest {
     @MockitoBean
     private DocumentService documentService;
 
-    @MockitoBean
-    private StorageClient storageClient;
-
-    @MockitoBean
-    private SupabaseProperties supabaseProperties;
-
     private UUID tripId;
     private UUID documentId;
     private UUID userId;
@@ -88,13 +85,7 @@ class DocumentApiControllerTest {
         userId = UUID.randomUUID();
         activityId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         // Create UserPrincipal with attributes containing "sub" for authentication
         Map<String, Object> attributes = Map.of("sub", userId.toString());
@@ -378,6 +369,42 @@ class DocumentApiControllerTest {
     }
 
     @Nested
+    @DisplayName("GET /api/trips/{tripId}/documents/{documentId}/preview")
+    class PreviewTests {
+
+        @Test
+        @DisplayName("the file itself, to be shown in the page and nowhere else: its kind, its name, and headers that keep it inert")
+        void preview_shouldServeTheFile() throws Exception {
+            byte[] file = {0x25, 0x50, 0x44, 0x46};
+            when(documentService.getPreview(eq(tripId), eq(documentId), any(UUID.class)))
+                    .thenReturn(new DocumentPreview(file, "機票 訂位.pdf", "application/pdf"));
+
+            mockMvc.perform(get("/api/trips/{tripId}/documents/{documentId}/preview", tripId, documentId)
+                            .with(oauth2Login().oauth2User(userPrincipal)))
+                    .andExpect(status().isOk())
+                    .andExpect(content().bytes(file))
+                    .andExpect(header().string("Content-Type", "application/pdf"))
+                    .andExpect(header().string("Content-Disposition",
+                            "inline; filename=\"%E6%A9%9F%E7%A5%A8%20%E8%A8%82%E4%BD%8D.pdf\"; "
+                                    + "filename*=UTF-8''%E6%A9%9F%E7%A5%A8%20%E8%A8%82%E4%BD%8D.pdf"))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Content-Security-Policy",
+                            "sandbox; default-src 'none'; style-src 'unsafe-inline'"));
+        }
+
+        @Test
+        @DisplayName("no such document in the trip, or its file is gone - 404")
+        void preview_notFound() throws Exception {
+            when(documentService.getPreview(eq(tripId), eq(documentId), any(UUID.class)))
+                    .thenThrow(ResourceNotFoundException.withCode("DOCUMENT_NOT_FOUND", "檔案不存在"));
+
+            mockMvc.perform(get("/api/trips/{tripId}/documents/{documentId}/preview", tripId, documentId)
+                            .with(oauth2Login().oauth2User(userPrincipal)))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
     @DisplayName("DELETE /api/trips/{tripId}/documents/{documentId}")
     class DeleteDocumentTests {
 
@@ -473,7 +500,7 @@ class DocumentApiControllerTest {
         void getDocumentsByActivity_shouldReturn200() throws Exception {
             // Given
             List<DocumentResponse> documents = Arrays.asList(testDocumentResponse);
-            when(documentService.getDocumentsByActivity(eq(activityId), eq(tripId), any(UUID.class)))
+            when(documentService.getDocumentsByActivity(eq(tripId), eq(activityId), any(UUID.class)))
                     .thenReturn(documents);
 
             // When & Then
@@ -491,7 +518,7 @@ class DocumentApiControllerTest {
     class AuthenticationTests {
 
         @Test
-        @DisplayName("should return 4xx when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void uploadDocument_notAuthenticated_shouldReturn4xx() throws Exception {
             MockMultipartFile file = new MockMultipartFile(
                     "file",
@@ -504,15 +531,17 @@ class DocumentApiControllerTest {
             mockMvc.perform(multipart("/api/trips/{tripId}/documents", tripId)
                             .file(file)
                             .with(csrf()))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
 
         @Test
-        @DisplayName("should return 4xx for GET when not authenticated")
+        @DisplayName("is sent to sign in for GET when not authenticated")
         void getDocuments_notAuthenticated_shouldReturn4xx() throws Exception {
             // Spring Security returns 4xx for unauthenticated requests
             mockMvc.perform(get("/api/trips/{tripId}/documents", tripId))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

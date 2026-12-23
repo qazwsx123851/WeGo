@@ -1,5 +1,6 @@
 package com.wego.controller.api;
 
+import com.wego.exception.RateLimitedException;
 import com.wego.dto.response.ExchangeRateResponse;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
@@ -27,10 +28,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -70,7 +73,6 @@ class ExchangeRateApiControllerTest {
                 .build();
         userPrincipal = new UserPrincipal(testUser);
 
-        when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
     }
 
     @Nested
@@ -147,14 +149,14 @@ class ExchangeRateApiControllerTest {
         @Test
         @DisplayName("should return 429 when rate limited")
         void getRate_rateLimited_shouldReturn429() throws Exception {
-            when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(false);
+            doThrow(new RateLimitedException()).when(rateLimitService).require(anyString(), anyInt());
 
             mockMvc.perform(get("/api/exchange-rates")
                             .param("from", "USD")
                             .param("to", "TWD")
                             .with(oauth2Login().oauth2User(userPrincipal)))
                     .andExpect(status().isTooManyRequests())
-                    .andExpect(jsonPath("$.errorCode").value("RATE_LIMIT_EXCEEDED"));
+                    .andExpect(jsonPath("$.errorCode").value("RATE_LIMITED"));
         }
 
         @Test
@@ -172,12 +174,13 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getRate_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates")
                             .param("from", "USD")
                             .param("to", "TWD"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -226,11 +229,12 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getAllRates_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/latest")
                             .param("base", "USD"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -263,6 +267,20 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
+        @DisplayName("a negative amount - 400, and no rate is asked for")
+        void convert_negativeAmount_shouldReturn400() throws Exception {
+            mockMvc.perform(get("/api/exchange-rates/convert")
+                            .param("from", "USD")
+                            .param("to", "TWD")
+                            .param("amount", "-1")
+                            .with(oauth2Login().oauth2User(userPrincipal)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("INVALID_AMOUNT"));
+
+            org.mockito.Mockito.verify(exchangeRateService, org.mockito.Mockito.never()).getRate(anyString(), anyString());
+        }
+
+        @Test
         @DisplayName("should return 400 when amount is missing")
         void convert_missingAmount_shouldReturn400() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/convert")
@@ -273,13 +291,14 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void convert_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/convert")
                             .param("from", "USD")
                             .param("to", "TWD")
                             .param("amount", "100"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -303,7 +322,9 @@ class ExchangeRateApiControllerTest {
         @Test
         @DisplayName("should return 429 when rate limited")
         void getSupportedCurrencies_rateLimited_shouldReturn429() throws Exception {
-            when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(false);
+            // counted per person: one user's requests are not taken from everyone's minute
+            doThrow(new RateLimitedException()).when(rateLimitService)
+                    .require(org.mockito.ArgumentMatchers.eq("exchange-rates:" + userPrincipal.getId()), anyInt());
 
             mockMvc.perform(get("/api/exchange-rates/currencies")
                             .with(oauth2Login().oauth2User(userPrincipal)))
@@ -311,10 +332,28 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("every endpoint counts against the person asking, not against one shared minute")
+        void countedPerPerson() throws Exception {
+            String mine = "exchange-rates:" + userPrincipal.getId();
+
+            mockMvc.perform(get("/api/exchange-rates/currencies").with(oauth2Login().oauth2User(userPrincipal)));
+            mockMvc.perform(get("/api/exchange-rates/latest").param("base", "USD")
+                    .with(oauth2Login().oauth2User(userPrincipal)));
+            mockMvc.perform(get("/api/exchange-rates/convert").param("from", "USD").param("to", "TWD")
+                    .param("amount", "1").with(oauth2Login().oauth2User(userPrincipal)));
+
+            org.mockito.Mockito.verify(rateLimitService, org.mockito.Mockito.times(3))
+                    .require(org.mockito.ArgumentMatchers.eq(mine), anyInt());
+            org.mockito.Mockito.verify(rateLimitService, org.mockito.Mockito.never())
+                    .require(org.mockito.ArgumentMatchers.eq("exchange-rates"), anyInt());
+        }
+
+        @Test
+        @DisplayName("is sent to sign in when not authenticated")
         void getSupportedCurrencies_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/currencies"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

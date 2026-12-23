@@ -50,7 +50,6 @@ public class TodoResponse {
      * @contract
      *   - pre: todo != null
      *   - post: returns TodoResponse with all entity fields mapped
-     *   - calledBy: TodoService#buildTodoResponse
      *
      * @param todo The todo entity
      * @return TodoResponse DTO

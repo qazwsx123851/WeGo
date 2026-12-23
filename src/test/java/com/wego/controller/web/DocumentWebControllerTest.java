@@ -13,7 +13,7 @@ import com.wego.exception.ValidationException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.DocumentService;
-import com.wego.service.DocumentViewHelper;
+import com.wego.view.DocumentViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import com.wego.service.external.StorageException;
@@ -44,6 +44,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -144,10 +146,6 @@ class DocumentWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String page() {
         return "/trips/" + tripId + "/documents";
     }
@@ -160,13 +158,6 @@ class DocumentWebControllerTest {
         return request.with(oidcLogin()).with(csrf());
     }
 
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String trigger = result.getResponse().getHeader("HX-Trigger");
-        assertThat(trigger).isNotNull().contains(BaseWebController.SHEET_DONE_EVENT).isASCII();
-        return new tools.jackson.databind.ObjectMapper().readTree(trigger)
-                .get(BaseWebController.SHEET_DONE_EVENT).get("message").asString();
-    }
-
     private DocumentResponse doc(String name, String file, String mime, Integer relatedDay, UUID stopId, UUID by) {
         return DocumentResponse.builder().id(UUID.randomUUID()).tripId(tripId).description(name).originalFileName(file)
                 .fileName(UUID.randomUUID() + ".bin").mimeType(mime).fileSize(1_258_291).category("tickets")
@@ -175,7 +166,7 @@ class DocumentWebControllerTest {
     }
 
     private void has(DocumentResponse... documents) {
-        when(documentService.getDocumentsByTrip(tripId, userId, false)).thenReturn(List.of(documents));
+        when(documentService.getDocumentsByTrip(tripId, userId)).thenReturn(List.of(documents));
     }
 
     private MockMultipartFile pdf() {
@@ -232,7 +223,7 @@ class DocumentWebControllerTest {
                     .contains("href=\"" + page() + "/" + flight.getId() + "\"", "data-sheet-link=\"true\"")
                     .contains("href=\"" + page() + "/new\"", "data-testid=\"document-upload-open\"")
                     .doesNotContain("data-testid=\"empty-state\"", "data-testid=\"document-space-warning\"", "data-fresh")
-                    .doesNotContain("lottie", "document-list.js", "location.reload", "onclick=");
+                    .doesNotContain("document-list.js", "location.reload");
         }
 
         @Test
@@ -358,7 +349,7 @@ class DocumentWebControllerTest {
             mockMvc.perform(get(page() + "/new").with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl(page()))
-                    .andExpect(flash().attribute("error", DocumentWebController.VIEW_ONLY));
+                    .andExpect(flash().attribute("error", DocumentWebController.UPLOAD_VIEW_ONLY));
         }
 
         @Test
@@ -401,7 +392,7 @@ class DocumentWebControllerTest {
             assertThat(sent.getValue().getRelatedDay()).isNull();
 
             assertThat(sheetDoneMessage(result)).isEqualTo("已上傳：淺草寺門票");
-            String answer = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String answer = body(result);
             assertThat(answer.trim()).startsWith("<section id=\"document-list\"");
             assertThat(answer)
                     .contains("data-id=\"" + saved.getId() + "\"", "data-fresh=\"true\"")

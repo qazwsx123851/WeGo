@@ -15,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Sharing a trip with a link: whoever holds the link reads everything in the trip without
@@ -64,8 +66,6 @@ public class ShareLinkService {
      *   - pre: the user may invite (owner or editor)
      *   - post: the trip has a link; one that was already there is kept
      *   - post: returns the address to send
-     *   - calls: ShareLinkRepository#save
-     *   - calledBy: MemberWebController#share
      *
      * @param tripId The trip ID
      * @param userId Who shares it
@@ -103,8 +103,6 @@ public class ShareLinkService {
      *   - post: the trip has no link; the old one never works again, and whoever was
      *           reading through it is refused from their next request on
      *   - post: nothing happens when the trip was not shared
-     *   - calls: ShareLinkRepository#delete, PermissionChecker#forget
-     *   - calledBy: MemberWebController#stopSharing
      *
      * @param tripId The trip ID
      * @param userId Who stops it
@@ -132,7 +130,6 @@ public class ShareLinkService {
      *   - pre: tripId != null, userId != null
      *   - pre: the user may invite (owner or editor)
      *   - post: the address, or empty when the trip is not shared
-     *   - calledBy: MemberWebController
      *
      * @param tripId The trip ID
      * @param userId Who asks
@@ -151,7 +148,6 @@ public class ShareLinkService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: true while the trip has a link; false for someone who may not see the trip
-     *   - calledBy: TripOverviewModel
      *
      * @param tripId The trip ID
      * @param userId Who asks
@@ -169,7 +165,6 @@ public class ShareLinkService {
      *   - pre: token != null
      *   - post: the link and its trip while the link is shared; empty for anything else
      *   - post: member is true only when userId is given and is a member of the trip
-     *   - calledBy: ShareController
      *
      * @param token The token in a share link's address
      * @param userId Who opened it when they are signed in, otherwise null
@@ -183,9 +178,7 @@ public class ShareLinkService {
     }
 
     private void mayShare(UUID tripId, UUID userId) {
-        if (!permissionChecker.canInvite(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限分享這個行程");
-        }
+        permissionChecker.requireInvite(tripId, userId);
     }
 
     private String addressOf(ShareLink link) {

@@ -1,6 +1,7 @@
 package com.wego.dto.response;
 
 import com.wego.entity.User;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -45,13 +46,7 @@ class UserResponseTest {
     void from_withNullAvatarUrl_shouldMapOtherFields() {
         UUID userId = UUID.randomUUID();
 
-        User user = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123456")
-                .build();
+        User user = TestUsers.user(userId, "Test User");
 
         UserResponse response = UserResponse.from(user);
 

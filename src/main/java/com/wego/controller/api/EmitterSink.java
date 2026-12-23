@@ -24,7 +24,6 @@ import java.util.Map;
  * @contract
  *   - invariant: once the browser is gone or the stream is over, every method throws
  *                ListenerGoneException and nothing is written
- *   - calledBy: ChatStreamApiController (creates it), ChatStreamService (writes to it)
  */
 final class EmitterSink implements ChatStreamSink {
 

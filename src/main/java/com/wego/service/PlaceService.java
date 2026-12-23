@@ -14,7 +14,6 @@ import java.util.UUID;
  *
  * @contract
  *   - Handles find-or-create logic for Place entities
- *   - calledBy: ActivityWebController
  */
 @Service
 @RequiredArgsConstructor
@@ -30,7 +29,6 @@ public class PlaceService {
      *   - pre: name != null
      *   - post: returns a persisted Place entity
      *   - post: a blank googlePlaceId is stored as null (the column is unique)
-     *   - calls: PlaceRepository#findByGooglePlaceId, PlaceRepository#save
      *
      * @param googlePlaceId Google Place ID (nullable)
      * @param name Place name

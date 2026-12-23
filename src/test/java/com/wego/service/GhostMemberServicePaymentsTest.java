@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.entity.GhostMember;
 import com.wego.entity.Role;
@@ -21,12 +22,12 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.wego.events.TripArea;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -69,7 +70,7 @@ class GhostMemberServicePaymentsTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private CacheManager cacheManager;
+    private TripMoneyCaches tripMoneyCaches;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -85,6 +86,7 @@ class GhostMemberServicePaymentsTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         ghost = GhostMember.builder().id(ghostId).tripId(tripId).displayName("阿嬤").build();
         when(permissionChecker.canManageMembers(tripId, ownerId)).thenReturn(true);
         when(ghostMemberRepository.findByIdAndTripIdForUpdate(ghostId, tripId)).thenReturn(Optional.of(ghost));
@@ -104,6 +106,14 @@ class GhostMemberServicePaymentsTest {
         order.verify(paymentRepository).updatePayeeForTrip(tripId, ghostId, memberId);
         order.verify(paymentRepository).deleteSelfPaymentsByTripId(tripId);
         Announced.changed(events, tripId, TripArea.MEMBERS, TripArea.EXPENSES);
+    }
+
+    @Test
+    @DisplayName("merged into a member: what was kept about the trip's money is forgotten, the statistics too")
+    void merge_forgetsWhatWasKept() {
+        service.mergeGhostToUser(tripId, ghostId, memberId, ownerId);
+
+        verify(tripMoneyCaches).evict(tripId);
     }
 
     @Test

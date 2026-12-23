@@ -42,8 +42,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * makes a reader of whoever opened the link, the pages' controllers, the services'
  * permission checks and the layout (ADR-011).
  *
- * The pages that read stops (the overview, the route, documents) are left out, as in
- * OfflineReadingIntegrationTest: the test profile's H2 cannot create the activities table.
  * share.spec.ts opens every page of a shared trip in a browser.
  *
  * @contract
@@ -141,6 +139,25 @@ class ShareLinkIntegrationTest {
                 .andExpect(content().string(containsString("data-testid=\"expense-tab-team\"")))
                 // A reader is nobody in the trip: no spending of their own
                 .andExpect(content().string(not(containsString("data-testid=\"expense-tab-personal\""))));
+    }
+
+    @Test
+    @DisplayName("the pages that read stops - the overview, the route, the documents - open for a reader too, with the note and nothing to change")
+    void reader_readsThePagesWithStops() throws Exception {
+        MockHttpSession session = reader();
+
+        for (String path : new String[] {"/trips/" + tripId, "/trips/" + tripId + "/activities",
+                "/trips/" + tripId + "/documents"}) {
+            mockMvc.perform(get(path).session(session))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString(NOTE)))
+                    .andExpect(content().string(containsString("data-share=\"true\"")))
+                    .andExpect(header().doesNotExist(OfflineReading.HEADER))
+                    .andExpect(content().string(not(containsString("data-testid=\"route-add\""))))
+                    .andExpect(content().string(not(containsString("data-testid=\"document-upload-open\""))))
+                    .andExpect(content().string(not(containsString("data-testid=\"overview-add-expense\""))))
+                    .andExpect(content().string(not(containsString("data-testid=\"trip-edit\""))));
+        }
     }
 
     @Test

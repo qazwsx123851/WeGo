@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.config.CacheNames;
 import com.wego.dto.response.WeatherForecast;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.service.external.WeatherClient;
@@ -46,8 +47,6 @@ public class WeatherService {
      *   - pre: lng between -180 and 180
      *   - pre: date != null
      *   - post: Returns WeatherResponse (may indicate unavailability)
-     *   - calls: WeatherClient#get5DayForecast
-     *   - calledBy: WeatherApiController#getWeather
      */
     public WeatherResponse getWeatherForDate(double lat, double lng, LocalDate date) {
         log.debug("Getting weather for ({}, {}) on {}", lat, lng, date);
@@ -80,8 +79,6 @@ public class WeatherService {
      *   - pre: lat between -90 and 90
      *   - pre: lng between -180 and 180
      *   - post: Returns WeatherResponse with list of forecasts
-     *   - calls: WeatherClient#get5DayForecast
-     *   - calledBy: WeatherApiController#getWeatherForecast
      */
     public WeatherResponse getFullForecast(double lat, double lng) {
         log.debug("Getting full forecast for ({}, {})", lat, lng);
@@ -104,7 +101,7 @@ public class WeatherService {
     @SuppressWarnings("unchecked")
     private List<WeatherForecast> getCachedOrFetch(double lat, double lng) {
         String cacheKey = buildCacheKey(lat, lng);
-        Cache cache = cacheManager.getCache("weather");
+        Cache cache = cacheManager.getCache(CacheNames.WEATHER);
 
         if (cache != null) {
             Cache.ValueWrapper wrapper = cache.get(cacheKey);
@@ -153,7 +150,7 @@ public class WeatherService {
      */
     public void evictCache(double lat, double lng) {
         String cacheKey = buildCacheKey(lat, lng);
-        Cache cache = cacheManager.getCache("weather");
+        Cache cache = cacheManager.getCache(CacheNames.WEATHER);
         if (cache != null) {
             cache.evict(cacheKey);
         }
@@ -164,7 +161,7 @@ public class WeatherService {
      * Evicts all cached weather data.
      */
     public void evictAllCache() {
-        Cache cache = cacheManager.getCache("weather");
+        Cache cache = cacheManager.getCache(CacheNames.WEATHER);
         if (cache != null) {
             cache.clear();
         }

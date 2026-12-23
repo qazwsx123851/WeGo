@@ -107,22 +107,6 @@ public class Expense {
     private Instant updatedAt;
 
     /**
-     * Converts the amount to the trip's base currency.
-     *
-     * @contract
-     *   - pre: exchangeRate != null if currency != baseCurrency
-     *   - post: returns amount in base currency
-     *
-     * @return The amount in base currency
-     */
-    public BigDecimal getAmountInBaseCurrency() {
-        if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) == 0) {
-            return amount;
-        }
-        return amount.multiply(exchangeRate).setScale(2, java.math.RoundingMode.HALF_UP);
-    }
-
-    /**
      * A part of this expense (all of it, or one person's share) in the trip's currency, at
      * the rate that was fixed when the expense was recorded.
      *
@@ -133,7 +117,6 @@ public class Expense {
      *   - post: null when no rate was fixed (the expense is in the trip's currency, or the
      *           rate could not be had when it was recorded): the caller converts at today's
      *   - post: otherwise part × rate, to 2 decimal places
-     *   - calledBy: SettlementService, StatisticsCacheDelegate
      *
      * @param part an amount in this expense's currency
      * @return the amount in the trip's currency, or null

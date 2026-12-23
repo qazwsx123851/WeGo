@@ -12,6 +12,7 @@ import {
   joinTrip,
   transitionOver,
 } from '../fixtures/test-setup';
+import { path } from '../fixtures/page';
 
 /**
  * Sharing a trip with a link (ADR-011): someone who may invite turns sharing on in the
@@ -41,7 +42,6 @@ const note = (page: Page) => page.getByTestId('share-note');
 const success = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
 const warning = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-warning"]');
 const confirmDialog = (page: Page) => page.getByTestId('confirm-dialog');
-const path = (page: Page) => new URL(page.url()).pathname;
 
 /** Signs in as 小明 and makes a trip with something on every page. */
 async function makeTrip(page: Page): Promise<{ tripId: string; userId: string }> {

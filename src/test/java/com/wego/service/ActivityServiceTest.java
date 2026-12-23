@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.domain.route.OptimizationResult;
 import com.wego.domain.route.RouteOptimizer;
@@ -12,12 +13,17 @@ import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.entity.Activity;
 import com.wego.entity.Place;
 import com.wego.entity.TransportMode;
+import com.wego.entity.Trip;
+import com.wego.entity.TransportSource;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
+import com.wego.exception.ValidationException;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
+import com.wego.repository.TripRepository;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -28,14 +34,17 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.wego.events.TripArea;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
@@ -60,6 +69,12 @@ class ActivityServiceTest {
     @Mock
     private ApplicationEventPublisher events;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
+    @Mock
+    private TripRepository tripRepository;
+
     @InjectMocks
     private ActivityService activityService;
 
@@ -72,6 +87,7 @@ class ActivityServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         activityId = UUID.randomUUID();
@@ -96,6 +112,17 @@ class ActivityServiceTest {
                 .transportMode(TransportMode.WALKING)
                 .createdAt(Instant.now())
                 .build();
+
+        // a trip of five days
+        lenient().when(tripRepository.findById(tripId)).thenReturn(Optional.of(Trip.builder()
+                .id(tripId).title("東京五天").startDate(LocalDate.of(2026, 4, 10)).endDate(LocalDate.of(2026, 4, 14))
+                .ownerId(userId).build()));
+    }
+
+    /** A stop of the test trip on a day, at a position. */
+    private Activity stop(int day, int sortOrder) {
+        return Activity.builder().id(UUID.randomUUID()).tripId(tripId).placeId(placeId).day(day).sortOrder(sortOrder)
+                .transportMode(TransportMode.WALKING).build();
     }
 
     // ========== getActivity ==========
@@ -111,7 +138,7 @@ class ActivityServiceTest {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(placeRepository.findById(placeId)).thenReturn(Optional.of(testPlace));
 
-            ActivityResponse result = activityService.getActivity(activityId, userId);
+            ActivityResponse result = activityService.getActivity(tripId, activityId, userId);
 
             assertThat(result).isNotNull();
             assertThat(result.getId()).isEqualTo(activityId);
@@ -124,8 +151,19 @@ class ActivityServiceTest {
         void getActivity_notFound_shouldThrow() {
             when(activityRepository.findById(activityId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> activityService.getActivity(activityId, userId))
+            assertThatThrownBy(() -> activityService.getActivity(tripId, activityId, userId))
                     .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("an activity of another trip is answered like one that is not there, whoever asks")
+        void getActivity_ofAnotherTrip_shouldThrowNotFound() {
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            UUID another = UUID.randomUUID();
+
+            assertThatThrownBy(() -> activityService.getActivity(another, activityId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verify(permissionChecker, never()).requireView(any(), any());
         }
 
         @Test
@@ -134,7 +172,7 @@ class ActivityServiceTest {
             when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
             when(permissionChecker.canView(tripId, userId)).thenReturn(false);
 
-            assertThatThrownBy(() -> activityService.getActivity(activityId, userId))
+            assertThatThrownBy(() -> activityService.getActivity(tripId, activityId, userId))
                     .isInstanceOf(ForbiddenException.class);
         }
 
@@ -152,7 +190,7 @@ class ActivityServiceTest {
             when(activityRepository.findById(activityId)).thenReturn(Optional.of(activityNoPlace));
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
 
-            ActivityResponse result = activityService.getActivity(activityId, userId);
+            ActivityResponse result = activityService.getActivity(tripId, activityId, userId);
 
             assertThat(result).isNotNull();
             assertThat(result.getPlace()).isNull();
@@ -185,8 +223,6 @@ class ActivityServiceTest {
                 saved.setId(UUID.randomUUID());
                 return saved;
             });
-            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(eq(tripId), eq(1)))
-                    .thenReturn(List.of());
 
             ActivityResponse result = activityService.createActivity(tripId, request, userId);
 
@@ -194,6 +230,18 @@ class ActivityServiceTest {
             verify(activityRepository).save(any(Activity.class));
             verify(transportCalculationService).calculateTransportFromPrevious(any(Activity.class));
             Announced.changed(events, tripId, TripArea.ROUTE);
+        }
+
+        @Test
+        @DisplayName("a day after the trip's last day - refused, nothing is saved")
+        void createActivity_dayBeyondTheTrip() {
+            CreateActivityRequest request = CreateActivityRequest.builder().placeId(placeId).day(6).build();
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+
+            assertThatThrownBy(() -> activityService.createActivity(tripId, request, userId))
+                    .isInstanceOfSatisfying(ValidationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo("INVALID_DAY"));
+            verify(activityRepository, never()).save(any());
         }
 
         @Test
@@ -244,8 +292,6 @@ class ActivityServiceTest {
                 saved.setId(UUID.randomUUID());
                 return saved;
             });
-            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(eq(tripId), eq(1)))
-                    .thenReturn(List.of());
 
             activityService.createActivity(tripId, request, userId);
 
@@ -270,8 +316,6 @@ class ActivityServiceTest {
                 assertThat(saved.getSortOrder()).isEqualTo(0);
                 return saved;
             });
-            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(eq(tripId), eq(1)))
-                    .thenReturn(List.of());
 
             activityService.createActivity(tripId, request, userId);
 
@@ -378,6 +422,71 @@ class ActivityServiceTest {
         }
 
         @Test
+        @DisplayName("moved to another day - it goes to the end of that day, and the stop that followed it is worked out again")
+        void updateActivity_movedToAnotherDay() {
+            Activity followed = stop(1, 3);
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(placeRepository.findById(placeId)).thenReturn(Optional.of(testPlace));
+            when(activityRepository.save(any(Activity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(activityRepository.findMaxSortOrderByTripIdAndDay(tripId, 2)).thenReturn(Optional.of(4));
+            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1)).thenReturn(List.of(followed));
+
+            activityService.updateActivity(activityId, UpdateActivityRequest.builder().day(2).build(), userId);
+
+            assertThat(testActivity.getDay()).isEqualTo(2);
+            assertThat(testActivity.getSortOrder()).isEqualTo(5);
+            verify(transportCalculationService).calculateTransportFromPrevious(testActivity);
+            verify(transportCalculationService).calculateTransportFromPrevious(followed);
+            verify(activityRepository).save(followed);
+        }
+
+        @Test
+        @DisplayName("the same day named again - it keeps its place in the day")
+        void updateActivity_sameDay() {
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(placeRepository.findById(placeId)).thenReturn(Optional.of(testPlace));
+            when(activityRepository.save(any(Activity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            activityService.updateActivity(activityId, UpdateActivityRequest.builder().day(1).note("帶傘").build(), userId);
+
+            assertThat(testActivity.getSortOrder()).isZero();
+            verify(activityRepository, never()).findMaxSortOrderByTripIdAndDay(any(), anyInt());
+            verifyNoInteractions(transportCalculationService);
+        }
+
+        @Test
+        @DisplayName("another place - the stop after it is worked out again, even when the positions are not consecutive")
+        void updateActivity_placeChanged_stopAfter() {
+            UUID newPlaceId = UUID.randomUUID();
+            Activity after = stop(1, 2);
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(placeRepository.findById(newPlaceId)).thenReturn(Optional.of(testPlace));
+            when(activityRepository.save(any(Activity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1)).thenReturn(List.of(testActivity, after));
+
+            activityService.updateActivity(activityId, UpdateActivityRequest.builder().placeId(newPlaceId).build(), userId);
+
+            verify(transportCalculationService).calculateTransportFromPrevious(after);
+            verify(activityRepository).save(after);
+        }
+
+        @Test
+        @DisplayName("a day after the trip's last day - refused, the stop stays where it is")
+        void updateActivity_dayBeyondTheTrip() {
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+
+            assertThatThrownBy(() -> activityService.updateActivity(activityId,
+                    UpdateActivityRequest.builder().day(6).build(), userId))
+                    .isInstanceOf(ValidationException.class);
+            assertThat(testActivity.getDay()).isEqualTo(1);
+            verify(activityRepository, never()).save(any());
+        }
+
+        @Test
         @DisplayName("should throw ForbiddenException when user lacks edit permission")
         void updateActivity_noPermission_shouldThrow() {
             UpdateActivityRequest request = UpdateActivityRequest.builder().day(2).build();
@@ -463,6 +572,20 @@ class ActivityServiceTest {
 
             verify(activityRepository).delete(testActivity);
             Announced.changed(events, tripId, TripArea.ROUTE);
+        }
+
+        @Test
+        @DisplayName("the stop after the one deleted gets there from somewhere else now: it is worked out again")
+        void deleteActivity_stopAfter() {
+            Activity after = stop(1, 2);
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1)).thenReturn(List.of(after));
+
+            activityService.deleteActivity(activityId, userId);
+
+            verify(transportCalculationService).calculateTransportFromPrevious(after);
+            verify(activityRepository).save(after);
         }
 
         @Test
@@ -684,25 +807,40 @@ class ActivityServiceTest {
         }
 
         @Test
-        @DisplayName("should delegate to transport service when activities exist")
-        void recalculateAllTransport_withActivities_shouldDelegate() {
+        @DisplayName("the stops as they are stored now get the transport worked out, and nothing else of them is written")
+        void recalculateAllTransport_writesOnlyTheTransport() {
             RecalculationResult expectedResult = RecalculationResult.builder()
                     .totalActivities(2)
                     .recalculatedCount(1)
                     .apiSuccessCount(1)
                     .message("OK")
                     .build();
+            Activity storedNow = Activity.builder().id(testActivity.getId()).tripId(tripId).day(1).sortOrder(0)
+                    .note("改過的備註").build();
 
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId))
                     .thenReturn(List.of(testActivity));
-            when(transportCalculationService.batchRecalculateWithRateLimit(any(), eq(50)))
-                    .thenReturn(expectedResult);
+            when(transportCalculationService.batchRecalculateWithRateLimit(any(), eq(50))).thenAnswer(invocation -> {
+                // the directions service is asked, and waited for, with no transaction open
+                verify(transactionManager, never()).getTransaction(any());
+                testActivity.setTransportDurationMinutes(25);
+                testActivity.setTransportDistanceMeters(1800);
+                testActivity.setTransportSource(TransportSource.GOOGLE_API);
+                return expectedResult;
+            });
+            when(activityRepository.findAllById(any())).thenReturn(List.of(storedNow));
 
             RecalculationResult result = activityService.recalculateAllTransport(tripId, userId, 50);
 
             assertThat(result.getTotalActivities()).isEqualTo(2);
-            verify(activityRepository).saveAll(any());
+            verify(transactionManager).getTransaction(any());
+            verify(activityRepository).saveAll(List.of(storedNow));
+            assertThat(storedNow.getTransportDurationMinutes()).isEqualTo(25);
+            assertThat(storedNow.getTransportDistanceMeters()).isEqualTo(1800);
+            assertThat(storedNow.getTransportSource()).isEqualTo(TransportSource.GOOGLE_API);
+            assertThat(storedNow.getNote()).isEqualTo("改過的備註");
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test

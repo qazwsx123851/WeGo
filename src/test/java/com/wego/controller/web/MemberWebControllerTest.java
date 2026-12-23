@@ -5,7 +5,6 @@ import com.wego.dto.response.InviteLinkResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.GhostMember;
 import com.wego.entity.Role;
-import com.wego.entity.User;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ValidationException;
@@ -15,15 +14,16 @@ import com.wego.service.DocumentService;
 import com.wego.service.ExpenseService;
 import com.wego.service.GhostMemberService;
 import com.wego.service.InviteLinkService;
-import com.wego.service.MemberViewHelper;
+import com.wego.view.MemberViewHelper;
 import com.wego.service.ShareLinkService;
 import com.wego.service.SettlementService;
 import com.wego.service.StatisticsService;
 import com.wego.service.TodoService;
-import com.wego.service.TripOverviewViewHelper;
+import com.wego.view.TripOverviewViewHelper;
 import com.wego.service.TripService;
-import com.wego.service.TripViewHelper;
+import com.wego.view.TripViewHelper;
 import com.wego.service.UserService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -39,7 +39,6 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
@@ -49,6 +48,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -122,13 +122,7 @@ class MemberWebControllerTest {
         dahuiId = UUID.randomUUID();
         ghostId = UUID.randomUUID();
         tripId = UUID.randomUUID();
-        testPrincipal = new UserPrincipal(User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("小明")
-                .provider("google")
-                .providerId("google-id")
-                .build());
+        testPrincipal = new UserPrincipal(TestUsers.user(userId, "小明"));
         as(Role.OWNER);
     }
 
@@ -156,10 +150,6 @@ class MemberWebControllerTest {
 
     private SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor oidcLogin() {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private String page() {
@@ -398,13 +388,14 @@ class MemberWebControllerTest {
 
         @ParameterizedTest(name = "{0}")
         @CsvSource({"EDITOR", "VIEWER"})
-        @DisplayName("someone who does not own the trip is sent to everyone")
+        @DisplayName("someone who does not own the trip is sent to everyone, and told why")
         void person_notOwner(Role role) throws Exception {
             as(role);
 
             mockMvc.perform(get(page() + "/" + dahuiId).with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
-                    .andExpect(redirectedUrl(page()));
+                    .andExpect(redirectedUrl(page()))
+                    .andExpect(flash().attribute("error", MemberWebController.OWNER_ONLY));
         }
 
         @Test
@@ -536,7 +527,7 @@ class MemberWebControllerTest {
                     .andReturn();
 
             verify(shareLinkService).start(tripId, userId);
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).contains(ADDRESS);
             assertOverviewParts(html);
             assertThat(html).contains("data-testid=\"trip-shared\"").contains("連結分享中");
@@ -552,7 +543,7 @@ class MemberWebControllerTest {
                     .andReturn();
 
             verify(shareLinkService).stop(tripId, userId);
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).contains("data-testid=\"member-share-start\"").doesNotContain("trip-shared");
             assertOverviewParts(html);
             assertThat(noticeMessage(result)).isEqualTo("已停止分享，原本的連結不能用了。");
@@ -599,7 +590,7 @@ class MemberWebControllerTest {
                     .andExpect(view().name(MemberWebController.CHANGED_FRAGMENT))
                     .andReturn();
 
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).contains("data-testid=\"member-sheet\"").doesNotContain("<details open");
             assertOverviewParts(html);
             assertThat(noticeMessage(result)).isEqualTo("已加入：阿明");
@@ -658,7 +649,7 @@ class MemberWebControllerTest {
         void waiting_editor() throws Exception {
             as(Role.EDITOR);
             when(ghostMemberService.createGhostMember(tripId, "阿明", null, userId))
-                    .thenThrow(new ForbiddenException("只有行程擁有者可以新增虛擬成員"));
+                    .thenThrow(new ForbiddenException("只有行程建立者可以新增虛擬成員"));
 
             mockMvc.perform(htmx(post(page() + "/waiting")).param("name", "阿明")).andExpect(status().isForbidden());
         }
@@ -738,7 +729,7 @@ class MemberWebControllerTest {
 
             verify(tripService).removeMember(tripId, meikaId, userId);
             verifyNoInteractions(ghostMemberService);
-            assertOverviewParts(result.getResponse().getContentAsString().replaceAll("\\s+", " "));
+            assertOverviewParts(body(result));
             assertThat(noticeMessage(result)).isEqualTo("已移出行程：美香");
         }
 
@@ -774,7 +765,7 @@ class MemberWebControllerTest {
         @Test
         @DisplayName("anything else the service refuses is not explained away: 403 stays 403, 400 stays 400")
         void remove_refused() throws Exception {
-            doThrow(new ForbiddenException("只有行程擁有者可以移除虛擬成員"))
+            doThrow(new ForbiddenException("只有行程建立者可以移除虛擬成員"))
                     .when(ghostMemberService).removeGhostMember(tripId, ghostId, userId);
             mockMvc.perform(htmx(post(page() + "/" + ghostId + "/remove"))).andExpect(status().isForbidden());
 
@@ -819,7 +810,7 @@ class MemberWebControllerTest {
                     .andReturn();
 
             verify(ghostMemberService).mergeGhostToUser(tripId, ghostId, meikaId, userId);
-            assertOverviewParts(result.getResponse().getContentAsString().replaceAll("\\s+", " "));
+            assertOverviewParts(body(result));
             assertThat(noticeMessage(result)).isEqualTo("已把阿哲的紀錄併給美香");
         }
 
@@ -837,7 +828,7 @@ class MemberWebControllerTest {
         @Test
         @DisplayName("the service refuses the member chosen: the person again, in the page's words")
         void merge_refused() throws Exception {
-            doThrow(new ValidationException("CANNOT_MERGE_TO_OWNER", "不能將虛擬成員合併給行程擁有者"))
+            doThrow(new ValidationException("CANNOT_MERGE_TO_OWNER", "不能將虛擬成員合併給行程建立者"))
                     .when(ghostMemberService).mergeGhostToUser(tripId, ghostId, meikaId, userId);
 
             String html = body(mockMvc.perform(htmx(post(page() + "/" + ghostId + "/merge")).param("target", meikaId.toString()))
@@ -862,7 +853,7 @@ class MemberWebControllerTest {
         @DisplayName("someone who does not own the trip: refused")
         void merge_notOwner() throws Exception {
             as(Role.EDITOR);
-            doThrow(new ForbiddenException("只有行程擁有者可以合併成員"))
+            doThrow(new ForbiddenException("只有行程建立者可以合併成員"))
                     .when(ghostMemberService).mergeGhostToUser(tripId, ghostId, dahuiId, userId);
 
             mockMvc.perform(htmx(post(page() + "/" + ghostId + "/merge")).param("target", dahuiId.toString()))

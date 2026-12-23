@@ -7,8 +7,9 @@ import com.wego.entity.User;
 import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
-import com.wego.service.TripListViewHelper;
-import com.wego.service.TripViewHelper;
+import com.wego.service.CoverImageService;
+import com.wego.view.TripListViewHelper;
+import com.wego.view.TripViewHelper;
 import com.wego.service.external.StorageException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -46,8 +47,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: user is authenticated
- *   - calls: TripService, TripListViewHelper, TripOverviewModel, ViewerTime
- *   - calledBy: Web browser requests
  */
 @Controller
 @RequestMapping("/trips")
@@ -90,6 +89,7 @@ public class TripController extends BaseWebController {
     static final String OWNER_ONLY = "只有行程的建立者可以修改行程設定。";
     static final String DELETE_OWNER_ONLY = "只有行程的建立者可以刪除行程。";
 
+    private final CoverImageService coverImageService;
     private final TripViewHelper tripViewHelper;
     private final TripListViewHelper tripListViewHelper;
     private final TripOverviewModel tripOverviewModel;
@@ -114,14 +114,10 @@ public class TripController extends BaseWebController {
      *
      * @contract
      *   - post: model has tripList, greeting, viewerName and showIntro
-     *   - calls: TripService#getUserTrips, TripListViewHelper#build
      */
     @GetMapping
     public String listTrips(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         addList(user, request, model);
         return LIST_VIEW;
     }
@@ -137,9 +133,7 @@ public class TripController extends BaseWebController {
     @PostMapping("/intro")
     public String closeIntro(@CurrentUser UserPrincipal principal, HttpServletRequest request,
                              HttpServletResponse response) {
-        if (getCurrentUser(principal) == null) {
-            return "redirect:/login";
-        }
+        signedIn(principal);
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(INTRO_COOKIE, "seen")
                 .path("/")
                 .maxAge(Duration.ofDays(365))
@@ -159,10 +153,7 @@ public class TripController extends BaseWebController {
      */
     @GetMapping("/create")
     public String showCreateForm(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("tripForm", new TripForm("", "", "", ""));
         return createForm(user, request, model);
     }
@@ -175,8 +166,6 @@ public class TripController extends BaseWebController {
      *           at the field; nothing is made
      *   - post: made: the new trip's overview with a message. A cover that could not be
      *           stored does not undo the trip; the message says so
-     *   - calls: TripService#validateCoverImage, TripService#createTrip,
-     *            TripService#uploadCoverImage, TripService#updateTrip
      */
     @PostMapping("/create")
     public String createTrip(@RequestParam(required = false) String title,
@@ -187,10 +176,7 @@ public class TripController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         Checked form = check(title, description, startDate, endDate, coverImage, model);
         if (!form.ok()) {
@@ -225,22 +211,15 @@ public class TripController extends BaseWebController {
      * @contract
      *   - pre: id != null, the user is a member of the trip
      *   - post: model has trip, members, tripBase, canEdit, isOwner and overview
-     *   - calls: TripService#getTrip, TripOverviewModel#fill
      */
     @GetMapping("/{id}")
     public String showTripDetail(@PathVariable UUID id,
                                   @CurrentUser UserPrincipal principal,
                                   HttpServletRequest request,
                                   Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         addOverview(trip, user, request, model);
         // An open page asking again (X-WeGo-Refresh): what the overview shows, and its title
@@ -259,16 +238,11 @@ public class TripController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError("/trips/" + id, OWNER_ONLY);
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        if (!open.isOwner()) {
+            throw new SentBackException(open.base(), OWNER_ONLY);
         }
 
         model.addAttribute("tripForm", new TripForm(trip.getTitle(), trip.getDescription(),
@@ -287,8 +261,6 @@ public class TripController extends BaseWebController {
      *   - post: saved, htmx request: the overview's content (the response retargets the
      *           swap to it and carries the page's new title) and the signal that closes
      *           the sheet; otherwise a redirect to the overview with a message
-     *   - calls: TripService#validateCoverImage, TripService#uploadCoverImage,
-     *            TripService#updateTrip, TripService#deleteCoverImage
      */
     @PostMapping("/{id}/edit")
     public String updateTrip(@PathVariable UUID id,
@@ -301,17 +273,12 @@ public class TripController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String overview = "/trips/" + id;
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError(overview, OWNER_ONLY);
+        if (!open.isOwner()) {
+            throw new SentBackException(overview, OWNER_ONLY);
         }
 
         Checked form = check(title, description, startDate, endDate, coverImage, model);
@@ -319,7 +286,6 @@ public class TripController extends BaseWebController {
             return editForm(trip, user, request, model);
         }
 
-        String oldCover = trip.getCoverImageUrl();
         String newCover = null;
         if (hasFile(coverImage)) {
             newCover = storeCover(id, user.getId(), coverImage);
@@ -337,22 +303,13 @@ public class TripController extends BaseWebController {
                 .coverImageUrl(newCover)
                 .build(), user.getId());
         log.info("Updated trip {} by user {}", id, user.getId());
-        if (newCover != null && oldCover != null) {
-            tripService.deleteCoverImage(oldCover);
-        }
 
         if (!isHtmx(request)) {
             return redirectWithSuccess(overview, SAVED);
         }
         TripResponse saved = loadTrip(id, user.getId());
-        if (saved == null) {
-            return tripNotFound();
-        }
         addOverview(saved, user, request, model);
-        response.setHeader("HX-Retarget", "#main-content");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, SAVED);
-        return SAVED_FRAGMENT;
+        return closeSheet(response, SAVED, "#main-content", SAVED_FRAGMENT);
     }
 
     /**
@@ -370,7 +327,6 @@ public class TripController extends BaseWebController {
      *           trip list says which trip it was
      *   - post: otherwise: 200 with the overview and the question in the open sheet; nothing
      *           is deleted
-     *   - calls: TripService#deleteTrip
      *
      * @param id the trip
      * @param confirmed "true" when the owner has answered the question
@@ -385,17 +341,12 @@ public class TripController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String overview = "/trips/" + id;
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError(overview, DELETE_OWNER_ONLY);
+        if (!open.isOwner()) {
+            throw new SentBackException(overview, DELETE_OWNER_ONLY);
         }
         if (!isHtmx(request) && !"true".equals(confirmed)) {
             model.addAttribute("deleteAction", overview + "/delete");
@@ -432,12 +383,8 @@ public class TripController extends BaseWebController {
         model.addAttribute("formAction", "/trips/create");
         model.addAttribute("editing", false);
         model.addAttribute("formToday", viewerTime.today(request));
-        openSheet(model, FORM_FRAGMENT, NEW_TITLE, "/trips");
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addList(user, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, NEW_TITLE, "/trips")
+                .over(LIST_VIEW, request, () -> addList(user, request, model));
     }
 
     /** The settings of a trip: the fragment for htmx, otherwise its overview with the sheet open. */
@@ -449,12 +396,8 @@ public class TripController extends BaseWebController {
         model.addAttribute("editingTitle", trip.getTitle());
         model.addAttribute("coverUrl", trip.getCoverImageUrl());
         model.addAttribute("formToday", viewerTime.today(request));
-        openSheet(model, FORM_FRAGMENT, EDIT_TITLE, overview);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addOverview(trip, user, request, model);
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, EDIT_TITLE, overview)
+                .over(VIEW, request, () -> addOverview(trip, user, request, model));
     }
 
     /**
@@ -496,7 +439,7 @@ public class TripController extends BaseWebController {
         }
         if (hasFile(coverImage)) {
             try {
-                tripService.validateCoverImage(coverImage);
+                coverImageService.check(coverImage);
             } catch (ValidationException e) {
                 model.addAttribute("coverError", coverMessage(e.getErrorCode()));
                 ok = false;
@@ -512,7 +455,7 @@ public class TripController extends BaseWebController {
      */
     private String storeCover(UUID tripId, UUID userId, MultipartFile coverImage) {
         try {
-            return tripService.uploadCoverImage(tripId, userId, coverImage);
+            return coverImageService.store(tripId, userId, coverImage);
         } catch (ValidationException | StorageException e) {
             log.warn("Cover of trip {} could not be stored", tripId, e);
             return null;

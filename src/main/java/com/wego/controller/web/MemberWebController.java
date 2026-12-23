@@ -1,5 +1,6 @@
 package com.wego.controller.web;
 
+import com.wego.util.Text;
 import com.wego.dto.request.CreateInviteLinkRequest;
 import com.wego.dto.response.InviteLinkResponse;
 import com.wego.dto.response.TripResponse;
@@ -13,7 +14,7 @@ import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.GhostMemberService;
 import com.wego.service.InviteLinkService;
-import com.wego.service.MemberViewHelper;
+import com.wego.view.MemberViewHelper;
 import com.wego.service.ShareLinkService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -47,9 +48,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: the user is signed in and a member of the trip
- *   - calledBy: Web browser requests
- *   - calls: TripService, GhostMemberService, InviteLinkService, ShareLinkService,
- *            MemberViewHelper, TripOverviewModel
  */
 @Controller
 @RequestMapping("/trips/{tripId}/members")
@@ -57,6 +55,7 @@ import java.util.UUID;
 @Slf4j
 public class MemberWebController extends BaseWebController {
 
+    static final String OWNER_ONLY = "只有行程的建立者可以調整成員。";
     static final String VIEW = "trip/view";
     static final String LIST_FRAGMENT = "member/fragments :: list";
     static final String PERSON_FRAGMENT = "member/fragments :: person";
@@ -88,22 +87,15 @@ public class MemberWebController extends BaseWebController {
      * @contract
      *   - pre: the user is a member of the trip
      *   - post: htmx request: the sheet's content; otherwise the overview with the sheet open
-     *   - calls: TripService#getTrip, InviteLinkService#getActiveInviteLinks
-     *   - calledBy: GET /trips/{tripId}/members
      */
     @GetMapping
     public String list(@PathVariable UUID tripId,
                        @CurrentUser UserPrincipal principal,
                        HttpServletRequest request,
                        Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         return everyone(trip, user, request, model);
     }
 
@@ -114,7 +106,6 @@ public class MemberWebController extends BaseWebController {
      *   - pre: the user is a member of the trip
      *   - post: the owner gets the person; anyone else, or an id with nothing to manage (the
      *           owner themselves, someone no longer in the trip), is sent to everyone
-     *   - calledBy: GET /trips/{tripId}/members/{memberId}
      */
     @GetMapping("/{memberId}")
     public String person(@PathVariable UUID tripId,
@@ -122,16 +113,11 @@ public class MemberWebController extends BaseWebController {
                          @CurrentUser UserPrincipal principal,
                          HttpServletRequest request,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return "redirect:" + page(tripId);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        if (!open.isOwner()) {
+            throw new SentBackException(page(tripId), OWNER_ONLY);
         }
         return onePerson(trip, user, memberId, null, request, model);
     }
@@ -144,8 +130,6 @@ public class MemberWebController extends BaseWebController {
      *   - post: a link that lets someone join as an editor for
      *           {@link MemberViewHelper#INVITE_DAYS} days
      *   - post: everyone again, with the link (htmx) or a redirect to it
-     *   - calls: InviteLinkService#createInviteLink
-     *   - calledBy: POST /trips/{tripId}/members/invite
      */
     @PostMapping("/invite")
     public String invite(@PathVariable UUID tripId,
@@ -153,14 +137,9 @@ public class MemberWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         inviteLinkService.createInviteLink(tripId, CreateInviteLinkRequest.builder()
                 .role(Role.EDITOR)
                 .expiryDays(MemberViewHelper.INVITE_DAYS)
@@ -177,8 +156,6 @@ public class MemberWebController extends BaseWebController {
      *   - post: the trip has a share link (the one it had is kept); everyone again with the
      *           link, and the overview's parts, which say that the trip is shared (htmx),
      *           or a redirect
-     *   - calls: ShareLinkService#start
-     *   - calledBy: POST /trips/{tripId}/members/share
      */
     @PostMapping("/share")
     public String share(@PathVariable UUID tripId,
@@ -186,14 +163,9 @@ public class MemberWebController extends BaseWebController {
                         HttpServletRequest request,
                         HttpServletResponse response,
                         Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         shareLinkService.start(tripId, user.getId());
         return done(tripId, user, true, SHARED, request, response, model);
     }
@@ -205,8 +177,6 @@ public class MemberWebController extends BaseWebController {
      *   - pre: the user owns the trip or may edit it, otherwise 403
      *   - post: the trip has no share link; everyone again and the overview's parts (htmx),
      *           or a redirect
-     *   - calls: ShareLinkService#stop
-     *   - calledBy: POST /trips/{tripId}/members/share/stop
      */
     @PostMapping("/share/stop")
     public String stopSharing(@PathVariable UUID tripId,
@@ -214,14 +184,9 @@ public class MemberWebController extends BaseWebController {
                               HttpServletRequest request,
                               HttpServletResponse response,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         shareLinkService.stop(tripId, user.getId());
         return done(tripId, user, true, SHARING_STOPPED, request, response, model);
     }
@@ -235,8 +200,6 @@ public class MemberWebController extends BaseWebController {
      *           overview's parts (htmx), or a redirect
      *   - post: otherwise: everyone again with the form open, what was typed and what is
      *           wrong at the field, status 200
-     *   - calls: GhostMemberService#createGhostMember
-     *   - calledBy: POST /trips/{tripId}/members/waiting
      */
     @PostMapping("/waiting")
     public String addWaiting(@PathVariable UUID tripId,
@@ -246,20 +209,15 @@ public class MemberWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String typed = name != null ? name.trim() : "";
         String wrong = typed.isEmpty() ? NAME_NEEDED : null;
         String added = typed;
         if (wrong == null) {
             try {
-                added = ghostMemberService.createGhostMember(tripId, typed, blankToNull(note), user.getId()).getDisplayName();
+                added = ghostMemberService.createGhostMember(tripId, typed, Text.blankToNull(note), user.getId()).getDisplayName();
             } catch (ValidationException e) {
                 log.warn("No placeholder member in trip {}: {}", tripId, e.getMessage());
                 wrong = messageForName(e.getErrorCode());
@@ -282,8 +240,6 @@ public class MemberWebController extends BaseWebController {
      *          who is not the owner, otherwise 404 or 400
      *   - pre: role is EDITOR or VIEWER, otherwise 400
      *   - post: the member has the role; everyone again (htmx) or a redirect
-     *   - calls: TripService#changeMemberRole
-     *   - calledBy: POST /trips/{tripId}/members/{memberId}/role
      */
     @PostMapping("/{memberId}/role")
     public String changeRole(@PathVariable UUID tripId,
@@ -293,14 +249,9 @@ public class MemberWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         TripResponse.MemberSummary member = memberOf(trip, memberId);
         tripService.changeMemberRole(tripId, memberId, role, user.getId());
         log.info("Member {} of trip {} is now {} (by {})", memberId, tripId, role, user.getId());
@@ -318,8 +269,6 @@ public class MemberWebController extends BaseWebController {
      *           parts (htmx), or a redirect
      *   - post: someone without an account who has expenses stays: the person again with
      *           why, status 200
-     *   - calls: TripService#removeMember, GhostMemberService#removeGhostMember
-     *   - calledBy: POST /trips/{tripId}/members/{memberId}/remove
      */
     @PostMapping("/{memberId}/remove")
     public String remove(@PathVariable UUID tripId,
@@ -328,14 +277,9 @@ public class MemberWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         TripResponse.MemberSummary member = memberOf(trip, memberId);
         if (member.isGhost()) {
             try {
@@ -371,8 +315,6 @@ public class MemberWebController extends BaseWebController {
      *           the member's, the person is gone; everyone again and the overview's parts
      *           (htmx), or a redirect
      *   - post: otherwise: the person again with what is wrong, status 200
-     *   - calls: GhostMemberService#mergeGhostToUser
-     *   - calledBy: POST /trips/{tripId}/members/{memberId}/merge
      */
     @PostMapping("/{memberId}/merge")
     public String merge(@PathVariable UUID tripId,
@@ -382,14 +324,9 @@ public class MemberWebController extends BaseWebController {
                         HttpServletRequest request,
                         HttpServletResponse response,
                         Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         TripResponse.MemberSummary member = memberOf(trip, memberId);
         if (!member.isGhost()) {
             throw new ResourceNotFoundException("GhostMember", memberId.toString());
@@ -426,19 +363,12 @@ public class MemberWebController extends BaseWebController {
      * @contract
      *   - pre: the user is a member who does not own the trip, otherwise 403
      *   - post: the user is no longer a member; the trip list says so
-     *   - calls: TripService#removeMember
-     *   - calledBy: POST /trips/{tripId}/members/leave
      */
     @PostMapping("/leave")
     public String leave(@PathVariable UUID tripId, @CurrentUser UserPrincipal principal) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         tripService.removeMember(tripId, user.getId(), user.getId());
         log.info("User {} left trip {}", user.getId(), tripId);
         return redirectWithSuccess("/trips", "已離開：" + trip.getTitle());
@@ -458,10 +388,6 @@ public class MemberWebController extends BaseWebController {
         return "/trips/" + tripId + "/members";
     }
 
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
-    }
-
     /** The member of the trip with this id; 404 when there is none. */
     private static TripResponse.MemberSummary memberOf(TripResponse trip, UUID memberId) {
         List<TripResponse.MemberSummary> members = trip.getMembers() != null ? trip.getMembers() : List.of();
@@ -479,18 +405,12 @@ public class MemberWebController extends BaseWebController {
         InviteLinkResponse link = null;
         String shareUrl = null;
         if (canInvite) {
-            try {
-                List<InviteLinkResponse> links = inviteLinkService.getActiveInviteLinks(tripId, user.getId());
-                link = linkToShow(links);
-            } catch (RuntimeException e) {
-                // The people are still worth showing; making a link again will say what is wrong
-                log.warn("Invite links of trip {} could not be read", tripId, e);
-            }
-            try {
-                shareUrl = shareLinkService.addressOf(tripId, user.getId()).orElse(null);
-            } catch (RuntimeException e) {
-                log.warn("The share link of trip {} could not be read", tripId, e);
-            }
+            // The people are still worth showing; making a link again will say what is wrong
+            List<InviteLinkResponse> links = PagePart.orNull("the invite links of trip " + tripId,
+                    () -> inviteLinkService.getActiveInviteLinks(tripId, user.getId()));
+            link = links == null ? null : linkToShow(links);
+            shareUrl = PagePart.orNull("the share link of trip " + tripId,
+                    () -> shareLinkService.addressOf(tripId, user.getId()).orElse(null));
         }
         String base = "/trips/" + tripId;
         model.addAttribute("memberSheet", memberViewHelper.sheet(trip.getMembers(), user.getId(), isOwner(me),
@@ -522,12 +442,8 @@ public class MemberWebController extends BaseWebController {
 
     private String everyone(TripResponse trip, User user, HttpServletRequest request, Model model) {
         addEveryone(trip, user, request, model);
-        openSheet(model, LIST_FRAGMENT, LIST_TITLE, "/trips/" + trip.getId());
-        if (isHtmx(request)) {
-            return LIST_FRAGMENT;
-        }
-        addOverview(trip, user, request, model);
-        return VIEW;
+        return openSheet(model, LIST_FRAGMENT, LIST_TITLE, "/trips/" + trip.getId())
+                .over(VIEW, request, () -> addOverview(trip, user, request, model));
     }
 
     private String onePerson(TripResponse trip, User user, UUID memberId, String wrong,
@@ -541,12 +457,8 @@ public class MemberWebController extends BaseWebController {
         model.addAttribute("memberError", wrong);
         model.addAttribute("tripBase", base);
         model.addAttribute("sheetAddress", detail.person().href());
-        openSheet(model, PERSON_FRAGMENT, detail.person().name(), "/trips/" + trip.getId());
-        if (isHtmx(request)) {
-            return PERSON_FRAGMENT;
-        }
-        addOverview(trip, user, request, model);
-        return VIEW;
+        return openSheet(model, PERSON_FRAGMENT, detail.person().name(), "/trips/" + trip.getId())
+                .over(VIEW, request, () -> addOverview(trip, user, request, model));
     }
 
     /**
@@ -561,9 +473,6 @@ public class MemberWebController extends BaseWebController {
             return redirectWithSuccess(page(tripId), message);
         }
         TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
         addEveryone(trip, user, request, model);
         notice(response, message);
         if (!overview) {

@@ -60,7 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * request signed in); who may reach the demo's endpoint is SecurityConfig's business.
  *
  * @contract
- *   - tests: ChatStreamApiController, EmitterSink, and GlobalExceptionHandler for refusals
+ *   - tests: ChatStreamApiController, EmitterSink, and ApiExceptionHandler for refusals
  */
 @WebMvcTest(ChatStreamApiController.class)
 @Import(TestSecurityConfig.class)

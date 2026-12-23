@@ -4,6 +4,7 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import {
   createTripThroughApi, getCSRFToken, joinTrip, localDay, setTripDates,
 } from '../fixtures/test-setup';
+import { appReady, path } from '../fixtures/page';
 
 /**
  * The trip list, and a trip's own form: making one, its settings, deleting it.
@@ -35,15 +36,13 @@ const sheetTitle = (page: Page) => page.locator('#route-sheet-title');
 const form = (page: Page) => page.getByTestId('trip-form');
 const success = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
 const failure = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
-const path = (page: Page) => new URL(page.url()).pathname;
 const cards = (page: Page) => page.getByTestId('trip-card');
-const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
 /** A user of this test's own: the list then holds only what the test made. */
 async function signIn(page: Page, name = '小明'): Promise<void> {
   await authenticateTestUser(page, { email: uniqueEmail('trip'), name });
   await page.goto('/trips');
-  await ready(page);
+  await appReady(page);
 }
 
 async function ownTrip(page: Page, title = '東京四天'): Promise<string> {
@@ -53,7 +52,7 @@ async function ownTrip(page: Page, title = '東京四天'): Promise<string> {
 
 async function openSettings(page: Page, tripId: string): Promise<void> {
   await page.goto(`/trips/${tripId}`);
-  await ready(page);
+  await appReady(page);
   await page.getByTestId('trip-edit').click();
   await expect(form(page)).toBeVisible();
 }
@@ -183,7 +182,7 @@ test.describe('Making a trip', () => {
   test('E2E-TRIP-004: what has to be corrected is said at the field; nothing is made', async ({ page }) => {
     await signIn(page);
     await page.goto('/trips/create');
-    await ready(page);
+    await appReady(page);
     // Opened at its address: the list with the sheet open
     await expect(sheet(page)).toBeVisible();
     await expect(page.getByTestId('trip-list-page')).toBeVisible();
@@ -218,7 +217,7 @@ test.describe('Making a trip', () => {
   test('E2E-TRIP-005: a cover that is not a picture is refused before anything is made', async ({ page }) => {
     await signIn(page);
     await page.goto('/trips/create');
-    await ready(page);
+    await appReady(page);
 
     await page.getByTestId('trip-name').fill('有封面的行程');
     await setTripDates(page, localDay(12).iso, localDay(15).iso);
@@ -234,7 +233,7 @@ test.describe('Making a trip', () => {
     await page.getByTestId('trip-save').click();
     await page.waitForURL(/\/trips\/[a-f0-9-]{36}$/);
     await expect(success(page)).toContainText('已建立行程');
-    await ready(page);
+    await appReady(page);
     await page.getByTestId('trip-edit').click();
     await expect(page.getByTestId('trip-cover-now')).toBeVisible();
     await expect(form(page)).toContainText('換一張封面');
@@ -280,7 +279,7 @@ test.describe('A trip\'s settings', () => {
     await expect(sheet(page)).toBeHidden();
 
     // Opened again, the settings hold what was saved
-    await ready(page);
+    await appReady(page);
     await page.getByTestId('trip-edit').click();
     await expect(page.getByTestId('trip-name')).toHaveValue('東京五天');
     await expect(page.getByTestId('trip-dates-end')).toHaveValue(localDay(16).iso);
@@ -289,7 +288,7 @@ test.describe('A trip\'s settings', () => {
   test('E2E-TRIP-007: an empty name and a last day before the first are refused; nothing changes', async ({ page }) => {
     const tripId = await ownTrip(page);
     await page.goto(`/trips/${tripId}/edit`);
-    await ready(page);
+    await appReady(page);
     // Opened at its address: the overview with the sheet open
     await expect(sheet(page)).toBeVisible();
     await expect(page.getByTestId('trip-overview-page')).toBeVisible();

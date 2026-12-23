@@ -19,9 +19,7 @@ package com.wego.service.external;
  * @see ExchangeRateClient
  * @see com.wego.service.ExchangeRateService
  */
-public class ExchangeRateException extends RuntimeException {
-
-    private final String errorCode;
+public class ExchangeRateException extends ExternalServiceException {
 
     /**
      * Creates an ExchangeRateException with a message only.
@@ -29,8 +27,7 @@ public class ExchangeRateException extends RuntimeException {
      * @param message The error message
      */
     public ExchangeRateException(String message) {
-        super(message);
-        this.errorCode = "EXCHANGE_RATE_ERROR";
+        super(Reason.FAILED, "EXCHANGE_RATE_ERROR", message, null);
     }
 
     /**
@@ -40,8 +37,7 @@ public class ExchangeRateException extends RuntimeException {
      * @param message The error message
      */
     public ExchangeRateException(String errorCode, String message) {
-        super(message);
-        this.errorCode = errorCode;
+        super(reasonOf(errorCode), errorCode, message, null);
     }
 
     /**
@@ -51,8 +47,7 @@ public class ExchangeRateException extends RuntimeException {
      * @param cause The underlying exception
      */
     public ExchangeRateException(String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = "EXCHANGE_RATE_ERROR";
+        super(Reason.FAILED, "EXCHANGE_RATE_ERROR", message, cause);
     }
 
     /**
@@ -63,17 +58,7 @@ public class ExchangeRateException extends RuntimeException {
      * @param cause The underlying exception
      */
     public ExchangeRateException(String errorCode, String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = errorCode;
-    }
-
-    /**
-     * Returns the error code for this exception.
-     *
-     * @return The error code
-     */
-    public String getErrorCode() {
-        return errorCode;
+        super(reasonOf(errorCode), errorCode, message, cause);
     }
 
     /**
@@ -169,5 +154,15 @@ public class ExchangeRateException extends RuntimeException {
     public static ExchangeRateException serviceUnavailable() {
         return new ExchangeRateException("SERVICE_UNAVAILABLE",
                 "Exchange rate service is temporarily unavailable. Please try again later.");
+    }
+
+    /** Which of this service's codes mean what to the rest of the application. */
+    private static Reason reasonOf(String errorCode) {
+        return switch (errorCode) {
+            case "INVALID_CURRENCY", "UNSUPPORTED_CURRENCY" -> Reason.REFUSED;
+            case "RATE_LIMIT_EXCEEDED" -> Reason.BUSY;
+            case "CACHE_EXPIRED", "SERVICE_UNAVAILABLE" -> Reason.UNAVAILABLE;
+            default -> Reason.FAILED;
+        };
     }
 }

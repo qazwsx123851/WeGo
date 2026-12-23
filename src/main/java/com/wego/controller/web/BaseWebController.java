@@ -3,6 +3,8 @@ package com.wego.controller.web;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
 import com.wego.entity.User;
+import com.wego.exception.ForbiddenException;
+import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
@@ -13,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ui.Model;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.web.servlet.support.RequestContextUtils;
 
 import java.util.UUID;
 
@@ -27,15 +28,15 @@ import java.util.UUID;
  * - canEdit/isOwner: permission checks from member summary
  * - isHtmx: tells a partial-update request from a page load
  * - isRefresh: tells an open page asking for its data again (live updates)
- * - redirectWithError/redirectWithSuccess/tripNotFound: a redirect that carries a message
+ * - openTrip/openTripToEdit: the person and the trip of the request, or the refusal
+ * - redirectWithError/redirectWithSuccess: a redirect that carries a message
  *   the next page shows
- * - openSheet/sheetDone: a form or a detail shown in the page's sheet, and closing it
+ * - openSheet/closeSheet: a form or a detail shown in the page's sheet, and closing it
  *   (docs/CONTRIB.md, 「抽屜有網址」)
  *
  * @contract
  *   - pre: UserService and TripService must be injected
  *   - post: Provides shared utility methods to subclasses
- *   - calledBy: All Web Controllers
  */
 @Slf4j
 public abstract class BaseWebController {
@@ -46,6 +47,9 @@ public abstract class BaseWebController {
     /** Shown on the trip list when a trip cannot be opened. */
     public static final String TRIP_NOT_FOUND = "找不到這個行程，或你沒有權限查看。";
 
+    /** Told to someone who may look at a trip and tried to change it. */
+    public static final String VIEW_ONLY = "你在這個行程只能檢視，不能修改。";
+
     /** Event the page listens for to close the sheet after a form in it was saved. */
     public static final String SHEET_DONE_EVENT = "wego:sheet-done";
 
@@ -53,7 +57,7 @@ public abstract class BaseWebController {
     public static final String NOTICE_EVENT = "wego:notice";
 
     /** The view of an answer with nothing in it: the response's headers say what to do. */
-    protected static final String NOTHING = "fragments/ui/state :: nothing";
+    protected static final String NOTHING = Redirects.NOTHING;
 
     @Autowired
     protected TripService tripService;
@@ -69,24 +73,134 @@ public abstract class BaseWebController {
     }
 
     /**
-     * Loads a trip by ID with error handling.
-     * Returns null if the trip is not found or access is denied.
+     * The person asking and the trip they asked for.
+     *
+     * @param user the signed-in person, or whoever reads through a share link
+     * @param trip the trip, as that person may see it
+     */
+    protected record OpenTrip(User user, TripResponse trip) {
+
+        public UUID userId() {
+            return user.getId();
+        }
+
+        public UUID tripId() {
+            return trip.getId();
+        }
+
+        /** Where the pages of the trip start. Templates build every link and form action from it. */
+        public String base() {
+            return tripBase(trip.getId());
+        }
+
+        /**
+         * @contract
+         *   - post: the person's place among the trip's members; null for someone who is
+         *           not one (a share link's reader)
+         */
+        public TripResponse.MemberSummary me() {
+            if (trip.getMembers() == null) {
+                return null;
+            }
+            return trip.getMembers().stream()
+                    .filter(member -> member.getUserId().equals(user.getId()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        /** True for the trip's owner and its editors. */
+        public boolean canEdit() {
+            TripResponse.MemberSummary me = me();
+            return me != null && me.getRole() != null && me.getRole().canEdit();
+        }
+
+        /** True for the trip's owner only. */
+        public boolean isOwner() {
+            TripResponse.MemberSummary me = me();
+            return me != null && me.getRole() == Role.OWNER;
+        }
+    }
+
+    /** Where the pages of a trip start. */
+    protected static String tripBase(UUID tripId) {
+        return "/trips/" + tripId;
+    }
+
+    /**
+     * The person behind the request.
+     *
+     * @contract
+     *   - post: never null
+     *   - throws: SignInNeededException when nobody is signed in (answered with a redirect
+     *             to the sign-in page)
+     */
+    protected User signedIn(UserPrincipal principal) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            throw new SignInNeededException();
+        }
+        return user;
+    }
+
+    /**
+     * Opens the trip of the request for the person asking. Every page of a trip starts
+     * here.
+     *
+     * @contract
+     *   - post: the person and the trip, neither null
+     *   - throws: SignInNeededException when nobody is signed in
+     *   - throws: TripUnavailableException when there is no such trip or the person may
+     *             not see it (answered by sending them to the trip list, which says so)
+     */
+    protected OpenTrip openTrip(UUID tripId, UserPrincipal principal) {
+        User user = signedIn(principal);
+        return new OpenTrip(user, loadTrip(tripId, user.getId()));
+    }
+
+    /**
+     * Opens the trip for someone who is about to change it.
+     *
+     * @contract
+     *   - pre: page is where this part of the trip is listed, from the trip's base: "/todos"
+     *   - post: as {@link #openTrip}, and the person is the trip's owner or one of its editors
+     *   - throws: SentBackException otherwise: back to that page, told that they may only
+     *             look ({@link #VIEW_ONLY})
+     */
+    protected OpenTrip openTripToEdit(UUID tripId, UserPrincipal principal, String page) {
+        OpenTrip open = openTrip(tripId, principal);
+        if (!open.canEdit()) {
+            throw new SentBackException(open.base() + page, VIEW_ONLY);
+        }
+        return open;
+    }
+
+    /**
+     * Loads a trip the person may see.
+     *
+     * @contract
+     *   - post: the trip, never null
+     *   - throws: TripUnavailableException when there is no such trip or the person may not
+     *             see it (the two are answered alike, so the answer does not tell which
+     *             trips exist)
+     *   - throws: anything else that went wrong goes on to the error page; a failure to
+     *             read is not "no such trip"
      *
      * @param tripId The trip UUID
      * @param userId The requesting user's UUID
-     * @return The trip response, or null if not found/forbidden
+     * @return The trip response
      */
     protected TripResponse loadTrip(UUID tripId, UUID userId) {
+        TripResponse trip;
         try {
-            TripResponse trip = tripService.getTrip(tripId, userId);
-            if (trip == null) {
-                log.warn("Trip {} returned null for user {}", tripId, userId);
-            }
-            return trip;
-        } catch (Exception e) {
-            log.warn("Failed to get trip {}: {}", tripId, e.getMessage());
-            return null;
+            trip = tripService.getTrip(tripId, userId);
+        } catch (ResourceNotFoundException | ForbiddenException e) {
+            log.warn("Trip {} cannot be opened by {}: {}", tripId, userId, e.getMessage());
+            throw new TripUnavailableException(tripId);
         }
+        if (trip == null) {
+            throw new TripUnavailableException(tripId);
+        }
+        return trip;
     }
 
     /**
@@ -113,8 +227,7 @@ public abstract class BaseWebController {
      * @return true if the member can edit
      */
     protected boolean canEdit(TripResponse.MemberSummary member) {
-        return member != null &&
-                (member.getRole() == Role.OWNER || member.getRole() == Role.EDITOR);
+        return member != null && member.getRole() != null && member.getRole().canEdit();
     }
 
     /**
@@ -139,7 +252,7 @@ public abstract class BaseWebController {
      * @return true for a partial-update request
      */
     protected static boolean isHtmx(HttpServletRequest request) {
-        return "true".equals(request.getHeader("HX-Request"));
+        return Redirects.isHtmx(request);
     }
 
     /** The header an open page sends to get the part of itself that shows the data. */
@@ -201,45 +314,44 @@ public abstract class BaseWebController {
         return redirectWithFlash(target, "success", message);
     }
 
-    /**
-     * Leaves for another page with a message for it.
-     *
-     * A page asks for the next one itself; a request sent by htmx is answered for a part
-     * of the page, and a redirect there would be followed inside that request: the message
-     * would be spent on an answer nobody sees. Such a request is told to go to the page
-     * instead (HX-Redirect), and the message waits for it.
-     */
     private String redirectWithFlash(String target, String key, String message) {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
-        HttpServletRequest request = attributes.getRequest();
-        HttpServletResponse response = attributes.getResponse();
-        RequestContextUtils.getOutputFlashMap(request).put(key, message);
-        if (isHtmx(request) && response != null) {
-            RequestContextUtils.saveOutputFlashMap(target, request, response);
-            response.setHeader("HX-Redirect", target);
-            return NOTHING;
-        }
-        return "redirect:" + target;
+        return Redirects.withFlash(attributes.getRequest(), attributes.getResponse(), target, key, message);
     }
 
     /**
-     * The answer when the trip of the request cannot be opened: back to the trip list,
-     * which says so.
+     * What is shown in the page's sheet: a form, a detail, a question.
      *
-     * @contract
-     *   - post: redirects to /trips with the flash error {@link #TRIP_NOT_FOUND}
-     *   - calls: {@link #redirectWithError(String, String)}
-     *
-     * @return The view name
+     * @param view the fragment in the sheet
      */
-    protected String tripNotFound() {
-        return redirectWithError("/trips", TRIP_NOT_FOUND);
+    protected record Sheet(String view) {
+
+        /**
+         * The answer to a request for what is in the sheet.
+         *
+         * @contract
+         *   - post: htmx request (the page is there already and the sheet asks for its
+         *           content): the fragment alone; page is not run
+         *   - post: any other request (the address was opened directly, or a form came
+         *           back with errors without JavaScript): page has filled the model for
+         *           the page underneath, and the answer is pageView, which the layout
+         *           renders with the sheet already open
+         *
+         * @param pageView the page the sheet lies over
+         * @param request the current request
+         * @param page fills the model with what the page underneath shows
+         */
+        public String over(String pageView, HttpServletRequest request, Runnable page) {
+            if (isHtmx(request)) {
+                return view;
+            }
+            page.run();
+            return pageView;
+        }
     }
 
     /**
-     * Shows a fragment in the page's sheet when the page is rendered whole: the address of
-     * a form or of a detail was opened directly, or a form came back with errors without
-     * JavaScript. The layout renders the sheet already open.
+     * Puts a fragment in the page's sheet.
      *
      * @contract
      *   - pre: view is a fragment selector written in code ("todo/fragments :: editor"),
@@ -250,27 +362,37 @@ public abstract class BaseWebController {
      * @param view The fragment to show in the sheet
      * @param title The sheet's title: 「新增待辦」
      * @param closeHref Where closing the sheet leads: the page underneath
+     * @return the sheet, to answer with: {@code openSheet(…).over(LIST_VIEW, request, …)}
      */
-    protected void openSheet(Model model, String view, String title, String closeHref) {
+    protected Sheet openSheet(Model model, String view, String title, String closeHref) {
         model.addAttribute("sheetView", view);
         model.addAttribute("sheetTitle", title);
         model.addAttribute("sheetCloseHref", closeHref);
+        return new Sheet(view);
     }
 
     /**
-     * Tells the page that what was open in the sheet has been saved: the sheet closes and
-     * the message is shown as a notification. For the answer to an htmx request only.
+     * The answer to an htmx request whose form in the sheet was saved: the part of the page
+     * that changed takes the place of the old one, the sheet closes and the message is
+     * shown as a notification.
      *
      * @contract
-     *   - pre: the response is not committed
-     *   - post: the response has the HX-Trigger header naming {@link #SHEET_DONE_EVENT}
-     *           with the message; the header value is plain ASCII
+     *   - pre: the response is not committed; the model has what fragment shows
+     *   - post: the response retargets the swap to target (HX-Retarget, HX-Reswap outerHTML)
+     *           and has the HX-Trigger header naming {@link #SHEET_DONE_EVENT} with the
+     *           message; the header value is plain ASCII
      *
      * @param response The current response
      * @param message What was done: 「已新增待辦」
+     * @param target The CSS selector of the part of the page to replace: "#todo-list"
+     * @param fragment The fragment that replaces it
+     * @return fragment
      */
-    protected void sheetDone(HttpServletResponse response, String message) {
+    protected String closeSheet(HttpServletResponse response, String message, String target, String fragment) {
+        response.setHeader("HX-Retarget", target);
+        response.setHeader("HX-Reswap", "outerHTML");
         response.setHeader("HX-Trigger", "{\"" + SHEET_DONE_EVENT + "\":{\"message\":\"" + jsonAscii(message) + "\"}}");
+        return fragment;
     }
 
     /**

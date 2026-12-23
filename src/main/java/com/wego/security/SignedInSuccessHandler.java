@@ -22,7 +22,6 @@ import java.time.Duration;
  *   - pre: keepFor is positive and fits in an int of seconds
  *   - post: the session's inactive interval is keepFor
  *   - post: redirects to the address saved before signing in, else to defaultTargetUrl
- *   - calledBy: the OAuth2 login filter (SecurityConfig)
  */
 public class SignedInSuccessHandler extends SavedRequestAwareAuthenticationSuccessHandler {
 

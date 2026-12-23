@@ -15,6 +15,7 @@ import com.wego.exception.ValidationException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.InviteLinkService;
 import com.wego.service.TripService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -27,8 +28,6 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -36,7 +35,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -82,13 +80,7 @@ class TripApiControllerTest {
         userId = UUID.randomUUID();
         tripId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         userPrincipal = new UserPrincipal(testUser);
     }
@@ -205,7 +197,7 @@ class TripApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return error when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void createTrip_withoutAuthentication_shouldReturnError() throws Exception {
             CreateTripRequest request = CreateTripRequest.builder()
                     .title("Tokyo Trip")
@@ -218,7 +210,8 @@ class TripApiControllerTest {
                             .with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -912,7 +905,8 @@ class TripApiControllerTest {
         void protectedEndpoint_withoutAuth_shouldReturnError() throws Exception {
             // Spring Security returns either 401 or 403 for unauthenticated requests
             mockMvc.perform(get("/api/trips"))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

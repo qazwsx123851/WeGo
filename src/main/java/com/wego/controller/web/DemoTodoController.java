@@ -1,8 +1,8 @@
 package com.wego.controller.web;
 
 import com.wego.dto.response.TripResponse;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.TodoViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.TodoViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -21,7 +21,6 @@ import java.time.LocalDate;
  * @contract
  *   - pre: No authentication required
  *   - post: Renders todo/list with the demo trip's todos
- *   - calls: DemoDataProvider, TodoViewHelper, ViewerTime
  */
 @Controller
 @RequestMapping("/demo/trip/todos")
@@ -35,7 +34,6 @@ public class DemoTodoController extends DemoWebController {
     /**
      * @contract
      *   - post: returns todo/list with trip, board, members, canEdit, tripBase, isDemo
-     *   - calledBy: GET /demo/trip/todos
      */
     @GetMapping
     public String listDemoTodos(HttpServletRequest request, Model model) {

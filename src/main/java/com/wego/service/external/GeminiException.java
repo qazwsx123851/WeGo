@@ -9,27 +9,18 @@ package com.wego.service.external;
  *
  * @see GeminiClient
  */
-public class GeminiException extends RuntimeException {
-
-    private final String errorCode;
+public class GeminiException extends ExternalServiceException {
 
     public GeminiException(String message) {
-        super(message);
-        this.errorCode = "GEMINI_ERROR";
+        super(Reason.FAILED, "GEMINI_ERROR", message, null);
     }
 
     public GeminiException(String errorCode, String message) {
-        super(message);
-        this.errorCode = errorCode;
+        super(reasonOf(errorCode), errorCode, message, null);
     }
 
     public GeminiException(String errorCode, String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = errorCode;
-    }
-
-    public String getErrorCode() {
-        return errorCode;
+        super(reasonOf(errorCode), errorCode, message, cause);
     }
 
     public static GeminiException apiError(String reason) {
@@ -54,5 +45,13 @@ public class GeminiException extends RuntimeException {
     public static GeminiException circuitBreakerOpen() {
         return new GeminiException("CIRCUIT_BREAKER_OPEN",
                 "AI 服務暫時不可用，請稍後再試");
+    }
+
+    /** Which of this service's codes mean what to the rest of the application. */
+    private static Reason reasonOf(String errorCode) {
+        return switch (errorCode) {
+            case "TIMEOUT", "CIRCUIT_BREAKER_OPEN" -> Reason.UNAVAILABLE;
+            default -> Reason.FAILED;
+        };
     }
 }

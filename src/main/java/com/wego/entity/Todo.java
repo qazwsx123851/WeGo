@@ -94,7 +94,6 @@ public class Todo {
      * @contract
      *   - pre: status != COMPLETED (no-op if already completed)
      *   - post: status == COMPLETED, completedAt is set to now
-     *   - calledBy: TodoService#updateTodo
      */
     public void markAsCompleted() {
         if (this.status != TodoStatus.COMPLETED) {
@@ -110,7 +109,6 @@ public class Todo {
      * @contract
      *   - pre: status == COMPLETED (no-op if already incomplete)
      *   - post: status == PENDING, completedAt is null
-     *   - calledBy: TodoService#updateTodo
      */
     public void markAsIncomplete() {
         if (this.status == TodoStatus.COMPLETED) {

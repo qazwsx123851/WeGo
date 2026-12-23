@@ -112,7 +112,7 @@
     <form id="personal-form" class="grid gap-3.5" method="post" novalidate data-testid="personal-form"
           th:action="${formAction}" th:attr="hx-post=${formAction}" hx-target="#route-sheet-body" hx-swap="innerHTML">
         <wego-amount th:replace="~{fragments/ui/amount :: amount('personal-amount', 'amount', '金額', ${formView.amount},
-                ${personalForm.currency}, ~{expense/personal-fragments :: personal-currency}, ${amountError})}"></wego-amount>
+                ${personalForm.currency}, ~{fragments/ui/amount :: currency('personal-currency', ${formView.currencies}, ${personalForm.currency})}, ${amountError})}"></wego-amount>
 
         <div th:replace="~{fragments/ui/form :: text(id='personal-description', name='description', label='品項，可以之後再補',
                 value=${personalForm.description}, maxlength=200, autocomplete='off', invalid=${descriptionError}, testid='personal-description')}"></div>
@@ -128,12 +128,7 @@
         <div th:replace="~{fragments/ui/form :: multiline(id='personal-notes', name='notes', label='備註', value=${personalForm.notes},
                 rows=2, maxlength=500, invalid=${notesError}, testid='personal-notes')}"></div>
 
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${pageHref}" data-sheet-close data-testid="personal-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='personal-save')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${pageHref}, cancelTestid='personal-cancel', saveLabel='儲存', saveTestid='personal-save')}"></div>
     </form>
 
     <form th:if="${deleteHref != null}" method="post" data-testid="personal-delete-form"
@@ -142,18 +137,6 @@
         <button th:replace="~{fragments/ui/button :: btn(label='刪除這筆花費', variant='ghost', type='submit', icon='trash', block=true, testid='personal-delete')}"></button>
     </form>
 </div>
-
-<!--/* The currency of the amount, inside the amount field (wego-amount follows it). */-->
-<th:block th:fragment="personal-currency">
-    <label class="sr-only" for="personal-currency">幣別</label>
-    <span class="ui-select exp-currency">
-        <select id="personal-currency" name="currency" data-testid="personal-currency">
-            <option th:each="code : ${formView.currencies}" th:value="${code}" th:text="${code}"
-                    th:selected="${code == personalForm.currency}">JPY</option>
-        </select>
-        <svg th:replace="~{fragments/ui/icon :: icon('down', 16)}"></svg>
-    </span>
-</th:block>
 
 <!--/*
     The viewer's budget for the trip, in the page's sheet.
@@ -167,12 +150,7 @@
         <wego-amount th:replace="~{fragments/ui/amount :: amount('budget-amount', 'budget', '預算', ${budgetValue},
                 ${trip.baseCurrency}, null, ${budgetError})}"></wego-amount>
 
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${pageHref}" data-sheet-close data-testid="budget-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='budget-save')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${pageHref}, cancelTestid='budget-cancel', saveLabel='儲存', saveTestid='budget-save')}"></div>
     </form>
 </div>
 

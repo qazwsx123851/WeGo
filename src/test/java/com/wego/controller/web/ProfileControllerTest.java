@@ -21,6 +21,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.time.Instant;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.leavesServerMessagesToThePage;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
@@ -94,10 +95,6 @@ class ProfileControllerTest {
 
     private SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor oidcLogin() {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private MockHttpServletRequestBuilder htmx(MockHttpServletRequestBuilder request) {

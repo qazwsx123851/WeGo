@@ -10,9 +10,6 @@ import java.util.stream.Collectors;
 
 /**
  * Response DTO for category breakdown statistics.
- *
- * @contract
- *   - calledBy: StatisticsApiController#getCategoryBreakdown
  */
 @Data
 @Builder

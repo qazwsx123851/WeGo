@@ -18,9 +18,7 @@ package com.wego.service.external;
  * @see com.wego.service.WeatherService
  * @see com.wego.service.external.WeatherClient
  */
-public class WeatherException extends RuntimeException {
-
-    private final String errorCode;
+public class WeatherException extends ExternalServiceException {
 
     /**
      * Creates a WeatherException with a message only.
@@ -28,8 +26,7 @@ public class WeatherException extends RuntimeException {
      * @param message The error message
      */
     public WeatherException(String message) {
-        super(message);
-        this.errorCode = "WEATHER_ERROR";
+        super(Reason.FAILED, "WEATHER_ERROR", message, null);
     }
 
     /**
@@ -39,8 +36,7 @@ public class WeatherException extends RuntimeException {
      * @param message The error message
      */
     public WeatherException(String errorCode, String message) {
-        super(message);
-        this.errorCode = errorCode;
+        super(reasonOf(errorCode), errorCode, message, null);
     }
 
     /**
@@ -50,8 +46,7 @@ public class WeatherException extends RuntimeException {
      * @param cause The underlying exception
      */
     public WeatherException(String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = "WEATHER_ERROR";
+        super(Reason.FAILED, "WEATHER_ERROR", message, cause);
     }
 
     /**
@@ -62,17 +57,7 @@ public class WeatherException extends RuntimeException {
      * @param cause The underlying exception
      */
     public WeatherException(String errorCode, String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = errorCode;
-    }
-
-    /**
-     * Returns the error code for this exception.
-     *
-     * @return The error code
-     */
-    public String getErrorCode() {
-        return errorCode;
+        super(reasonOf(errorCode), errorCode, message, cause);
     }
 
     /**
@@ -136,5 +121,14 @@ public class WeatherException extends RuntimeException {
     public static WeatherException networkError(Throwable cause) {
         return new WeatherException("NETWORK_ERROR",
                 "Failed to connect to OpenWeatherMap API: " + cause.getMessage(), cause);
+    }
+
+    /** Which of this service's codes mean what to the rest of the application. */
+    private static Reason reasonOf(String errorCode) {
+        return switch (errorCode) {
+            case "INVALID_LOCATION", "DATE_OUT_OF_RANGE" -> Reason.REFUSED;
+            case "RATE_LIMIT_EXCEEDED" -> Reason.BUSY;
+            default -> Reason.FAILED;
+        };
     }
 }

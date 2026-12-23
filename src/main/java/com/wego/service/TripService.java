@@ -1,8 +1,6 @@
 package com.wego.service;
 
-import com.wego.config.SupabaseProperties;
 import com.wego.domain.TripConstants;
-import com.wego.domain.file.FileValidationUtils;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
@@ -14,30 +12,18 @@ import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
-import com.wego.repository.ActivityRepository;
-import com.wego.repository.DocumentRepository;
-import com.wego.repository.ExpenseRepository;
-import com.wego.repository.ExpenseSplitRepository;
-import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
-import com.wego.repository.InviteLinkRepository;
-import com.wego.repository.ShareLinkRepository;
-import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
-import com.wego.service.external.StorageClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,6 +31,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for trip-related business logic.
@@ -64,29 +52,14 @@ import java.util.stream.Collectors;
 public class TripService {
 
     private static final int MAX_MEMBERS_PER_TRIP = com.wego.domain.TripConstants.MAX_MEMBERS_PER_TRIP;
-    private static final long MAX_COVER_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
-    private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of(
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-    );
 
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
     private final UserRepository userRepository;
-    private final ActivityRepository activityRepository;
-    private final ExpenseRepository expenseRepository;
-    private final ExpenseSplitRepository expenseSplitRepository;
-    private final PaymentRepository paymentRepository;
-    private final DocumentRepository documentRepository;
-    private final TodoRepository todoRepository;
-    private final InviteLinkRepository inviteLinkRepository;
-    private final ShareLinkRepository shareLinkRepository;
     private final GhostMemberRepository ghostMemberRepository;
     private final PermissionChecker permissionChecker;
-    private final StorageClient storageClient;
-    private final SupabaseProperties supabaseProperties;
+    private final CoverImageService coverImages;
+    private final TripDeletion tripDeletion;
     private final ApplicationEventPublisher events;
 
     /**
@@ -96,7 +69,6 @@ public class TripService {
      *   - pre: request != null, user != null
      *   - pre: request.endDate >= request.startDate
      *   - post: Trip is persisted, TripMember with OWNER role is created
-     *   - calledBy: TripApiController#createTrip
      *
      * @param request The trip creation request
      * @param user The creating user (will become owner)
@@ -143,7 +115,6 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: Returns trip if user is a member
-     *   - calledBy: TripApiController#getTrip
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -155,9 +126,7 @@ public class TripService {
     public TripResponse getTrip(UUID tripId, UUID userId) {
         Trip trip = findTripById(tripId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         TripResponse response = TripResponse.fromEntity(trip);
         response.setMemberCount((int) tripMemberRepository.countByTripId(tripId));
@@ -173,7 +142,6 @@ public class TripService {
      * @contract
      *   - pre: userId != null, pageable != null
      *   - post: Returns paginated list of trips
-     *   - calledBy: TripApiController#getUserTrips
      *
      * @param userId The user ID
      * @param pageable Pagination parameters
@@ -208,17 +176,10 @@ public class TripService {
             TripResponse response = TripResponse.fromEntity(trip);
             List<TripMember> tripMembers = membersByTripId.getOrDefault(trip.getId(), List.of());
 
+            // The people with an account; the ones added by name only appear inside the trip
             List<TripResponse.MemberSummary> memberSummaries = tripMembers.stream()
-                    .map(member -> {
-                        User user = userMap.get(member.getUserId());
-                        return TripResponse.MemberSummary.builder()
-                                .userId(member.getUserId())
-                                .nickname(user != null ? user.getNickname() : TripConstants.UNKNOWN_USER_NAME)
-                                .avatarUrl(user != null ? user.getAvatarUrl() : null)
-                                .role(member.getRole())
-                                .build();
-                    })
-                    .collect(Collectors.toList());
+                    .map(member -> summaryOf(member, userMap.get(member.getUserId())))
+                    .toList();
 
             response.setMembers(memberSummaries);
             response.setMemberCount(memberSummaries.size());
@@ -241,8 +202,8 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, request != null, userId != null
      *   - pre: user must be OWNER
-     *   - post: Trip is updated
-     *   - calledBy: TripApiController#updateTrip
+     *   - post: Trip is updated; a field the request leaves out stays as it is
+     *   - post: a new cover replaces the old one, whose file is removed after the commit
      *
      * @param tripId The trip ID
      * @param request The update request
@@ -256,9 +217,7 @@ public class TripService {
     public TripResponse updateTrip(UUID tripId, UpdateTripRequest request, UUID userId) {
         Trip trip = findTripById(tripId);
 
-        if (!permissionChecker.canDelete(tripId, userId)) { // Only owner can update basic info
-            throw new ForbiddenException("只有行程建立者可以修改基本資訊");
-        }
+        permissionChecker.requireOwner(tripId, userId, "修改基本資訊");
 
         // Validate dates if either is being updated
         LocalDate newStartDate = request.getStartDate() != null ? request.getStartDate() : trip.getStartDate();
@@ -281,7 +240,9 @@ public class TripService {
         if (request.getBaseCurrency() != null) {
             trip.setBaseCurrency(request.getBaseCurrency());
         }
-        if (request.getCoverImageUrl() != null) {
+        if (request.getCoverImageUrl() != null && !request.getCoverImageUrl().equals(trip.getCoverImageUrl())) {
+            // The cover it had goes once the new one is the trip's for good
+            coverImages.removeAfterCommit(tripId, trip.getCoverImageUrl());
             trip.setCoverImageUrl(request.getCoverImageUrl());
         }
 
@@ -302,8 +263,8 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - pre: user must be OWNER
-     *   - post: Trip and all related entities are deleted
-     *   - calledBy: TripApiController#deleteTrip
+     *   - post: the trip and everything that belongs to it are deleted (TripDeletion);
+     *           its files are removed after the commit
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -314,84 +275,12 @@ public class TripService {
     public void deleteTrip(UUID tripId, UUID userId) {
         Trip trip = findTripById(tripId);
 
-        if (!permissionChecker.canDelete(tripId, userId)) {
-            throw new ForbiddenException("只有行程建立者可以刪除行程");
-        }
+        permissionChecker.requireOwner(tripId, userId, "刪除行程");
 
-        // Delete related entities (in proper order for FK constraints)
-        // 1. ExpenseSplits first (depends on Expenses)
-        expenseSplitRepository.deleteByTripId(tripId);
-
-        // 2. Expenses (depends on Trip)
-        expenseRepository.deleteByTripId(tripId);
-
-        // 2b. Payments between the trip's people
-        paymentRepository.deleteByTripId(tripId);
-
-        // 3. Documents: collect storage paths, then delete DB records
-        List<String> storagePaths = new ArrayList<>();
-        documentRepository.findByTripIdOrderByCreatedAtDesc(tripId).forEach(doc ->
-            storagePaths.add(tripId + "/" + doc.getFileName())
-        );
-        documentRepository.deleteByTripId(tripId);
-
-        // 4. Activities (depends on Trip)
-        activityRepository.deleteByTripId(tripId);
-
-        // 5. Todos (depends on Trip)
-        todoRepository.deleteByTripId(tripId);
-
-        // 6. InviteLinks (depends on Trip)
-        inviteLinkRepository.deleteByTripId(tripId);
-        shareLinkRepository.deleteByTripId(tripId);
-
-        // 6.5 GhostMembers (depends on Trip)
-        ghostMemberRepository.deleteByTripId(tripId);
-
-        // 7. TripMembers (depends on Trip)
-        tripMemberRepository.deleteByTripId(tripId);
-
-        // 8. Collect cover image path for async deletion
-        String coverImageUrl = trip.getCoverImageUrl();
-
-        // 9. Finally delete the Trip itself
-        tripRepository.delete(trip);
-
-        // 10. Async cleanup of storage files (non-blocking)
-        if (!storagePaths.isEmpty()) {
-            deleteStorageFilesAsync(supabaseProperties.getStorageBucket(), storagePaths, tripId);
-        }
-
-        // 11. Async cleanup of cover image (separate bucket)
-        if (coverImageUrl != null) {
-            String coverPath = extractStoragePath(coverImageUrl);
-            if (coverPath != null) {
-                deleteStorageFilesAsync(supabaseProperties.getCoverImageBucket(), List.of(coverPath), tripId);
-            }
-        }
+        tripDeletion.erase(trip);
 
         log.info("Deleted trip and all related data: {} by user: {}", tripId, userId);
         events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
-    }
-
-    /**
-     * Asynchronously deletes storage files after trip DB records are removed.
-     * Failures are logged but do not affect the caller.
-     */
-    @Async("transportExecutor")
-    public void deleteStorageFilesAsync(String bucket, List<String> paths, UUID tripId) {
-        int success = 0;
-        int failed = 0;
-        for (String path : paths) {
-            try {
-                storageClient.deleteFile(bucket, path);
-                success++;
-            } catch (Exception e) {
-                failed++;
-                log.warn("Failed to delete storage file {} for trip {}: {}", path, tripId, e.getMessage());
-            }
-        }
-        log.info("Async storage cleanup for trip {}: {} deleted, {} failed", tripId, success, failed);
     }
 
     /**
@@ -400,7 +289,6 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: Returns list of members if user can view
-     *   - calledBy: TripApiController#getTripMembers
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -409,9 +297,7 @@ public class TripService {
      */
     @Transactional(readOnly = true)
     public List<TripResponse.MemberSummary> getTripMembers(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         return getMemberSummaries(tripId);
     }
@@ -424,7 +310,6 @@ public class TripService {
      *   - pre: requester must be OWNER
      *   - pre: newRole != OWNER (use transferOwnership instead)
      *   - post: Member's role is updated
-     *   - calledBy: TripApiController#changeMemberRole
      *
      * @param tripId The trip ID
      * @param targetUserId The target member's user ID
@@ -435,9 +320,7 @@ public class TripService {
      */
     @Transactional
     public void changeMemberRole(UUID tripId, UUID targetUserId, Role newRole, UUID requesterId) {
-        if (!permissionChecker.canManageMembers(tripId, requesterId)) {
-            throw new ForbiddenException("只有行程建立者可以變更成員角色");
-        }
+        permissionChecker.requireOwner(tripId, requesterId, "變更成員角色");
 
         if (newRole == Role.OWNER) {
             throw new ValidationException("INVALID_ROLE_CHANGE", "無法將角色變更為 OWNER，請使用轉移所有權功能");
@@ -467,7 +350,6 @@ public class TripService {
      *   - pre: requester must be OWNER
      *   - pre: target cannot be OWNER
      *   - post: Member is removed
-     *   - calledBy: TripApiController#removeMember
      *
      * @param tripId The trip ID
      * @param targetUserId The target member's user ID
@@ -480,7 +362,7 @@ public class TripService {
                 .orElseThrow(() -> ResourceNotFoundException.withCode("MEMBER_NOT_FOUND", "找不到此成員"));
 
         if (member.getRole() == Role.OWNER) {
-            throw new ForbiddenException("無法移除行程建立者");
+            throw new ForbiddenException("不能移除行程建立者。");
         }
 
         if (targetUserId.equals(requesterId)) {
@@ -489,9 +371,7 @@ public class TripService {
             log.info("User {} left trip {}", targetUserId, tripId);
         } else {
             // Removing another member - requires manage permission
-            if (!permissionChecker.canManageMembers(tripId, requesterId)) {
-                throw new ForbiddenException("只有行程建立者可以移除成員");
-            }
+            permissionChecker.requireOwner(tripId, requesterId, "移除成員");
             tripMemberRepository.delete(member);
             log.info("Removed user: {} from trip: {} by: {}", targetUserId, tripId, requesterId);
         }
@@ -541,6 +421,23 @@ public class TripService {
     }
 
     /**
+     * A member as the pages show them.
+     *
+     * @contract
+     *   - pre: member != null; user may be null (the account is gone)
+     *   - post: the user's name and picture, or the name for an unknown person and no picture
+     */
+    private static TripResponse.MemberSummary summaryOf(TripMember member, User user) {
+        return TripResponse.MemberSummary.builder()
+                .userId(member.getUserId())
+                .nickname(user != null ? user.getNickname() : TripConstants.UNKNOWN_USER_NAME)
+                .avatarUrl(user != null ? user.getAvatarUrl() : null)
+                .role(member.getRole())
+                .isGhost(false)
+                .build();
+    }
+
+    /**
      * Gets the member count for a trip.
      *
      * @param tripId The trip ID
@@ -576,16 +473,7 @@ public class TripService {
                 .collect(Collectors.toMap(User::getId, java.util.function.Function.identity()));
 
         List<TripResponse.MemberSummary> summaries = members.stream()
-                .map(member -> {
-                    User user = userMap.get(member.getUserId());
-                    return TripResponse.MemberSummary.builder()
-                            .userId(member.getUserId())
-                            .nickname(user != null ? user.getNickname() : TripConstants.UNKNOWN_USER_NAME)
-                            .avatarUrl(user != null ? user.getAvatarUrl() : null)
-                            .role(member.getRole())
-                            .isGhost(false)
-                            .build();
-                })
+                .map(member -> summaryOf(member, userMap.get(member.getUserId())))
                 .collect(Collectors.toCollection(ArrayList::new));
 
         // Append active ghost members
@@ -602,166 +490,4 @@ public class TripService {
     }
 
     // ===== Cover Image Upload Methods =====
-
-    /**
-     * Uploads a cover image for a trip.
-     *
-     * @contract
-     *   - pre: file != null, file.size <= 5MB
-     *   - pre: file type is JPEG, PNG, or WebP
-     *   - pre: file content matches declared MIME type (magic bytes validated)
-     *   - pre: tripId != null (trip must exist first to prevent orphaned files)
-     *   - pre: user has OWNER or EDITOR permission on the trip
-     *   - post: Image uploaded to storage at covers/{tripId}/{uuid}.{ext}
-     *   - post: Returns public URL of uploaded image
-     *   - calledBy: TripController#createTrip, TripController#updateTrip
-     *
-     * @param tripId The trip ID (required - trip must exist first)
-     * @param userId The user performing the upload
-     * @param file The cover image file
-     * @return The public URL of the uploaded image
-     * @throws ValidationException if file validation fails
-     * @throws ForbiddenException if user lacks permission
-     * @throws IllegalArgumentException if tripId is null
-     */
-    @Transactional
-    public String uploadCoverImage(UUID tripId, UUID userId, MultipartFile file) {
-        // tripId is required to prevent orphaned files
-        if (tripId == null) {
-            throw new IllegalArgumentException("tripId is required - create trip first before uploading cover image");
-        }
-        if (userId == null) {
-            throw new IllegalArgumentException("userId is required for cover image upload");
-        }
-
-        log.debug("Uploading cover image for trip {} by user {}", tripId, userId);
-
-        // Validate file
-        validateCoverImage(file);
-
-        // Permission check
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限修改此行程");
-        }
-
-        // Generate storage path: covers/{tripId}/{uuid}.{ext}
-        String fileExtension = getFileExtension(file.getOriginalFilename());
-        String storedFileName = UUID.randomUUID() + (fileExtension.isEmpty() ? ".jpg" : "." + fileExtension);
-        String storagePath = "covers/" + tripId + "/" + storedFileName;
-
-        try {
-            byte[] content = file.getBytes();
-            String fileUrl = storageClient.uploadFile(
-                    supabaseProperties.getCoverImageBucket(),
-                    storagePath,
-                    content,
-                    file.getContentType()
-            );
-
-            log.info("Uploaded cover image to {}", storagePath);
-            return fileUrl;
-        } catch (IOException e) {
-            log.error("Failed to read cover image content", e);
-            throw new ValidationException("FILE_READ_ERROR", "無法讀取圖片內容");
-        }
-    }
-
-    /**
-     * Deletes a cover image from storage.
-     *
-     * @contract
-     *   - pre: coverImageUrl != null
-     *   - post: File deleted from storage (silently ignores if not found)
-     *   - calledBy: TripController#updateTrip (when replacing cover)
-     *
-     * @param coverImageUrl The URL of the cover image to delete
-     */
-    public void deleteCoverImage(String coverImageUrl) {
-        if (coverImageUrl == null || coverImageUrl.isEmpty()) {
-            return;
-        }
-
-        try {
-            // Extract path from URL
-            String path = extractStoragePath(coverImageUrl);
-            if (path != null) {
-                storageClient.deleteFile(supabaseProperties.getCoverImageBucket(), path);
-                log.info("Deleted old cover image: {}", path);
-            }
-        } catch (Exception e) {
-            log.warn("Failed to delete old cover image: {}", coverImageUrl, e);
-            // Don't throw - old image cleanup failure shouldn't block operation
-        }
-    }
-
-    /**
-     * Checks that a file can be a trip's cover, before anything is stored.
-     *
-     * @contract
-     *   - post: returns normally only for a JPEG, PNG or WebP of at most 5 MB whose content
-     *           is what its type says
-     *   - calledBy: TripService#uploadCoverImage, TripController (to say what is wrong at
-     *               the form's field before the trip is made or changed)
-     *
-     * @param file the chosen file
-     * @throws ValidationException EMPTY_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT or
-     *                             INVALID_FILE_CONTENT
-     */
-    public void validateCoverImage(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new ValidationException("EMPTY_FILE", "請選擇要上傳的封面圖片");
-        }
-
-        if (file.getSize() > MAX_COVER_IMAGE_SIZE) {
-            throw new ValidationException("FILE_TOO_LARGE",
-                    "封面圖片大小超過限制 (最大 5 MB)");
-        }
-
-        String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_IMAGE_TYPES.contains(contentType)) {
-            throw new ValidationException("UNSUPPORTED_FORMAT",
-                    "不支援的圖片格式。支援格式：JPEG, PNG, WebP");
-        }
-
-        if (!FileValidationUtils.matchesMagicBytes(file, contentType)) {
-            log.warn("Image content does not match declared MIME type: {}", contentType);
-            throw new ValidationException("INVALID_FILE_CONTENT",
-                    "圖片內容與宣告的格式不符");
-        }
-    }
-
-
-    private String extractStoragePath(String url) {
-        // Extract path after /public/bucket/
-        // Use coverImageBucket for cover images, not storageBucket (documents)
-        String marker = "/public/" + supabaseProperties.getCoverImageBucket() + "/";
-        int index = url.indexOf(marker);
-        if (index >= 0) {
-            String path = url.substring(index + marker.length());
-
-            // SECURITY: Prevent path traversal attacks
-            if (path.contains("..") || path.contains("//") || path.startsWith("/")) {
-                log.warn("Potential path traversal detected in URL: {}", url);
-                return null;
-            }
-
-            // Validate path starts with expected prefix (covers/)
-            if (!path.startsWith("covers/")) {
-                log.warn("Path does not start with expected prefix: {}", path);
-                return null;
-            }
-
-            return path;
-        }
-        return null;
-    }
-
-    private String getFileExtension(String fileName) {
-        if (fileName == null || !fileName.contains(".")) {
-            return "";
-        }
-        String extension = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
-        // Only allow known safe extensions to prevent executable file uploads
-        return ALLOWED_EXTENSIONS.contains(extension) ? extension : "";
-    }
 }

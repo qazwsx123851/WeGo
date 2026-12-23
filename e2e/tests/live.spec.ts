@@ -11,6 +11,7 @@ import {
   localDay,
   type Companion,
 } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * Other people's changes on an open page (UI refactor 4.2, ADR-008): two people, each in
@@ -42,7 +43,7 @@ const said = (page: Page) => page.getByTestId('toast-info').getByTestId('toast-t
 
 async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 /** Counts what a page fetches again because someone else changed it. */

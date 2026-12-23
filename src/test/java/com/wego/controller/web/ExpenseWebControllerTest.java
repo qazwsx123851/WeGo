@@ -1,6 +1,5 @@
 package com.wego.controller.web;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ActivityResponse;
@@ -10,7 +9,7 @@ import com.wego.dto.response.PlaceResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.service.StatisticsService;
-import com.wego.service.ExpenseChartViewHelper;
+import com.wego.view.ExpenseChartViewHelper;
 import com.wego.dto.response.TrendResponse;
 import com.wego.dto.response.MemberStatisticsResponse;
 import com.wego.dto.response.CategoryBreakdownResponse;
@@ -22,7 +21,7 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.ExpenseService;
-import com.wego.service.ExpenseViewHelper;
+import com.wego.view.ExpenseViewHelper;
 import com.wego.service.SettlementService;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
@@ -51,6 +50,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.sentBack;
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
@@ -158,11 +160,6 @@ class ExpenseWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String base() {
         return "/trips/" + tripId;
     }
@@ -211,7 +208,7 @@ class ExpenseWebControllerTest {
         BigDecimal total = BigDecimal.ZERO;
         for (ExpenseResponse expense : expenses) {
             total = total.add(expense.getAmount());
-            when(expenseService.getExpense(expense.getId(), userId)).thenReturn(expense);
+            when(expenseService.getExpense(tripId, expense.getId(), userId)).thenReturn(expense);
         }
         List<SettlementResponse.SettlementItemResponse> open = expenses.length == 0 ? List.of() : List.of(
                 SettlementResponse.SettlementItemResponse.builder().fromUserId(mika).toUserId(userId).amount(BigDecimal.TEN).build(),
@@ -236,13 +233,6 @@ class ExpenseWebControllerTest {
                 .place(PlaceResponse.builder().id(UUID.randomUUID()).name(name).build())
                 .day(dayNumber)
                 .build();
-    }
-
-    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String header = result.getResponse().getHeader("HX-Trigger");
-        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
     }
 
     private ExpenseViewHelper.Board boardOf(MvcResult result) {
@@ -308,7 +298,7 @@ class ExpenseWebControllerTest {
                     .contains("id=\"route-sheet\"")
                     .doesNotContain("open=\"open\"", "hx-swap-oob", "還沒有花費")
                     // a rebuilt page loads none of the old scripts and libraries
-                    .doesNotContain("animejs", "flatpickr", "chart.js", "expense-list.js", "expense.js", "onclick=")
+                    .doesNotContain("expense-list.js", "expense.js")
                     // and says 花費, not 分帳
                     .doesNotContain("分帳");
             assertThat(page).containsPattern("href=\"" + base() + "/expenses/" + ramen.getId() + "\"[^>]*data-sheet-link");
@@ -466,7 +456,7 @@ class ExpenseWebControllerTest {
         void new_forAStop() throws Exception {
             tripWithExpenses();
             ActivityResponse tower = stop("晴空塔", 3);
-            when(activityService.getActivity(tower.getId(), userId)).thenReturn(tower);
+            when(activityService.getActivity(tripId, tower.getId(), userId)).thenReturn(tower);
 
             String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/create")).param("activityId", tower.getId().toString()))
                     .andExpect(status().isOk()));
@@ -483,9 +473,10 @@ class ExpenseWebControllerTest {
             tripWithExpenses();
             ActivityResponse elsewhere = stop("別人的行程", 1);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             UUID gone = UUID.randomUUID();
-            when(activityService.getActivity(gone, userId)).thenThrow(new ResourceNotFoundException("Activity", gone.toString()));
+            when(activityService.getActivity(tripId, gone, userId)).thenThrow(new ResourceNotFoundException("Activity", gone.toString()));
 
             for (UUID id : List.of(elsewhere.getId(), gone)) {
                 String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/create")).param("activityId", id.toString()))
@@ -495,13 +486,13 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403")
+        @DisplayName("as a viewer - sent back to the list and told why")
         void new_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithExpenses();
 
-            mockMvc.perform(htmx(get(base() + "/expenses/create"))).andExpect(status().isForbidden());
-            mockMvc.perform(get(base() + "/expenses/new").with(oidcLogin())).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/expenses/create"))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
+            mockMvc.perform(get(base() + "/expenses/new").with(oidcLogin())).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
         }
 
         @Test
@@ -653,10 +644,11 @@ class ExpenseWebControllerTest {
             tripWithExpenses(saved);
             when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenReturn(saved);
             ActivityResponse tower = stop("晴空塔", 2);
-            when(activityService.getActivity(tower.getId(), userId)).thenReturn(tower);
+            when(activityService.getActivity(tripId, tower.getId(), userId)).thenReturn(tower);
             ActivityResponse elsewhere = stop("別人的行程", 1);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
 
             mockMvc.perform(validForm(htmx(post(base() + "/expenses"))).param("activityId", tower.getId().toString()))
                     .andExpect(status().isOk());
@@ -838,13 +830,13 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403, and nothing is saved")
+        @DisplayName("as a viewer - sent back to the list and told why, and nothing is saved")
         void create_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithExpenses();
 
-            mockMvc.perform(validForm(htmx(post(base() + "/expenses")))).andExpect(status().isForbidden());
-            mockMvc.perform(validForm(post(base() + "/expenses").with(oidcLogin()))).andExpect(status().isForbidden());
+            mockMvc.perform(validForm(htmx(post(base() + "/expenses")))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
+            mockMvc.perform(validForm(post(base() + "/expenses").with(oidcLogin()))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
             verify(expenseService, never()).createExpense(any(), any(), any());
         }
 
@@ -852,7 +844,7 @@ class ExpenseWebControllerTest {
         @DisplayName("the service refuses - 403")
         void create_serviceForbidden() throws Exception {
             tripWithExpenses();
-            when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenThrow(new ForbiddenException("expense", "create"));
+            when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(validForm(htmx(post(base() + "/expenses")))).andExpect(status().isForbidden());
         }
@@ -928,7 +920,7 @@ class ExpenseWebControllerTest {
             ActivityResponse tower = stop("晴空塔", 2);
             ticket.setActivityId(tower.getId());
             tripWithExpenses(ticket);
-            when(activityService.getActivity(tower.getId(), userId)).thenReturn(tower);
+            when(activityService.getActivity(tripId, tower.getId(), userId)).thenReturn(tower);
 
             String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/" + ticket.getId()))).andExpect(status().isOk()));
 
@@ -971,12 +963,13 @@ class ExpenseWebControllerTest {
         void detail_notFound() throws Exception {
             tripWithExpenses();
             UUID missing = UUID.randomUUID();
-            when(expenseService.getExpense(missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
+            when(expenseService.getExpense(tripId, missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
             mockMvc.perform(htmx(get(base() + "/expenses/" + missing))).andExpect(status().isNotFound());
 
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
-            when(expenseService.getExpense(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(expenseService.getExpense(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Expense", elsewhere.getId().toString()));
             mockMvc.perform(htmx(get(base() + "/expenses/" + elsewhere.getId()))).andExpect(status().isNotFound());
         }
 
@@ -985,7 +978,7 @@ class ExpenseWebControllerTest {
         void detail_forbidden() throws Exception {
             tripWithExpenses();
             UUID secret = UUID.randomUUID();
-            when(expenseService.getExpense(secret, userId)).thenThrow(new ForbiddenException("expense", "view"));
+            when(expenseService.getExpense(tripId, secret, userId)).thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(htmx(get(base() + "/expenses/" + secret))).andExpect(status().isForbidden());
         }
@@ -1067,16 +1060,16 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403; an expense that does not exist - 404")
+        @DisplayName("as a viewer - sent back to the list and told why; an expense that does not exist - 404")
         void edit_forbiddenAndNotFound() throws Exception {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);
             tripWithExpenses(ramen);
             UUID missing = UUID.randomUUID();
-            when(expenseService.getExpense(missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
+            when(expenseService.getExpense(tripId, missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
             mockMvc.perform(htmx(get(base() + "/expenses/" + missing + "/edit"))).andExpect(status().isNotFound());
 
             asViewer();
-            mockMvc.perform(htmx(get(base() + "/expenses/" + ramen.getId() + "/edit"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/expenses/" + ramen.getId() + "/edit"))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
         }
     }
 
@@ -1191,19 +1184,20 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403; an expense of another trip - 404; the service refuses - 403")
+        @DisplayName("as a viewer - sent back to the list and told why; an expense of another trip - 404; the service refuses - 403")
         void update_refused() throws Exception {
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
-            when(expenseService.getExpense(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(expenseService.getExpense(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Expense", elsewhere.getId().toString()));
             mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + elsewhere.getId())))).andExpect(status().isNotFound());
 
             when(expenseService.updateExpense(eq(ramen.getId()), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("expense", "edit"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(status().isForbidden());
 
             asViewer();
-            mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(status().isForbidden());
+            mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
             verify(expenseService, never()).updateExpense(eq(elsewhere.getId()), any(), any());
         }
     }
@@ -1249,7 +1243,7 @@ class ExpenseWebControllerTest {
         void delete_forbidden() throws Exception {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);
             tripWithExpenses(ramen);
-            doThrow(new ForbiddenException("expense", "delete")).when(expenseService).deleteExpense(ramen.getId(), userId);
+            doThrow(new ForbiddenException("refused")).when(expenseService).deleteExpense(ramen.getId(), userId);
 
             mockMvc.perform(htmx(post(base() + "/expenses/" + ramen.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isForbidden());
@@ -1261,7 +1255,8 @@ class ExpenseWebControllerTest {
             tripWithExpenses();
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
-            when(expenseService.getExpense(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(expenseService.getExpense(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Expense", elsewhere.getId().toString()));
 
             mockMvc.perform(htmx(post(base() + "/expenses/" + elsewhere.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isNotFound());

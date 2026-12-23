@@ -14,7 +14,6 @@ import java.util.UUID;
  *
  * @contract
  *   - invariant: amount is in `currency`, the trip's currency when it was recorded
- *   - calledBy: SettlementService#getPayments
  */
 @Data
 @Builder

@@ -18,7 +18,6 @@ import java.util.UUID;
  *   - invariant: userBalance is positive when the others owe the member, negative when the
  *                member owes the others, zero when neither; the same figure as on the
  *                trip's own expense page
- *   - calledBy: GlobalExpenseService#getTripSummaries
  */
 @Data
 @Builder

@@ -9,8 +9,8 @@ import com.wego.service.SettlementService;
 import com.wego.service.ShareLinkService;
 import com.wego.service.StatisticsService;
 import com.wego.service.TodoService;
-import com.wego.service.TripOverviewViewHelper;
-import com.wego.service.TripViewHelper;
+import com.wego.view.TripOverviewViewHelper;
+import com.wego.view.TripViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,11 +27,6 @@ import java.util.function.Supplier;
  * The overview is the page under more than one address: the trip itself, and the sheets
  * that open over it (the members, the trip's settings). Each of their controllers shows the
  * same page, so the model is built here once.
- *
- * @contract
- *   - calledBy: TripController, MemberWebController
- *   - calls: TripViewHelper#phaseOf, TripOverviewViewHelper#build and the services of what
- *            the trip's phase shows
  */
 @Component
 @RequiredArgsConstructor
@@ -89,7 +84,7 @@ public class TripOverviewModel {
                 after ? null : load("stops", id, () -> activityService.getActivitiesByTrip(id, userId)),
                 before ? load("todos", id, () -> todoService.getTodosByTrip(id, userId)) : null,
                 during ? load("expenses", id, () -> expenseService.getExpensesByTrip(id, userId)) : null,
-                during ? load("documents", id, () -> documentService.getDocumentsByTrip(id, userId, false)) : null,
+                during ? load("documents", id, () -> documentService.getDocumentsByTrip(id, userId)) : null,
                 after ? load("settlement", id, () -> settlementService.calculateSettlement(id, userId)) : null,
                 after ? load("categories", id, () -> statisticsService.getCategoryBreakdown(id, userId)) : null)));
     }
@@ -99,12 +94,7 @@ public class TripOverviewModel {
      * of them cannot be read the rest is still worth showing, and the page it belongs to
      * will say what is wrong.
      */
-    private <T> T load(String what, UUID tripId, Supplier<T> source) {
-        try {
-            return source.get();
-        } catch (RuntimeException e) {
-            log.warn("Overview of trip {}: could not load {}: {}", tripId, what, e.getMessage());
-            return null;
-        }
+    private static <T> T load(String what, UUID tripId, Supplier<T> source) {
+        return PagePart.orNull("the " + what + " of trip " + tripId + " for its overview", source);
     }
 }

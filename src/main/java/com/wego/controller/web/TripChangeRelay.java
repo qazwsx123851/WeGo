@@ -1,7 +1,7 @@
 package com.wego.controller.web;
 
-import com.wego.service.TripChanged;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripChanged;
+import com.wego.events.TripEventHub;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,8 +24,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * @contract
  *   - invariant: a change that was rolled back is not passed on
  *   - invariant: never throws: failing to tell the others does not fail a write
- *   - calledBy: Spring, after the commit of the transaction a TripChanged was published in
- *               (at once when there was no transaction)
  */
 @Component
 @RequiredArgsConstructor

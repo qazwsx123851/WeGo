@@ -11,8 +11,6 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
-import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
-import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,7 +31,6 @@ import java.util.UUID;
  * @contract
  *   - pre: Application is running with "test" or "e2e" profile
  *   - post: Creates or uses test user and establishes authenticated session
- *   - calledBy: E2E test fixtures
  */
 @RestController
 @RequestMapping("/api/test")

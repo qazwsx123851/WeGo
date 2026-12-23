@@ -55,7 +55,6 @@ public final class CurrencyConverter {
      *   - pre: amount != null
      *   - pre: rate != null and rate > 0
      *   - post: returns amount * rate, rounded to 2 decimal places
-     *   - calledBy: ExchangeRateService#convert
      *
      * @param amount The amount to convert
      * @param rate The exchange rate (1 source = X target)
@@ -77,7 +76,6 @@ public final class CurrencyConverter {
      *   - pre: fromRate != null and fromRate > 0 (source currency to USD)
      *   - pre: toRate != null and toRate > 0 (target currency to USD)
      *   - post: returns (amount / fromRate) * toRate
-     *   - calledBy: ExchangeRateService#convertCrossRate
      *
      * @param amount The amount to convert
      * @param fromRate Rate of source currency to USD (1 USD = X source)
@@ -101,7 +99,6 @@ public final class CurrencyConverter {
      *   - pre: fromRate != null and fromRate > 0
      *   - pre: toRate != null and toRate > 0
      *   - post: returns toRate / fromRate
-     *   - calledBy: ExchangeRateService#getCrossRate
      *
      * @param fromRate Rate of source currency to base (1 base = X source)
      * @param toRate Rate of target currency to base (1 base = X target)

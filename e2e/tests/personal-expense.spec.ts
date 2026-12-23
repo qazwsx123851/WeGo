@@ -10,6 +10,7 @@ import {
   type ApiResponse,
   transitionOver,
 } from '../fixtures/test-setup';
+import { appReady, expectClosed, expectOpen, isSameDocument, markDocument, pathAndQuery } from '../fixtures/page';
 
 /**
  * The page of a person's own spending (UI refactor 3.3.7, 3.3.8, 3.3.10): what they recorded
@@ -71,12 +72,10 @@ const personalPath = (tripId: string) => `/trips/${tripId}/expenses?tab=personal
 
 async function openPersonal(page: Page, tripId: string): Promise<void> {
   await page.goto(personalPath(tripId));
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 const sheet = (page: Page) => page.getByTestId('route-sheet');
-const expectOpen = (page: Page) => expect(sheet(page)).toHaveAttribute('data-open', /.*/);
-const expectClosed = (page: Page) => expect(sheet(page)).not.toHaveAttribute('data-open', /.*/);
 const rows = (page: Page) => page.getByTestId('personal-row');
 const sharedRows = (page: Page) => page.getByTestId('personal-row-shared');
 const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
@@ -88,15 +87,6 @@ const amount = (page: Page) => page.getByTestId('personal-amount');
 const toasts = (page: Page) => page.getByTestId('toast-region');
 /** A choice drawn as a chip: the radio button itself is one pixel, its label is what is pressed. */
 const chip = (page: Page, testId: string) => page.locator('label').filter({ has: page.getByTestId(testId) });
-const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search;
-
-async function markDocument(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
-  });
-}
-const isSameDocument = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
 
 async function setBudget(page: Page, value: string): Promise<void> {
   await page.getByTestId('personal-budget-edit').click();
@@ -122,7 +112,7 @@ test.describe('Personal spending page', () => {
     // The first one: the sheet opens on the form, with an address of its own
     await page.getByTestId('personal-add-first').click();
     await expectOpen(page);
-    await expect.poll(() => path(page)).toBe(`/trips/${tripId}/personal-expenses/create`);
+    await expect.poll(() => pathAndQuery(page)).toBe(`/trips/${tripId}/personal-expenses/create`);
     await expect(page.locator('#route-sheet-title')).toHaveText('記一筆自己的');
     await expect(amount(page)).toBeFocused();
     // Today, inside the trip's days; the trip's own currency; nobody else to choose
@@ -140,7 +130,7 @@ test.describe('Personal spending page', () => {
 
     // The sheet closes; the row, the total and the pictures are there without a reload
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
     await expect(rows(page)).toHaveCount(1);
     await expect(rowOf(page, '一蘭拉麵')).toContainText('¥1,500');
     await expect(rowOf(page, '一蘭拉麵')).toContainText('自己記的');
@@ -188,7 +178,7 @@ test.describe('Personal spending page', () => {
     await expect(page.getByTestId('personal-description')).toHaveValue('藥妝');
     await expect(page.getByTestId('personal-notes')).toHaveValue('送人的');
     await expect(page.getByTestId('expense-category-shopping')).toBeChecked();
-    await expect.poll(() => path(page)).toBe(`/trips/${tripId}/personal-expenses/create`);
+    await expect.poll(() => pathAndQuery(page)).toBe(`/trips/${tripId}/personal-expenses/create`);
 
     // A day outside the trip (typed past the picker's limits)
     await amount(page).fill('9000');
@@ -212,7 +202,7 @@ test.describe('Personal spending page', () => {
     await amount(page).fill('1');
     await page.getByTestId('personal-cancel').click();
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
     await expect(rows(page)).toHaveCount(1);
   });
 
@@ -229,7 +219,7 @@ test.describe('Personal spending page', () => {
     // The sheet, with its own address; something that is not a number comes back with what to do
     await page.getByTestId('personal-budget-edit').click();
     await expectOpen(page);
-    await expect.poll(() => path(page)).toBe(`/trips/${tripId}/personal-expenses/budget/edit`);
+    await expect.poll(() => pathAndQuery(page)).toBe(`/trips/${tripId}/personal-expenses/budget/edit`);
     await expect(page.locator('#route-sheet-title')).toHaveText('個人預算');
     await page.getByTestId('budget-save').click();
     await expect(page.getByTestId('budget-amount-field')).toContainText('請輸入預算。');
@@ -242,7 +232,7 @@ test.describe('Personal spending page', () => {
     await page.getByTestId('budget-amount').fill('50000');
     await page.getByTestId('budget-save').click();
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
     await expect(budget(page)).toHaveAttribute('data-level', 'ok');
     await expect(page.getByTestId('personal-budget-amount')).toHaveText('¥50,000');
     await expect(budget(page)).toContainText('已使用 9%，還剩 ¥45,500。');
@@ -297,7 +287,7 @@ test.describe('Personal spending page', () => {
     await expect(hotel).not.toHaveAttribute('data-sheet-link', /.*/);
     await hotel.click();
     await page.waitForURL(new RegExp(`/trips/${tripId}/expenses/[0-9a-f-]{36}$`));
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(sheet(page)).toContainText('飯店');
     await expect(sheet(page)).toContainText('¥60,000');
@@ -313,7 +303,7 @@ test.describe('Personal spending page', () => {
     // The row opens the form holding the expense
     await rowOf(page, '一蘭拉麵').click();
     await expectOpen(page);
-    await expect.poll(() => path(page)).toMatch(new RegExp(`^/trips/${tripId}/personal-expenses/[0-9a-f-]{36}/edit$`));
+    await expect.poll(() => pathAndQuery(page)).toMatch(new RegExp(`^/trips/${tripId}/personal-expenses/[0-9a-f-]{36}/edit$`));
     await expect(page.locator('#route-sheet-title')).toHaveText('編輯花費');
     await expect(amount(page)).toHaveValue(/1,?500/);
     await expect(page.getByTestId('personal-description')).toHaveValue('一蘭拉麵');
@@ -356,7 +346,7 @@ test.describe('Personal spending page', () => {
     await expect(rowOf(page, '藥妝')).toHaveCount(0);
     await expect(total(page)).toHaveText('¥1,800');
     await expect(toasts(page)).toContainText('已刪除：藥妝');
-    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
     expect(await isSameDocument(page)).toBe(true);
 
     // The last one deleted: the empty state is back
@@ -419,21 +409,21 @@ test.describe('Personal spending page', () => {
       [`/trips/${tripId}/personal-expenses/budget/edit`, 'budget-form'],
     ] as const) {
       await page.goto(address);
-      await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+      await appReady(page);
       await expectOpen(page);
       await expect(page.getByTestId(testId)).toBeVisible();
       await expect(rows(page)).toHaveCount(1);
       // Closing leads to the page
       await page.getByTestId('route-sheet-close').click();
       await expectClosed(page);
-      await expect.poll(() => path(page)).toBe(personalPath(tripId));
+      await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
     }
 
     // Opened from the page: reload keeps it, back closes it, forward opens it again
     await rowOf(page, '一蘭拉麵').click();
     await expectOpen(page);
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(page.getByTestId('personal-description')).toHaveValue('一蘭拉麵');
 
@@ -442,14 +432,14 @@ test.describe('Personal spending page', () => {
     await expectOpen(page);
     await page.goBack();
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
     await page.goForward();
     await expectOpen(page);
     await expect(page.getByTestId('personal-form')).toBeVisible();
 
     // The address the demo uses for the page leads to it
     await page.goto(`/trips/${tripId}/personal-expenses`);
-    await expect.poll(() => path(page)).toBe(personalPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(personalPath(tripId));
   });
 
   test('E2E-PE-008: without JavaScript: the forms are pages, saving redirects', async ({ page, browser, baseURL }) => {
@@ -515,10 +505,10 @@ test.describe('Personal spending page', () => {
       if (/personal-expenses\/(create|budget)/.test(request.url())) formLoads.push(request.url());
     });
     await page.goto('/demo/trip/expenses');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('expense-tab-personal').click();
     await page.waitForURL(/\/demo\/trip\/personal-expenses$/);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     await expect(page.getByTestId('demo-note')).toContainText('這是範例行程');
     await expect(page.getByTestId('expense-tab-personal')).toHaveAttribute('aria-selected', 'true');
@@ -542,7 +532,7 @@ test.describe('Personal spending page', () => {
 
     expect(writes).toEqual([]);
     expect(formLoads).toEqual([]);
-    await expect.poll(() => path(page)).toBe('/demo/trip/personal-expenses');
+    await expect.poll(() => pathAndQuery(page)).toBe('/demo/trip/personal-expenses');
   });
 
   test('E2E-PE-010: on a phone nothing scrolls sideways and the buttons are large enough', async ({ page }) => {

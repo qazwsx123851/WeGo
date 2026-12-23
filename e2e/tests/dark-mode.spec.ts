@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
+import { appReady } from '../fixtures/page';
 
 /**
  * Light, dark, or as the device: the choice on 「我的」 (js/lib/theme.js), and the theme on
@@ -31,7 +32,6 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 const CHOICE_OFFERED = false;
 const NOT_OFFERED = 'The choice of look is not offered for now: templates/profile/index.html';
 
-const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 const isDark = (page: Page) => page.evaluate(() => document.documentElement.classList.contains('dark'));
 const stored = (page: Page) => page.evaluate(() => localStorage.getItem('theme'));
 const option = (page: Page, value: 'system' | 'light' | 'dark') => page.locator(`#theme-choice [data-value="${value}"]`);
@@ -40,7 +40,7 @@ const pageColour = (page: Page) => page.evaluate(() => getComputedStyle(document
 async function openProfile(page: Page): Promise<void> {
   await authenticateTestUser(page, { email: uniqueEmail('theme'), name: '小明' });
   await page.goto('/profile');
-  await ready(page);
+  await appReady(page);
 }
 
 test.describe('Theme', () => {
@@ -100,10 +100,10 @@ test.describe('Theme', () => {
     }
 
     await page.goto('/profile');
-    await ready(page);
+    await appReady(page);
     await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
     await page.reload();
-    await ready(page);
+    await appReady(page);
     expect(await isDark(page)).toBe(true);
     await expect(option(page, 'dark')).toHaveAttribute('aria-checked', 'true');
 
@@ -143,7 +143,7 @@ test.describe('Theme', () => {
     expect(await isDark(page)).toBe(true);
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto('/profile');
-    await ready(page);
+    await appReady(page);
     expect(await isDark(page)).toBe(false);
     await expect(option(page, 'system')).toHaveAttribute('aria-checked', 'true');
   });
@@ -161,7 +161,7 @@ test.describe('Theme', () => {
     expect(await isDark(page)).toBe(false);
 
     await page.reload();
-    await ready(page);
+    await appReady(page);
     expect(await isDark(page)).toBe(false);
     await expect(option(page, 'light')).toHaveAttribute('aria-checked', 'true');
 
@@ -255,7 +255,7 @@ test.describe('Theme', () => {
 
     // The rest of the page is as it was
     await page.goto('/profile');
-    await ready(page);
+    await appReady(page);
     await expect(page.getByTestId('profile-edit')).toBeVisible();
     await expect(page.getByTestId('auth-logout')).toBeVisible();
   });

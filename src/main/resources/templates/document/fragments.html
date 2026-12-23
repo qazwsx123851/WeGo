@@ -158,12 +158,7 @@
             </p>
         </div>
 
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${pageHref}" data-sheet-close data-testid="document-upload-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label='上傳', variant='accent', type='submit', icon='upload', testid='document-upload')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${pageHref}, cancelTestid='document-upload-cancel', saveLabel='上傳', saveTestid='document-upload', saveIcon='upload')}"></div>
     </form>
 </div>
 

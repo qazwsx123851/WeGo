@@ -28,8 +28,6 @@ import org.springframework.web.bind.annotation.GetMapping;
  *
  * @contract
  *   - invariant: neither address reads the session or anything about the reader
- *   - calledBy: js/lib/offline.js (registration), the browser (update checks),
- *               js/lib/offline-worker.js (the fallback page)
  */
 @Controller
 @RequiredArgsConstructor
@@ -49,7 +47,6 @@ public class ServiceWorkerController {
      *           on, the one that removes it when it is off
      *   - post: never stored by the browser's HTTP cache, so a new release or the switch
      *           is seen at the next page
-     *   - calledBy: GET /sw.js
      */
     @GetMapping("/sw.js")
     public ResponseEntity<Resource> worker() {
@@ -64,7 +61,6 @@ public class ServiceWorkerController {
      * @contract
      *   - post: the page that says "this was not kept on this device"
      *   - throws: ResourceNotFoundException (the 404 page) when the feature is turned off
-     *   - calledBy: GET /offline (the service worker, to keep it for later)
      */
     @GetMapping("/offline")
     public String fallback() {

@@ -1,6 +1,5 @@
 package com.wego.entity;
 
-import com.wego.domain.geo.GeoUtils;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -84,21 +83,6 @@ public class Place {
     @Column(name = "created_at", nullable = false)
     @Builder.Default
     private Instant createdAt = Instant.now();
-
-    /**
-     * Calculates the distance to another place using Haversine formula.
-     *
-     * @contract
-     *   - pre: other != null
-     *   - post: returns distance in meters >= 0
-     *   - calledBy: RouteOptimizer, ActivityService
-     *
-     * @param other The other place
-     * @return Distance in meters
-     */
-    public double distanceTo(Place other) {
-        return GeoUtils.haversineDistanceMeters(this.latitude, this.longitude, other.latitude, other.longitude);
-    }
 
     /**
      * Equality based on ID for JPA entity identity.

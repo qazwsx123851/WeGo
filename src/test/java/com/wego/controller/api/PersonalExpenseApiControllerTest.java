@@ -9,6 +9,7 @@ import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.PersonalExpenseService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -75,13 +76,7 @@ class PersonalExpenseApiControllerTest {
         expenseId = UUID.randomUUID();
         userId = UUID.randomUUID();
 
-        User testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        User testUser = TestUsers.user(userId, "Test User");
 
         // Create UserPrincipal with attributes containing "sub" for authentication
         Map<String, Object> attributes = Map.of("sub", userId.toString());
@@ -108,7 +103,7 @@ class PersonalExpenseApiControllerTest {
         void listPersonalExpenses_withValidTrip_shouldReturn200() throws Exception {
             // Given
             List<PersonalExpenseItemResponse> items = Collections.singletonList(testItemResponse);
-            when(personalExpenseService.getPersonalExpenses(any(UUID.class), eq(tripId)))
+            when(personalExpenseService.getPersonalExpenses(eq(tripId), any(UUID.class)))
                     .thenReturn(items);
 
             // When & Then
@@ -138,8 +133,7 @@ class PersonalExpenseApiControllerTest {
                     .expenseDate(LocalDate.now())
                     .build();
 
-            when(personalExpenseService.createPersonalExpense(
-                    any(UUID.class), eq(tripId), any(CreatePersonalExpenseRequest.class)))
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(CreatePersonalExpenseRequest.class), any(UUID.class)))
                     .thenReturn(testItemResponse);
 
             // When & Then
@@ -196,8 +190,7 @@ class PersonalExpenseApiControllerTest {
                     .originalCurrency("TWD")
                     .build();
 
-            when(personalExpenseService.updatePersonalExpense(
-                    eq(expenseId), any(UUID.class), any(UpdatePersonalExpenseRequest.class)))
+            when(personalExpenseService.updatePersonalExpense(eq(tripId), eq(expenseId), any(UpdatePersonalExpenseRequest.class), any(UUID.class)))
                     .thenReturn(updatedResponse);
 
             // When & Then
@@ -222,7 +215,7 @@ class PersonalExpenseApiControllerTest {
         void deletePersonalExpense_withValidInput_shouldReturn204() throws Exception {
             // Given
             doNothing().when(personalExpenseService)
-                    .deletePersonalExpense(eq(expenseId), any(UUID.class));
+                    .deletePersonalExpense(eq(tripId), eq(expenseId), any(UUID.class));
 
             // When & Then
             mockMvc.perform(delete("/api/trips/{tripId}/personal-expenses/{id}", tripId, expenseId)
@@ -249,7 +242,7 @@ class PersonalExpenseApiControllerTest {
                     .budgetStatus(PersonalExpenseSummaryResponse.BudgetStatus.GREEN)
                     .build();
 
-            when(personalExpenseService.getPersonalSummary(any(UUID.class), eq(tripId)))
+            when(personalExpenseService.getPersonalSummary(eq(tripId), any(UUID.class)))
                     .thenReturn(summaryResponse);
 
             // When & Then
@@ -275,7 +268,7 @@ class PersonalExpenseApiControllerTest {
                     .build();
 
             doNothing().when(personalExpenseService)
-                    .setPersonalBudget(eq(tripId), any(UUID.class), any(SetPersonalBudgetRequest.class));
+                    .setPersonalBudget(eq(tripId), any(SetPersonalBudgetRequest.class), any(UUID.class));
 
             // When & Then
             mockMvc.perform(put("/api/trips/{tripId}/personal-expenses/budget", tripId)

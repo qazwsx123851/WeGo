@@ -1,6 +1,6 @@
 package com.wego.service;
 
-import com.wego.config.SupabaseProperties;
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
@@ -12,19 +12,15 @@ import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
-import com.wego.repository.ActivityRepository;
-import com.wego.repository.DocumentRepository;
-import com.wego.repository.ExpenseRepository;
-import com.wego.repository.ExpenseSplitRepository;
-import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
-import com.wego.repository.InviteLinkRepository;
-import com.wego.repository.ShareLinkRepository;
-import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
-import com.wego.service.external.StorageClient;
+import com.wego.testsupport.TestUsers;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Page;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -39,8 +35,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import com.wego.events.TripArea;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -66,40 +65,16 @@ class TripServiceTest {
     private UserRepository userRepository;
 
     @Mock
-    private ActivityRepository activityRepository;
-
-    @Mock
-    private ExpenseRepository expenseRepository;
-
-    @Mock
-    private ExpenseSplitRepository expenseSplitRepository;
-
-    @Mock
-    private PaymentRepository paymentRepository;
-
-    @Mock
-    private DocumentRepository documentRepository;
-
-    @Mock
-    private TodoRepository todoRepository;
-
-    @Mock
-    private InviteLinkRepository inviteLinkRepository;
-
-    @Mock
-    private ShareLinkRepository shareLinkRepository;
-
-    @Mock
     private GhostMemberRepository ghostMemberRepository;
 
     @Mock
     private PermissionChecker permissionChecker;
 
     @Mock
-    private StorageClient storageClient;
+    private CoverImageService coverImages;
 
     @Mock
-    private SupabaseProperties supabaseProperties;
+    private TripDeletion tripDeletion;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -112,13 +87,8 @@ class TripServiceTest {
 
     @BeforeEach
     void setUp() {
-        testUser = User.builder()
-                .id(UUID.randomUUID())
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("test-id")
-                .build();
+        TestPermissions.enforce(permissionChecker);
+        testUser = TestUsers.user(UUID.randomUUID(), "Test User");
 
         tripId = UUID.randomUUID();
     }
@@ -281,7 +251,7 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
             when(tripRepository.save(any(Trip.class))).thenReturn(trip);
             when(tripMemberRepository.countByTripId(tripId)).thenReturn(1L);
 
@@ -307,11 +277,103 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(false);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(false);
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.updateTrip(tripId, request, testUser.getId()));
             Announced.nothing(events);
+        }
+    }
+
+    @Nested
+    @DisplayName("getUserTrips: the trips on someone's list")
+    class UserTrips {
+
+        private final Pageable firstPage = PageRequest.of(0, 10);
+
+        private Trip trip(UUID id, String title) {
+            return Trip.builder().id(id).title(title).startDate(LocalDate.now().plusDays(1))
+                    .endDate(LocalDate.now().plusDays(5)).ownerId(testUser.getId()).build();
+        }
+
+        @Test
+        @DisplayName("each trip carries its members with an account, their number, and the role of the one asking")
+        void membersAndRole() {
+            UUID other = UUID.randomUUID();
+            UUID mikaId = UUID.randomUUID();
+            UUID goneId = UUID.randomUUID();
+            when(tripRepository.findTripsByMemberId(testUser.getId(), firstPage))
+                    .thenReturn(new PageImpl<>(List.of(trip(tripId, "東京"), trip(other, "大阪")), firstPage, 2));
+            when(tripMemberRepository.findByTripIdIn(List.of(tripId, other))).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(testUser.getId()).role(Role.OWNER).build(),
+                    TripMember.builder().tripId(tripId).userId(mikaId).role(Role.EDITOR).build(),
+                    TripMember.builder().tripId(other).userId(testUser.getId()).role(Role.VIEWER).build(),
+                    TripMember.builder().tripId(other).userId(goneId).role(Role.OWNER).build()));
+            when(userRepository.findAllById(Set.of(testUser.getId(), mikaId, goneId)))
+                    .thenReturn(List.of(testUser, TestUsers.user(mikaId, "美香")));
+
+            Page<TripResponse> page = tripService.getUserTrips(testUser.getId(), firstPage);
+
+            TripResponse tokyo = page.getContent().get(0);
+            assertEquals(2, tokyo.getMemberCount());
+            assertEquals(Role.OWNER, tokyo.getCurrentUserRole());
+            assertEquals(List.of("Test User", "美香"),
+                    tokyo.getMembers().stream().map(TripResponse.MemberSummary::getNickname).toList());
+            TripResponse osaka = page.getContent().get(1);
+            assertEquals(Role.VIEWER, osaka.getCurrentUserRole());
+            // a member whose account is gone still counts, under the name for an unknown person
+            assertEquals(List.of("Test User", com.wego.domain.TripConstants.UNKNOWN_USER_NAME),
+                    osaka.getMembers().stream().map(TripResponse.MemberSummary::getNickname).toList());
+            // the list does not go looking for the people added by name only
+            verifyNoInteractions(ghostMemberRepository);
+        }
+
+        @Test
+        @DisplayName("no trips - an empty page, and nobody is looked up")
+        void none() {
+            when(tripRepository.findTripsByMemberId(testUser.getId(), firstPage)).thenReturn(Page.empty(firstPage));
+
+            assertTrue(tripService.getUserTrips(testUser.getId(), firstPage).isEmpty());
+            verifyNoInteractions(tripMemberRepository, userRepository);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateTrip: the cover")
+    class UpdateCover {
+
+        private Trip tripWithCover(String cover) {
+            Trip trip = Trip.builder().id(tripId).title("Test").startDate(LocalDate.now().plusDays(1))
+                    .endDate(LocalDate.now().plusDays(5)).ownerId(testUser.getId()).coverImageUrl(cover).build();
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
+            when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            return trip;
+        }
+
+        @Test
+        @DisplayName("a new cover - it is the trip's, and the one it replaces is removed after the commit")
+        void replaced() {
+            Trip trip = tripWithCover("https://files.example/old.png");
+
+            tripService.updateTrip(tripId, UpdateTripRequest.builder().coverImageUrl("https://files.example/new.png").build(),
+                    testUser.getId());
+
+            assertEquals("https://files.example/new.png", trip.getCoverImageUrl());
+            verify(coverImages).removeAfterCommit(tripId, "https://files.example/old.png");
+        }
+
+        @Test
+        @DisplayName("no cover in the request, or the one it already has - the cover stays and nothing is removed")
+        void kept() {
+            Trip trip = tripWithCover("https://files.example/old.png");
+
+            tripService.updateTrip(tripId, UpdateTripRequest.builder().title("改名").build(), testUser.getId());
+            tripService.updateTrip(tripId, UpdateTripRequest.builder().coverImageUrl("https://files.example/old.png").build(),
+                    testUser.getId());
+
+            assertEquals("https://files.example/old.png", trip.getCoverImageUrl());
+            verifyNoInteractions(coverImages);
         }
     }
 
@@ -331,13 +393,11 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
 
             tripService.deleteTrip(tripId, testUser.getId());
 
-            verify(tripMemberRepository).deleteByTripId(tripId);
-            verify(paymentRepository).deleteByTripId(tripId);
-            verify(tripRepository).delete(trip);
+            verify(tripDeletion).erase(trip);
             Announced.changed(events, tripId, TripArea.TRIP);
         }
 
@@ -353,10 +413,11 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(false);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(false);
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.deleteTrip(tripId, testUser.getId()));
+            verify(tripDeletion, never()).erase(any());
             Announced.nothing(events);
         }
     }

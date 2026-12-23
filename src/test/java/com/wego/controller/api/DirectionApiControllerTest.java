@@ -24,13 +24,12 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -45,7 +44,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(DirectionApiController.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestSecurityConfig.class)
+// MapLookupService is the real one, over the mocked client and cache
+@Import({TestSecurityConfig.class, com.wego.service.MapLookupService.class})
 class DirectionApiControllerTest {
 
     @Autowired
@@ -86,7 +86,6 @@ class DirectionApiControllerTest {
                 .build();
 
         // Configure rate limit service to allow requests by default
-        when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
 
         // CacheManager mock returns null for getCache() by default = cache miss
     }
@@ -352,7 +351,7 @@ class DirectionApiControllerTest {
             // Given
             when(googleMapsClient.getDirections(
                     anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(TransportMode.class)))
-                    .thenThrow(new GoogleMapsException("NO_ROUTE_FOUND", "No route could be found"));
+                    .thenThrow(GoogleMapsException.noRoute("No route could be found"));
 
             // When & Then
             mockMvc.perform(get("/api/directions")
@@ -368,7 +367,7 @@ class DirectionApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getDirections_notAuthenticated_shouldReturn403() throws Exception {
             // When & Then
             mockMvc.perform(get("/api/directions")
@@ -376,7 +375,8 @@ class DirectionApiControllerTest {
                             .param("originLng", "151.2153")
                             .param("destLat", "-33.8523")
                             .param("destLng", "151.2108"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
 
         @Test

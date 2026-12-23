@@ -18,24 +18,22 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.PaymentRepository;
 import com.wego.repository.TripRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
+import com.wego.domain.trip.ParticipantInfo;
 
 /**
  * Who still owes whom in a trip, and the payments that were made.
@@ -63,8 +61,6 @@ import java.util.stream.Collectors;
 @Service
 public class SettlementService {
 
-    private static final String CACHE = "settlement";
-
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
     private final PaymentRepository paymentRepository;
@@ -73,8 +69,7 @@ public class SettlementService {
     private final PermissionChecker permissionChecker;
     private final DebtSimplifier debtSimplifier;
     private final ExchangeRateService exchangeRateService;
-    private final StatisticsService statisticsService;
-    private final CacheManager cacheManager;
+    private final TripMoneyCaches caches;
     private final ApplicationEventPublisher events;
 
     /**
@@ -92,8 +87,7 @@ public class SettlementService {
      * @param permissionChecker Permission checker
      * @param debtSimplifier Debt simplifier algorithm
      * @param exchangeRateService Exchange rate service (optional, can be null)
-     * @param statisticsService Statistics service for cache eviction
-     * @param cacheManager Cache manager for the settlement cache
+     * @param caches What is kept about the trip's money (the settlement, the statistics)
      * @param events Where a change of the trip is announced (TripChanged)
      */
     public SettlementService(
@@ -105,8 +99,7 @@ public class SettlementService {
             PermissionChecker permissionChecker,
             DebtSimplifier debtSimplifier,
             @Nullable ExchangeRateService exchangeRateService,
-            @Nullable StatisticsService statisticsService,
-            CacheManager cacheManager,
+            TripMoneyCaches caches,
             ApplicationEventPublisher events) {
         this.expenseRepository = expenseRepository;
         this.expenseSplitRepository = expenseSplitRepository;
@@ -116,8 +109,7 @@ public class SettlementService {
         this.permissionChecker = permissionChecker;
         this.debtSimplifier = debtSimplifier;
         this.exchangeRateService = exchangeRateService;
-        this.statisticsService = statisticsService;
-        this.cacheManager = cacheManager;
+        this.caches = caches;
         this.events = events;
     }
 
@@ -130,8 +122,6 @@ public class SettlementService {
      *   - post: the payments that would clear what is still owed, and each person's balance
      *           (userBalances): expenses' shares less the payments recorded
      *   - post: the permission is checked on every call, also when the answer was kept
-     *   - calledBy: ExpenseApiController#getSettlement, SettlementWebController,
-     *               ExpenseWebController, TripOverviewModel, GlobalExpenseService
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -141,11 +131,8 @@ public class SettlementService {
      */
     @Transactional(readOnly = true)
     public SettlementResponse calculateSettlement(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
-        Cache cache = cacheManager.getCache(CACHE);
-        SettlementResponse kept = cache != null ? cache.get(tripId, SettlementResponse.class) : null;
+        permissionChecker.requireView(tripId, userId);
+        SettlementResponse kept = caches.settlement(tripId, SettlementResponse.class);
         if (kept != null) {
             return kept;
         }
@@ -153,8 +140,8 @@ public class SettlementService {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         SettlementResponse worked = workOut(trip);
-        if (cache != null) {
-            cache.put(tripId, worked);
+        if (worked.getConversionWarnings().isEmpty()) {
+            caches.keepSettlement(tripId, worked);
         }
         return worked;
     }
@@ -171,8 +158,6 @@ public class SettlementService {
      *           expense changed since the page was loaded)
      *   - post: two requests for the same payment at the same moment record it once (the
      *           trip is locked while the settlement is read and the payment written)
-     *   - calls: TripRepository#findByIdForUpdate, PaymentRepository#save
-     *   - calledBy: SettlementWebController#markPaid
      *
      * @param tripId The trip ID
      * @param fromUserId who pays
@@ -185,9 +170,7 @@ public class SettlementService {
      */
     @Transactional
     public boolean recordPayment(UUID tripId, UUID fromUserId, UUID toUserId, BigDecimal amount, UUID userId) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to settle");
-        }
+        permissionChecker.requireEdit(tripId, userId);
         Trip trip = tripRepository.findByIdForUpdate(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
 
@@ -209,7 +192,7 @@ public class SettlementService {
                 .currency(trip.getBaseCurrency())
                 .recordedBy(userId)
                 .build());
-        evictExpenseCaches(tripId);
+        caches.evict(tripId);
 
         log.info("Recorded payment {} in trip {}: {} -> {} {}", payment.getId(), tripId, fromUserId, toUserId, amount);
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
@@ -224,7 +207,6 @@ public class SettlementService {
      *   - pre: user has edit permission on trip
      *   - post: true → the payment is deleted
      *   - post: false → the trip has no such payment (it was taken back already)
-     *   - calledBy: SettlementWebController#takeBack
      *
      * @param tripId The trip ID
      * @param paymentId the payment
@@ -234,15 +216,13 @@ public class SettlementService {
      */
     @Transactional
     public boolean removePayment(UUID tripId, UUID paymentId, UUID userId) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to unsettle");
-        }
+        permissionChecker.requireEdit(tripId, userId);
         Optional<Payment> payment = paymentRepository.findByIdAndTripId(paymentId, tripId);
         if (payment.isEmpty()) {
             return false;
         }
         paymentRepository.delete(payment.get());
-        evictExpenseCaches(tripId);
+        caches.evict(tripId);
 
         log.info("Removed payment {} from trip {}", paymentId, tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
@@ -256,7 +236,6 @@ public class SettlementService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: every payment with the two people's names, the latest first
-     *   - calledBy: SettlementWebController
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -265,19 +244,17 @@ public class SettlementService {
      */
     @Transactional(readOnly = true)
     public List<PaymentResponse> getPayments(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
         List<Payment> payments = paymentRepository.findByTripIdOrderByCreatedAtDesc(tripId);
         Set<UUID> people = payments.stream()
                 .flatMap(payment -> java.util.stream.Stream.of(payment.getPayerId(), payment.getPayeeId()))
                 .collect(Collectors.toSet());
-        Map<UUID, ParticipantResolver.ParticipantInfo> infos = participantResolver.resolveAll(people);
+        Map<UUID, ParticipantInfo> infos = participantResolver.resolveAll(people);
 
         return payments.stream()
                 .map(payment -> {
-                    ParticipantResolver.ParticipantInfo from = infos.get(payment.getPayerId());
-                    ParticipantResolver.ParticipantInfo to = infos.get(payment.getPayeeId());
+                    ParticipantInfo from = infos.get(payment.getPayerId());
+                    ParticipantInfo to = infos.get(payment.getPayeeId());
                     return PaymentResponse.builder()
                             .id(payment.getId())
                             .fromUserId(payment.getPayerId())
@@ -294,47 +271,6 @@ public class SettlementService {
                 .toList();
     }
 
-    /**
-     * Forgets what was kept about a trip's money: the settlement and the statistics.
-     *
-     * @contract
-     *   - post: forgotten now; inside a transaction, forgotten again when it has committed —
-     *           an answer worked out by someone else in between, from what was there before
-     *           the change, does not outlive it
-     *   - calledBy: ExpenseService, this service's own writes
-     *
-     * @param tripId the trip
-     */
-    public void evictExpenseCaches(UUID tripId) {
-        evictNow(tripId);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    evictNow(tripId);
-                }
-            });
-        }
-    }
-
-    private void evictNow(UUID tripId) {
-        if (statisticsService != null) {
-            statisticsService.evictCaches(tripId);
-        }
-        evictSettlementCache(tripId);
-    }
-
-    /**
-     * Evicts settlement cache for a trip.
-     * Called when expenses or settlements change.
-     */
-    public void evictSettlementCache(UUID tripId) {
-        var cache = cacheManager.getCache(CACHE);
-        if (cache != null) {
-            cache.evict(tripId);
-        }
-    }
-
     /** The settlement of a trip as the records now are; nothing kept, nothing checked. */
     private SettlementResponse workOut(Trip trip) {
         UUID tripId = trip.getId();
@@ -345,26 +281,24 @@ public class SettlementService {
         List<Payment> payments = paymentRepository.findByTripIdOrderByCreatedAtDesc(tripId);
 
         Map<String, BigDecimal> currencyBreakdown = calculateCurrencyBreakdown(expenses);
-        Set<String> conversionWarnings = new HashSet<>();
+        TripCurrency money = TripCurrency.of(baseCurrency, exchangeRateService);
 
         // Positive balance = owed money (creditor); negative = owes money (debtor)
-        Map<UUID, BigDecimal> balances = Balances.of(
-                owed(expenses, splits, baseCurrency, conversionWarnings),
-                paid(payments, baseCurrency, conversionWarnings));
+        Map<UUID, BigDecimal> balances = Balances.of(owed(expenses, splits, money), paid(payments, money));
         List<Settlement> settlements = debtSimplifier.simplify(balances);
-        BigDecimal totalExpenses = calculateTotalInBaseCurrency(expenses, baseCurrency, conversionWarnings);
+        BigDecimal totalExpenses = expenses.stream().map(money::of).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // Names for both real members and placeholders
         Set<UUID> participantIds = settlements.stream()
                 .flatMap(s -> java.util.stream.Stream.of(s.getFromUserId(), s.getToUserId()))
                 .collect(Collectors.toSet());
-        Map<UUID, ParticipantResolver.ParticipantInfo> participantMap =
+        Map<UUID, ParticipantInfo> participantMap =
                 participantResolver.resolveAll(participantIds);
 
         List<SettlementResponse.SettlementItemResponse> settlementItems = settlements.stream()
                 .map(settlement -> {
-                    ParticipantResolver.ParticipantInfo fromInfo = participantMap.get(settlement.getFromUserId());
-                    ParticipantResolver.ParticipantInfo toInfo = participantMap.get(settlement.getToUserId());
+                    ParticipantInfo fromInfo = participantMap.get(settlement.getFromUserId());
+                    ParticipantInfo toInfo = participantMap.get(settlement.getToUserId());
 
                     return SettlementResponse.SettlementItemResponse.builder()
                             .fromUserId(settlement.getFromUserId())
@@ -389,7 +323,7 @@ public class SettlementService {
                 .baseCurrency(baseCurrency)
                 .expenseCount(expenses.size())
                 .currencyBreakdown(currencyBreakdown)
-                .conversionWarnings(new ArrayList<>(conversionWarnings))
+                .conversionWarnings(new ArrayList<>(money.warnings()))
                 .userBalances(balances)
                 .build();
     }
@@ -399,8 +333,7 @@ public class SettlementService {
      * trip's currency. Whether a share was once marked as settled does not matter — what
      * was paid is in the payments.
      */
-    private List<Balances.Between> owed(List<Expense> expenses, List<ExpenseSplit> splits, String baseCurrency,
-                                        Set<String> conversionWarnings) {
+    private List<Balances.Between> owed(List<Expense> expenses, List<ExpenseSplit> splits, TripCurrency money) {
         Map<UUID, Expense> byId = expenses.stream()
                 .collect(Collectors.toMap(Expense::getId, expense -> expense, (first, second) -> first));
         List<Balances.Between> owed = new ArrayList<>();
@@ -409,80 +342,16 @@ public class SettlementService {
             if (expense == null || split.getUserId().equals(expense.getPaidBy())) {
                 continue;
             }
-            owed.add(new Balances.Between(split.getUserId(), expense.getPaidBy(),
-                    inBaseCurrency(split.getAmount(), expense, baseCurrency, conversionWarnings)));
+            owed.add(new Balances.Between(split.getUserId(), expense.getPaidBy(), money.of(split, expense)));
         }
         return owed;
     }
 
     /** The payments, in the trip's currency (one recorded before the trip changed currency is converted). */
-    private List<Balances.Between> paid(List<Payment> payments, String baseCurrency, Set<String> conversionWarnings) {
+    private List<Balances.Between> paid(List<Payment> payments, TripCurrency money) {
         return payments.stream()
-                .map(payment -> new Balances.Between(payment.getPayerId(), payment.getPayeeId(),
-                        convertToBaseCurrency(payment.getAmount(), payment.getCurrency(), baseCurrency, conversionWarnings)))
+                .map(payment -> new Balances.Between(payment.getPayerId(), payment.getPayeeId(), money.of(payment)))
                 .toList();
-    }
-
-    /**
-     * A part of an expense in the trip's currency: at the rate fixed on the expense, or,
-     * when it has none, at today's.
-     */
-    private BigDecimal inBaseCurrency(BigDecimal part, Expense expense, String baseCurrency,
-                                      Set<String> conversionWarnings) {
-        String currency = expense.getCurrency();
-        if (currency == null || currency.equals(baseCurrency)) {
-            return part;
-        }
-        BigDecimal fixed = expense.atFixedRate(part);
-        return fixed != null ? fixed : convertToBaseCurrency(part, currency, baseCurrency, conversionWarnings);
-    }
-
-    /**
-     * Converts an amount from one currency to base currency.
-     *
-     * @contract
-     *   - pre: amount != null, fromCurrency != null, baseCurrency != null
-     *   - post: returns amount in base currency
-     *   - calledBy: inBaseCurrency, paid
-     *
-     * @param amount The amount to convert
-     * @param fromCurrency The source currency
-     * @param baseCurrency The target base currency
-     * @return Amount in base currency
-     */
-    private BigDecimal convertToBaseCurrency(BigDecimal amount, String fromCurrency, String baseCurrency,
-                                               Set<String> conversionWarnings) {
-        if (fromCurrency == null || fromCurrency.equals(baseCurrency)) {
-            return amount;
-        }
-
-        if (exchangeRateService == null) {
-            log.warn("ExchangeRateService not available, using original amount for {} -> {}", fromCurrency, baseCurrency);
-            conversionWarnings.add(String.format("%s → %s 匯率服務不可用，使用原始金額", fromCurrency, baseCurrency));
-            return amount;
-        }
-
-        try {
-            return exchangeRateService.convert(amount, fromCurrency, baseCurrency);
-        } catch (Exception e) {
-            log.error("Failed to convert {} {} to {}: {}", amount, fromCurrency, baseCurrency, e.getMessage());
-            conversionWarnings.add(String.format("%s → %s 匯率取得失敗，使用原始金額", fromCurrency, baseCurrency));
-            return amount;
-        }
-    }
-
-    /**
-     * Calculates the total expenses converted to base currency.
-     *
-     * @param expenses List of expenses
-     * @param baseCurrency The base currency to convert to
-     * @return Total amount in base currency
-     */
-    private BigDecimal calculateTotalInBaseCurrency(List<Expense> expenses, String baseCurrency,
-                                                     Set<String> conversionWarnings) {
-        return expenses.stream()
-                .map(expense -> inBaseCurrency(expense.getAmount(), expense, baseCurrency, conversionWarnings))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**

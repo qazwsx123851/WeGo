@@ -21,7 +21,6 @@ public record ErrorPage(int status, String title, String text, String retryHref,
      *   - post: retryHref != null only for a server-side failure (5xx) of a GET request
      *           whose path is a path on this site (starts with one "/", no "\")
      *   - post: signIn only for 401
-     *   - calledBy: ErrorController, WebExceptionHandler
      *
      * @param status the HTTP status
      * @param method the method of the request that failed, may be null
@@ -36,7 +35,7 @@ public record ErrorPage(int status, String title, String text, String retryHref,
             case 401 -> new ErrorPage(status, "要先登入",
                     "登入之後就能看這一頁。", null, true);
             case 403 -> new ErrorPage(status, "你沒有這一頁的權限",
-                    "可能你不是這個行程的成員，或是你的角色不能做這件事。可以請行程的擁有者邀你加入或調整角色。",
+                    "可能你不是這個行程的成員，或是你的角色不能做這件事。可以請行程的建立者邀你加入或調整角色。",
                     null, false);
             case 404 -> new ErrorPage(status, "找不到這一頁",
                     "它可能已經被刪掉了，或是連結不完整。", null, false);
@@ -58,7 +57,6 @@ public record ErrorPage(int status, String title, String text, String retryHref,
      *
      * @contract
      *   - post: status 400, nothing to try again, the next step is the trips
-     *   - calledBy: WebExceptionHandler
      */
     public static ErrorPage refused() {
         return new ErrorPage(400, "這個動作沒有完成",

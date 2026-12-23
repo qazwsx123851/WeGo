@@ -10,6 +10,7 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.List;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
 import static com.wego.controller.web.LayoutAssertions.NAV_NONE;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
@@ -49,7 +50,7 @@ class DevUiControllerTest {
                 .andExpect(model().attributeExists("icons"))
                 .andReturn();
 
-        String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+        String html = body(result);
         assertThat(html).doesNotContain("data-ui=");
         assertThat(html).contains("data-testid=\"dev-ui\"");
         assertThat(html).contains("id=\"live-region\"");

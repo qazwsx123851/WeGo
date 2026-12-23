@@ -1,5 +1,6 @@
 package com.wego.exception;
 
+
 /**
  * The assistant could not answer: the model did not reply, or took too long.
  *
@@ -7,8 +8,7 @@ package com.wego.exception;
  * the response only says that it failed and whether it was a timeout.
  *
  * @contract
- *   - post: GlobalExceptionHandler answers 504 when timedOut, 503 otherwise
- *   - calledBy: ChatService
+ *   - post: ApiExceptionHandler answers 504 when timedOut, 503 otherwise
  */
 public class AssistantUnavailableException extends RuntimeException {
 

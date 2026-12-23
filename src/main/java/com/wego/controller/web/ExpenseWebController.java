@@ -11,10 +11,10 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
-import com.wego.service.CategoryLook;
+import com.wego.view.CategoryLook;
 import com.wego.service.ExpenseService;
-import com.wego.service.ExpenseChartViewHelper;
-import com.wego.service.ExpenseViewHelper;
+import com.wego.view.ExpenseChartViewHelper;
+import com.wego.view.ExpenseViewHelper;
 import com.wego.service.SettlementService;
 import com.wego.service.StatisticsService;
 import com.wego.util.MoneyFormat;
@@ -26,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +33,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -57,9 +55,6 @@ import java.util.UUID;
  *   - invariant: a trip the user cannot see is answered like one that does not exist
  *   - invariant: an expense of another trip is answered like one that does not exist
  *   - invariant: every write needs the right to edit the trip (403 otherwise)
- *   - calls: ExpenseService, SettlementService, StatisticsService, ActivityService,
- *            ExpenseViewHelper, ExpenseChartViewHelper
- *   - calledBy: the browser
  */
 @Controller
 @RequestMapping("/trips/{tripId}/expenses")
@@ -92,21 +87,15 @@ public class ExpenseWebController extends BaseWebController {
      *           the trip) and the expenses day by day
      *   - invariant: …/expenses?tab=personal is the viewer's own spending:
      *                PersonalExpenseWebController
-     *   - calls: ExpenseService#getExpensesByTrip, SettlementService#calculateSettlement
      */
     @GetMapping
     public String showExpenses(@PathVariable UUID tripId,
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, null, request, model);
         // An open page asking again (X-WeGo-Refresh): the list and the totals
         return isRefresh(request) ? LIST_UPDATE_FRAGMENT : LIST_VIEW;
@@ -128,15 +117,9 @@ public class ExpenseWebController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ExpenseForm form = ExpenseForm.blank(trip.getBaseCurrency(), viewerTime.today(request), user.getId(),
                 expenseViewHelper.peopleOf(trip));
         ActivityResponse stop = stopOf(tripId, activityId, user);
@@ -158,7 +141,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: an expense without a name is called after its category
      *   - post: saved: the list and the summary (htmx) or a redirect to the list
-     *   - calls: ExpenseService#createExpense
      */
     @PostMapping
     public String createExpense(@PathVariable UUID tripId,
@@ -168,15 +150,9 @@ public class ExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
         if (stopOf(tripId, expenseForm.getActivityId(), user) == null) {
             expenseForm.setActivityId(null);
         }
@@ -191,9 +167,6 @@ public class ExpenseWebController extends BaseWebController {
 
     /**
      * An expense's details, in the sheet.
-     *
-     * @contract
-     *   - calls: ExpenseService#getExpense
      */
     @GetMapping("/{expenseId}")
     public String showExpense(@PathVariable UUID tripId,
@@ -201,15 +174,10 @@ public class ExpenseWebController extends BaseWebController {
                               @CurrentUser UserPrincipal principal,
                               HttpServletRequest request,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        ExpenseResponse expense = expenseOf(tripId, expenseId, user);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        ExpenseResponse expense = expenseService.getExpense(tripId, expenseId, user.getId());
         TripResponse.MemberSummary member = findCurrentMember(trip, user.getId());
         ActivityResponse stop = stopOf(tripId, expense.getActivityId(), user);
         String base = tripBase(tripId);
@@ -219,12 +187,8 @@ public class ExpenseWebController extends BaseWebController {
         model.addAttribute("expense", detail);
         model.addAttribute("tripBase", base);
         model.addAttribute("canEdit", canEdit(member));
-        openSheet(model, DETAIL_FRAGMENT, detail.title(), detail.listHref());
-        if (isHtmx(request)) {
-            return DETAIL_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
+        return openSheet(model, DETAIL_FRAGMENT, detail.title(), detail.listHref())
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     /**
@@ -232,7 +196,6 @@ public class ExpenseWebController extends BaseWebController {
      *
      * @contract
      *   - pre: the user may edit the trip
-     *   - calls: ExpenseService#getExpense
      */
     @GetMapping("/{expenseId}/edit")
     public String editExpense(@PathVariable UUID tripId,
@@ -240,16 +203,10 @@ public class ExpenseWebController extends BaseWebController {
                               @CurrentUser UserPrincipal principal,
                               HttpServletRequest request,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
-        ExpenseForm form = ExpenseForm.from(expenseOf(tripId, expenseId, user));
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
+        ExpenseForm form = ExpenseForm.from(expenseService.getExpense(tripId, expenseId, user.getId()));
         model.addAttribute("expenseForm", form);
         return form(trip, user, form, expenseId, EDIT_TITLE, request, model);
     }
@@ -262,7 +219,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: the shares are worked out again only when the amount or the way of
      *           sharing changed (ExpenseForm#toUpdateRequest)
-     *   - calls: ExpenseService#updateExpense
      */
     @PostMapping("/{expenseId}")
     public String updateExpense(@PathVariable UUID tripId,
@@ -273,16 +229,10 @@ public class ExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
-        ExpenseResponse existing = expenseOf(tripId, expenseId, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
+        ExpenseResponse existing = expenseService.getExpense(tripId, expenseId, user.getId());
         expenseForm.setActivityId(existing.getActivityId());
         if (!check(expenseForm, binding, trip, model)) {
             return form(trip, user, expenseForm, expenseId, EDIT_TITLE, request, model);
@@ -299,7 +249,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - pre: the user recorded the expense or owns the trip (checked by the service;
      *          403 otherwise)
      *   - post: the list and the summary (htmx) or a redirect to the list
-     *   - calls: ExpenseService#deleteExpense
      */
     @PostMapping("/{expenseId}/delete")
     public String deleteExpense(@PathVariable UUID tripId,
@@ -308,15 +257,10 @@ public class ExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        expenseOf(tripId, expenseId, user);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        expenseService.getExpense(tripId, expenseId, user.getId());
         expenseService.deleteExpense(expenseId, user.getId());
         log.info("Expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
         return saved(trip, user, null, "已刪除這筆花費", request, response, model);
@@ -330,74 +274,33 @@ public class ExpenseWebController extends BaseWebController {
      *   - pre: the user is a member of the trip
      *   - post: htmx → the fragment; otherwise the expense page with the sheet open
      *   - post: a part whose figures could not be worked out is left out; the others show
-     *   - calls: StatisticsService#getCategoryBreakdown, #getTrend, #getMemberStatistics
      */
     @GetMapping("/statistics")
     public String showStatistics(@PathVariable UUID tripId,
                                  @CurrentUser UserPrincipal principal,
                                  HttpServletRequest request,
                                  Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         UUID userId = user.getId();
         model.addAttribute("stats", expenseChartViewHelper.stats(
-                figures("categories", tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
-                figures("trend", tripId, () -> statisticsService.getTrend(tripId, userId)),
-                figures("members", tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
+                PagePart.orNull("the categories statistics of trip " + tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
+                PagePart.orNull("the trend statistics of trip " + tripId, () -> statisticsService.getTrend(tripId, userId)),
+                PagePart.orNull("the members statistics of trip " + tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
                 trip, viewerTime.today(request)));
-        openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses");
-        if (isHtmx(request)) {
-            return STATS_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
-    }
-
-    /** One set of figures; null (and a line in the log) when it cannot be worked out. */
-    private <T> T figures(String what, UUID tripId, java.util.function.Supplier<T> source) {
-        try {
-            return source.get();
-        } catch (ForbiddenException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            log.warn("Failed to load the {} statistics of trip {}", what, tripId, e);
-            return null;
-        }
-    }
-
-    private static String tripBase(UUID tripId) {
-        return "/trips/" + tripId;
-    }
-
-    private void requireEdit(TripResponse trip, User user) {
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
+        return openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses")
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     /** The expense, when it is one of this trip's. */
-    private ExpenseResponse expenseOf(UUID tripId, UUID expenseId, User user) {
-        ExpenseResponse expense = expenseService.getExpense(expenseId, user.getId());
-        if (!tripId.equals(expense.getTripId())) {
-            throw new ResourceNotFoundException("Expense", expenseId.toString());
-        }
-        return expense;
-    }
-
     /** The stop an expense names, when it is one of this trip's; null otherwise. */
     private ActivityResponse stopOf(UUID tripId, UUID activityId, User user) {
         if (activityId == null) {
             return null;
         }
         try {
-            ActivityResponse stop = activityService.getActivity(activityId, user.getId());
-            return tripId.equals(stop.getTripId()) ? stop : null;
+            return activityService.getActivity(tripId, activityId, user.getId());
         } catch (ResourceNotFoundException | ForbiddenException e) {
             // The stop was deleted, or is someone else's: the expense simply has no stop
             return null;
@@ -433,22 +336,13 @@ public class ExpenseWebController extends BaseWebController {
         if (problem != null) {
             model.addAttribute("splitError", problem);
         }
-        for (FieldError error : binding.getFieldErrors()) {
-            if (isShareField(error.getField())) {
-                continue;
-            }
-            String key = error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            String message = switch (error.getField()) {
-                case "amount" -> error.isBindingFailure() ? "金額請只填數字，例如 4500。" : error.getDefaultMessage();
-                case "payerId" -> error.isBindingFailure() ? "請重新選這筆是誰先付的。" : error.getDefaultMessage();
-                case "expenseDate" -> "日期請重新選一次。";
-                default -> error.isBindingFailure() ? "這一欄的內容無法辨識，請重新填。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        // The shares' problems are said once, as splitError
+        FieldErrors.put(binding, model, error -> isShareField(error.getField()) ? null : switch (error.getField()) {
+            case "amount" -> FieldErrors.say(error, "金額請只填數字，例如 4500。");
+            case "payerId" -> FieldErrors.say(error, "請重新選這筆是誰先付的。");
+            case "expenseDate" -> "日期請重新選一次。";
+            default -> FieldErrors.say(error, FieldErrors.UNREADABLE);
+        });
         return !binding.hasErrors() && problem == null;
     }
 
@@ -484,12 +378,8 @@ public class ExpenseWebController extends BaseWebController {
         model.addAttribute("stopName", stop != null && stop.getPlace() != null ? stop.getPlace().getName() : null);
         model.addAttribute("listHref", list);
         model.addAttribute("tripBase", base);
-        openSheet(model, FORM_FRAGMENT, title, list);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, list)
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String saved(TripResponse trip, User user, UUID fresh, String message,
@@ -498,9 +388,6 @@ public class ExpenseWebController extends BaseWebController {
             return redirectWithSuccess(tripBase(trip.getId()) + "/expenses", message);
         }
         addBoard(trip, user, fresh, request, model);
-        response.setHeader("HX-Retarget", "#expense-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return LIST_UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#expense-list", LIST_UPDATE_FRAGMENT);
     }
 }

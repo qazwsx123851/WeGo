@@ -21,7 +21,6 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -49,7 +48,6 @@ class WeatherApiControllerTest {
 
     @org.junit.jupiter.api.BeforeEach
     void setUp() {
-        when(rateLimitService.isAllowed(any(), anyInt())).thenReturn(true);
     }
 
     private static final double TEST_LAT = 35.6812;
@@ -213,7 +211,7 @@ class WeatherApiControllerTest {
     class ErrorHandling {
 
         @Test
-        @DisplayName("should handle WeatherException gracefully")
+        @DisplayName("coordinates the weather service will not take are the caller's mistake: 400, with its code")
         void shouldHandleWeatherExceptionGracefully() throws Exception {
             when(weatherService.getWeatherForDate(anyDouble(), anyDouble(), any()))
                     .thenThrow(WeatherException.invalidLocation(100, 200));
@@ -222,7 +220,37 @@ class WeatherApiControllerTest {
                             .param("lat", "100")
                             .param("lng", "200")
                             .param("date", LocalDate.now().toString()))
-                    .andExpect(status().is5xxServerError());
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("INVALID_LOCATION"));
+        }
+
+        @Test
+        @DisplayName("the weather service failing is 502, and what it said is not passed on")
+        void weatherServiceFails() throws Exception {
+            when(weatherService.getWeatherForDate(anyDouble(), anyDouble(), any()))
+                    .thenThrow(WeatherException.apiError("HTTP 500 from https://api.example/?appid=secret"));
+
+            mockMvc.perform(get("/api/weather")
+                            .param("lat", "25")
+                            .param("lng", "121")
+                            .param("date", LocalDate.now().toString()))
+                    .andExpect(status().isBadGateway())
+                    .andExpect(jsonPath("$.errorCode").value("API_ERROR"))
+                    .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret"))));
+        }
+
+        @Test
+        @DisplayName("asking too often is 429")
+        void tooOften() throws Exception {
+            org.mockito.Mockito.doThrow(new com.wego.exception.RateLimitedException())
+                    .when(rateLimitService).require(any(), anyInt());
+
+            mockMvc.perform(get("/api/weather")
+                            .param("lat", "25")
+                            .param("lng", "121")
+                            .param("date", LocalDate.now().toString()))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.errorCode").value("RATE_LIMITED"));
         }
     }
 }

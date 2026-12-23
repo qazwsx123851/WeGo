@@ -85,7 +85,6 @@ public class Trip {
      * @contract
      *   - pre: startDate != null && endDate != null
      *   - post: returns value >= 1
-     *   - calledBy: TripService, UI templates
      *
      * @return the number of days including both start and end dates
      */

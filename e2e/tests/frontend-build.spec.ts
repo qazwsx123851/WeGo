@@ -1,4 +1,5 @@
 import { test, expect, refusedSoFar, toolMayBeRefused } from '../fixtures/test';
+import { appReady } from '../fixtures/page';
 
 /**
  * Frontend build output (UI refactor 1.5)
@@ -19,7 +20,7 @@ test.describe('Frontend build', () => {
     await page.goto('/login');
 
     // Set by src/main/frontend/src/js/boot.js
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     // The shared tools are reachable for the component page and for tests (WeGo.ui)
     expect(await page.evaluate(() => typeof (window as unknown as { WeGo?: unknown }).WeGo)).toBe('object');
@@ -45,7 +46,7 @@ test.describe('Frontend build', () => {
     // This test adds them itself; every other test fails when a page does (fixtures/test.ts)
     toolMayBeRefused(/^(script|style)-src-elem: inline on \/login/);
     await page.goto('/login');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     const colour = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
     // From a timer, the way a script of the page would add them
@@ -77,13 +78,13 @@ test.describe('Frontend build', () => {
 
     // A page with neither a list to rearrange nor a calendar
     await page.goto('/login');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     expect(fetched).toEqual([]);
     expect(await page.evaluate(() => [customElements.get('wego-sortable'), customElements.get('wego-date-range')].map(Boolean))).toEqual([false, false]);
 
     // The component page has both. Ready means they work: nothing more to wait for
     await page.goto('/dev/ui');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     expect([...fetched].sort()).toEqual(['date-range', 'sortable']);
     await expect(page.getByTestId('dev-dates-range-calendar')).toBeAttached();
     await expect(page.getByTestId('dev-sortable')).toHaveAttribute('data-ready', '');
@@ -109,7 +110,7 @@ test.describe('Frontend build', () => {
 
     await page.goto('/dev/ui');
     // The missing file does not hold the page up
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     expect(asked).toBe(1);
 
     // What the server rendered: two native date fields that can be filled in

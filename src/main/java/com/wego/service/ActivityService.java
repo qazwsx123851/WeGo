@@ -11,16 +11,20 @@ import com.wego.dto.response.RecalculationResult;
 import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.entity.Activity;
 import com.wego.entity.Place;
+import com.wego.entity.Trip;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
+import com.wego.exception.ValidationException;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
+import com.wego.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -28,8 +32,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for managing activities within trips.
@@ -38,8 +44,6 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - invariant: All operations check user permissions before execution
- *   - calledBy: ActivityApiController
- *   - calls: ActivityRepository, PlaceRepository, PermissionChecker
  */
 @Slf4j
 @Service
@@ -52,35 +56,34 @@ public class ActivityService {
     private final RouteOptimizer routeOptimizer;
     private final TransportCalculationService transportCalculationService;
     private final ApplicationEventPublisher events;
+    private final PlatformTransactionManager transactionManager;
+    private final TripRepository tripRepository;
 
     /**
      * Gets a single activity by ID.
      *
      * @contract
-     *   - pre: activityId != null, userId != null
+     *   - pre: tripId != null, activityId != null, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activity details with place information
-     *   - calls: PermissionChecker#canView, ActivityRepository#findById, PlaceRepository#findById
-     *   - calledBy: TripController#showActivityDetail
      *
+     * @param tripId The trip the address names
      * @param activityId The activity ID
      * @param userId The user ID performing the operation
      * @return The activity response
      * @throws ForbiddenException if user lacks view permission
-     * @throws ResourceNotFoundException if activity not found
+     * @throws ResourceNotFoundException if there is no such activity in this trip (one
+     *         of another trip is answered the same way)
      */
     @Transactional(readOnly = true)
-    public ActivityResponse getActivity(UUID activityId, UUID userId) {
+    public ActivityResponse getActivity(UUID tripId, UUID activityId, UUID userId) {
         log.debug("Getting activity {} by user {}", activityId, userId);
 
-        // Find activity
         Activity activity = activityRepository.findById(activityId)
+                .filter(found -> tripId.equals(found.getTripId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
-        // Check permission
-        if (!permissionChecker.canView(activity.getTripId(), userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         // Get place info
         Place place = activity.getPlaceId() != null
@@ -98,8 +101,6 @@ public class ActivityService {
      *   - pre: User must have edit permission on the trip
      *   - pre: Place with placeId must exist
      *   - post: Activity is persisted with auto-assigned sortOrder
-     *   - calls: PermissionChecker#canEdit, PlaceRepository#findById, ActivityRepository#save
-     *   - calledBy: ActivityApiController#createActivity
      *
      * @param tripId The trip ID
      * @param request The create activity request
@@ -113,9 +114,9 @@ public class ActivityService {
         log.debug("Creating activity for trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "create");
-        }
+        permissionChecker.requireEdit(tripId, userId);
+
+        requireDayOfTrip(tripId, request.getDay());
 
         // Validate place exists
         Place place = placeRepository.findById(request.getPlaceId())
@@ -152,9 +153,7 @@ public class ActivityService {
         log.info("Created activity {} for trip {}", saved.getId(), tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
 
-        // Update transport info for next activity (if exists)
-        updateNextActivityTransport(saved);
-
+        // It is the last stop of its day: no stop follows whose leg would change
         return ActivityResponse.fromEntity(saved, place);
     }
 
@@ -165,8 +164,6 @@ public class ActivityService {
      *   - pre: tripId != null, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activities ordered by day and sortOrder
-     *   - calls: PermissionChecker#canView, ActivityRepository#findByTripIdOrderByDayAscSortOrderAsc
-     *   - calledBy: ActivityApiController#getActivities
      *
      * @param tripId The trip ID
      * @param userId The user ID performing the operation
@@ -178,9 +175,7 @@ public class ActivityService {
         log.debug("Getting all activities for trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Activity> activities = activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId);
         return mapActivitiesToResponses(activities);
@@ -193,8 +188,6 @@ public class ActivityService {
      *   - pre: tripId != null, day >= 1, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activities for the day ordered by sortOrder
-     *   - calls: PermissionChecker#canView, ActivityRepository#findByTripIdAndDayOrderBySortOrderAsc
-     *   - calledBy: ActivityApiController#getActivities
      *
      * @param tripId The trip ID
      * @param day The day number
@@ -207,9 +200,7 @@ public class ActivityService {
         log.debug("Getting activities for trip {} day {} by user {}", tripId, day, userId);
 
         // Check permission
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Activity> activities = activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, day);
         return mapActivitiesToResponses(activities);
@@ -224,8 +215,6 @@ public class ActivityService {
      *   - pre: If placeId is provided, the place must exist
      *   - post: Activity is updated with provided fields only
      *   - post: updatedAt is set
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#findById, ActivityRepository#save
-     *   - calledBy: ActivityApiController#updateActivity
      *
      * @param activityId The activity ID
      * @param request The update activity request
@@ -243,8 +232,13 @@ public class ActivityService {
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
         // Check permission
-        if (!permissionChecker.canEdit(activity.getTripId(), userId)) {
-            throw new ForbiddenException("activity", "update");
+        permissionChecker.requireEdit(activity.getTripId(), userId);
+
+        boolean moved = request.getDay() != null && request.getDay() != activity.getDay();
+        int dayBefore = activity.getDay();
+        int positionBefore = activity.getSortOrder();
+        if (moved) {
+            requireDayOfTrip(activity.getTripId(), request.getDay());
         }
 
         // Update place if provided
@@ -260,8 +254,12 @@ public class ActivityService {
         }
 
         // Update fields if provided (partial update pattern)
-        if (request.getDay() != null) {
+        if (moved) {
+            // To the end of the day it moves to: its old position may be taken there
             activity.setDay(request.getDay());
+            activity.setSortOrder(activityRepository.findMaxSortOrderByTripIdAndDay(activity.getTripId(), request.getDay())
+                    .map(last -> last + 1)
+                    .orElse(0));
         }
         if (request.getStartTime() != null) {
             activity.setStartTime(request.getStartTime());
@@ -290,10 +288,9 @@ public class ActivityService {
             // Use manual transport duration
             transportCalculationService.setManualTransportDuration(activity, request.getManualTransportMinutes());
             log.debug("Using manual transport duration: {} minutes", request.getManualTransportMinutes());
-        } else if (transportModeChanged || request.getPlaceId() != null) {
-            // Recalculate transport if mode changed or place changed
+        } else if (transportModeChanged || request.getPlaceId() != null || moved) {
+            // It gets here another way, to another place, or from another stop
             transportCalculationService.calculateTransportFromPrevious(activity);
-            log.debug("Recalculated transport due to mode or place change");
         }
 
         activity.setUpdatedAt(Instant.now());
@@ -303,9 +300,10 @@ public class ActivityService {
 
         events.publishEvent(new TripChanged(saved.getTripId(), TripArea.ROUTE, userId));
 
-        // Update transport for next activity if place or transport changed
-        if (request.getPlaceId() != null || transportModeChanged) {
-            updateNextActivityTransport(saved);
+        if (moved) {
+            refreshStopAfter(saved.getTripId(), dayBefore, positionBefore);
+        } else if (request.getPlaceId() != null) {
+            refreshStopAfter(saved.getTripId(), saved.getDay(), saved.getSortOrder());
         }
 
         return ActivityResponse.fromEntity(saved, place);
@@ -318,8 +316,6 @@ public class ActivityService {
      *   - pre: activityId != null, userId != null
      *   - pre: User must have edit permission on the activity's trip
      *   - post: Activity is deleted
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#findById, ActivityRepository#delete
-     *   - calledBy: ActivityApiController#deleteActivity
      *
      * @param activityId The activity ID
      * @param userId The user ID performing the operation
@@ -335,12 +331,11 @@ public class ActivityService {
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
         // Check permission
-        if (!permissionChecker.canEdit(activity.getTripId(), userId)) {
-            throw new ForbiddenException("activity", "delete");
-        }
+        permissionChecker.requireEdit(activity.getTripId(), userId);
 
         activityRepository.delete(activity);
         log.info("Deleted activity {}", activityId);
+        refreshStopAfter(activity.getTripId(), activity.getDay(), activity.getSortOrder());
         events.publishEvent(new TripChanged(activity.getTripId(), TripArea.ROUTE, userId));
     }
 
@@ -352,8 +347,6 @@ public class ActivityService {
      *   - pre: User must have edit permission on the trip
      *   - pre: activityIds must contain all activities for the day
      *   - post: Activities are reordered according to activityIds order
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#findByTripIdAndDayOrderBySortOrderAsc
-     *   - calledBy: ActivityApiController#reorderActivities
      *
      * @param tripId The trip ID
      * @param request The reorder request
@@ -367,9 +360,7 @@ public class ActivityService {
         log.debug("Reordering activities for trip {} day {} by user {}", tripId, request.getDay(), userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "reorder");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Get existing activities for the day
         List<Activity> existingActivities = activityRepository
@@ -419,8 +410,6 @@ public class ActivityService {
      *   - pre: tripId != null, day >= 1, userId != null
      *   - pre: user has view permission on the trip
      *   - post: returns optimization result (does NOT modify database)
-     *   - calls: PermissionChecker#canView, RouteOptimizer#optimize
-     *   - calledBy: ActivityApiController#getOptimizedRoute
      *
      * @param tripId The trip ID
      * @param day The day number to optimize
@@ -433,9 +422,7 @@ public class ActivityService {
         log.debug("Getting optimized route for trip {} day {} by user {}", tripId, day, userId);
 
         // Check permission
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         // Get activities for the day
         List<Activity> activities = activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, day);
@@ -484,8 +471,6 @@ public class ActivityService {
      *   - pre: user has edit permission on the trip
      *   - pre: optimizedOrder contains all activity IDs for the day
      *   - post: activities reordered according to optimizedOrder
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#saveAll
-     *   - calledBy: ActivityApiController#applyOptimizedRoute
      *
      * @param tripId The trip ID
      * @param day The day number
@@ -500,9 +485,7 @@ public class ActivityService {
         log.debug("Applying optimized route for trip {} day {} by user {}", tripId, day, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "reorder");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Get existing activities for the day
         List<Activity> existingActivities = activityRepository
@@ -599,108 +582,62 @@ public class ActivityService {
     }
 
     /**
-     * Updates transport info for the activity following the given activity.
-     *
-     * When a new activity is inserted, the next activity's transport info
-     * needs to be recalculated based on the new previous activity.
+     * The stop that follows a position on a day gets there from somewhere else now (the
+     * stop before it changed place, moved away or was deleted): its leg is worked out again.
      *
      * @contract
-     *   - pre: saved != null and already persisted
-     *   - post: Next activity's transport info updated if exists
-     *   - calls: TransportCalculationService#calculateTransportFromPrevious
-     *   - calledBy: createActivity
-     *
-     * @param saved The newly created/updated activity
+     *   - post: the first stop of the day after `position`, if there is one, has its
+     *           transport worked out again and is saved; positions need not be consecutive
      */
-    private void updateNextActivityTransport(Activity saved) {
-        activityRepository.findByTripIdAndDayOrderBySortOrderAsc(saved.getTripId(), saved.getDay())
-                .stream()
-                .filter(a -> a.getSortOrder() == saved.getSortOrder() + 1)
+    private void refreshStopAfter(UUID tripId, int day, int position) {
+        activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, day).stream()
+                .filter(stop -> stop.getSortOrder() > position)
                 .findFirst()
                 .ifPresent(next -> {
                     transportCalculationService.calculateTransportFromPrevious(next);
                     activityRepository.save(next);
-                    log.debug("Updated transport for next activity {}", next.getId());
                 });
     }
 
     /**
-     * Recalculates all transport times for a trip.
-     *
-     * Uses Google Maps API with rate limiting. Falls back to Haversine when API fails.
-     * Manual inputs (FLIGHT/HIGH_SPEED_RAIL) are preserved.
+     * @contract
+     *   - throws: ValidationException INVALID_DAY when the trip has no such day;
+     *             ResourceNotFoundException when there is no such trip
+     */
+    private void requireDayOfTrip(UUID tripId, int day) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
+        if (day < 1 || day > trip.getDurationDays()) {
+            throw new ValidationException("INVALID_DAY",
+                    "這一天不在行程的日期裡（行程共 " + trip.getDurationDays() + " 天）。");
+        }
+    }
+
+    /**
+     * Works out again how one gets to every stop of a trip.
      *
      * @contract
      *   - pre: tripId != null, userId != null
      *   - pre: user has edit permission on the trip
-     *   - pre: maxApiCalls > 0
-     *   - post: All activities in trip have transport info recalculated
-     *   - post: Returns RecalculationResult with statistics
-     *   - calls: PermissionChecker#canEdit, TransportCalculationService#batchRecalculateWithRateLimit
-     *   - calledBy: TripController#recalculateTransport
+     *   - post: every stop's duration, distance, source and warning are as
+     *           TransportCalculationService#batchRecalculateWithRateLimit left them;
+     *           durations typed for a flight or a high-speed train are kept
+     *   - post: nothing else about a stop is written: what someone changed meanwhile stays
+     *   - invariant: no transaction is open while the directions service is asked (the
+     *                calls and the pauses between them take seconds); one is opened only
+     *                to write the result
      *
      * @param tripId The trip ID
      * @param userId The user ID performing the operation
-     * @param maxApiCalls Maximum number of API calls allowed (default 50)
-     * @return RecalculationResult with statistics
+     * @param maxApiCalls how many times the directions service may be asked
+     * @return what was done, in numbers and as a sentence
      * @throws ForbiddenException if user lacks edit permission
      */
-    /**
-     * Checks if user has edit permission on the trip.
-     * Used by controller to validate before dispatching async operations.
-     *
-     * @throws ForbiddenException if user lacks edit permission
-     */
-    public void checkTransportRecalculatePermission(UUID tripId, UUID userId) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "recalculate transport");
-        }
-    }
-
-    @Transactional
     public RecalculationResult recalculateAllTransport(UUID tripId, UUID userId, int maxApiCalls) {
-        log.info("Recalculating all transport for trip {} by user {}, max API calls: {}",
-                tripId, userId, maxApiCalls);
-        return recalculateAllTransportInternal(tripId, userId, maxApiCalls);
-    }
-
-    /**
-     * Async variant of recalculateAllTransport for non-blocking execution.
-     *
-     * Runs on the "transportExecutor" thread pool. Falls back to synchronous
-     * execution (CallerRunsPolicy) when the pool is saturated.
-     *
-     * @contract
-     *   - pre: tripId != null, userId != null, maxApiCalls > 0
-     *   - post: All activities have transport times recalculated asynchronously
-     *   - post: Returns CompletableFuture with RecalculationResult
-     *   - calls: recalculateAllTransport (synchronous)
-     *   - calledBy: ActivityWebController#recalculateTransport (AJAX path)
-     */
-    @Async("transportExecutor")
-    @Transactional
-    public CompletableFuture<RecalculationResult> recalculateAllTransportAsync(
-            UUID tripId, UUID userId, int maxApiCalls) {
-        log.info("Starting async transport recalculation for trip {} by user {}", tripId, userId);
-        try {
-            RecalculationResult result = recalculateAllTransportInternal(tripId, userId, maxApiCalls);
-            return CompletableFuture.completedFuture(result);
-        } catch (Exception e) {
-            log.error("Async transport recalculation failed for trip {}: {}", tripId, e.getMessage(), e);
-            return CompletableFuture.failedFuture(e);
-        }
-    }
-
-    /**
-     * Internal implementation shared by sync and async variants.
-     */
-    private RecalculationResult recalculateAllTransportInternal(UUID tripId, UUID userId, int maxApiCalls) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "recalculate transport");
-        }
+        permissionChecker.requireEdit(tripId, userId);
+        log.info("Recalculating all transport for trip {} by user {}, max API calls: {}", tripId, userId, maxApiCalls);
 
         List<Activity> activities = activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId);
-
         if (activities.isEmpty()) {
             return RecalculationResult.builder()
                     .totalActivities(0)
@@ -708,15 +645,21 @@ public class ActivityService {
                     .build();
         }
 
-        RecalculationResult result = transportCalculationService.batchRecalculateWithRateLimit(
-                activities, maxApiCalls);
+        RecalculationResult result = transportCalculationService.batchRecalculateWithRateLimit(activities, maxApiCalls);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            writeTransport(activities);
+            events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
+        });
 
-        activityRepository.saveAll(activities);
-
-        log.info("Completed transport recalculation for trip {}: {}",
-                tripId, result.getMessage());
-        events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
-
+        log.info("Completed transport recalculation for trip {}: {}", tripId, result.getMessage());
         return result;
+    }
+
+    /** Writes the transport of the stops worked out onto the stops as they are stored now. */
+    private void writeTransport(List<Activity> workedOut) {
+        Map<UUID, Activity> byId = workedOut.stream().collect(Collectors.toMap(Activity::getId, Function.identity()));
+        List<Activity> stored = activityRepository.findAllById(byId.keySet());
+        stored.forEach(stop -> stop.takeTransportFrom(byId.get(stop.getId())));
+        activityRepository.saveAll(stored);
     }
 }

@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext, toolMayBeRefused } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
+import { appReady, path } from '../fixtures/page';
 
 /**
  * The docked panel (UI refactor 4.4; design.md, 桌機面板停靠; js/lib/dock.js,
@@ -38,7 +39,7 @@ async function openTodos(page: Page, size = BESIDE, titles = ['訂機票', '換�
   for (const title of titles) ids.push((await createTestTodo(page, tripId, title)).id);
   const list = `/trips/${tripId}/todos`;
   await page.goto(list);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
   return { list, ids };
 }
 
@@ -46,7 +47,6 @@ const details = (page: Page) => page.getByTestId('route-sheet');
 const assistant = (page: Page) => page.getByTestId('chat-panel');
 const row = (page: Page, title: string) => page.getByTestId('todo-edit').filter({ hasText: title });
 const titleField = (page: Page) => page.getByTestId('todo-title');
-const path = (page: Page) => new URL(page.url()).pathname;
 const isOpen = (page: Page, id: 'route-sheet' | 'assistant') =>
   expect(page.locator(`#${id}`)).toHaveAttribute('data-open', /.*/);
 const isClosed = (page: Page, id: 'route-sheet' | 'assistant') =>
@@ -318,7 +318,7 @@ test.describe('Docked panel', () => {
     const { list } = await openTodos(page);
 
     await page.goto(`${list}/new`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectBeside(page, 'route-sheet');
     await expect(titleField(page)).toBeVisible();
     await page.getByTestId('route-sheet-close').click();

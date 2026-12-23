@@ -4,8 +4,8 @@ import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.exception.ResourceNotFoundException;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.RouteViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.RouteViewHelper;
 import com.wego.service.WeatherService;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
@@ -31,7 +31,6 @@ import java.util.UUID;
  * @contract
  *   - pre: none (no sign-in)
  *   - post: the order of the stops cannot be changed (no handles)
- *   - calls: DemoDataProvider, RouteViewHelper, WeatherService
  */
 @Controller
 @RequestMapping("/demo/trip/activities")
@@ -59,7 +58,7 @@ public class DemoActivityController extends DemoWebController {
         LocalDate today = viewerTime.today(request);
         DemoDataProvider demo = demoDataProvider.on(today);
         addRoute(demo, parseDay(day), today, model);
-        return isHtmx(request) ? ActivityWebController.DAY_FRAGMENT : ActivityWebController.LIST_VIEW;
+        return BaseWebController.isHtmx(request) ? ActivityWebController.DAY_FRAGMENT : ActivityWebController.LIST_VIEW;
     }
 
     /**
@@ -86,7 +85,7 @@ public class DemoActivityController extends DemoWebController {
         model.addAttribute("sheetView", ActivityWebController.DETAIL_FRAGMENT);
         model.addAttribute("sheetTitle", detail.name());
         model.addAttribute("sheetCloseHref", detail.listHref());
-        if (isHtmx(request)) {
+        if (BaseWebController.isHtmx(request)) {
             return ActivityWebController.DETAIL_FRAGMENT;
         }
         addRoute(demo, stop.getDay(), today, model);
@@ -94,14 +93,13 @@ public class DemoActivityController extends DemoWebController {
     }
 
     /**
-     * The forecast for a day of the sample trip.
+     * The forecast for a day of the sample trip. The sample trip's positions are fixed, so
+     * the answers come from the cache.
      *
      * @contract
      *   - post: `weather` is null when there is no forecast to show; the fragment then
      *           says so
      *   - post: a request that is not from htmx is redirected to the day
-     *   - calls: WeatherService#getWeatherForDate (the sample trip's positions are fixed,
-     *            so the answers come from the cache)
      */
     @GetMapping("/weather")
     public String demoWeather(@RequestParam(required = false) String day,
@@ -112,20 +110,17 @@ public class DemoActivityController extends DemoWebController {
         TripResponse trip = demo.getDemoTrip();
         List<ActivityResponse> activities = demo.getAllDemoActivities();
         int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, today);
-        if (!isHtmx(request)) {
+        if (!BaseWebController.isHtmx(request)) {
             return "redirect:" + routeViewHelper.listHref(TRIP_BASE, shown);
         }
         RouteViewHelper.Spot spot = routeViewHelper.spotOf(activities, shown);
         LocalDate date = routeViewHelper.dateOf(trip, shown);
         RouteViewHelper.Weather weather = null;
         if (spot != null && date != null) {
-            try {
-                WeatherResponse answer = weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date);
-                if (answer != null && answer.isAvailable()) {
-                    weather = routeViewHelper.weather(answer.getForecast(), spot.name());
-                }
-            } catch (RuntimeException e) {
-                log.warn("No forecast for day {} of the sample trip: {}", shown, e.getMessage());
+            WeatherResponse answer = PagePart.orNull("the forecast for day " + shown + " of the sample trip",
+                    () -> weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date));
+            if (answer != null && answer.isAvailable()) {
+                weather = routeViewHelper.weather(answer.getForecast(), spot.name());
             }
         }
         model.addAttribute("weather", weather);
@@ -141,9 +136,6 @@ public class DemoActivityController extends DemoWebController {
         model.addAttribute("canSort", false);
     }
 
-    private static boolean isHtmx(HttpServletRequest request) {
-        return "true".equals(request.getHeader("HX-Request"));
-    }
 
     private static Integer parseDay(String day) {
         if (day == null || day.isBlank()) {

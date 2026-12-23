@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MAX_LENGTH, countState, inlineParts, limitNote, problemFor, readReply, replyBlocks, sourceLinks,
-} from '../src/js/pages/assistant.js';
+} from '../src/js/lib/assistant-reply.js';
 
 test('strong text is separated from the text around it', () => {
   assert.deepEqual(inlineParts('先去**淺草寺**再去**晴空塔**。'), [

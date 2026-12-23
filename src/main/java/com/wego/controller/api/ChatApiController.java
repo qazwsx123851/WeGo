@@ -24,7 +24,6 @@ import java.util.UUID;
  * @contract
  *   - pre: User must be authenticated
  *   - post: All responses follow ApiResponse format
- *   - calls: ChatService
  */
 @Slf4j
 @RestController
@@ -42,8 +41,7 @@ public class ChatApiController {
      *   - pre: Request body validated (message not blank, ≤500 chars)
      *   - post: Returns 200 with AI reply
      *   - post: 429 when the user asks too often; 503/504 when the assistant
-     *           did not answer (GlobalExceptionHandler)
-     *   - calls: ChatService#chat
+     *           did not answer (ApiExceptionHandler)
      */
     @PostMapping("/trips/{tripId}/chat")
     public ResponseEntity<ApiResponse<ChatResponse>> chat(

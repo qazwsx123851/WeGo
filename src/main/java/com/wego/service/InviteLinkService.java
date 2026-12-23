@@ -64,7 +64,6 @@ public class InviteLinkService {
      *   - pre: user must be able to invite (OWNER or EDITOR)
      *   - pre: request.role != OWNER
      *   - post: InviteLink is created with secure random token
-     *   - calledBy: TripApiController#createInviteLink
      *
      * @param tripId The trip ID
      * @param request The invite link creation request
@@ -81,9 +80,7 @@ public class InviteLinkService {
         }
 
         // Check permission
-        if (!permissionChecker.canInvite(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限建立邀請連結");
-        }
+        permissionChecker.requireInvite(tripId, userId);
 
         // Cannot invite as OWNER
         if (request.getRole() == Role.OWNER) {
@@ -113,7 +110,6 @@ public class InviteLinkService {
      *   - pre: trip must not be at member limit
      *   - post: User is added to trip with link's role
      *   - post: Link's useCount is incremented
-     *   - calledBy: AuthController#acceptInvite
      *
      * @param token The invite token
      * @param userId The accepting user ID
@@ -165,7 +161,6 @@ public class InviteLinkService {
      *          whoever holds the token can join with the link's role. A viewer who could read
      *          the links could leave the trip and come back as an editor.
      *   - post: Returns list of non-expired invite links
-     *   - calledBy: TripApiController#getActiveInviteLinks, MemberWebController#addEveryone
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -174,9 +169,7 @@ public class InviteLinkService {
      */
     @Transactional(readOnly = true)
     public List<InviteLinkResponse> getActiveInviteLinks(UUID tripId, UUID userId) {
-        if (!permissionChecker.canInvite(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看邀請連結");
-        }
+        permissionChecker.requireInvite(tripId, userId);
 
         return inviteLinkRepository.findActiveByTripId(tripId, Instant.now())
                 .stream()
@@ -191,7 +184,6 @@ public class InviteLinkService {
      *   - pre: linkId != null, userId != null
      *   - pre: user must be able to manage members (OWNER only)
      *   - post: Invite link is deleted
-     *   - calledBy: TripApiController#deleteInviteLink
      *
      * @param linkId The invite link ID
      * @param userId The requesting user ID
@@ -202,9 +194,7 @@ public class InviteLinkService {
         InviteLink link = inviteLinkRepository.findById(linkId)
                 .orElseThrow(() -> ResourceNotFoundException.withCode("INVITE_LINK_NOT_FOUND", "找不到邀請連結"));
 
-        if (!permissionChecker.canManageMembers(link.getTripId(), userId)) {
-            throw new ForbiddenException("只有行程建立者可以刪除邀請連結");
-        }
+        permissionChecker.requireOwner(link.getTripId(), userId, "刪除邀請連結");
 
         inviteLinkRepository.delete(link);
         log.info("Deleted invite link: {} by user: {}", linkId, userId);
@@ -216,7 +206,6 @@ public class InviteLinkService {
      * @contract
      *   - pre: token != null
      *   - post: returns InvitePageData with error message if invalid, or full page data if valid
-     *   - calledBy: InviteController#showInvitePage
      *
      * @param token The invite token
      * @param userId The authenticated user's ID (nullable if user not found)
@@ -282,7 +271,6 @@ public class InviteLinkService {
      * @contract
      *   - pre: token != null
      *   - post: returns Optional containing trip ID if token exists
-     *   - calledBy: InviteController#acceptInvite (for redirect on duplicate member)
      *
      * @param token The invite token
      * @return Optional containing the trip ID

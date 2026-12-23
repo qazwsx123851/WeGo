@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTripThroughApi } from '../fixtures/test-setup';
+import { appReady, path } from '../fixtures/page';
 
 /**
  * 「我的」: who is signed in, changing the name, signing out. The choice of light or dark
@@ -20,20 +21,18 @@ import { createTripThroughApi } from '../fixtures/test-setup';
  * - E2E-PROFILE-007: on a phone nothing scrolls sideways and what can be pressed is large enough
  */
 
-const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 const sheet = (page: Page) => page.getByTestId('route-sheet').getByRole('dialog');
 const field = (page: Page) => page.getByTestId('profile-nickname-input');
 const fieldMessage = (page: Page) => page.locator('#profile-nickname-msg');
 const shownName = (page: Page) => page.getByTestId('profile-name');
 const success = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
-const path = (page: Page) => new URL(page.url()).pathname;
 
 /** A user of this test's own: a changed name then belongs to this test alone. */
 async function signIn(page: Page, name = '小明'): Promise<string> {
   const email = uniqueEmail('profile');
   await authenticateTestUser(page, { email, name });
   await page.goto('/profile');
-  await ready(page);
+  await appReady(page);
   return email;
 }
 
@@ -133,7 +132,7 @@ test.describe('Profile', () => {
 
     // Opened directly: the page with the sheet open; closing leads to the page
     await page.goto('/profile/edit');
-    await ready(page);
+    await appReady(page);
     await expect(sheet(page)).toBeVisible();
     await expect(page.getByTestId('profile-page')).toBeVisible();
     await expect(field(page)).toHaveValue('小明');
@@ -212,7 +211,7 @@ test.describe('Profile', () => {
     await signIn(page, '名字很長很長很長很長很長很長很長很長很長很長很長很長很長很長很長的人');
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await ready(page);
+    await appReady(page);
 
     // Heights are rounded: Firefox measures a 44px button as 43.99994
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -17,7 +17,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: ActivityService
  */
 @Repository
 public interface ActivityRepository extends JpaRepository<Activity, UUID> {

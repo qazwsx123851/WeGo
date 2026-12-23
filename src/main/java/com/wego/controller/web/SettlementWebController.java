@@ -4,11 +4,10 @@ import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.User;
-import com.wego.exception.ForbiddenException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.SettlementService;
-import com.wego.service.SettlementViewHelper;
+import com.wego.view.SettlementViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,7 +34,6 @@ import java.util.UUID;
  *   - invariant: every address needs a signed-in member of the trip; marking and taking
  *                back need the right to edit it (SettlementService checks)
  *   - invariant: an htmx request gets the fragment, any other request a redirect to the page
- *   - calls: SettlementService, SettlementViewHelper
  */
 @Controller
 @RequestMapping("/trips/{tripId}/settlement")
@@ -59,21 +57,15 @@ public class SettlementWebController extends BaseWebController {
      * @contract
      *   - pre: the user is a member of the trip
      *   - post: the payments still to be made and the ones that were recorded
-     *   - calls: SettlementService#calculateSettlement, #getPayments
      */
     @GetMapping
     public String showSettlement(@PathVariable UUID tripId,
                                  @CurrentUser UserPrincipal principal,
                                  HttpServletRequest request,
                                  Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, model);
         // An open page asking again (X-WeGo-Refresh): the board alone
         return isRefresh(request) ? BOARD_FRAGMENT : VIEW;
@@ -88,7 +80,6 @@ public class SettlementWebController extends BaseWebController {
      *   - post: when the trip no longer asks for that payment (it was marked a moment ago,
      *           or an expense changed since the page was loaded), nothing is recorded and
      *           the board says so
-     *   - calls: SettlementService#recordPayment
      */
     @PostMapping("/settle")
     public String markPaid(@PathVariable UUID tripId,
@@ -98,14 +89,9 @@ public class SettlementWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         boolean recorded = settlementService.recordPayment(tripId, from, to, amount, user.getId());
         return changed(trip, user, recorded ? null : NOT_ASKED_ANY_MORE, request, model);
     }
@@ -117,7 +103,6 @@ public class SettlementWebController extends BaseWebController {
      *   - pre: the user may edit the trip
      *   - post: htmx → the board as it now is; otherwise a redirect to the page
      *   - post: a payment that is already gone changes nothing, and is no error
-     *   - calls: SettlementService#removePayment
      */
     @PostMapping("/unsettle")
     public String takeBack(@PathVariable UUID tripId,
@@ -125,14 +110,9 @@ public class SettlementWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         settlementService.removePayment(tripId, payment, user.getId());
         return changed(trip, user, null, request, model);
     }
@@ -150,16 +130,12 @@ public class SettlementWebController extends BaseWebController {
     private void addBoard(TripResponse trip, User user, Model model) {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
-        SettlementResponse settlement;
-        List<PaymentResponse> paid;
-        try {
-            settlement = settlementService.calculateSettlement(tripId, user.getId());
-            paid = settlementService.getPayments(tripId, user.getId());
-        } catch (ForbiddenException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            // The page still opens, and says that the figures could not be worked out
-            log.error("Failed to work out the settlement of trip {}", tripId, e);
+        // Without them the page still opens, and says that the figures could not be worked out
+        SettlementResponse settlement = PagePart.orNull("the settlement of trip " + tripId,
+                () -> settlementService.calculateSettlement(tripId, user.getId()));
+        List<PaymentResponse> paid = settlement == null ? null
+                : PagePart.orNull("the payments of trip " + tripId, () -> settlementService.getPayments(tripId, user.getId()));
+        if (paid == null) {
             settlement = null;
             paid = List.of();
             model.addAttribute("settleFailed", true);

@@ -52,7 +52,8 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - invariant: all public methods check isMember before processing
- *   - invariant: toBaseWithFallback fetches rate on-the-fly when stored rate is null for foreign currency
+ *   - invariant: amounts are brought into the trip's currency by TripCurrency: at the rate kept on the
+ *                record, else at today's
  */
 @Slf4j
 @Service
@@ -62,6 +63,9 @@ public class PersonalExpenseService {
 
     private static final BigDecimal BUDGET_THRESHOLD_YELLOW = new BigDecimal("0.80");
     private static final BigDecimal BUDGET_THRESHOLD_RED = new BigDecimal("1.00");
+
+    /** The code of the ValidationException for a day that is not one of the trip's. */
+    public static final String DATE_OUTSIDE_TRIP = "INVALID_DATE";
 
     private final ExchangeRateService exchangeRateService;
     private final ExpenseSplitRepository expenseSplitRepository;
@@ -82,18 +86,14 @@ public class PersonalExpenseService {
      *   - post: AUTO entries have paidByName set, id=null, tripExpenseId set
      *   - post: paidByName is the payer's nickname, or the display name of a placeholder member
      *   - post: MANUAL entries have id set, paidByName=null, tripExpenseId=null
-     *   - calls: ExpenseSplitRepository#findPersonalSplitsByUserIdAndTripId,
-     *            UserRepository#findAllById, PersonalExpenseRepository#findByUserIdAndTripId
      *
-     * @param userId The user ID
      * @param tripId The trip ID
+     * @param userId The user ID
      * @return Merged and sorted list of personal expense items
      * @throws ForbiddenException if user is not a trip member
      */
-    public List<PersonalExpenseItemResponse> getPersonalExpenses(UUID userId, UUID tripId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+    public List<PersonalExpenseItemResponse> getPersonalExpenses(UUID tripId, UUID userId) {
+        permissionChecker.requireMember(tripId, userId);
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         return getPersonalExpensesInternal(userId, tripId, trip.getBaseCurrency());
@@ -102,13 +102,13 @@ public class PersonalExpenseService {
     /**
      * Gets a single personal expense by ID with ownership validation.
      *
+     * @param tripId The trip ID
      * @param id The personal expense ID
      * @param userId The user ID (owner)
-     * @param tripId The trip ID
      * @return The personal expense entity
      * @throws ResourceNotFoundException if not found
      */
-    public PersonalExpense getPersonalExpenseById(UUID id, UUID userId, UUID tripId) {
+    public PersonalExpense getPersonalExpenseById(UUID tripId, UUID id, UUID userId) {
         return personalExpenseRepository.findByIdAndUserIdAndTripId(id, userId, tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
     }
@@ -123,19 +123,15 @@ public class PersonalExpenseService {
      *   - post: dailyAmounts zero-fills all trip dates
      *   - post: budgetStatus = NONE when no budget set
      *   - post: budgetOverage is non-null only when budgetStatus = RED
-     *   - calls: TripRepository#findById, PersonalExpenseRepository, ExpenseSplitRepository,
-     *            TripMemberRepository#findByTripIdAndUserId
      *
-     * @param userId The user ID
      * @param tripId The trip ID
+     * @param userId The user ID
      * @return Summary response with totals, daily breakdown, category breakdown, and budget info
      * @throws ForbiddenException if user is not a trip member
      * @throws ResourceNotFoundException if trip not found
      */
-    public PersonalExpenseSummaryResponse getPersonalSummary(UUID userId, UUID tripId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+    public PersonalExpenseSummaryResponse getPersonalSummary(UUID tripId, UUID userId) {
+        permissionChecker.requireMember(tripId, userId);
 
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
@@ -200,22 +196,19 @@ public class PersonalExpenseService {
      *   - pre: request.expenseDate (if non-null) must be within trip date range
      *   - post: PersonalExpense persisted with source=MANUAL
      *   - post: currency defaults to trip.baseCurrency when request.currency is null/blank
-     *   - calls: TripRepository#findById, PersonalExpenseRepository#save
      *
-     * @param userId  The user ID
      * @param tripId  The trip ID
      * @param request The create request
+     * @param userId  The user ID
      * @return The created personal expense item response
      * @throws ForbiddenException        if user is not a trip member
      * @throws ResourceNotFoundException if trip not found
      * @throws ValidationException       if expenseDate is outside trip date range
      */
     @Transactional
-    public PersonalExpenseItemResponse createPersonalExpense(UUID userId, UUID tripId,
-            CreatePersonalExpenseRequest request) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+    public PersonalExpenseItemResponse createPersonalExpense(UUID tripId, CreatePersonalExpenseRequest request,
+            UUID userId) {
+        permissionChecker.requireMember(tripId, userId);
 
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
@@ -246,20 +239,7 @@ public class PersonalExpenseService {
         var saved = personalExpenseRepository.save(expense);
         log.debug("Created personal expense id={} userId={} tripId={}", saved.getId(), userId, tripId);
 
-        BigDecimal baseAmount = toBaseWithFallback(
-                saved.getAmount(), saved.getExchangeRate(),
-                saved.getCurrency(), trip.getBaseCurrency());
-        return PersonalExpenseItemResponse.builder()
-                .source(Source.MANUAL)
-                .id(saved.getId())
-                .description(saved.getDescription())
-                .amount(baseAmount)
-                .originalAmount(saved.getAmount())
-                .originalCurrency(saved.getCurrency())
-                .exchangeRate(saved.getExchangeRate())
-                .category(saved.getCategory())
-                .expenseDate(saved.getExpenseDate())
-                .build();
+        return itemOf(saved, trip.getBaseCurrency());
     }
 
     /**
@@ -271,29 +251,25 @@ public class PersonalExpenseService {
      *   - pre: request.expenseDate (if non-null) must be within the associated trip's date range
      *   - post: only non-null fields from request are applied
      *   - post: updatedAt is refreshed to Instant.now()
-     *   - calls: PersonalExpenseRepository#findById, TripRepository#findById,
-     *            PersonalExpenseRepository#save
      *
+     * @param tripId  The trip the address names
      * @param id      The personal expense ID
-     * @param userId  The requesting user ID
      * @param request The update request
+     * @param userId  The requesting user ID
      * @return The updated personal expense item response
-     * @throws ResourceNotFoundException if expense not found
+     * @throws ResourceNotFoundException if there is no such expense in this trip
      * @throws ForbiddenException        if expense does not belong to userId
      * @throws ValidationException       if expenseDate is outside trip date range
      */
     @Transactional
-    public PersonalExpenseItemResponse updatePersonalExpense(UUID id, UUID userId,
-            UpdatePersonalExpenseRequest request) {
-        var expense = personalExpenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
+    public PersonalExpenseItemResponse updatePersonalExpense(UUID tripId, UUID id,
+            UpdatePersonalExpenseRequest request, UUID userId) {
+        var expense = inTrip(tripId, id);
 
-        if (!permissionChecker.isMember(expense.getTripId(), userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
 
         if (!expense.getUserId().equals(userId)) {
-            throw new ForbiddenException("Not your expense");
+            throw new ForbiddenException("這筆個人花費不是你的。");
         }
 
         var trip = tripRepository.findById(expense.getTripId())
@@ -322,20 +298,7 @@ public class PersonalExpenseService {
         var saved = personalExpenseRepository.save(expense);
         log.debug("Updated personal expense id={} userId={}", saved.getId(), userId);
 
-        BigDecimal baseAmount = toBaseWithFallback(
-                saved.getAmount(), saved.getExchangeRate(),
-                saved.getCurrency(), trip.getBaseCurrency());
-        return PersonalExpenseItemResponse.builder()
-                .source(Source.MANUAL)
-                .id(saved.getId())
-                .description(saved.getDescription())
-                .amount(baseAmount)
-                .originalAmount(saved.getAmount())
-                .originalCurrency(saved.getCurrency())
-                .exchangeRate(saved.getExchangeRate())
-                .category(saved.getCategory())
-                .expenseDate(saved.getExpenseDate())
-                .build();
+        return itemOf(saved, trip.getBaseCurrency());
     }
 
     /**
@@ -345,28 +308,32 @@ public class PersonalExpenseService {
      *   - pre: id != null, userId != null
      *   - pre: caller must be the owner of the expense (userId check)
      *   - post: PersonalExpense removed from persistence
-     *   - calls: PersonalExpenseRepository#findById, PersonalExpenseRepository#delete
      *
+     * @param tripId The trip the address names
      * @param id     The personal expense ID
      * @param userId The requesting user ID
-     * @throws ResourceNotFoundException if expense not found
+     * @throws ResourceNotFoundException if there is no such expense in this trip
      * @throws ForbiddenException        if expense does not belong to userId
      */
     @Transactional
-    public void deletePersonalExpense(UUID id, UUID userId) {
-        var expense = personalExpenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
+    public void deletePersonalExpense(UUID tripId, UUID id, UUID userId) {
+        var expense = inTrip(tripId, id);
 
-        if (!permissionChecker.isMember(expense.getTripId(), userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
 
         if (!expense.getUserId().equals(userId)) {
-            throw new ForbiddenException("Not your expense");
+            throw new ForbiddenException("這筆個人花費不是你的。");
         }
 
         personalExpenseRepository.delete(expense);
         log.debug("Deleted personal expense id={} userId={}", id, userId);
+    }
+
+    /** The expense, when it is one of this trip's; one of another trip is answered like one that is not there. */
+    private PersonalExpense inTrip(UUID tripId, UUID id) {
+        return personalExpenseRepository.findById(id)
+                .filter(found -> tripId.equals(found.getTripId()))
+                .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
     }
 
     /**
@@ -377,7 +344,6 @@ public class PersonalExpenseService {
      *   - pre: user must be a trip member (isMember check)
      *   - pre: request.budget > 0 (else ValidationException)
      *   - post: TripMember.personalBudget updated and persisted
-     *   - calls: TripMemberRepository#findByTripIdAndUserId, TripMemberRepository#save
      *
      * @param tripId  The trip ID
      * @param userId  The user ID
@@ -387,10 +353,8 @@ public class PersonalExpenseService {
      * @throws ResourceNotFoundException if TripMember record not found
      */
     @Transactional
-    public void setPersonalBudget(UUID tripId, UUID userId, SetPersonalBudgetRequest request) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+    public void setPersonalBudget(UUID tripId, SetPersonalBudgetRequest request, UUID userId) {
+        permissionChecker.requireMember(tripId, userId);
 
         if (request.getBudget().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ValidationException("INVALID_BUDGET", "預算必須大於 0");
@@ -415,9 +379,7 @@ public class PersonalExpenseService {
      * @throws ResourceNotFoundException if trip not found
      */
     public String getBaseCurrency(UUID tripId, UUID userId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
         return tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()))
                 .getBaseCurrency();
@@ -430,12 +392,9 @@ public class PersonalExpenseService {
      *   - pre: tripId != null, userId != null
      *   - pre: user must be a trip member
      *   - post: returns non-null record with startDate and endDate
-     *   - calls: TripRepository#findById
      */
     public TripDateRange getTripDateRange(UUID tripId, UUID userId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         return new TripDateRange(trip.getStartDate(), trip.getEndDate());
@@ -495,22 +454,7 @@ public class PersonalExpenseService {
         }
 
         for (PersonalExpense manual : manualItems) {
-            BigDecimal baseAmount = toBaseWithFallback(
-                    manual.getAmount(), manual.getExchangeRate(),
-                    manual.getCurrency(), baseCurrency);
-            result.add(PersonalExpenseItemResponse.builder()
-                    .source(Source.MANUAL)
-                    .id(manual.getId())
-                    .description(manual.getDescription())
-                    .amount(baseAmount)
-                    .originalAmount(manual.getAmount())
-                    .originalCurrency(manual.getCurrency())
-                    .exchangeRate(manual.getExchangeRate())
-                    .category(manual.getCategory())
-                    .expenseDate(manual.getExpenseDate())
-                    .paidByName(null)
-                    .tripExpenseId(null)
-                    .build());
+            result.add(itemOf(manual, baseCurrency));
         }
 
         result.sort(Comparator.comparing(
@@ -521,15 +465,36 @@ public class PersonalExpenseService {
     }
 
     /**
-     * Resolves the exchange rate for a personal expense.
-     * If currency equals baseCurrency, returns null (no conversion needed).
-     * If a manual rate is provided, uses it. Otherwise fetches from ExchangeRateService.
-     * On API failure, logs a warning and returns null (graceful degradation).
+     * A record the person kept themselves, as an item of their list.
      *
-     * @param currency     The expense currency code
-     * @param baseCurrency The trip's base currency code
-     * @param requestRate  Manual exchange rate from request (nullable)
-     * @return The resolved exchange rate, or null if same currency or API failure
+     * @contract
+     *   - post: source is MANUAL; amount is in the trip's currency, the original amount
+     *           and currency are as recorded
+     *   - post: no payer and no shared expense behind it
+     */
+    private PersonalExpenseItemResponse itemOf(PersonalExpense manual, String baseCurrency) {
+        return PersonalExpenseItemResponse.builder()
+                .source(Source.MANUAL)
+                .id(manual.getId())
+                .description(manual.getDescription())
+                .amount(toBaseWithFallback(manual.getAmount(), manual.getExchangeRate(), manual.getCurrency(), baseCurrency))
+                .originalAmount(manual.getAmount())
+                .originalCurrency(manual.getCurrency())
+                .exchangeRate(manual.getExchangeRate())
+                .category(manual.getCategory())
+                .expenseDate(manual.getExpenseDate())
+                .build();
+    }
+
+    /**
+     * The rate to keep on a personal expense.
+     *
+     * @contract
+     *   - post: null when the expense is in the trip's currency, or when no rate was given
+     *           and none can be had now (the expense is then converted at the rate of the
+     *           day it is read)
+     *   - post: the rate given in the request when it is above zero, else today's — to the
+     *           scale rates are kept at
      */
     private BigDecimal resolveExchangeRate(String currency, String baseCurrency, BigDecimal requestRate) {
         if (currency.equals(baseCurrency)) {
@@ -538,43 +503,18 @@ public class PersonalExpenseService {
         if (requestRate != null && requestRate.compareTo(BigDecimal.ZERO) > 0) {
             return CurrencyConverter.roundRate(requestRate);
         }
-        try {
-            var rateResponse = exchangeRateService.getRate(currency, baseCurrency);
-            return CurrencyConverter.roundRate(rateResponse.getRate());
-        } catch (Exception e) {
-            log.warn("Failed to fetch exchange rate {}->{}: {}", currency, baseCurrency, e.getMessage());
-            return null;
-        }
+        return exchangeRateService.rateToFix(currency, baseCurrency);
     }
 
     /**
-     * Converts an amount to baseCurrency using the given exchange rate.
-     * When exchangeRate is null and currency differs from baseCurrency, fetches rate on-the-fly
-     * (same defensive pattern as SettlementService.convertToBaseCurrency).
-     *
-     * @param amount       The original amount (never null)
-     * @param exchangeRate The stored exchange rate (nullable)
-     * @param currency     The original currency code (nullable)
-     * @param baseCurrency The trip's base currency code
-     * @return Amount in baseCurrency, rounded HALF_UP to 2 decimal places
+     * An amount of a personal record in the trip's currency, by the one rule (TripCurrency),
+     * to 2 decimal places.
      */
     private BigDecimal toBaseWithFallback(BigDecimal amount, BigDecimal exchangeRate,
                                            String currency, String baseCurrency) {
-        if (currency == null || currency.equals(baseCurrency)) {
-            return amount.setScale(2, RoundingMode.HALF_UP);
-        }
-        if (exchangeRate != null && exchangeRate.compareTo(BigDecimal.ZERO) > 0) {
-            return amount.multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP);
-        }
-        try {
-            var rateResponse = exchangeRateService.getRate(currency, baseCurrency);
-            BigDecimal rate = CurrencyConverter.roundRate(rateResponse.getRate());
-            return amount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
-        } catch (Exception e) {
-            log.warn("Failed to fetch rate {}->{}, using original amount: {}",
-                    currency, baseCurrency, e.getMessage());
-            return amount.setScale(2, RoundingMode.HALF_UP);
-        }
+        return TripCurrency.of(baseCurrency, exchangeRateService)
+                .of(amount, currency, exchangeRate)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     /**
@@ -604,10 +544,10 @@ public class PersonalExpenseService {
      */
     private void validateExpenseDate(LocalDate expenseDate, LocalDate startDate, LocalDate endDate) {
         if (startDate != null && expenseDate.isBefore(startDate)) {
-            throw new ValidationException("INVALID_DATE", "日期超出行程期間");
+            throw new ValidationException(DATE_OUTSIDE_TRIP, "日期超出行程期間");
         }
         if (endDate != null && expenseDate.isAfter(endDate)) {
-            throw new ValidationException("INVALID_DATE", "日期超出行程期間");
+            throw new ValidationException(DATE_OUTSIDE_TRIP, "日期超出行程期間");
         }
     }
 }

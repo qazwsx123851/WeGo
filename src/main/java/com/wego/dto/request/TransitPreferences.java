@@ -16,7 +16,6 @@ import java.util.List;
  * @contract
  *   - allowedTravelModes: List of allowed transit types (BUS, SUBWAY, TRAIN, etc.)
  *   - routingPreference: LESS_WALKING or FEWER_TRANSFERS
- *   - calledBy: GoogleMapsClient implementations
  *
  * @see <a href="https://developers.google.com/maps/documentation/routes/transit-route">Routes API Transit</a>
  */

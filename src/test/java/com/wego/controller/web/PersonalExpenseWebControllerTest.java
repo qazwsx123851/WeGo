@@ -15,9 +15,9 @@ import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.security.UserPrincipal;
-import com.wego.service.ExpenseChartViewHelper;
+import com.wego.view.ExpenseChartViewHelper;
 import com.wego.service.PersonalExpenseService;
-import com.wego.service.PersonalExpenseViewHelper;
+import com.wego.view.PersonalExpenseViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,8 +37,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.math.BigDecimal;
-import java.net.URLDecoder;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
@@ -46,6 +44,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,10 +135,6 @@ class PersonalExpenseWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String base() {
         return "/trips/" + tripId;
     }
@@ -153,13 +149,6 @@ class PersonalExpenseWebControllerTest {
 
     private MockHttpServletRequestBuilder plain(MockHttpServletRequestBuilder request) {
         return request.with(oidcLogin()).with(csrf());
-    }
-
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String trigger = result.getResponse().getHeader("HX-Trigger");
-        assertThat(trigger).isNotNull().contains(BaseWebController.SHEET_DONE_EVENT).isASCII();
-        return new tools.jackson.databind.ObjectMapper().readTree(trigger)
-                .get(BaseWebController.SHEET_DONE_EVENT).get("message").asString();
     }
 
     private PersonalExpenseItemResponse mine(UUID id, String name, String amount) {
@@ -185,8 +174,8 @@ class PersonalExpenseWebControllerTest {
             byCategory.put("FOOD", total);
             byDay.put(day, total);
         }
-        when(personalExpenseService.getPersonalExpenses(userId, tripId)).thenReturn(List.of(items));
-        when(personalExpenseService.getPersonalSummary(userId, tripId)).thenReturn(PersonalExpenseSummaryResponse.builder()
+        when(personalExpenseService.getPersonalExpenses(tripId, userId)).thenReturn(List.of(items));
+        when(personalExpenseService.getPersonalSummary(tripId, userId)).thenReturn(PersonalExpenseSummaryResponse.builder()
                 .totalAmount(total).categoryBreakdown(byCategory).dailyAmounts(byDay)
                 .budget(budget != null ? new BigDecimal(budget) : null).budgetStatus(status).build());
     }
@@ -266,7 +255,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("figures that cannot be loaded: the page still opens and says so, without the reason")
         void page_failed() throws Exception {
-            when(personalExpenseService.getPersonalExpenses(userId, tripId)).thenThrow(new IllegalStateException("db is down"));
+            when(personalExpenseService.getPersonalExpenses(tripId, userId)).thenThrow(new IllegalStateException("db is down"));
 
             String html = body(mockMvc.perform(get(base() + "/expenses").param("tab", "personal").with(oidcLogin()))
                     .andExpect(status().isOk())
@@ -279,7 +268,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("not a member - 403; a trip that cannot be opened - back to the trip list; not signed in - to the sign-in page")
         void page_refused() throws Exception {
-            when(personalExpenseService.getPersonalExpenses(userId, tripId)).thenThrow(new ForbiddenException("Not a member"));
+            when(personalExpenseService.getPersonalExpenses(tripId, userId)).thenThrow(new ForbiddenException("Not a member"));
             mockMvc.perform(get(base() + "/expenses").param("tab", "personal").with(oidcLogin()))
                     .andExpect(status().isForbidden());
 
@@ -366,7 +355,7 @@ class PersonalExpenseWebControllerTest {
         @DisplayName("htmx - saved: the list and the summary again, the sheet is told to close")
         void create_htmx() throws Exception {
             UUID id = UUID.randomUUID();
-            when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any())).thenReturn(mine(id, "一蘭拉麵", "1500"));
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(), eq(userId))).thenReturn(mine(id, "一蘭拉麵", "1500"));
             spent(null, BudgetStatus.NONE, mine(id, "一蘭拉麵", "1500"));
 
             MvcResult result = mockMvc.perform(valid(htmx(post(base() + "/personal-expenses"))))
@@ -377,7 +366,7 @@ class PersonalExpenseWebControllerTest {
                     .andReturn();
 
             ArgumentCaptor<CreatePersonalExpenseRequest> sent = ArgumentCaptor.forClass(CreatePersonalExpenseRequest.class);
-            verify(personalExpenseService).createPersonalExpense(eq(userId), eq(tripId), sent.capture());
+            verify(personalExpenseService).createPersonalExpense(eq(tripId), sent.capture(), eq(userId));
             assertThat(sent.getValue().getDescription()).isEqualTo("一蘭拉麵");
             assertThat(sent.getValue().getAmount()).isEqualByComparingTo("1500");
             assertThat(sent.getValue().getCurrency()).isEqualTo("JPY");
@@ -386,7 +375,7 @@ class PersonalExpenseWebControllerTest {
             assertThat(sent.getValue().getNote()).isEqualTo("加麵");
             assertThat(sent.getValue().getExchangeRate()).isNull();
             assertThat(sheetDoneMessage(result)).isEqualTo("已記一筆：一蘭拉麵 ¥1,500");
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ").trim();
+            String html = body(result).trim();
             assertThat(html).startsWith("<section id=\"personal-list\"")
                     .contains("id=\"personal-summary\"", "hx-swap-oob=\"true\"", "一蘭拉麵", "data-fresh=\"true\"")
                     .doesNotContain("<html");
@@ -395,7 +384,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("a plain form post - back to the page with the message")
         void create_plain() throws Exception {
-            when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any()))
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(), eq(userId)))
                     .thenReturn(mine(UUID.randomUUID(), "一蘭拉麵", "1500"));
 
             mockMvc.perform(valid(plain(post(base() + "/personal-expenses"))))
@@ -406,7 +395,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("only an amount - the expense is called after its category")
         void create_onlyAmount() throws Exception {
-            when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any()))
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(), eq(userId)))
                     .thenReturn(mine(UUID.randomUUID(), "交通", "320"));
 
             mockMvc.perform(htmx(post(base() + "/personal-expenses")).param("amount", "320").param("category", "TRANSPORT"))
@@ -414,7 +403,7 @@ class PersonalExpenseWebControllerTest {
                     .andExpect(view().name("expense/personal-fragments :: personal-update"));
 
             ArgumentCaptor<CreatePersonalExpenseRequest> sent = ArgumentCaptor.forClass(CreatePersonalExpenseRequest.class);
-            verify(personalExpenseService).createPersonalExpense(eq(userId), eq(tripId), sent.capture());
+            verify(personalExpenseService).createPersonalExpense(eq(tripId), sent.capture(), eq(userId));
             assertThat(sent.getValue().getDescription()).isEqualTo("交通");
             assertThat(sent.getValue().getCurrency()).isEqualTo("JPY");
             assertThat(sent.getValue().getExpenseDate()).isNull();
@@ -460,7 +449,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("the service refuses the day - the form again with the message at the date, not the service's words")
         void create_serviceRefusesTheDay() throws Exception {
-            when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any()))
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(), eq(userId)))
                     .thenThrow(new ValidationException("INVALID_DATE", "日期超出行程期間"));
 
             assertThat(body(mockMvc.perform(valid(htmx(post(base() + "/personal-expenses")))).andExpect(status().isOk())
@@ -470,9 +459,21 @@ class PersonalExpenseWebControllerTest {
         }
 
         @Test
+        @DisplayName("the service refuses something else - not shown as a wrong date: the page that says it was not done")
+        void create_serviceRefusesSomethingElse() throws Exception {
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(), eq(userId)))
+                    .thenThrow(new ValidationException("INVALID_AMOUNT", "金額不對"));
+
+            assertThat(body(mockMvc.perform(valid(htmx(post(base() + "/personal-expenses"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(view().name("error/error"))))
+                    .doesNotContain("日期要在行程期間內");
+        }
+
+        @Test
         @DisplayName("not a member - 403; no CSRF token - 403; a trip that cannot be opened - back to the trip list")
         void create_refused() throws Exception {
-            when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any()))
+            when(personalExpenseService.createPersonalExpense(eq(tripId), any(), eq(userId)))
                     .thenThrow(new ForbiddenException("Not a member"));
             mockMvc.perform(valid(htmx(post(base() + "/personal-expenses")))).andExpect(status().isForbidden());
 
@@ -492,7 +493,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("htmx - the form holding the expense, with the way to delete it")
         void edit_fragment() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
 
             String fragment = body(mockMvc.perform(htmx(get(base() + "/personal-expenses/" + id + "/edit")))
                     .andExpect(status().isOk())
@@ -510,7 +511,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("opened directly - the page with the sheet open")
         void edit_page() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
             spent(null, BudgetStatus.NONE, mine(id, "一蘭拉麵", "1500"));
 
             assertThat(body(mockMvc.perform(get(base() + "/personal-expenses/" + id + "/edit").with(oidcLogin()))
@@ -522,21 +523,21 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("someone else's expense, or one of another trip - 404")
         void edit_notFound() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId))
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId))
                     .thenThrow(new ResourceNotFoundException("PersonalExpense", id.toString()));
 
             mockMvc.perform(htmx(get(base() + "/personal-expenses/" + id + "/edit"))).andExpect(status().isNotFound());
             mockMvc.perform(htmx(post(base() + "/personal-expenses/" + id)).param("amount", "100")).andExpect(status().isNotFound());
             mockMvc.perform(htmx(post(base() + "/personal-expenses/" + id + "/delete"))).andExpect(status().isNotFound());
-            verify(personalExpenseService, never()).updatePersonalExpense(any(), any(), any());
-            verify(personalExpenseService, never()).deletePersonalExpense(any(), any());
+            verify(personalExpenseService, never()).updatePersonalExpense(eq(tripId), any(), any(), any());
+            verify(personalExpenseService, never()).deletePersonalExpense(eq(tripId), any(), any());
         }
 
         @Test
         @DisplayName("saved - the currency is sent only when it changed; the list comes back, the sheet is told to close")
         void update_htmx() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
-            when(personalExpenseService.updatePersonalExpense(eq(id), eq(userId), any())).thenReturn(mine(id, "一蘭拉麵", "1800"));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
+            when(personalExpenseService.updatePersonalExpense(eq(tripId), eq(id), any(), eq(userId))).thenReturn(mine(id, "一蘭拉麵", "1800"));
             spent(null, BudgetStatus.NONE, mine(id, "一蘭拉麵", "1800"));
 
             MvcResult result = mockMvc.perform(htmx(post(base() + "/personal-expenses/" + id))
@@ -548,7 +549,7 @@ class PersonalExpenseWebControllerTest {
                     .andReturn();
 
             ArgumentCaptor<UpdatePersonalExpenseRequest> sent = ArgumentCaptor.forClass(UpdatePersonalExpenseRequest.class);
-            verify(personalExpenseService).updatePersonalExpense(eq(id), eq(userId), sent.capture());
+            verify(personalExpenseService).updatePersonalExpense(eq(tripId), eq(id), sent.capture(), eq(userId));
             assertThat(sent.getValue().getAmount()).isEqualByComparingTo("1800");
             assertThat(sent.getValue().getCurrency()).isNull();
             assertThat(sent.getValue().getNote()).isEmpty();
@@ -558,21 +559,21 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("something wrong - the form again, still the edit form")
         void update_invalid() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
 
             assertThat(body(mockMvc.perform(htmx(post(base() + "/personal-expenses/" + id)).param("amount", "-5").param("description", "拉麵"))
                     .andExpect(status().isOk())
                     .andExpect(view().name("expense/personal-fragments :: personal-form"))))
                     .contains("金額要大於 0。", "value=\"拉麵\"", "action=\"" + base() + "/personal-expenses/" + id + "\"",
                             "data-testid=\"personal-delete\"");
-            verify(personalExpenseService, never()).updatePersonalExpense(any(), any(), any());
+            verify(personalExpenseService, never()).updatePersonalExpense(eq(tripId), any(), any(), any());
         }
 
         @Test
         @DisplayName("a plain form post - back to the page with the message")
         void update_plain() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
-            when(personalExpenseService.updatePersonalExpense(eq(id), eq(userId), any())).thenReturn(mine(id, "一蘭拉麵", "1800"));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
+            when(personalExpenseService.updatePersonalExpense(eq(tripId), eq(id), any(), eq(userId))).thenReturn(mine(id, "一蘭拉麵", "1800"));
 
             mockMvc.perform(plain(post(base() + "/personal-expenses/" + id)).param("amount", "1800"))
                     .andExpect(redirectedUrl(page()))
@@ -589,7 +590,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("htmx - deleted: the list without it, the sheet is told to close")
         void delete_htmx() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
             spent(null, BudgetStatus.NONE);
 
             MvcResult result = mockMvc.perform(htmx(post(base() + "/personal-expenses/" + id + "/delete")))
@@ -598,7 +599,7 @@ class PersonalExpenseWebControllerTest {
                     .andExpect(header().string("HX-Retarget", "#personal-list"))
                     .andReturn();
 
-            verify(personalExpenseService).deletePersonalExpense(id, userId);
+            verify(personalExpenseService).deletePersonalExpense(tripId, id, userId);
             assertThat(sheetDoneMessage(result)).isEqualTo("已刪除：一蘭拉麵");
             assertThat(result.getResponse().getContentAsString()).contains("data-testid=\"empty-state\"");
         }
@@ -606,7 +607,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("a plain form post - back to the page with the message; no CSRF token - 403")
         void delete_plain() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
 
             mockMvc.perform(plain(post(base() + "/personal-expenses/" + id + "/delete")))
                     .andExpect(redirectedUrl(page()))
@@ -618,8 +619,8 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("the service refuses - 403")
         void delete_forbidden() throws Exception {
-            when(personalExpenseService.getPersonalExpenseById(id, userId, tripId)).thenReturn(stored(id));
-            doThrow(new ForbiddenException("Not your expense")).when(personalExpenseService).deletePersonalExpense(id, userId);
+            when(personalExpenseService.getPersonalExpenseById(tripId, id, userId)).thenReturn(stored(id));
+            doThrow(new ForbiddenException("Not your expense")).when(personalExpenseService).deletePersonalExpense(tripId, id, userId);
 
             mockMvc.perform(htmx(post(base() + "/personal-expenses/" + id + "/delete"))).andExpect(status().isForbidden());
         }
@@ -660,7 +661,7 @@ class PersonalExpenseWebControllerTest {
                     .andReturn();
 
             ArgumentCaptor<SetPersonalBudgetRequest> sent = ArgumentCaptor.forClass(SetPersonalBudgetRequest.class);
-            verify(personalExpenseService).setPersonalBudget(eq(tripId), eq(userId), sent.capture());
+            verify(personalExpenseService).setPersonalBudget(eq(tripId), sent.capture(), eq(userId));
             assertThat(sent.getValue().getBudget()).isEqualByComparingTo("50000");
             assertThat(sheetDoneMessage(result)).isEqualTo("預算設成 ¥50,000");
             assertThat(result.getResponse().getContentAsString()).contains("已使用 3%，還剩 ¥48,500。");
@@ -695,7 +696,7 @@ class PersonalExpenseWebControllerTest {
         @Test
         @DisplayName("not a member - 403; a trip that cannot be opened - back to the trip list")
         void budget_refused() throws Exception {
-            doThrow(new ForbiddenException("Not a member")).when(personalExpenseService).setPersonalBudget(eq(tripId), eq(userId), any());
+            doThrow(new ForbiddenException("Not a member")).when(personalExpenseService).setPersonalBudget(eq(tripId), any(), eq(userId));
             mockMvc.perform(htmx(post(base() + "/personal-expenses/budget")).param("budget", "100")).andExpect(status().isForbidden());
 
             when(tripService.getTrip(tripId, userId)).thenReturn(null);

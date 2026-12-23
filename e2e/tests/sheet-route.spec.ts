@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestActivity, createTestTodo, createTestTrip, transitionOver } from '../fixtures/test-setup';
+import { appReady, expectClosed, expectOpen, isSameDocument, markDocument, path } from '../fixtures/page';
 
 /**
  * The sheet whose content has an address (UI refactor 3.0; design.md, Decision 5;
@@ -35,14 +36,11 @@ async function openTodos(page: Page, titles: string[] = ['訂機票']): Promise<
   }
   const list = `/trips/${tripId}/todos`;
   await page.goto(list);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
   return { tripId, ids, list };
 }
 
 const sheet = (page: Page) => page.getByTestId('route-sheet');
-const expectOpen = (page: Page) => expect(sheet(page)).toHaveAttribute('data-open', /.*/);
-const expectClosed = (page: Page) => expect(sheet(page)).not.toHaveAttribute('data-open', /.*/);
-const path = (page: Page) => new URL(page.url()).pathname;
 
 /** Closes the notifications: they lie over the top of the page, where the 新增 button is. */
 async function dismissToasts(page: Page): Promise<void> {
@@ -51,14 +49,6 @@ async function dismissToasts(page: Page): Promise<void> {
   await close.evaluateAll((buttons) => buttons.forEach((button) => (button as HTMLElement).click()));
   await expect(page.getByTestId('toast-region').locator('.ui-toast')).toHaveCount(0);
 }
-
-async function markDocument(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
-  });
-}
-const isSameDocument = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
 
 test.describe('Sheet with an address', () => {
   test('E2E-SHEET-001: a link opens the sheet over the page', async ({ page }) => {
@@ -115,7 +105,7 @@ test.describe('Sheet with an address', () => {
     // Arrive from the overview, so "back" from the list has somewhere to go
     await page.goto(`/trips/${tripId}`);
     await page.goto(list);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     const lengthBefore = await page.evaluate(() => window.history.length);
 
     await page.getByTestId('todo-add').click();
@@ -148,7 +138,7 @@ test.describe('Sheet with an address', () => {
     await page.goto(`/trips/${tripId}`);
 
     await page.goto(`${list}/${ids[0]}/edit`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(sheet(page).getByRole('dialog', { name: '編輯待辦' })).toBeVisible();
     await expect(page.getByTestId('todo-title')).toHaveValue('訂機票');
@@ -170,7 +160,7 @@ test.describe('Sheet with an address', () => {
     await expectOpen(page);
 
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     expect(path(page)).toBe(`${list}/new`);
     await expectOpen(page);
     await expect(page.getByTestId('todo-title')).toBeVisible();
@@ -187,7 +177,7 @@ test.describe('Sheet with an address', () => {
     const { tripId, list } = await openTodos(page);
     await page.goto(`/trips/${tripId}`);
     await page.goto(list);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await markDocument(page);
 
     await page.getByTestId('todo-add').click();
@@ -361,7 +351,7 @@ test.describe('Sheet with an address', () => {
     // Arrive from the overview, so "back" from the list has somewhere to go
     await page.goto(`/trips/${tripId}`);
     await page.goto(`${list}?day=1`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await markDocument(page);
     const stop = page.getByTestId('route-stop').first();
     const id = await stop.getAttribute('data-id');
@@ -397,7 +387,7 @@ test.describe('Sheet with an address', () => {
 
     // Reloading keeps it
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(page.getByTestId('stop-name')).toHaveValue('淺草寺');
 

@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -99,7 +100,8 @@ class GhostMemberApiControllerTest {
         when(ghostMemberService.getActiveGhosts(any(), any())).thenReturn(List.of());
 
         mockMvc.perform(get("/api/trips/{tripId}/ghost-members", tripId))
-                .andExpect(status().isForbidden());
+                .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/login"));
 
         verifyNoInteractions(ghostMemberService);
     }

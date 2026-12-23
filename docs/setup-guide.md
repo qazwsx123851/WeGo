@@ -302,7 +302,7 @@
 
 #### 1.3 簡化版（適用於簡單方法）
 
-簡單方法可使用 `@contract` 標籤以縮寫格式記載前置條件（pre）、後置條件（post）、呼叫方（calledBy）和被呼叫方（calls）。
+簡單方法可使用 `@contract` 標籤以縮寫格式記載前置條件（pre）與後置條件（post），需要時加 throws、invariant。不寫呼叫方（calledBy）與被呼叫方（calls）：呼叫關係會過期，用 IDE 查。
 
 ---
 
@@ -384,8 +384,7 @@ ADR 文件存放於 `docs/adr/` 目錄，以編號命名（如 `0001-use-thymele
 #### 5.1 修改程式碼前 (AI 必須執行)
 
 - [ ] 已閱讀目標方法的契約註解
-- [ ] 已確認 @calledBy 列出的呼叫方
-- [ ] 已確認 @calls 列出的依賴方法
+- [ ] 已用 IDE 查過這個方法的呼叫方與它依賴的方法
 - [ ] 已閱讀相關 ADR 文件
 - [ ] 已確認修改不會違反 @invariant
 - [ ] 已確認測試案例涵蓋修改範圍
@@ -393,7 +392,6 @@ ADR 文件存放於 `docs/adr/` 目錄，以編號命名（如 `0001-use-thymele
 #### 5.2 修改程式碼後 (AI 必須執行)
 
 - [ ] 已更新方法的契約註解
-- [ ] 已更新 @calledBy 和 @calls（若有變動）
 - [ ] 已執行相關單元測試
 - [ ] 已確認未破壞既有測試
 - [ ] 已更新 ADR（若涉及架構變更）
@@ -408,8 +406,8 @@ ADR 文件存放於 `docs/adr/` 目錄，以編號命名（如 `0001-use-thymele
 >
 > 請先執行以下步驟：
 > 1. 閱讀該方法的契約註解
-> 2. 列出所有會受影響的呼叫方 (@calledBy)
-> 3. 列出該方法的依賴 (@calls)
+> 2. 用 IDE 列出所有會受影響的呼叫方
+> 3. 列出該方法依賴的方法
 > 4. 確認是否有相關的 ADR
 > 5. 列出相關的測試案例
 >
@@ -482,8 +480,6 @@ GitHub Actions 的架構檢查工作流程在 push 和 pull request 時觸發：
 #### 8.1 何時必須更新註解
 
 - 修改方法簽名（參數、回傳值）
-- 新增或移除依賴（@calls）
-- 方法被新的地方呼叫（@calledBy）
 - 修改前置/後置條件
 - 修改副作用（新增 DB 寫入、API 呼叫等）
 
@@ -493,7 +489,6 @@ Pull Request 審查時，必須確認：
 
 - [ ] 新增方法有完整契約註解
 - [ ] 修改方法的註解已同步更新
-- [ ] @calledBy 和 @calls 正確
 - [ ] @invariant 未被違反
 - [ ] 相關 ADR 已更新（若需要）
 
@@ -501,4 +496,4 @@ Pull Request 審查時，必須確認：
 
 ### 附錄：自訂註解（可選）
 
-如果想要更結構化，可以建立自訂 `@Contract` 註解，以陣列屬性記錄 preconditions、postconditions、invariants、calledBy、calls、sideEffects 等資訊，實現契約的結構化宣告。使用 `@Retention(RUNTIME)` 和 `@Target(METHOD)` 確保註解可在執行期間存取。
+如果想要更結構化，可以建立自訂 `@Contract` 註解，以陣列屬性記錄 preconditions、postconditions、invariants、sideEffects 等資訊，實現契約的結構化宣告。使用 `@Retention(RUNTIME)` 和 `@Target(METHOD)` 確保註解可在執行期間存取。

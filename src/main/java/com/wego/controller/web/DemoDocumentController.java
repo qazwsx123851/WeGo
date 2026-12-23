@@ -3,8 +3,8 @@ package com.wego.controller.web;
 import com.wego.dto.response.DocumentResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.exception.ResourceNotFoundException;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.DocumentViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.DocumentViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -26,7 +26,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: none (no sign-in)
- *   - calls: DemoDataProvider, DocumentViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/documents")

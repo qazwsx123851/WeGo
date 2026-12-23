@@ -28,7 +28,6 @@ import java.util.concurrent.TimeUnit;
  * @contract
  *   - pre: none
  *   - post: CacheManager configured with Caffeine caches
- *   - calledBy: Spring auto-configuration
  */
 @Configuration
 @EnableCaching
@@ -40,7 +39,6 @@ public class CacheConfig {
      * @contract
      *   - pre: none
      *   - post: Returns CacheManager with all configured caches
-     *   - calledBy: Spring auto-configuration
      *
      * @return Configured CacheManager
      */
@@ -49,30 +47,30 @@ public class CacheConfig {
         SimpleCacheManager cacheManager = new SimpleCacheManager();
         cacheManager.setCaches(Arrays.asList(
                 // Statistics caches - 5 minute TTL
-                buildCache("statistics-category", 5, TimeUnit.MINUTES, 500),
-                buildCache("statistics-trend", 5, TimeUnit.MINUTES, 500),
-                buildCache("statistics-members", 5, TimeUnit.MINUTES, 500),
+                buildCache(CacheNames.STATISTICS_CATEGORY, 5, TimeUnit.MINUTES, 500),
+                buildCache(CacheNames.STATISTICS_TREND, 5, TimeUnit.MINUTES, 500),
+                buildCache(CacheNames.STATISTICS_MEMBERS, 5, TimeUnit.MINUTES, 500),
 
                 // Exchange rate caches
-                buildCache("exchange-rate", 1, TimeUnit.HOURS, 200),
-                buildCache("exchange-rate-fallback", 24, TimeUnit.HOURS, 200),
-                buildCache("exchange-rate-all", 1, TimeUnit.HOURS, 50),
-                buildCache("exchange-rate-all-fallback", 24, TimeUnit.HOURS, 50),
+                buildCache(CacheNames.EXCHANGE_RATE, 1, TimeUnit.HOURS, 200),
+                buildCache(CacheNames.EXCHANGE_RATE_FALLBACK, 24, TimeUnit.HOURS, 200),
+                buildCache(CacheNames.EXCHANGE_RATE_ALL, 1, TimeUnit.HOURS, 50),
+                buildCache(CacheNames.EXCHANGE_RATE_ALL_FALLBACK, 24, TimeUnit.HOURS, 50),
 
                 // Weather cache - 6 hour TTL
-                buildCache("weather", 6, TimeUnit.HOURS, 200),
+                buildCache(CacheNames.WEATHER, 6, TimeUnit.HOURS, 200),
 
                 // Place search/details cache - 5 minute TTL
-                buildCache("places", 5, TimeUnit.MINUTES, 500),
+                buildCache(CacheNames.PLACES, 5, TimeUnit.MINUTES, 500),
 
                 // Direction cache - 10 minute TTL
-                buildCache("directions", 10, TimeUnit.MINUTES, 200),
+                buildCache(CacheNames.DIRECTIONS, 10, TimeUnit.MINUTES, 200),
 
                 // Settlement cache - 1 minute TTL (evicted on expense changes)
-                buildCache("settlement", 1, TimeUnit.MINUTES, 200),
+                buildCache(CacheNames.SETTLEMENT, 1, TimeUnit.MINUTES, 200),
 
                 // Permission check cache - 5 second TTL (request-level dedup)
-                buildCache("permission-check", 5, TimeUnit.SECONDS, 500)
+                buildCache(CacheNames.PERMISSION_CHECK, 5, TimeUnit.SECONDS, 500)
         ));
         return cacheManager;
     }

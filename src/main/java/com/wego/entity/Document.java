@@ -155,4 +155,19 @@ public class Document {
                 ", fileSize=" + fileSize +
                 '}';
     }
+
+    /**
+     * Where the file is in the storage bucket.
+     *
+     * @contract
+     *   - post: "{tripId}/{fileName}", the one rule for where a trip's files are kept
+     */
+    public String storagePath() {
+        return storagePath(tripId, fileName);
+    }
+
+    /** The same, for a file that has no document yet (it is being uploaded). */
+    public static String storagePath(UUID tripId, String fileName) {
+        return tripId + "/" + fileName;
+    }
 }

@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * Where a share link leads (ADR-011): straight to the trip, which can then be read without
@@ -28,7 +27,6 @@ import java.util.regex.Pattern;
  *
  * @contract
  *   - pre: none: these addresses are open to everyone
- *   - calls: ShareLinkService#open
  */
 @Controller
 @RequiredArgsConstructor
@@ -37,8 +35,6 @@ public class ShareController extends BaseWebController {
 
     static final String VIEW = "trip/share";
 
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
-    private static final int MAX_TOKEN_LENGTH = 64;
 
     private final ShareLinkService shareLinkService;
 
@@ -56,14 +52,12 @@ public class ShareController extends BaseWebController {
      *           themselves; nothing is noted
      *   - post: anything else — not a token, a link that was taken back: the page that says
      *           the link no longer works; no session is started
-     *   - calls: ShareLinkService#open, ShareAccess#grant
-     *   - calledBy: GET /share/{token}
      */
     @GetMapping("/share/{token}")
     public String open(@PathVariable String token,
                        @CurrentUser UserPrincipal principal,
                        HttpServletRequest request) {
-        if (!isValidTokenFormat(token)) {
+        if (!LinkToken.looksValid(token)) {
             return VIEW;
         }
         UUID userId = principal != null && !principal.isShareViewer() ? principal.getId() : null;
@@ -90,16 +84,9 @@ public class ShareController extends BaseWebController {
      *
      * @contract
      *   - post: the page; nothing about any trip
-     *   - calledBy: GET /share
      */
     @GetMapping("/share")
     public String ended() {
         return VIEW;
-    }
-
-    private static boolean isValidTokenFormat(String token) {
-        return token != null
-                && token.length() <= MAX_TOKEN_LENGTH
-                && TOKEN_PATTERN.matcher(token).matches();
     }
 }

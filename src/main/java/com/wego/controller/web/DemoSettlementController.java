@@ -1,8 +1,8 @@
 package com.wego.controller.web;
 
 import com.wego.dto.response.TripResponse;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.SettlementViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.SettlementViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -24,7 +24,6 @@ import java.util.UUID;
  * @contract
  *   - pre: none (no sign-in)
  *   - post: what the page says about "you" is about the sample trip's first member
- *   - calls: DemoDataProvider, SettlementViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/settlement")

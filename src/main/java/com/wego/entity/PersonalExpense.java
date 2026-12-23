@@ -94,22 +94,6 @@ public class PersonalExpense {
     private Instant updatedAt;
 
     /**
-     * Converts the amount to the trip's base currency using the stored exchange rate.
-     *
-     * @contract
-     *   - pre: exchangeRate != null if currency differs from base currency
-     *   - post: returns amount in base currency; if exchangeRate is null or zero, returns amount as-is
-     *
-     * @return The amount in base currency
-     */
-    public BigDecimal getAmountInBaseCurrency() {
-        if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) == 0) {
-            return amount;
-        }
-        return amount.multiply(exchangeRate).setScale(2, java.math.RoundingMode.HALF_UP);
-    }
-
-    /**
      * Equality based on ID for JPA entity identity.
      */
     @Override

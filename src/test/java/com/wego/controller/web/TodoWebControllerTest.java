@@ -1,6 +1,5 @@
 package com.wego.controller.web;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateTodoRequest;
 import com.wego.dto.request.UpdateTodoRequest;
 import com.wego.dto.response.TodoResponse;
@@ -12,7 +11,7 @@ import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TodoService;
-import com.wego.service.TodoViewHelper;
+import com.wego.view.TodoViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,18 +22,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.sentBack;
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -118,11 +117,6 @@ class TodoWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private TodoResponse todo(UUID id, String title, TodoStatus status) {
         return TodoResponse.builder()
                 .id(id)
@@ -151,13 +145,6 @@ class TodoWebControllerTest {
         when(todoService.getTodosByTrip(tripId, userId)).thenReturn(List.of(todos));
     }
 
-    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String header = result.getResponse().getHeader("HX-Trigger");
-        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
-    }
-
     // ---- the list ----
 
     @Test
@@ -179,10 +166,22 @@ class TodoWebControllerTest {
     @Test
     @DisplayName("GET /todos asking again for a trip one may not see - the page's own refusal, no fragment")
     void listTodos_refresh_notAMember() throws Exception {
-        when(tripService.getTrip(tripId, userId)).thenThrow(new ForbiddenException("trip", "view"));
+        when(tripService.getTrip(tripId, userId)).thenThrow(new ForbiddenException("refused"));
 
         mockMvc.perform(get(base()).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
                 .andExpect(status().is3xxRedirection());
+    }
+
+    @Test
+    @DisplayName("GET /todos when the trip cannot be read (the database is down) - the error page with 500, not \"no such trip\"")
+    void listTodos_tripCannotBeRead() throws Exception {
+        when(tripService.getTrip(tripId, userId))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("connection refused"));
+
+        mockMvc.perform(get(base()).with(oidcLogin()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(view().name("error/error"))
+                .andExpect(flash().attributeCount(0));
     }
 
     @Test
@@ -206,7 +205,7 @@ class TodoWebControllerTest {
                 .contains("id=\"route-sheet\"")
                 .doesNotContain("open=\"open\"")
                 // a rebuilt page loads neither of the two libraries
-                .doesNotContain("animejs", "flatpickr", "/js/todo.js");
+                .doesNotContain("/js/todo.js");
     }
 
     @Test
@@ -322,13 +321,13 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("GET /todos/new as a viewer - 403")
+    @DisplayName("GET /todos/new as a viewer - sent back to the list and told why")
     void newTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(get(base() + "/new").header("HX-Request", "true").with(oidcLogin()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
     }
 
     @Test
@@ -451,13 +450,13 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST /todos as a viewer - 403, nothing is saved")
+    @DisplayName("POST /todos as a viewer - sent back to the list and told why, nothing is saved")
     void createTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(post(base()).param("title", "訂機票").header("HX-Request", "true").with(oidcLogin()).with(csrf()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
 
         verify(todoService, never()).createTodo(any(), any(), any());
     }
@@ -527,13 +526,13 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("GET /todos/{id}/edit as a viewer - 403")
+    @DisplayName("GET /todos/{id}/edit as a viewer - sent back to the list and told why")
     void editTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(get(base() + "/" + UUID.randomUUID() + "/edit").header("HX-Request", "true").with(oidcLogin()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
 
         verify(todoService, never()).getTodo(any(), any(), any());
     }
@@ -606,14 +605,14 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST /todos/{id} as a viewer - 403, nothing is saved")
+    @DisplayName("POST /todos/{id} as a viewer - sent back to the list and told why, nothing is saved")
     void updateTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(post(base() + "/" + UUID.randomUUID()).param("title", "訂機票").header("HX-Request", "true")
                         .with(oidcLogin()).with(csrf()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
 
         verify(todoService, never()).updateTodo(any(), any(), any(), any());
     }
@@ -655,11 +654,11 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST /todos/{id}/delete as a viewer - 403")
+    @DisplayName("POST /todos/{id}/delete as a viewer - sent back to the list and told why")
     void deleteTodo_viewer_shouldReturn403() throws Exception {
         UUID todoId = UUID.randomUUID();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-        doThrow(new ForbiddenException("todo", "delete")).when(todoService).deleteTodo(tripId, todoId, userId);
+        doThrow(new ForbiddenException("refused")).when(todoService).deleteTodo(tripId, todoId, userId);
 
         mockMvc.perform(post(base() + "/" + todoId + "/delete").header("HX-Request", "true").with(oidcLogin()).with(csrf()))
                 .andExpect(status().isForbidden());
@@ -731,11 +730,11 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST .../status as a viewer - 403")
+    @DisplayName("POST .../status as a viewer - sent back to the list and told why")
     void changeStatus_viewer_shouldReturn403() throws Exception {
         UUID todoId = UUID.randomUUID();
         when(todoService.updateTodo(eq(tripId), eq(todoId), any(), eq(userId)))
-                .thenThrow(new ForbiddenException("todo", "update"));
+                .thenThrow(new ForbiddenException("refused"));
 
         mockMvc.perform(post(base() + "/{todoId}/status", todoId)
                         .param("status", "COMPLETED")

@@ -4,7 +4,7 @@ import com.wego.config.FeatureFlags;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripEventHub;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -33,7 +33,6 @@ import java.util.regex.Pattern;
  *
  * @contract
  *   - invariant: nothing is written about a trip to someone who may not see it
- *   - calledBy: js/lib/live.js (EventSource)
  */
 @Controller
 @RequiredArgsConstructor
@@ -69,8 +68,6 @@ public class TripEventsController {
      *   - post: otherwise 200, text/event-stream: the trip's position at once, then its
      *           changes; ended by the server after CONNECTION_MILLIS
      *   - post: the session is not written to
-     *   - calls: PermissionChecker#canView, TripEventHub#subscribe
-     *   - calledBy: GET /trips/{tripId}/events?tab=…
      */
     @GetMapping(value = "/trips/{tripId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(@PathVariable UUID tripId,

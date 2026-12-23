@@ -3,32 +3,22 @@ package com.wego.service.external;
 /**
  * Exception thrown when storage operations fail.
  */
-public class StorageException extends RuntimeException {
-
-    private final String errorCode;
+public class StorageException extends ExternalServiceException {
 
     public StorageException(String message) {
-        super(message);
-        this.errorCode = "STORAGE_ERROR";
+        super(Reason.FAILED, "STORAGE_ERROR", message, null);
     }
 
     public StorageException(String errorCode, String message) {
-        super(message);
-        this.errorCode = errorCode;
+        super(reasonOf(errorCode), errorCode, message, null);
     }
 
     public StorageException(String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = "STORAGE_ERROR";
+        super(Reason.FAILED, "STORAGE_ERROR", message, cause);
     }
 
     public StorageException(String errorCode, String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = errorCode;
-    }
-
-    public String getErrorCode() {
-        return errorCode;
+        super(reasonOf(errorCode), errorCode, message, cause);
     }
 
     /**
@@ -57,5 +47,13 @@ public class StorageException extends RuntimeException {
      */
     public static StorageException deleteFailed(String reason) {
         return new StorageException("DELETE_FAILED", "檔案刪除失敗: " + reason);
+    }
+
+    /** Which of this service's codes mean what to the rest of the application. */
+    private static Reason reasonOf(String errorCode) {
+        return switch (errorCode) {
+            case "FILE_NOT_FOUND" -> Reason.NOT_FOUND;
+            default -> Reason.FAILED;
+        };
     }
 }

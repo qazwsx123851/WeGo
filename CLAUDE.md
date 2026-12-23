@@ -8,7 +8,7 @@
 **永遠使用繁體中文回覆使用者。** 程式碼、檔名、技術術語可保留英文,但所有對話、說明、註解、commit message 描述等面向使用者的文字皆須使用繁體中文。
 
 ## Context7 MCP 使用規則
-Always use Context7 MCP when I need library/API documentation, code generation, setup or configuration steps without me having to explicitly ask.
+需要函式庫／API 的文件、安裝或設定步驟，或要寫用到這個 repo 還沒用過的函式庫 API 的程式時，用 Context7 MCP 查最新文件，不用等我開口。只動到 repo 裡已經在用的 API 時不必查。
 
 ---
 
@@ -19,6 +19,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | `./mvnw spring-boot:run` | 啟動開發伺服器 |
 | `./mvnw test` | 執行測試 |
 | `./mvnw jacoco:report` | 測試覆蓋率報告 |
+| `cd src/main/frontend && npm run build` | 建置 CSS 與 JS（`package.json` 在這個資料夾，不在根目錄） |
 
 ---
 
@@ -29,13 +30,13 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | 後端 | Spring Boot 4.1 (Java 17+)；JSON 是 Jackson 3（`tools.jackson.*`），測試標註的套件見 `docs/CONTRIB.md`「Spring Boot 4 的寫法」 |
 | 前端 | Thymeleaf + Tailwind CSS 4 + htmx 4；JS 由 esbuild 打包（`src/main/frontend/`） |
 | 資料庫 | Supabase (PostgreSQL 15+) |
-| 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API |
+| 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API, Gemini（助手）；地圖圖磚是 OpenStreetMap |
 
 ---
 
 ## UI 開發規則
 
-介面重構（設計語言「航廈」）在 2026-11-28 完成：每一頁都是新介面，舊的樣式、舊的腳本、`templates/demo/` 都已移除。下面是常態規則，不是過渡期的規則。
+每一頁都是同一套介面（設計語言「旅誌航廈」）；repo 裡沒有舊樣式、舊腳本，也沒有 `templates/demo/`。
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
@@ -43,7 +44,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
 | 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
 | 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～011；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
-| 設計提案頁（形狀、字體、動效數值的來源；2026-12-09 換成 v4.0 的版本，帶色票的對比驗證；色值仍以 `tokens.css` 為準） | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
+| 設計提案頁（v4.0；形狀、字體、動效數值的來源，帶色票的對比驗證；色值以 `tokens.css` 為準） | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
 
 **做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
 
@@ -57,11 +58,11 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - ❌ CSP 只能收緊、不能放寬（`SecurityConfig.CONTENT_SECURITY_POLICY`）
 - ✅ 新增的互動元素加 `data-testid`
 - ✅ 顯示文字用「路線、花費、待辦」（不用「分帳、代辦」）；URL 與類別命名不改
-- ✅ 改了模板、JS 或 `src/main/frontend/src/` 之後執行 `npm run build`，輸出一起提交
+- ✅ 改了模板、JS 或 `src/main/frontend/src/` 之後在 `src/main/frontend/` 執行 `npm run build`，輸出一起提交
 
 **已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
-**已經上線**：介面重構（含付款紀錄、Spring Boot 4.1）在 2026-12-02 上線，分享連結與首頁短片的航線在 2026-12-08 上線。正式站在 Railway，連著 GitHub 的 `main`：push 到 `main` 之後，CI（build、E2E 五份、docker）全過 Railway 才會建置部署，失敗就不部署；`.github/workflows/deploy.yml` 是停用的，不是它在部署。所以 **push 到 `main` 就是上線**，只有使用者開口才做。正式資料庫的 `payments` 表（2026-12-02）、`share_links` 表（2026-12-08）已建好，全部的資料表都開了 RLS（2026-12-08）；之後加資料表一樣先在正式資料庫建好、打開 RLS，再部署。
+**部署**：正式站在 Railway，連著 GitHub 的 `main`：push 到 `main` 之後，CI（build、E2E 五份、docker）全過 Railway 才會建置部署，失敗就不部署；`.github/workflows/deploy.yml` 是停用的，不是它在部署。所以 **push 到 `main` 就是上線**，只有使用者開口才做。正式資料庫的每一張表都開著 RLS；加資料表時先在正式資料庫建好、打開 RLS，再部署。
 
 **上線後還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收（iOS Safari、桌機 Safari 與 Firefox、VoiceOver）、上線後用瀏覽器確認的項目（登入與登入逾時、助手串流、兩個裝置的即時更新、離線可讀、地圖的圖磚、結算的舊資料、用分享連結看行程；啟動 log 與腳本檔的壓縮已在 2026-12-08 看過）、觀察一週。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節、`docs/RUNBOOK.md`「這一次上線」。
 
@@ -75,7 +76,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - 要讓使用者看到的訊息，controller 設 `success` 或 `error`（轉向用 flash），版面會顯示；訊息寫給使用者看，不要接 `e.getMessage()`
 - 腳本裡要通知使用者用 `toast({ type, title, message })`（從 `elements/wego-toast-region.js` 匯入），頁面不自己畫通知；錯誤通知不會自己消失
 - 局部更新用 htmx，規則在 `docs/software-design-document.md` 的 ADR-004；範例是待辦頁（`templates/todo/fragments.html`、`TodoWebController`）
-- 寫一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、找不到行程用 `tripNotFound()`
+- 寫一個頁面時照待辦頁的寫法（`docs/CONTRIB.md`「頁面怎麼寫」「抽屜有網址」「demo 行程」）：版面傳 `pageId`、新增與編輯是 `#route-sheet` 裡的片段（入口是帶 `data-sheet-link` 的連結，網址照舊）、連結從 `tripBase` 組、demo controller 回正式模板、「今天」從 `ViewerTime` 拿、handler 開頭用 `openTrip(tripId, principal)`（會改行程的用 `openTripToEdit`）拿使用者與行程，沒登入、找不到行程、不能編輯都由它處理
 - 新的 JS 寫在 `src/main/frontend/src/js/`（ES module），改完執行 `npm run build` 並把輸出一起提交。模板裡不寫 `<script>`、`<style>`、`onclick=`：CSP 只允許本站的腳本檔與樣式表（`SecurityConfig.CONTENT_SECURITY_POLICY`），CSP 只能收緊、不能放寬
 - 重的套件不放進 `app.js`：帶套件的元素各自一個進入點，頁面上有那個元素才下載（`lib/lazy-elements.js`；現有 `sortable`、`date-range`）。這種進入點只匯入沒有狀態的模組，其餘透過 `WeGo.ui`；不開 esbuild 的 `splitting`（做法見 `docs/CONTRIB.md`「需要時才下載的元素」）
 - 三個可以關掉的功能（即時更新、離線、助手串流）：後端問 `FeatureFlags`，前端問 `featureOn('…')`；關掉時的行為要有測試（`docs/CONTRIB.md`「功能開關」）
@@ -112,10 +113,13 @@ User ─┬─< TripMember >─── Trip ──< Activity, Expense, Document, 
 ### 分層架構
 | 層級 | 職責 | 依賴 |
 |------|------|------|
-| Controller | HTTP 處理 | Service, DTO |
+| Controller | HTTP 處理 | Service, View, DTO |
+| View（`view/` 的 `*ViewHelper`） | 頁面要顯示什麼 | DTO, Domain（不呼叫 Service、不讀資料庫） |
 | Service | 業務協調 | Domain, Repository |
 | Domain | 核心邏輯 | Entity |
 | Repository | 資料存取 | Entity |
+
+套件之間誰能依賴誰由 `ArchitectureTest` 檢查（清單在 `docs/software-design-document.md` 2.3）；它失敗時把程式搬到該在的那一層，不改規則。
 
 ### 命名規範
 - **Entity**: 單數 (`User`, `Trip`)
@@ -129,16 +133,14 @@ User ─┬─< TripMember >─── Trip ──< Activity, Expense, Document, 
  * @contract
  *   - pre: user != null
  *   - post: Trip 已持久化
- *   - calls: TripRepository#save
  */
 public TripResponse createTrip(CreateTripRequest request, User user) { }
 ```
+只寫 `pre`、`post`（需要時 `throws`、`invariant`）。不寫 `calls`、`calledBy`：呼叫關係會過期，IDE 查得到。
 
-### 禁止事項
-- ❌ 硬編碼 API Key
-- ❌ 使用 `System.out.println`
-- ❌ 忽略例外
-- ❌ Service 層存取 HttpServletRequest
+### 其他規範
+- Service 層不存取 `HttpServletRequest`
+- 記錄用 `@Slf4j` 的 `log`；金鑰與設定從環境變數讀（`wego.*`）
 
 ---
 
@@ -166,17 +168,7 @@ GEMINI_API_KEY=
 > 完整參考: `~/.claude/skills/thymeleaf-spel.md`
 > 檢查工具: `/thymeleaf-check`
 
-### 五種表達式類型
-
-| 類型 | 語法 | 用途 | 範例 |
-|------|------|------|------|
-| Variable | `${...}` | 存取 model 屬性 | `${user.name}` |
-| Selection | `*{...}` | 配合 `th:object` | `*{name}` |
-| Message | `#{...}` | i18n 訊息 | `#{welcome.message}` |
-| **Link** | `@{...}` | URL 建構 | `@{/users/{id}(id=${user.id})}` |
-| Fragment | `~{...}` | 引用片段 | `~{fragments/header :: nav}` |
-
-### ⚠️ CRITICAL: 表達式不可混用
+### 表達式不可混用（`${}` 裡不寫 `@{}`，會丟 EL1059E）
 
 ```html
 <!-- ❌ 錯誤: 在 ${} 內使用 @{} 會導致 EL1059E -->
@@ -278,7 +270,7 @@ GEMINI_API_KEY=
 | `docs/setup-guide.md` | 外部 API 設定、編碼標準 |
 | `docs/quality-review-report.md` | 品質審查報告（架構/安全/前端/效能/測試）|
 | `docs/ui-design-guide.md` | UI 設計指南 v4.0（現行規格） |
-| `docs/design-system/wego-ui-kit.html` | 設計提案頁（可操作的原型；形狀、字體、動效數值的來源；2026-12-09 換成 v4.0「旅誌航廈」的版本） |
+| `docs/design-system/wego-ui-kit.html` | 設計提案頁（v4.0「旅誌航廈」；可操作的原型；形狀、字體、動效數值的來源） |
 | `openspec/changes/ui-refactor/tasks.md` | 介面重構的 checklist（含上線前要使用者做的事） |
 | `docs/RUNBOOK.md` | 部署、功能開關、上線要看什麼、常見問題 |
 | `~/.claude/skills/thymeleaf-spel.md` | Thymeleaf 完整參考 |

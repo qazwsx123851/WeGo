@@ -9,7 +9,6 @@ import lombok.Getter;
  *
  * @contract
  *   - invariant: errorCode is never null or empty
- *   - calledBy: ResourceNotFoundException, UnauthorizedException, ForbiddenException
  */
 @Getter
 public class BusinessException extends RuntimeException {

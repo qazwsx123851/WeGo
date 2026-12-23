@@ -61,7 +61,6 @@ public class FeatureFlags {
      * @contract
      *   - post: the names of the features that are on, in alphabetical order, separated by
      *           one space; empty when none is
-     *   - calledBy: fragments/head.html (read by js/lib/features.js)
      */
     public String getEnabledNames() {
         List<String> names = new ArrayList<>();

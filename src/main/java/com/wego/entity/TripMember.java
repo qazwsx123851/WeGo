@@ -83,7 +83,6 @@ public class TripMember {
      * @contract
      *   - pre: role != null
      *   - post: returns true for OWNER and EDITOR roles
-     *   - calledBy: PermissionChecker
      *
      * @return true if member can edit
      */
@@ -98,7 +97,6 @@ public class TripMember {
      * @contract
      *   - pre: role != null
      *   - post: returns true only for OWNER role
-     *   - calledBy: PermissionChecker
      *
      * @return true if member can delete
      */
@@ -113,7 +111,6 @@ public class TripMember {
      * @contract
      *   - pre: role != null
      *   - post: returns true only for OWNER role
-     *   - calledBy: PermissionChecker
      *
      * @return true if member can manage members
      */
@@ -128,7 +125,6 @@ public class TripMember {
      * @contract
      *   - pre: role != null
      *   - post: returns true for OWNER and EDITOR roles
-     *   - calledBy: PermissionChecker
      *
      * @return true if member can invite
      */

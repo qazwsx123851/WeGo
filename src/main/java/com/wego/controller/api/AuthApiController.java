@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * @contract
  *   - pre: All endpoints except /api/auth/me require authentication
- *   - calledBy: Frontend API calls
  */
 @RestController
 @RequestMapping("/api/auth")

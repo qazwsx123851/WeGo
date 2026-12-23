@@ -13,7 +13,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: ActivityService, GoogleMapsService
  */
 @Repository
 public interface PlaceRepository extends JpaRepository<Place, UUID> {

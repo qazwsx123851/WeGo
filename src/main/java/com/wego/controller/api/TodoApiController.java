@@ -51,7 +51,6 @@ public class TodoApiController {
      *   - pre: user is authenticated
      *   - pre: request is valid
      *   - post: returns 201 with created todo
-     *   - calls: TodoService#createTodo
      *
      * POST /api/trips/{tripId}/todos
      */
@@ -81,7 +80,6 @@ public class TodoApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 with list of todos
-     *   - calls: TodoService#getTodosByTrip
      *
      * GET /api/trips/{tripId}/todos
      */
@@ -104,7 +102,6 @@ public class TodoApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 with todo
-     *   - calls: TodoService#getTodo
      *
      * GET /api/trips/{tripId}/todos/{todoId}
      */
@@ -129,7 +126,6 @@ public class TodoApiController {
      *   - pre: user is authenticated
      *   - pre: request is valid
      *   - post: returns 200 with updated todo
-     *   - calls: TodoService#updateTodo
      *
      * PUT /api/trips/{tripId}/todos/{todoId}
      */
@@ -154,7 +150,6 @@ public class TodoApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 on success
-     *   - calls: TodoService#deleteTodo
      *
      * DELETE /api/trips/{tripId}/todos/{todoId}
      */
@@ -178,7 +173,6 @@ public class TodoApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 with status counts
-     *   - calls: TodoService#getTodoStats
      *
      * GET /api/trips/{tripId}/todos/stats
      */

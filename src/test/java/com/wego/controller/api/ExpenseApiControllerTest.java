@@ -13,6 +13,7 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ExpenseService;
 import com.wego.service.SettlementService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -89,13 +90,7 @@ class ExpenseApiControllerTest {
         splitId = UUID.randomUUID();
         userId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         // Create UserPrincipal with attributes containing "sub" for authentication
         Map<String, Object> attributes = Map.of("sub", userId.toString());

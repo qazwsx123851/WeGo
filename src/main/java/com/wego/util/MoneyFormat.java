@@ -15,9 +15,6 @@ import java.util.Set;
  * The same rules as the browser side (src/main/frontend/src/js/lib/amount.js), so an amount
  * reads the same whether the server or the amount field wrote it: the currency's sign in
  * front, thousands grouped, and as many decimals as the currency is written with.
- *
- * @contract
- *   - calledBy: view helpers
  */
 public final class MoneyFormat {
 

@@ -16,7 +16,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: TripService, PermissionChecker
  */
 @Repository
 public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
@@ -27,7 +26,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: Returns Optional containing membership if found
-     *   - calledBy: PermissionChecker, TripService#addMember
      *
      * @param tripId The trip ID
      * @param userId The user ID
@@ -41,7 +39,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: Returns list of members, may be empty
-     *   - calledBy: TripService#getTripMembers
      *
      * @param tripId The trip ID
      * @return List of trip members
@@ -54,7 +51,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: userId != null
      *   - post: Returns list of memberships, may be empty
-     *   - calledBy: UserService#getUserMemberships
      *
      * @param userId The user ID
      * @return List of memberships
@@ -67,7 +63,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: Returns true if membership exists
-     *   - calledBy: PermissionChecker#isMember
      *
      * @param tripId The trip ID
      * @param userId The user ID
@@ -81,7 +76,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: Returns count >= 0
-     *   - calledBy: TripService#getMemberCount, InviteLinkService (for limit check)
      *
      * @param tripId The trip ID
      * @return Number of members
@@ -94,7 +88,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: Returns Optional containing owner if found (should always exist)
-     *   - calledBy: TripService#getOwner
      *
      * @param tripId The trip ID
      * @param role The role (OWNER)
@@ -108,7 +101,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: All memberships for trip are deleted
-     *   - calledBy: TripService#deleteTrip
      *
      * @param tripId The trip ID
      */
@@ -119,7 +111,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      *
      * @contract
      *   - pre: tripId != null, userId != null
-     *   - calledBy: TripService#removeMember
      *
      * @param tripId The trip ID
      * @param userId The user ID
@@ -132,7 +123,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: tripIds != null
      *   - post: Returns list of members for all specified trips
-     *   - calledBy: TripService#getUserTrips (batch loading)
      *
      * @param tripIds Collection of trip IDs
      * @return List of trip members across all specified trips
@@ -147,7 +137,6 @@ public interface TripMemberRepository extends JpaRepository<TripMember, UUID> {
      * @contract
      *   - pre: userId != null
      *   - post: Returns count >= 0
-     *   - calledBy: ProfileController#showProfile
      *
      * @param userId The user ID
      * @return Number of trips user is member of

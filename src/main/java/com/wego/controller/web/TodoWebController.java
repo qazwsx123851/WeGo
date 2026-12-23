@@ -10,7 +10,7 @@ import com.wego.exception.ForbiddenException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TodoService;
-import com.wego.service.TodoViewHelper;
+import com.wego.view.TodoViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -19,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -47,8 +46,6 @@ import java.util.UUID;
  *   - Requires authentication for all endpoints
  *   - A trip the user cannot open: redirect to the trip list with a message
  *   - Changing anything needs edit permission (otherwise ForbiddenException, 403)
- *   - calledBy: Web browser requests
- *   - calls: TodoService, TripService, UserService, TodoViewHelper, ViewerTime
  */
 @Controller
 @RequestMapping("/trips/{tripId}/todos")
@@ -74,22 +71,15 @@ public class TodoWebController extends BaseWebController {
      *   - pre: user is authenticated and can view the trip
      *   - post: returns todo/list with trip, board, members, canEdit, tripBase
      *   - post: an open page asking again (X-WeGo-Refresh) gets the list and its counters
-     *   - calls: TodoService#getTodosByTrip, TripService#getTrip
-     *   - calledBy: GET /trips/{tripId}/todos
      */
     @GetMapping
     public String listTodos(@PathVariable UUID tripId,
                             @CurrentUser UserPrincipal principal,
                             HttpServletRequest request,
                             Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         addBoard(trip, user, request, model);
         return isRefresh(request) ? BOARD_FRAGMENT : LIST_VIEW;
@@ -102,22 +92,15 @@ public class TodoWebController extends BaseWebController {
      *   - pre: user can edit the trip (otherwise ForbiddenException, 403)
      *   - post: htmx request: the form fragment, for the sheet
      *   - post: any other request: the todo page with the form in the open sheet
-     *   - calledBy: GET /trips/{tripId}/todos/new
      */
     @GetMapping("/new")
     public String newTodo(@PathVariable UUID tripId,
                           @CurrentUser UserPrincipal principal,
                           HttpServletRequest request,
                           Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         model.addAttribute("todoForm", new TodoForm());
         return form(trip, user, null, request, model);
@@ -133,8 +116,6 @@ public class TodoWebController extends BaseWebController {
      *   - post: saved, htmx request: the list and its counters, and the signal that closes
      *           the sheet
      *   - post: saved, any other request: redirect to the list with a message
-     *   - calls: TodoService#createTodo
-     *   - calledBy: POST /trips/{tripId}/todos
      */
     @PostMapping
     public String createTodo(@PathVariable UUID tripId,
@@ -144,15 +125,9 @@ public class TodoWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         if (binding.hasErrors()) {
             addFieldErrors(binding, model);
@@ -172,8 +147,6 @@ public class TodoWebController extends BaseWebController {
      *   - pre: user can edit the trip (otherwise ForbiddenException, 403)
      *   - post: htmx request: the form fragment filled with the todo, for the sheet
      *   - post: any other request: the todo page with that form in the open sheet
-     *   - calls: TodoService#getTodo
-     *   - calledBy: GET /trips/{tripId}/todos/{todoId}/edit
      */
     @GetMapping("/{todoId}/edit")
     public String editTodo(@PathVariable UUID tripId,
@@ -181,15 +154,9 @@ public class TodoWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         TodoResponse todo = todoService.getTodo(tripId, todoId, user.getId());
         model.addAttribute("todoForm", TodoForm.from(todo));
@@ -203,8 +170,6 @@ public class TodoWebController extends BaseWebController {
      *   - pre: the todo belongs to the trip (otherwise ResourceNotFoundException, 404)
      *   - pre: user can edit the trip (otherwise ForbiddenException, 403)
      *   - post: same answers as {@link #createTodo}
-     *   - calls: TodoService#updateTodo
-     *   - calledBy: POST /trips/{tripId}/todos/{todoId}
      */
     @PostMapping("/{todoId}")
     public String updateTodo(@PathVariable UUID tripId,
@@ -215,15 +180,9 @@ public class TodoWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         if (binding.hasErrors()) {
             addFieldErrors(binding, model);
@@ -244,8 +203,6 @@ public class TodoWebController extends BaseWebController {
      *   - post: the todo is gone
      *   - post: htmx request: the list and its counters, and the signal that closes the sheet
      *   - post: any other request: redirect to the list with a message
-     *   - calls: TodoService#deleteTodo
-     *   - calledBy: POST /trips/{tripId}/todos/{todoId}/delete
      */
     @PostMapping("/{todoId}/delete")
     public String deleteTodo(@PathVariable UUID tripId,
@@ -254,14 +211,9 @@ public class TodoWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         todoService.deleteTodo(tripId, todoId, user.getId());
         log.info("Todo {} of trip {} deleted by user {}", todoId, tripId, user.getId());
@@ -277,8 +229,6 @@ public class TodoWebController extends BaseWebController {
      *   - post: the todo has the given status
      *   - post: htmx request: the list and its counters (todo/fragments :: board-update)
      *   - post: any other request: redirects to the list, so the form works without JavaScript
-     *   - calls: TodoService#updateTodo, TodoService#getTodosByTrip
-     *   - calledBy: POST /trips/{tripId}/todos/{todoId}/status
      */
     @PostMapping("/{todoId}/status")
     public String changeStatus(@PathVariable UUID tripId,
@@ -287,10 +237,7 @@ public class TodoWebController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         UpdateTodoRequest update = UpdateTodoRequest.builder().status(status).build();
         todoService.updateTodo(tripId, todoId, update, user.getId());
@@ -301,26 +248,8 @@ public class TodoWebController extends BaseWebController {
         }
 
         TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
         addBoard(trip, user, request, model);
         return BOARD_FRAGMENT;
-    }
-
-    /** Where the pages of a trip start. Templates build every link and form action from it. */
-    private static String tripBase(UUID tripId) {
-        return "/trips/" + tripId;
-    }
-
-    /**
-     * @contract
-     *   - post: throws ForbiddenException unless the user is an owner or editor of the trip
-     */
-    private void requireEdit(TripResponse trip, User user) {
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
     }
 
     /**
@@ -328,7 +257,6 @@ public class TodoWebController extends BaseWebController {
      *
      * @contract
      *   - post: model has trip, board, members, canEdit, tripBase
-     *   - calls: TodoService#getTodosByTrip, TodoViewHelper#board, ViewerTime#today
      */
     private void addBoard(TripResponse trip, User user, HttpServletRequest request, Model model) {
         List<TodoResponse> todos = todoService.getTodosByTrip(trip.getId(), user.getId());
@@ -357,13 +285,8 @@ public class TodoWebController extends BaseWebController {
         model.addAttribute("editingId", todoId);
         model.addAttribute("members", trip.getMembers());
         model.addAttribute("tripBase", base);
-        openSheet(model, FORM_FRAGMENT, title, base + "/todos");
-
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, base + "/todos")
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, request, model));
     }
 
     /**
@@ -380,33 +303,22 @@ public class TodoWebController extends BaseWebController {
             return redirectWithSuccess(tripBase(trip.getId()) + "/todos", message);
         }
         addBoard(trip, user, request, model);
-        response.setHeader("HX-Retarget", "#todo-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return BOARD_FRAGMENT;
+        return closeSheet(response, message, "#todo-list", BOARD_FRAGMENT);
     }
 
     /**
      * Puts each field's problem where the form shows it: titleError, descriptionError,
-     * dueDateError, assigneeError.
+     * dueDateError, assigneeIdError.
      *
      * @contract
      *   - post: one message per field, written for the person; a value of the wrong type
      *           (a date that is not a date) gets a fixed message, never the exception's text
      */
     private void addFieldErrors(BindingResult binding, Model model) {
-        for (FieldError error : binding.getFieldErrors()) {
-            String key = "assigneeId".equals(error.getField()) ? "assigneeError" : error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            boolean wrongType = error.isBindingFailure();
-            String message = switch (error.getField()) {
-                case "dueDate" -> "請重新選一個日期。";
-                case "assigneeId" -> "請從名單裡重新選一位成員。";
-                default -> wrongType ? "這一欄的內容無法辨識，請重新輸入。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        FieldErrors.put(binding, model, error -> switch (error.getField()) {
+            case "dueDate" -> "請重新選一個日期。";
+            case "assigneeId" -> "請從名單裡重新選一位成員。";
+            default -> FieldErrors.say(error, FieldErrors.UNREADABLE);
+        });
     }
 }

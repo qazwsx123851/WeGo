@@ -1,11 +1,13 @@
 package com.wego.service;
 
+import com.wego.exception.RateLimitedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DisplayName("RateLimitService")
 class RateLimitServiceTest {
@@ -15,6 +17,31 @@ class RateLimitServiceTest {
     @BeforeEach
     void setUp() {
         rateLimitService = new RateLimitService();
+    }
+
+    @Nested
+    @DisplayName("require")
+    class Require {
+
+        @Test
+        @DisplayName("lets the minute's requests through, then refuses with the code the API answers 429 for")
+        void refusesOverTheLimit() {
+            rateLimitService.require("someone", 2);
+            rateLimitService.require("someone", 2);
+
+            assertThatThrownBy(() -> rateLimitService.require("someone", 2))
+                    .isInstanceOf(RateLimitedException.class)
+                    .hasMessage("請求太頻繁，請稍後再試。")
+                    .extracting(e -> ((RateLimitedException) e).getErrorCode()).isEqualTo("RATE_LIMITED");
+        }
+
+        @Test
+        @DisplayName("one caller using up their minute does not stop another")
+        void perKey() {
+            rateLimitService.require("someone", 1);
+
+            rateLimitService.require("someone else", 1);
+        }
     }
 
     @Nested

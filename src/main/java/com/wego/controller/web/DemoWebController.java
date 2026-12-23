@@ -16,9 +16,6 @@ import org.springframework.web.servlet.ModelAndView;
  * Nothing under /demo/** is ever written (DemoWriteFilter), so the page shows the same
  * entries an editor sees and answers them with the sign-in prompt
  * (src/main/frontend/src/js/lib/demo.js).
- *
- * @contract
- *   - calledBy: the Demo*Controller classes that return the product's templates
  */
 public abstract class DemoWebController {
 
@@ -54,7 +51,6 @@ public abstract class DemoWebController {
      *
      * @contract
      *   - post: 404 with the error page
-     *   - calledBy: Spring, for a path variable of a Demo*Controller that cannot be converted
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ModelAndView noSuchDemoPage(HttpServletRequest request) {

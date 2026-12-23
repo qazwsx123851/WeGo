@@ -20,8 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * @contract
  *   - Requires authentication
- *   - calledBy: the global navigation
- *   - calls: UserService
  */
 @Controller
 @RequestMapping("/profile")
@@ -44,7 +42,6 @@ public class ProfileController extends BaseWebController {
      * @contract
      *   - pre: user is authenticated; otherwise redirects to /login
      *   - post: model has profile (UserProfileResponse)
-     *   - calls: UserService#getUserProfile
      *
      * @param principal The signed-in user
      * @param model The view model
@@ -52,10 +49,7 @@ public class ProfileController extends BaseWebController {
      */
     @GetMapping
     public String showProfile(@CurrentUser UserPrincipal principal, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("profile", userService.getUserProfile(user));
         return VIEW;
     }
@@ -75,10 +69,7 @@ public class ProfileController extends BaseWebController {
      */
     @GetMapping("/edit")
     public String showEditForm(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("nickname", user.getNickname());
         return form(user, request, model);
     }
@@ -95,7 +86,6 @@ public class ProfileController extends BaseWebController {
      *   - post: saved, htmx: the page's content with the new name replaces #main-content,
      *           the sheet closes and 「已更新暱稱」 is shown. Otherwise redirects to /profile
      *           with the same message
-     *   - calls: UserService#updateNickname
      *
      * @param nickname The new name
      * @param principal The signed-in user
@@ -110,10 +100,7 @@ public class ProfileController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         // The service takes markup out of a name; judge what will be left of it
         String name = nickname != null ? nickname.replaceAll("<[^>]*>", "").strip() : "";
@@ -134,19 +121,12 @@ public class ProfileController extends BaseWebController {
             return redirectWithSuccess(HOME, SAVED);
         }
         model.addAttribute("profile", userService.getUserProfile(user));
-        response.setHeader("HX-Retarget", "#main-content");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, SAVED);
-        return SAVED_FRAGMENT;
+        return closeSheet(response, SAVED, "#main-content", SAVED_FRAGMENT);
     }
 
     /** The form: alone for htmx, otherwise in the open sheet of the page. */
     private String form(User user, HttpServletRequest request, Model model) {
-        openSheet(model, FORM_FRAGMENT, EDIT_TITLE, HOME);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        model.addAttribute("profile", userService.getUserProfile(user));
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, EDIT_TITLE, HOME)
+                .over(VIEW, request, () -> model.addAttribute("profile", userService.getUserProfile(user)));
     }
 }

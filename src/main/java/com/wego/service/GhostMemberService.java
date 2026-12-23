@@ -16,10 +16,10 @@ import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
+import com.wego.util.Text;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +30,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for managing ghost members (non-registered trip participants).
@@ -41,7 +43,6 @@ import java.util.UUID;
  *   - invariant: Only OWNER can create, remove, or merge ghost members
  *   - invariant: Ghost members count toward MAX_MEMBERS_PER_TRIP
  *   - invariant: Ghost members with expenses cannot be removed (must merge or delete expenses first)
- *   - calledBy: GhostMemberApiController
  */
 @Slf4j
 @Service
@@ -55,7 +56,7 @@ public class GhostMemberService {
     private final ExpenseSplitRepository expenseSplitRepository;
     private final PaymentRepository paymentRepository;
     private final PermissionChecker permissionChecker;
-    private final CacheManager cacheManager;
+    private final TripMoneyCaches tripMoneyCaches;
     private final ApplicationEventPublisher events;
 
     /**
@@ -77,15 +78,13 @@ public class GhostMemberService {
      */
     @Transactional
     public GhostMember createGhostMember(UUID tripId, String displayName, String note, UUID ownerId) {
-        if (!permissionChecker.canManageMembers(tripId, ownerId)) {
-            throw new ForbiddenException("只有行程擁有者可以新增虛擬成員");
-        }
+        permissionChecker.requireOwner(tripId, ownerId, "新增虛擬成員");
 
         tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
 
-        String sanitizedName = sanitizeField(displayName, 50);
-        String sanitizedNote = note != null ? sanitizeField(note, 200) : null;
+        String sanitizedName = Text.oneLine(displayName, 50);
+        String sanitizedNote = note != null ? Text.oneLine(note, 200) : null;
 
         if (sanitizedName.isEmpty()) {
             throw new ValidationException("INVALID_NAME", "名稱不可為空");
@@ -125,7 +124,6 @@ public class GhostMemberService {
      *   - pre: userId is a member of the trip (any role)
      *   - post: returns the trip's ghosts that have not been merged into a member
      *   - throws: ForbiddenException if userId is not a member, a share link's reader included
-     *   - calls: PermissionChecker#isMember, GhostMemberRepository#findByTripIdAndMergedToUserIdIsNull
      *
      * @param tripId The trip ID
      * @param userId Who is asking
@@ -133,9 +131,7 @@ public class GhostMemberService {
      */
     @Transactional(readOnly = true)
     public List<GhostMember> getActiveGhosts(UUID tripId, UUID userId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireMember(tripId, userId);
         return ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId);
     }
 
@@ -155,9 +151,7 @@ public class GhostMemberService {
      */
     @Transactional
     public void removeGhostMember(UUID tripId, UUID ghostId, UUID ownerId) {
-        if (!permissionChecker.canManageMembers(tripId, ownerId)) {
-            throw new ForbiddenException("只有行程擁有者可以移除虛擬成員");
-        }
+        permissionChecker.requireOwner(tripId, ownerId, "移除虛擬成員");
 
         GhostMember ghost = ghostMemberRepository.findByIdAndTripId(ghostId, tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("GhostMember", ghostId.toString()));
@@ -207,9 +201,7 @@ public class GhostMemberService {
      */
     @Transactional
     public void mergeGhostToUser(UUID tripId, UUID ghostId, UUID targetUserId, UUID ownerId) {
-        if (!permissionChecker.canManageMembers(tripId, ownerId)) {
-            throw new ForbiddenException("只有行程擁有者可以合併成員");
-        }
+        permissionChecker.requireOwner(tripId, ownerId, "合併成員");
 
         // Pessimistic lock to prevent concurrent operations on this ghost
         GhostMember ghost = ghostMemberRepository.findByIdAndTripIdForUpdate(ghostId, tripId)
@@ -222,7 +214,7 @@ public class GhostMemberService {
         TripMember targetMember = tripMemberRepository.findByTripIdAndUserId(tripId, targetUserId)
                 .orElseThrow(() -> new ValidationException("TARGET_NOT_MEMBER", "目標用戶不是行程成員"));
         if (targetMember.getRole() == Role.OWNER) {
-            throw new ValidationException("CANNOT_MERGE_TO_OWNER", "不能將虛擬成員合併給行程擁有者");
+            throw new ValidationException("CANNOT_MERGE_TO_OWNER", "不能將虛擬成員合併給行程建立者");
         }
 
         // 1. Bulk update Expense.paidBy
@@ -247,7 +239,7 @@ public class GhostMemberService {
         ghostMemberRepository.save(ghost);
 
         // 5. Evict settlement cache
-        evictSettlementCache(tripId);
+        tripMoneyCaches.evict(tripId);
 
         log.info("Merged ghost {} to user {} in trip {}. Updated {} expenses, {} splits.",
                 ghostId, targetUserId, tripId, updatedExpenses, updatedSplits);
@@ -300,29 +292,5 @@ public class GhostMemberService {
             log.info("Consolidated {} duplicate splits for user {} in trip {}",
                     toDelete.size(), userId, tripId);
         }
-    }
-
-    private void evictSettlementCache(UUID tripId) {
-        var cache = cacheManager.getCache("settlement");
-        if (cache != null) {
-            cache.evict(tripId);
-        }
-    }
-
-    /**
-     * Sanitizes user input by removing control characters and collapsing whitespace.
-     * Same pattern as ChatService.sanitizeField().
-     */
-    static String sanitizeField(String input, int maxLength) {
-        if (input == null) {
-            return "";
-        }
-        String sanitized = input.replaceAll("[\\r\\n\\t]", " ");
-        sanitized = sanitized.replaceAll("[\\p{Cf}]", "");
-        sanitized = sanitized.replaceAll(" {2,}", " ").trim();
-        if (sanitized.length() > maxLength) {
-            sanitized = sanitized.substring(0, maxLength);
-        }
-        return sanitized;
     }
 }

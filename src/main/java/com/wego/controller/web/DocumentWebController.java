@@ -10,7 +10,7 @@ import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.DocumentService;
-import com.wego.service.DocumentViewHelper;
+import com.wego.view.DocumentViewHelper;
 import com.wego.service.external.StorageException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -46,7 +46,6 @@ import java.util.UUID;
  *                trip's owner (DocumentService checks)
  *   - invariant: an htmx request gets a fragment, any other request the page or a redirect
  *   - invariant: no message of an exception is shown to the user
- *   - calls: DocumentService, ActivityService, DocumentViewHelper
  */
 @Controller
 @RequestMapping("/trips/{tripId}/documents")
@@ -71,7 +70,7 @@ public class DocumentWebController extends BaseWebController {
     static final String NO_SPACE = "這個行程的文件空間（100 MB）放不下這個檔案，請先刪掉用不到的文件。";
     static final String NOT_STORED = "檔案沒有傳上去，請再試一次。";
     static final String NAME_TOO_LONG = "名稱最多 " + NAME_MAX + " 個字。";
-    static final String VIEW_ONLY = "你在這個行程只能檢視，不能上傳文件。";
+    static final String UPLOAD_VIEW_ONLY = "你在這個行程只能檢視，不能上傳文件。";
 
     private final DocumentService documentService;
     private final ActivityService activityService;
@@ -84,21 +83,15 @@ public class DocumentWebController extends BaseWebController {
      * @contract
      *   - post: the documents under the stop or the day they are needed at; how much of
      *           the trip's space is used
-     *   - calls: DocumentService#getDocumentsByTrip, ActivityService#getActivitiesByTrip
      */
     @GetMapping
     public String showDocuments(@PathVariable UUID tripId,
                                 @CurrentUser UserPrincipal principal,
                                 HttpServletRequest request,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, null, request, model);
         // An open page asking again (X-WeGo-Refresh): the list and the summary
         return isRefresh(request) ? UPDATE_FRAGMENT : VIEW;
@@ -118,16 +111,11 @@ public class DocumentWebController extends BaseWebController {
                                          @CurrentUser UserPrincipal principal,
                                          HttpServletRequest request,
                                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError(page(tripId), VIEW_ONLY);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        if (!open.canEdit()) {
+            throw new SentBackException(page(tripId), UPLOAD_VIEW_ONLY);
         }
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         String where = activityId != null ? "stop:" + activityId : "";
@@ -145,7 +133,6 @@ public class DocumentWebController extends BaseWebController {
      *           chosen again
      *   - post: uploaded: the page's content with the new document marked (htmx) or a
      *           redirect to the page
-     *   - calls: DocumentService#uploadDocument
      */
     @PostMapping
     public String upload(@PathVariable UUID tripId,
@@ -157,14 +144,9 @@ public class DocumentWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         String name = description != null ? description.strip() : "";
         String kind = DocumentViewHelper.categoryOf(category);
@@ -213,7 +195,6 @@ public class DocumentWebController extends BaseWebController {
      *           (shown in the sheet when it is an image or a PDF)
      *   - post: canDelete for whoever uploaded it and the trip's owner
      *   - post: htmx → the fragment; otherwise the page with the sheet open
-     *   - calls: DocumentService#getDocument, #getDownloadUrl
      */
     @GetMapping("/{documentId}")
     public String showDocument(@PathVariable UUID tripId,
@@ -221,14 +202,9 @@ public class DocumentWebController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         DocumentResponse doc = documentService.getDocument(tripId, documentId, user.getId());
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         DocumentViewHelper.Detail detail = documentViewHelper.detail(trip, doc, stops,
@@ -240,12 +216,8 @@ public class DocumentWebController extends BaseWebController {
         model.addAttribute("doc", detail);
         model.addAttribute("canDelete", mine || isOwner(findCurrentMember(trip, user.getId())));
         model.addAttribute("deleteHref", base + "/" + documentId + "/delete");
-        openSheet(model, DETAIL_FRAGMENT, detail.title(), page(tripId));
-        if (isHtmx(request)) {
-            return DETAIL_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, DETAIL_FRAGMENT, detail.title(), page(tripId))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     /**
@@ -255,7 +227,6 @@ public class DocumentWebController extends BaseWebController {
      *   - pre: the user uploaded it or owns the trip (DocumentService checks); the
      *          document is on this trip, otherwise 404
      *   - post: the page's content without it (htmx) or a redirect to the page
-     *   - calls: DocumentService#deleteDocument
      */
     @PostMapping("/{documentId}/delete")
     public String delete(@PathVariable UUID tripId,
@@ -264,14 +235,9 @@ public class DocumentWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         DocumentResponse doc = documentService.getDocument(tripId, documentId, user.getId());
         documentService.deleteDocument(tripId, documentId, user.getId());
         log.info("Document {} of trip {} deleted by user {}", documentId, tripId, user.getId());
@@ -313,7 +279,7 @@ public class DocumentWebController extends BaseWebController {
     private void addBoard(TripResponse trip, User user, UUID fresh, HttpServletRequest request, Model model) {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
-        List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, user.getId(), false);
+        List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, user.getId());
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         model.addAttribute("trip", trip);
         model.addAttribute("board", documentViewHelper.board(trip, documents, stops, base, fresh, viewerTime.today(request)));
@@ -332,12 +298,8 @@ public class DocumentWebController extends BaseWebController {
         model.addAttribute("uploadWords", Map.of("none", NO_FILE, "large", TOO_LARGE, "format", WRONG_FORMAT, "failed", NOT_STORED));
         model.addAttribute("formAction", page(trip.getId()));
         model.addAttribute("pageHref", page(trip.getId()));
-        openSheet(model, FORM_FRAGMENT, UPLOAD_TITLE, page(trip.getId()));
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, UPLOAD_TITLE, page(trip.getId()))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String changed(TripResponse trip, User user, UUID fresh, String message,
@@ -346,9 +308,6 @@ public class DocumentWebController extends BaseWebController {
             return redirectWithSuccess(page(trip.getId()), message);
         }
         addBoard(trip, user, fresh, request, model);
-        response.setHeader("HX-Retarget", "#document-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#document-list", UPDATE_FRAGMENT);
     }
 }

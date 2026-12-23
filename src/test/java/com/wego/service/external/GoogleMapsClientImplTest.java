@@ -1,6 +1,5 @@
 package com.wego.service.external;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.config.GoogleMapsProperties;
 import com.wego.dto.response.DirectionResult;
 import com.wego.dto.response.PlaceDetails;
@@ -10,6 +9,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -274,7 +275,10 @@ class GoogleMapsClientImplTest {
                     0.0, 0.0,
                     TransportMode.DRIVING
             ))
-                    .isInstanceOf(GoogleMapsException.class)
+                    .isInstanceOfSatisfying(GoogleMapsException.class, e -> {
+                        assertThat(e.getErrorCode()).isEqualTo(GoogleMapsException.NO_ROUTE_FOUND);
+                        assertThat(e.isNotFound()).isTrue();
+                    })
                     .hasMessageContaining("No route found");
         }
     }
@@ -534,7 +538,42 @@ class GoogleMapsClientImplTest {
             )).thenReturn(new ResponseEntity<>(notFoundResponse, HttpStatus.OK));
 
             assertThatThrownBy(() -> client.getPlaceDetails("invalid-place-id"))
-                    .isInstanceOf(GoogleMapsException.class);
+                    .isInstanceOfSatisfying(GoogleMapsException.class, e -> {
+                        assertThat(e.getErrorCode()).isEqualTo(GoogleMapsException.PLACE_NOT_FOUND);
+                        assertThat(e.isNotFound()).isTrue();
+                    });
+        }
+
+        @Test
+        @DisplayName("\"no such place\" is an answer, not a failure: it does not open the circuit breaker")
+        void notFoundDoesNotOpenTheBreaker() {
+            String notFoundResponse = """
+                    {"error": {"status": "NOT_FOUND", "message": "Place not found"}}
+                    """;
+            when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>(notFoundResponse, HttpStatus.OK));
+            for (int i = 0; i < 6; i++) {
+                assertThatThrownBy(() -> client.getPlaceDetails("invalid-place-id"))
+                        .isInstanceOfSatisfying(GoogleMapsException.class, e -> assertThat(e.isNotFound()).isTrue());
+            }
+
+            when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>(PLACE_DETAILS_SUCCESS_RESPONSE, HttpStatus.OK));
+
+            assertThat(client.getPlaceDetails("test-place-id")).isNotNull();
+        }
+
+        @ParameterizedTest(name = "{0} is {1}")
+        @CsvSource({
+                "PRICE_LEVEL_FREE, 0", "PRICE_LEVEL_INEXPENSIVE, 1", "PRICE_LEVEL_MODERATE, 2",
+                "PRICE_LEVEL_EXPENSIVE, 3", "PRICE_LEVEL_VERY_EXPENSIVE, 4", "PRICE_LEVEL_UNSPECIFIED, 0"})
+        @DisplayName("each price level the service names has its own number")
+        void priceLevels(String named, int expected) {
+            when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>(
+                            PLACE_DETAILS_SUCCESS_RESPONSE.replace("PRICE_LEVEL_MODERATE", named), HttpStatus.OK));
+
+            assertThat(client.getPlaceDetails("test-place-id").getPriceLevel()).isEqualTo(expected);
         }
 
         @Test

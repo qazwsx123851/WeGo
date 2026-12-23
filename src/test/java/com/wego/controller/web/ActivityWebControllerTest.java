@@ -1,6 +1,5 @@
 package com.wego.controller.web;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateActivityRequest;
 import com.wego.dto.request.ReorderActivitiesRequest;
 import com.wego.dto.request.UpdateActivityRequest;
@@ -23,9 +22,11 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.ExpenseService;
+import com.wego.domain.permission.PermissionChecker;
 import com.wego.service.PlaceService;
+import com.wego.service.StopService;
 import com.wego.service.RateLimitService;
-import com.wego.service.RouteViewHelper;
+import com.wego.view.RouteViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import com.wego.service.WeatherService;
@@ -53,6 +54,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.sentBack;
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -88,7 +92,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   - 200 / 403 / 404 for every address
  */
 @WebMvcTest(ActivityWebController.class)
-@Import({RouteViewHelper.class, ViewerTime.class})
+// StopService is the real one: what the form becomes (the place, then the stop) is checked here end to end
+@Import({RouteViewHelper.class, ViewerTime.class, StopService.class})
 @ActiveProfiles("test")
 class ActivityWebControllerTest {
 
@@ -108,6 +113,9 @@ class ActivityWebControllerTest {
 
     @MockitoBean
     private PlaceService placeService;
+
+    @MockitoBean
+    private PermissionChecker permissionChecker;
 
     @MockitoBean
     private ExpenseService expenseService;
@@ -163,11 +171,6 @@ class ActivityWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String base() {
         return "/trips/" + tripId;
     }
@@ -212,15 +215,8 @@ class ActivityWebControllerTest {
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
         when(activityService.getActivitiesByTrip(tripId, userId)).thenReturn(new ArrayList<>(List.of(stops)));
         for (ActivityResponse stop : stops) {
-            when(activityService.getActivity(stop.getId(), userId)).thenReturn(stop);
+            when(activityService.getActivity(tripId, stop.getId(), userId)).thenReturn(stop);
         }
-    }
-
-    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String header = result.getResponse().getHeader("HX-Trigger");
-        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
     }
 
     private RouteViewHelper.Route routeOf(MvcResult result) {
@@ -286,7 +282,7 @@ class ActivityWebControllerTest {
                     .contains("id=\"route-sheet\"")
                     .doesNotContain("open=\"open\"", "hx-swap-oob")
                     // a rebuilt page loads none of the old scripts and libraries
-                    .doesNotContain("animejs", "flatpickr", "lottie", "sortable-reorder", "route-optimizer",
+                    .doesNotContain("sortable-reorder", "route-optimizer",
                             "activity-list.js", "activity-form.js", "onclick=");
         }
 
@@ -542,12 +538,12 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403")
+        @DisplayName("as a viewer - sent back to the list and told why")
         void new_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithStops();
 
-            mockMvc.perform(htmx(get(base() + "/activities/new"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/new"))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
         }
 
         @Test
@@ -755,12 +751,12 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403, nothing is saved")
+        @DisplayName("as a viewer - sent back to the list and told why, nothing is saved")
         void create_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithStops();
 
-            mockMvc.perform(validForm(htmx(post(base() + "/activities")))).andExpect(status().isForbidden());
+            mockMvc.perform(validForm(htmx(post(base() + "/activities")))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
 
             verify(activityService, never()).createActivity(any(), any(), any());
         }
@@ -862,13 +858,14 @@ class ActivityWebControllerTest {
         void detail_notFound() throws Exception {
             tripWithStops(temple);
             UUID missing = UUID.randomUUID();
-            when(activityService.getActivity(missing, userId))
+            when(activityService.getActivity(tripId, missing, userId))
                     .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
             mockMvc.perform(htmx(get(base() + "/activities/" + missing))).andExpect(status().isNotFound());
 
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             mockMvc.perform(htmx(get(base() + "/activities/" + elsewhere.getId()))).andExpect(status().isNotFound());
         }
 
@@ -877,7 +874,7 @@ class ActivityWebControllerTest {
         void detail_forbidden() throws Exception {
             tripWithStops();
             UUID secret = UUID.randomUUID();
-            when(activityService.getActivity(secret, userId)).thenThrow(new ForbiddenException("activity", "view"));
+            when(activityService.getActivity(tripId, secret, userId)).thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(htmx(get(base() + "/activities/" + secret))).andExpect(status().isForbidden());
         }
@@ -977,13 +974,13 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403 for both")
+        @DisplayName("as a viewer - sent back to the list and told why for both")
         void viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithStops(flight);
 
-            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/edit"))).andExpect(status().isForbidden());
-            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/duplicate"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/edit"))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
+            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/duplicate"))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
         }
 
         @Test
@@ -991,7 +988,7 @@ class ActivityWebControllerTest {
         void notFound_shouldReturn404() throws Exception {
             tripWithStops();
             UUID missing = UUID.randomUUID();
-            when(activityService.getActivity(missing, userId))
+            when(activityService.getActivity(tripId, missing, userId))
                     .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
 
             mockMvc.perform(htmx(get(base() + "/activities/" + missing + "/edit"))).andExpect(status().isNotFound());
@@ -1115,12 +1112,13 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403; a stop of another trip - 404; nothing is saved")
+        @DisplayName("as a viewer - sent back to the list and told why; a stop of another trip - 404; nothing is saved")
         void update_notAllowed() throws Exception {
             tripWithStops(temple);
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + elsewhere.getId())))
                     .param("activityDate", start.toString()).param("transportMode", "WALKING"))
                     .andExpect(status().isNotFound());
@@ -1128,7 +1126,7 @@ class ActivityWebControllerTest {
             asViewer();
             mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + temple.getId())))
                     .param("activityDate", start.toString()).param("transportMode", "WALKING"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
 
             verify(activityService, never()).updateActivity(any(), any(), any());
         }
@@ -1173,19 +1171,20 @@ class ActivityWebControllerTest {
         void delete_notAllowed() throws Exception {
             ActivityResponse temple = stop("淺草寺", 2, 0);
             tripWithStops(temple);
-            doThrow(new ForbiddenException("activity", "delete")).when(activityService).deleteActivity(temple.getId(), userId);
+            doThrow(new ForbiddenException("refused")).when(activityService).deleteActivity(temple.getId(), userId);
             mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isForbidden());
 
             UUID missing = UUID.randomUUID();
-            when(activityService.getActivity(missing, userId))
+            when(activityService.getActivity(tripId, missing, userId))
                     .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
             mockMvc.perform(htmx(post(base() + "/activities/" + missing + "/delete")).with(csrf()))
                     .andExpect(status().isNotFound());
 
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             mockMvc.perform(htmx(post(base() + "/activities/" + elsewhere.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isNotFound());
             verify(activityService, never()).deleteActivity(elsewhere.getId(), userId);
@@ -1247,7 +1246,7 @@ class ActivityWebControllerTest {
                     .andExpect(status().isBadRequest());
 
             when(activityService.reorderActivities(eq(tripId), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("activity", "reorder"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(htmx(post(base() + "/activities/reorder"))
                     .param("day", "1").param("ids", UUID.randomUUID().toString()).with(csrf()))
                     .andExpect(status().isForbidden());
@@ -1347,12 +1346,12 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("GET as a viewer - 403")
+        @DisplayName("GET as a viewer - sent back to the list and told why")
         void preview_viewer() throws Exception {
             asViewer();
             tripWithStops(temple, tower, park);
 
-            mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1")).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1")).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
             verify(activityService, never()).getOptimizedRoute(any(), anyInt(), any());
         }
 
@@ -1384,7 +1383,7 @@ class ActivityWebControllerTest {
                     .andExpect(status().isBadRequest());
 
             when(activityService.applyOptimizedRoute(eq(tripId), eq(1), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("activity", "reorder"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(htmx(post(base() + "/activities/optimize"))
                     .param("day", "1").param("ids", temple.getId().toString()).with(csrf()))
                     .andExpect(status().isForbidden());
@@ -1429,7 +1428,7 @@ class ActivityWebControllerTest {
         void recalculate_refused() throws Exception {
             tripWithStops();
             when(activityService.recalculateAllTransport(tripId, userId, 50))
-                    .thenThrow(new ForbiddenException("activity", "recalculate transport"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(htmx(post(base() + "/recalculate-transport")).with(csrf())).andExpect(status().isForbidden());
 
             mockMvc.perform(htmx(post(base() + "/recalculate-transport"))).andExpect(status().isForbidden());

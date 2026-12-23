@@ -24,7 +24,6 @@ import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -33,6 +32,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -47,7 +47,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(PlaceApiController.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestSecurityConfig.class)
+// MapLookupService is the real one, over the mocked client and cache
+@Import({TestSecurityConfig.class, com.wego.service.MapLookupService.class})
 class PlaceApiControllerTest {
 
     @Autowired
@@ -130,7 +131,6 @@ class PlaceApiControllerTest {
                 .build();
 
         // Configure rate limit service to allow requests by default
-        when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
 
         // CacheManager mock returns null for getCache() by default = cache miss
     }
@@ -310,14 +310,15 @@ class PlaceApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void searchPlaces_notAuthenticated_shouldReturn403() throws Exception {
             // When & Then
             mockMvc.perform(get("/api/places/search")
                             .param("query", "restaurant")
                             .param("lat", "-33.8568")
                             .param("lng", "151.2153"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -351,7 +352,7 @@ class PlaceApiControllerTest {
         void getPlaceDetails_placeNotFound_shouldReturn404() throws Exception {
             // Given
             when(googleMapsClient.getPlaceDetails("invalid-place-id"))
-                    .thenThrow(new GoogleMapsException("PLACE_NOT_FOUND", "Place not found"));
+                    .thenThrow(GoogleMapsException.placeNotFound("ChIJ-unknown"));
 
             // When & Then
             mockMvc.perform(get("/api/places/{placeId}", "invalid-place-id")
@@ -386,11 +387,12 @@ class PlaceApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getPlaceDetails_notAuthenticated_shouldReturn403() throws Exception {
             // When & Then
             mockMvc.perform(get("/api/places/{placeId}", "ChIJN1t_tDeuEmsRUsoyG83frY4"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

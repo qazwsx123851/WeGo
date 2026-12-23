@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { addStyles, expect, test } from '../fixtures/test';
+import { appReady } from '../fixtures/page';
 
 /**
  * Controls, lists and states of the rebuilt UI, on the component page /dev/ui (UI refactor
@@ -39,7 +40,7 @@ import { addStyles, expect, test } from '../fixtures/test';
 
 async function openComponentPage(page: Page): Promise<void> {
   await page.goto('/dev/ui');
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
   // The older base style scrolls the page smoothly. A click or a measurement that follows a
   // scroll must not race that animation (WebKit under load clicks while it still runs).
   await addStyles(page, 'html { scroll-behavior: auto !important; }');

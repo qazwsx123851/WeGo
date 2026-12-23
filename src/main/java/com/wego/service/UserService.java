@@ -20,10 +20,6 @@ import java.util.UUID;
 
 /**
  * Service for user-related operations.
- *
- * @contract
- *   - calledBy: Controllers, other services
- *   - calls: UserRepository
  */
 @Service
 @RequiredArgsConstructor
@@ -43,8 +39,6 @@ public class UserService {
      *   - pre: id != null
      *   - post: Returns User if found
      *   - post: Throws ResourceNotFoundException if not found
-     *   - calls: UserRepository#findById
-     *   - calledBy: Controllers, other services
      *
      * @param id The user's UUID
      * @return The user entity
@@ -62,7 +56,6 @@ public class UserService {
      *   - pre: email != null
      *   - post: Returns User if found
      *   - post: Throws ResourceNotFoundException if not found
-     *   - calls: UserRepository#findByEmail
      *
      * @param email The user's email address
      * @return The user entity
@@ -80,8 +73,6 @@ public class UserService {
      *   - pre: User is authenticated (SecurityContext contains valid principal)
      *   - post: Returns the current User entity
      *   - post: Throws UnauthorizedException if not authenticated
-     *   - calls: SecurityContextHolder#getContext
-     *   - calledBy: Controllers, other services
      *
      * @return The currently authenticated user
      * @throws UnauthorizedException if no user is authenticated
@@ -109,8 +100,6 @@ public class UserService {
      *   - pre: User is authenticated
      *   - post: Returns the current user's UUID
      *   - post: Throws UnauthorizedException if not authenticated
-     *   - calls: getCurrentUser
-     *   - calledBy: Controllers, other services
      *
      * @return The current user's UUID
      * @throws UnauthorizedException if no user is authenticated
@@ -125,7 +114,6 @@ public class UserService {
      * @contract
      *   - pre: email != null
      *   - post: Returns true if user exists, false otherwise
-     *   - calls: UserRepository#existsByEmail
      *
      * @param email The email to check
      * @return true if a user with this email exists
@@ -140,9 +128,6 @@ public class UserService {
      * @contract
      *   - pre: user != null
      *   - post: Returns UserProfileResponse with trip, document, and expense counts
-     *   - calls: TripMemberRepository#countByUserId, DocumentRepository#countByUploadedBy,
-     *            ExpenseRepository#countByCreatedBy
-     *   - calledBy: ProfileController#showProfile
      *
      * @param user The user entity
      * @return UserProfileResponse with statistics
@@ -161,8 +146,6 @@ public class UserService {
      * @contract
      *   - pre: userId != null, nickname != null and not blank
      *   - post: User's nickname is updated
-     *   - calls: UserRepository#findById, UserRepository#save
-     *   - calledBy: ProfileController#updateProfile
      *
      * @param userId The user ID
      * @param nickname The new nickname

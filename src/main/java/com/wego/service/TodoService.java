@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for managing todo items.
@@ -58,7 +60,6 @@ public class TodoService {
      *   - pre: user has edit permission on trip
      *   - pre: if assigneeId provided, assignee must be a trip member
      *   - post: Todo is persisted with status=PENDING
-     *   - calledBy: TodoApiController#createTodo
      *
      * @param tripId The trip ID
      * @param request The todo creation request
@@ -72,9 +73,7 @@ public class TodoService {
         log.debug("Creating todo for trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Verify trip exists
         if (!tripRepository.existsById(tripId)) {
@@ -116,7 +115,6 @@ public class TodoService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns list of todos with user details populated
-     *   - calledBy: TodoApiController#getTodosByTrip
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -127,9 +125,7 @@ public class TodoService {
     public List<TodoResponse> getTodosByTrip(UUID tripId, UUID userId) {
         log.debug("Getting todos for trip {} by user {}", tripId, userId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Todo> todos = todoRepository.findByTripIdOrderedByDueDateAndStatus(tripId);
 
@@ -144,7 +140,6 @@ public class TodoService {
      *   - pre: tripId != null, todoId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns todo with user details populated
-     *   - calledBy: TodoApiController#getTodo
      *
      * @param tripId The trip ID
      * @param todoId The todo ID
@@ -157,9 +152,7 @@ public class TodoService {
     public TodoResponse getTodo(UUID tripId, UUID todoId, UUID userId) {
         log.debug("Getting todo {} for trip {} by user {}", todoId, tripId, userId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         Todo todo = todoRepository.findById(todoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Todo", todoId.toString()));
@@ -181,7 +174,6 @@ public class TodoService {
      *   - post: Todo is updated with non-null fields from request
      *   - post: if status changes to COMPLETED, completedAt is set
      *   - post: if status changes from COMPLETED, completedAt is cleared
-     *   - calledBy: TodoApiController#updateTodo
      *
      * @param tripId The trip ID
      * @param todoId The todo ID
@@ -195,9 +187,7 @@ public class TodoService {
     public TodoResponse updateTodo(UUID tripId, UUID todoId, UpdateTodoRequest request, UUID userId) {
         log.debug("Updating todo {} by user {}", todoId, userId);
 
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         Todo todo = todoRepository.findById(todoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Todo", todoId.toString()));
@@ -262,7 +252,6 @@ public class TodoService {
      *   - pre: tripId != null, todoId != null, userId != null
      *   - pre: user has edit permission on the trip
      *   - post: Todo is deleted
-     *   - calledBy: TodoApiController#deleteTodo
      *
      * @param tripId The trip ID
      * @param todoId The todo ID
@@ -274,9 +263,7 @@ public class TodoService {
     public void deleteTodo(UUID tripId, UUID todoId, UUID userId) {
         log.debug("Deleting todo {} by user {}", todoId, userId);
 
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         Todo todo = todoRepository.findById(todoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Todo", todoId.toString()));
@@ -298,7 +285,6 @@ public class TodoService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns counts for each status
-     *   - calledBy: TripApiController (summary endpoint)
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -309,9 +295,7 @@ public class TodoService {
     public Map<TodoStatus, Long> getTodoStats(UUID tripId, UUID userId) {
         log.debug("Getting todo stats for trip {} by user {}", tripId, userId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Object[]> grouped = todoRepository.countByTripIdGroupedByStatus(tripId);
         Map<TodoStatus, Long> stats = new java.util.EnumMap<>(TodoStatus.class);
@@ -332,7 +316,7 @@ public class TodoService {
      */
     private void validateAssigneeIsMember(UUID tripId, UUID assigneeId) {
         if (!tripMemberRepository.existsByTripIdAndUserId(tripId, assigneeId)) {
-            throw new ForbiddenException("Assignee must be a member of the trip");
+            throw new ForbiddenException("負責人要是這個行程的成員。");
         }
     }
 

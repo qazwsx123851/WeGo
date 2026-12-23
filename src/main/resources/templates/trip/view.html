@@ -159,8 +159,7 @@
                 </div>
                 <ul class="ui-ov__people">
                     <li th:each="name : ${before.waiting}">
-                        <span class="ui-avatar ui-avatar--ghost" aria-hidden="true"
-                              th:text="${#strings.length(name) > 0 ? #strings.substring(name, 0, 1) : '?'}">阿</span>
+                        <span th:replace="~{fragments/ui/card :: beside-name(${name}, null, null, true)}"></span>
                         <span class="grid min-w-0">
                             <b class="truncate" th:text="${name}">阿哲</b>
                             <small>先排進行程了，還沒有自己的帳號</small>

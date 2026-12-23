@@ -31,8 +31,6 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - All methods filter by trips user is member of
- *   - calledBy: GlobalDocumentController
- *   - calls: DocumentRepository, TripMemberRepository, TripRepository, UserRepository
  */
 @Slf4j
 @Service
@@ -51,8 +49,6 @@ public class GlobalDocumentService {
      * @contract
      *   - pre: userId != null
      *   - post: Returns paginated documents user has access to
-     *   - calls: TripMemberRepository#findByUserId, DocumentRepository queries
-     *   - calledBy: GlobalDocumentController#showDocumentOverview
      *
      * @param userId The user ID
      * @param filter Filter parameters
@@ -121,7 +117,6 @@ public class GlobalDocumentService {
      * @contract
      *   - pre: userId != null
      *   - post: Returns trips with document count > 0
-     *   - calledBy: GlobalDocumentController#showDocumentOverview
      *
      * @param userId The user ID
      * @return List of trip summaries with document counts

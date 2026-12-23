@@ -19,7 +19,6 @@ import lombok.NoArgsConstructor;
  *   - post: durationMinutes >= 0
  *   - post: source is never null
  *   - post: warning is never null
- *   - calledBy: TransportCalculationService
  *
  * @see TransportSource
  * @see TransportWarning

@@ -111,7 +111,6 @@ public class Activity {
      * @contract
      *   - pre: startTime != null && durationMinutes != null
      *   - post: returns LocalTime after startTime by durationMinutes
-     *   - calledBy: UI templates, ActivityService
      *
      * @return The calculated end time, or null if inputs are missing
      */
@@ -147,5 +146,19 @@ public class Activity {
                 ", sortOrder=" + sortOrder +
                 ", startTime=" + startTime +
                 '}';
+    }
+
+    /**
+     * Takes over how one gets here from another copy of this stop.
+     *
+     * @contract
+     *   - pre: other != null
+     *   - post: duration, distance, source and warning are the other's; nothing else changes
+     */
+    public void takeTransportFrom(Activity other) {
+        this.transportDurationMinutes = other.transportDurationMinutes;
+        this.transportDistanceMeters = other.transportDistanceMeters;
+        this.transportSource = other.transportSource;
+        this.transportWarning = other.transportWarning;
     }
 }

@@ -8,7 +8,7 @@ import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.SettlementService;
-import com.wego.service.SettlementViewHelper;
+import com.wego.view.SettlementViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -124,10 +125,6 @@ class SettlementWebControllerTest {
 
     private MockHttpServletRequestBuilder htmx(MockHttpServletRequestBuilder request) {
         return request.header("HX-Request", "true").with(oidcLogin()).with(csrf());
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private String page() {

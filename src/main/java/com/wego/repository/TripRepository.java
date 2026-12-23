@@ -20,7 +20,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: TripService
  */
 @Repository
 public interface TripRepository extends JpaRepository<Trip, UUID> {
@@ -31,7 +30,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
      *
      * @contract
      *   - pre: called inside a transaction
-     *   - calledBy: SettlementService#recordPayment
      *
      * @param id the trip
      * @return the trip, locked for writing
@@ -46,7 +44,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
      * @contract
      *   - pre: ownerId != null
      *   - post: Returns list of trips owned by user, may be empty
-     *   - calledBy: TripService#getOwnedTrips
      *
      * @param ownerId The owner's user ID
      * @return List of trips owned by the user
@@ -59,7 +56,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
      * @contract
      *   - pre: ownerId != null, pageable != null
      *   - post: Returns paginated list of trips
-     *   - calledBy: TripService#getOwnedTrips
      *
      * @param ownerId The owner's user ID
      * @param pageable Pagination parameters
@@ -73,7 +69,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
      * @contract
      *   - pre: userId != null
      *   - post: Returns list of trips the user is a member of
-     *   - calledBy: TripService#getUserTrips
      *
      * @param userId The user ID
      * @return List of trips the user is a member of
@@ -88,7 +83,6 @@ public interface TripRepository extends JpaRepository<Trip, UUID> {
      * @contract
      *   - pre: userId != null, pageable != null
      *   - post: Returns paginated list of trips
-     *   - calledBy: TripService#getUserTrips
      *
      * @param userId The user ID
      * @param pageable Pagination parameters

@@ -17,7 +17,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
- *   - calledBy: DocumentService
  */
 @Repository
 public interface DocumentRepository extends JpaRepository<Document, UUID> {
@@ -107,7 +106,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
      * @contract
      *   - pre: tripIds not empty
      *   - post: Returns paginated documents matching filters
-     *   - calledBy: GlobalDocumentService#getOverview
      *
      * @param tripIds List of trip IDs user has access to
      * @param search Search term for filename/description (nullable)
@@ -132,7 +130,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
      * @contract
      *   - pre: tripIds not empty
      *   - post: Returns count >= 0
-     *   - calledBy: GlobalDocumentService#getOverview
      *
      * @param tripIds List of trip IDs
      * @return Total document count
@@ -146,7 +143,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
      * @contract
      *   - pre: tripIds not empty
      *   - post: Returns sum of file sizes, 0 if none
-     *   - calledBy: GlobalDocumentService#getOverview
      *
      * @param tripIds List of trip IDs
      * @return Total file size in bytes
@@ -161,7 +157,6 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
      * @contract
      *   - pre: tripIds not empty
      *   - post: Returns list of [tripId, count] pairs
-     *   - calledBy: GlobalDocumentService#getUserTripsWithDocuments
      *
      * @param tripIds List of trip IDs
      * @return List of Object arrays [tripId, count]

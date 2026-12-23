@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
@@ -11,7 +12,6 @@ import com.wego.entity.SplitType;
 import com.wego.entity.Trip;
 import com.wego.entity.TripMember;
 import com.wego.entity.User;
-import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
@@ -20,7 +20,7 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
-import com.wego.repository.UserRepository;
+import com.wego.testsupport.TestUsers;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -43,13 +43,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import com.wego.events.TripArea;
+import com.wego.domain.trip.ParticipantInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -81,9 +81,6 @@ class ExpenseServiceTest {
     private TripMemberRepository tripMemberRepository;
 
     @Mock
-    private UserRepository userRepository;
-
-    @Mock
     private GhostMemberRepository ghostMemberRepository;
 
     @Mock
@@ -93,7 +90,7 @@ class ExpenseServiceTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private SettlementService settlementService;
+    private TripMoneyCaches tripMoneyCaches;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -112,26 +109,15 @@ class ExpenseServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         expenseId = UUID.randomUUID();
         splitId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("123456")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
-        testUser2 = User.builder()
-                .id(UUID.randomUUID())
-                .email("test2@example.com")
-                .nickname("Test User 2")
-                .provider("google")
-                .providerId("654321")
-                .build();
+        testUser2 = TestUsers.user(UUID.randomUUID(), "Test User 2");
 
         testTrip = Trip.builder()
                 .id(tripId)
@@ -157,12 +143,12 @@ class ExpenseServiceTest {
         when(ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(any())).thenReturn(List.of());
         when(participantResolver.resolveAll(any())).thenAnswer(invocation -> {
             Set<UUID> ids = invocation.getArgument(0);
-            Map<UUID, ParticipantResolver.ParticipantInfo> map = new java.util.HashMap<>();
+            Map<UUID, ParticipantInfo> map = new java.util.HashMap<>();
             if (ids.contains(userId)) {
-                map.put(userId, new ParticipantResolver.ParticipantInfo(userId, "Test User", null, false));
+                map.put(userId, new ParticipantInfo(userId, "Test User", null, false));
             }
             if (ids.contains(testUser2.getId())) {
-                map.put(testUser2.getId(), new ParticipantResolver.ParticipantInfo(testUser2.getId(), "Test User 2", null, false));
+                map.put(testUser2.getId(), new ParticipantInfo(testUser2.getId(), "Test User 2", null, false));
             }
             return map;
         });
@@ -207,7 +193,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser, testUser2));
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);
@@ -221,7 +206,7 @@ class ExpenseServiceTest {
 
             verify(expenseRepository).save(any(Expense.class));
             verify(expenseSplitRepository).saveAll(any());
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
             Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
@@ -241,7 +226,7 @@ class ExpenseServiceTest {
             // When & Then
             assertThatThrownBy(() -> expenseService.createExpense(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("permission");
+                    .hasMessage("你沒有權限修改這個行程。");
             Announced.nothing(events);
         }
 
@@ -301,7 +286,6 @@ class ExpenseServiceTest {
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Arrays.asList(member1, member2));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
                 Expense expense = invocation.getArgument(0);
                 expense.setId(expenseId);
@@ -309,7 +293,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);
@@ -326,8 +309,8 @@ class ExpenseServiceTest {
         }
 
         @Test
-        @DisplayName("should throw BusinessException when custom split amounts do not match total")
-        void createExpense_withInvalidCustomSplits_shouldThrowBusinessException() {
+        @DisplayName("amounts that do not add up to the expense - refused, and nothing is saved")
+        void createExpense_withInvalidCustomSplits_isRefusedBeforeAnythingIsSaved() {
             // Given
             CreateExpenseRequest.SplitRequest split1 = CreateExpenseRequest.SplitRequest.builder()
                     .userId(userId)
@@ -357,8 +340,76 @@ class ExpenseServiceTest {
 
             // When & Then
             assertThatThrownBy(() -> expenseService.createExpense(tripId, request, userId))
-                    .isInstanceOf(BusinessException.class)
-                    .hasMessageContainingAll("Split", "amount");
+                    .isInstanceOfSatisfying(ValidationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo("SPLIT_AMOUNT_MISMATCH"));
+            verify(expenseRepository, never()).save(any());
+            verify(expenseSplitRepository, never()).saveAll(any());
+        }
+
+        @Test
+        @DisplayName("by shares, 100 in three - 33.34, 33.33, 33.33: the shares add up to the expense")
+        void createExpense_byShares_addsUp() {
+            UUID third = UUID.randomUUID();
+            CreateExpenseRequest request = CreateExpenseRequest.builder()
+                    .description("Taxi")
+                    .amount(new BigDecimal("100"))
+                    .paidBy(userId)
+                    .splitType(SplitType.SHARES)
+                    .splits(List.of(
+                            CreateExpenseRequest.SplitRequest.builder().userId(userId).shares(1).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(testUser2.getId()).shares(1).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(third).shares(1).build()))
+                    .build();
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+            when(tripMemberRepository.findByTripId(tripId)).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(userId).role(Role.OWNER).build(),
+                    TripMember.builder().tripId(tripId).userId(testUser2.getId()).role(Role.EDITOR).build(),
+                    TripMember.builder().tripId(tripId).userId(third).role(Role.EDITOR).build()));
+            when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            expenseService.createExpense(tripId, request, userId);
+
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<List<ExpenseSplit>> saved = ArgumentCaptor.forClass(List.class);
+            verify(expenseSplitRepository).saveAll(saved.capture());
+            assertThat(saved.getValue()).extracting(split -> split.getAmount().toPlainString())
+                    .containsExactly("33.34", "33.33", "33.33");
+        }
+    }
+
+    @Nested
+    @DisplayName("getExpense")
+    class GetExpenseTests {
+
+        @Test
+        @DisplayName("the expense of the trip the address names")
+        void ofThisTrip() {
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+
+            assertThat(expenseService.getExpense(tripId, expenseId, userId).getId()).isEqualTo(expenseId);
+        }
+
+        @Test
+        @DisplayName("an expense of another trip is answered like one that is not there, whoever asks")
+        void ofAnotherTrip() {
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            UUID another = UUID.randomUUID();
+
+            assertThatThrownBy(() -> expenseService.getExpense(another, expenseId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verify(permissionChecker, never()).requireView(any(), any());
+        }
+
+        @Test
+        @DisplayName("someone who may not see the trip is refused")
+        void notAllowed() {
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(false);
+
+            assertThatThrownBy(() -> expenseService.getExpense(tripId, expenseId, userId))
+                    .isInstanceOf(ForbiddenException.class);
         }
     }
 
@@ -385,8 +436,6 @@ class ExpenseServiceTest {
                     .thenReturn(Collections.singletonList(split));
             when(expenseSplitRepository.findByExpenseId(expenseId))
                     .thenReturn(Collections.singletonList(split));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
 
             // When
             List<ExpenseResponse> responses = expenseService.getExpensesByTrip(tripId, userId);
@@ -445,7 +494,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
         }
 
         private CreateExpenseRequest spending(String currency) {
@@ -527,9 +575,7 @@ class ExpenseServiceTest {
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.updateExpense(expenseId, request, userId);
@@ -538,7 +584,7 @@ class ExpenseServiceTest {
             assertThat(response).isNotNull();
             assertThat(response.getDescription()).isEqualTo("Updated Dinner");
             assertThat(response.getAmount()).isEqualByComparingTo(new BigDecimal("1500"));
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
             Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
@@ -588,9 +634,7 @@ class ExpenseServiceTest {
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.updateExpense(expenseId, request, userId);
@@ -716,6 +760,24 @@ class ExpenseServiceTest {
         }
 
         @Test
+        @DisplayName("not shared equally, an amount without shares - the shares keep their proportions and add up to the new amount")
+        void update_custom_newAmountOnly() {
+            testExpense.setSplitType(SplitType.CUSTOM);
+            when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(List.of(
+                    ExpenseSplit.builder().expenseId(expenseId).userId(userId).amount(new BigDecimal("700")).build(),
+                    ExpenseSplit.builder().expenseId(expenseId).userId(otherId).amount(new BigDecimal("300")).build()));
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().amount(new BigDecimal("2000")).build(), userId);
+
+            verify(expenseSplitRepository).deleteByExpenseId(expenseId);
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(userId, otherId);
+            assertThat(splits).extracting(ExpenseSplit::getAmount).satisfiesExactly(
+                    first -> assertThat((BigDecimal) first).isEqualByComparingTo("1400"),
+                    second -> assertThat((BigDecimal) second).isEqualByComparingTo("600"));
+        }
+
+        @Test
         @DisplayName("by amount, neither an amount nor shares - the shares are left alone")
         void update_custom_wordsOnly() {
             testExpense.setSplitType(SplitType.CUSTOM);
@@ -759,7 +821,7 @@ class ExpenseServiceTest {
             // Then
             verify(expenseSplitRepository).deleteByExpenseId(expenseId);
             verify(expenseRepository).delete(testExpense);
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
             Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
@@ -788,7 +850,7 @@ class ExpenseServiceTest {
             // Then
             verify(expenseSplitRepository).deleteByExpenseId(expenseId);
             verify(expenseRepository).delete(otherUserExpense);
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
         }
 
         @Test
@@ -803,7 +865,7 @@ class ExpenseServiceTest {
             // When & Then
             assertThatThrownBy(() -> expenseService.deleteExpense(expenseId, otherUserId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("delete");
+                    .hasMessageContaining("可以刪除");
         }
 
         @Test
@@ -843,7 +905,6 @@ class ExpenseServiceTest {
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Collections.singletonList(member));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
                 Expense expense = invocation.getArgument(0);
                 expense.setId(expenseId);
@@ -851,7 +912,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);
@@ -895,7 +955,6 @@ class ExpenseServiceTest {
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
             when(tripMemberRepository.findByTripId(tripId)).thenReturn(Arrays.asList(member1, member2));
-            when(userRepository.findById(userId)).thenReturn(Optional.of(testUser));
             when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> {
                 Expense expense = invocation.getArgument(0);
                 expense.setId(expenseId);
@@ -903,7 +962,6 @@ class ExpenseServiceTest {
             });
             when(expenseSplitRepository.saveAll(any())).thenAnswer(invocation -> invocation.getArgument(0));
             when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(Collections.emptyList());
-            when(userRepository.findAllById(any())).thenReturn(List.of());
 
             // When
             ExpenseResponse response = expenseService.createExpense(tripId, request, userId);

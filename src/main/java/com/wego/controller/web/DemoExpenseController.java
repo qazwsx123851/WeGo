@@ -4,9 +4,9 @@ import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.exception.ResourceNotFoundException;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.ExpenseChartViewHelper;
-import com.wego.service.ExpenseViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.ExpenseChartViewHelper;
+import com.wego.view.ExpenseViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -28,7 +28,6 @@ import java.util.UUID;
  * @contract
  *   - pre: none (no sign-in)
  *   - post: the balance shown is the sample trip's first member's
- *   - calls: DemoDataProvider, ExpenseViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/expenses")
@@ -74,7 +73,7 @@ public class DemoExpenseController extends DemoWebController {
         model.addAttribute("sheetView", ExpenseWebController.DETAIL_FRAGMENT);
         model.addAttribute("sheetTitle", detail.title());
         model.addAttribute("sheetCloseHref", detail.listHref());
-        if (isHtmx(request)) {
+        if (BaseWebController.isHtmx(request)) {
             return ExpenseWebController.DETAIL_FRAGMENT;
         }
         addBoard(demo, request, model);
@@ -86,7 +85,6 @@ public class DemoExpenseController extends DemoWebController {
      *
      * @contract
      *   - post: htmx → the fragment; otherwise the expense page with the sheet open
-     *   - calls: ExpenseChartViewHelper#statsOf
      */
     @GetMapping("/statistics")
     public String showDemoStatistics(HttpServletRequest request, Model model) {
@@ -98,7 +96,7 @@ public class DemoExpenseController extends DemoWebController {
         model.addAttribute("sheetView", ExpenseWebController.STATS_FRAGMENT);
         model.addAttribute("sheetTitle", "統計");
         model.addAttribute("sheetCloseHref", TRIP_BASE + "/expenses");
-        if (isHtmx(request)) {
+        if (BaseWebController.isHtmx(request)) {
             return ExpenseWebController.STATS_FRAGMENT;
         }
         addBoard(demo, request, model);
@@ -119,9 +117,5 @@ public class DemoExpenseController extends DemoWebController {
     /** The visitor sees the sample trip as its first member does. */
     private static UUID viewerOf(TripResponse trip) {
         return trip.getMembers() != null && !trip.getMembers().isEmpty() ? trip.getMembers().get(0).getUserId() : null;
-    }
-
-    private static boolean isHtmx(HttpServletRequest request) {
-        return "true".equals(request.getHeader("HX-Request"));
     }
 }

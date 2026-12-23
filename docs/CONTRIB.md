@@ -247,7 +247,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 | `done` | `{"reply":"…","sources":[…]}` | 完整的回覆，串流結束 |
 | `error` | `{"status":503}` 或 `504` | 模型沒有寫完，串流結束 |
 
-- 流程：`ChatStreamApiController` 在請求的執行緒上呼叫 `ChatService#prepare`（或 `prepareDemo`）做完所有檢查——這裡丟的例外照舊由 `GlobalExceptionHandler` 回 JSON——再把 `PreparedChat` 交給 `ChatStreamService#start`，它在 `chatStreamExecutor` 上呼叫 `ChatService#answer`。**新的檢查加在 `prepare`，不要加在 `answer`**：串流開始後已經回了 200。
+- 流程：`ChatStreamApiController` 在請求的執行緒上呼叫 `ChatService#prepare`（或 `prepareDemo`）做完所有檢查——這裡丟的例外照舊由 `ApiExceptionHandler` 回 JSON——再把 `PreparedChat` 交給 `ChatStreamService#start`，它在 `chatStreamExecutor` 上呼叫 `ChatService#answer`。**新的檢查加在 `prepare`，不要加在 `answer`**：串流開始後已經回了 200。
 - `SseEmitter` 不出 controller 這一層；service 只認得 `ChatStreamSink`。寫不出去（對方走了）時 sink 丟 `ListenerGoneException`，一路往上讓 `GeminiClientImpl` 停止讀取；這不算模型失敗，不記進斷路器。
 - `GeminiClient#streamChat` 在介面上有預設實作（整段拿到後一次交出），新的實作不必寫串流。
 - 前端：`pages/assistant.js` 的 `request()`。串流的網址回 404／405、或功能名單裡沒有 `assistant-streaming` 時改問原本的端點。事件的解析在 `lib/sse.js`（`takeEvents`，純函式，有單元測試）。
@@ -261,7 +261,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 |------|--------|--------|
 | 發出 | 各 service 的寫入方法最後一行：`events.publishEvent(new TripChanged(tripId, TripArea.X, userId))` | 說「這個行程的這一區改了」。在交易裡發；回滾就不會送出 |
 | 轉交 | `controller/web/TripChangeRelay`（`@TransactionalEventListener`，提交之後） | 讀出這個請求的 `X-WeGo-Tab`，交給 hub。從不丟例外 |
-| 分送 | `service/TripEventHub`（記憶體裡，自己的執行緒 `tripEventExecutor`） | 告訴這個行程開著的每一頁，除了發出修改的那個分頁；每 25 秒送一次心跳；每人最多 4 條連線 |
+| 分送 | `events/TripEventHub`（記憶體裡，自己的執行緒 `tripEventExecutor`） | 告訴這個行程開著的每一頁，除了發出修改的那個分頁；每 25 秒送一次心跳；每人最多 4 條連線 |
 | 連線 | `GET /trips/{id}/events`（`TripEventsController`，`text/event-stream`） | 先送 `hello`（行程現在的位置），之後每次修改送 `changed` |
 | 頁面 | `js/lib/live.js`、`lib/live-core.js`（純函式）、`lib/tab.js` | 聽、判斷這一頁有沒有顯示那一區、重新取、放回去 |
 
@@ -335,11 +335,12 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 | 送出中與完成 | 表單送出時，送出鍵自己變成送出中，不用寫。腳本裡的請求用 `WeGo.ui.busy(button, fetch(…), { doneText: '已儲存' })`：成功打勾、失敗回到原本的字，寬度不變 |
 | 文字欄位 | `~{fragments/ui/form :: text(id='trip-title', name='title', label='行程名稱', value=${trip.title}, maxlength=50, invalid=${titleError}, testid='trip-title')}`；多行用 `multiline`，選單用 `dropdown`，另有 `switch`、`checkbox`、`radio`、`chips`＋`chip`（類別）、`file` |
 | 幾選一（分攤方式、幣別） | `~{fragments/ui/segmented :: choice('split', '怎麼分', 'splitType', ${form.splitType}, ~{::split-modes})}`，項目是 `<button role="radio" data-value="EQUAL">`；改變時是事件 `wego-segmented:change`（`detail.value`）。分頁用 `tabs`，項目是 `role="tab"` 加 `aria-controls` |
-| 金額 | `~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${form.amount}, ${form.currency}, ~{::currencies})}`；送出的是不含千分位的值。事件 `wego-amount:change` |
+| 金額 | `~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${form.amount}, ${form.currency}, ~{::currencies})}`；送出的是不含千分位的值。事件 `wego-amount:change`。金額旁的幣別選單：`~{fragments/ui/amount :: currency('expense-currency', ${formView.currencies}, ${form.currency})}` |
 | 行程的起訖日 | `~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${start}, ${end}, ${today}, true)}`；送出的欄位名稱與原生欄位相同。單一日期用 `text(type='date')` |
 | 可以排序的清單 | `<wego-sortable data-unit="站"><ol class="ui-route" data-sortable-list aria-label="第 1 天的路線">` 裡面放 `~{fragments/ui/list :: stop(id=…, name=…, sortable=true, …)}`；順序改變時是事件 `wego-sortable:change`（`detail.order`、`detail.id`、`detail.to`），存檔失敗就呼叫 `detail.revert()` 並發錯誤通知 |
 | 清單的一列 | `list :: expense`、`doc`、`todo`、`settle`；摘要卡 `total`、預算條 `budget` |
-| 行程卡、頭像、標記 | `card :: pass`、`avatar`、`avatars`、`tag` |
+| 行程卡、頭像、標記 | `card :: pass`、`avatar`、`avatars`、`tag`；名字就寫在旁邊的頭像用 `beside-name(name, tone, size, ghost)`（裝飾用、不重複念名字；`ghost=true` 是還沒有帳號的人） |
+| 抽屜表單最後的「取消＋送出」 | `~{fragments/ui/sheet :: actions(cancelHref=${listHref}, cancelTestid='stop-cancel', saveLabel='加入路線', saveTestid='stop-save')}`；取消是回到底下那一頁的連結，沒有 JavaScript 也能用 |
 | 頁首 | `~{fragments/ui/page-header :: page-header('花費', ${trip.title}, @{/trips/{id}(id=${trip.id})}, '返回行程總覽', ~{::header-actions})}`；最上層的頁面 `backHref` 給 `null` |
 | 沒有資料、載入中、載入失敗 | `state :: empty(title, text, action)`、`skeleton(count, shape)`、`error(id, title, text, retryHref)`。骨架外面的區塊要有 `aria-busy="true"` 與名稱 |
 
@@ -411,7 +412,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 - 表單要自己送出時（文件的上傳要顯示進度，htmx 用的 fetch 做不到）：看 `js/pages/documents.js`。表單本身仍是一般的 `<form method="post">`（沒有 JavaScript 時照常送出、轉向）；腳本攔下送出，用 `XMLHttpRequest` 帶 `HX-Request: true` 與 CSRF 標頭送到同一個網址，controller 不用分兩種寫法。回應交給 `lib/fragment.js` 的 `placeAnswer({ text, header, target })`：它照 htmx 的方式處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob` 與 `HX-Trigger`，所以抽屜會關、清單與摘要會換、通知會出現。能在送出前判斷的錯誤（沒選檔案、太大、格式不符）由純函式判斷（`lib/upload.js`，有單元測試），訊息由伺服器放在表單的 `data-msg-*` 上，兩邊說的是同一句話。
 - 檔案欄位用 `fragments/ui/form :: file`（參數 `invalid`、`message`）；錯誤寫在欄位下面的 `{testid}-error`，不出通知。
 - 本機與 E2E 的檔案：`e2e` profile 用 `MockStorageClient`（存在記憶體裡，重啟就沒了）；其他 profile 用 `SupabaseStorageClient`，沒設定金鑰時上傳會回「檔案沒有傳上去」。
-- 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
+- handler 的第一行是 `OpenTrip open = openTrip(tripId, principal);`（會改行程的用 `openTripToEdit`）：拿到使用者與行程（`open.user()`、`open.trip()`、`open.base()`、`open.canEdit()`、`open.isOwner()`）。沒登入、找不到行程或沒有權限看、不能編輯，都由它丟例外、`WebExceptionHandler` 回答（轉到登入頁、回行程列表並顯示原因、403 頁），handler 不用自己判斷。只需要使用者時用 `signedIn(principal)`。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
 
 ### 抽屜有網址
 
@@ -440,11 +441,11 @@ Controller（`BaseWebController` 的方法）：
 | 情況 | 回什麼 |
 |------|--------|
 | `GET …/new`，htmx 請求（`isHtmx(request)`） | 表單片段 |
-| `GET …/new`，直接開啟或重新整理 | 清單頁，先呼叫 `openSheet(model, 片段, 標題, 關閉後的網址)`：抽屜已經開著 |
-| `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出） |
-| `POST`，成功，htmx | 更新用的片段，加上 `HX-Retarget`／`HX-Reswap` 指向清單、`sheetDone(response, "已新增待辦")` 關閉抽屜並顯示訊息 |
+| `GET …/new`，直接開啟或重新整理 | 清單頁，抽屜已經開著。兩種一起寫：`return openSheet(model, 片段, 標題, 關閉後的網址).over(清單頁, request, () -> addBoard(…));`——htmx 回片段，其餘先填清單頁要的資料再回整頁 |
+| `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出）。每一欄的訊息用 `FieldErrors.put(binding, model, error -> …)` 放進 `{欄位}Error`；型別不對的值用 `FieldErrors.say(error, "固定的一句")`，不接例外的文字 |
+| `POST`，成功，htmx | `return closeSheet(response, "已新增待辦", "#todo-list", 更新用的片段);`：把清單換掉（`HX-Retarget`／`HX-Reswap`）、關閉抽屜並顯示訊息 |
 | `POST`，成功，htmx，抽屜要留著 | 抽屜的新內容，加上 `notice(response, "邀請連結好了")`：只顯示訊息，不關抽屜（成員抽屜） |
-| `POST`，成功，htmx，抽屜底下整頁的內容都要跟著變 | 回頁面的主要內容，`HX-Retarget: #main-content`、`HX-Reswap: outerHTML`、`sheetDone(…)`；分頁標題也要變時，片段裡放一個 `<title>`（行程設定：`trip/fragments :: saved`） |
+| `POST`，成功，htmx，抽屜底下整頁的內容都要跟著變 | 回頁面的主要內容：`closeSheet(response, 訊息, "#main-content", 片段)`；分頁標題也要變時，片段裡放一個 `<title>`（行程設定：`trip/fragments :: saved`） |
 | `POST`，成功，一般送出 | `redirectWithSuccess(清單網址, 訊息)` |
 | 做完要離開這一頁（離開行程、行程不見了） | 一樣是 `redirectWithSuccess`／`redirectWithError`。htmx 請求時它回 200 與 `HX-Redirect`，訊息照樣帶到下一頁（回 302 的話 htmx 會在背景跟著轉向，訊息在那裡就被用掉、使用者看不到） |
 
@@ -655,28 +656,32 @@ API 的 JSON 規則維持 Jackson 2 的預設（`spring.jackson.use-jackson2-def
 ```
 src/
 ├── main/
-│   ├── java/com/wego/
+│   ├── java/com/wego/           # 套件與誰能依賴誰：docs/software-design-document.md 2.3（ArchitectureTest 會檢查）
 │   │   ├── WegoApplication.java    # Spring Boot 入口
-│   │   ├── config/                 # 設定類別 (Security, Cache, HttpClientConfig)
-│   │   ├── constant/               # 常數 (ExpenseCategories, TripConstants)
 │   │   ├── controller/
-│   │   │   ├── web/                # 頁面控制器 (15 個，含 PersonalExpenseWebController)
-│   │   │   └── api/                # REST API 控制器 (14 個，64 個端點)
-│   │   ├── service/                # 業務邏輯 (19 個，含 PersonalExpenseService)
-│   │   ├── repository/             # 資料存取 (11 個)
-│   │   ├── entity/                 # JPA 實體 (17 Entity，含 enum)
-│   │   ├── dto/                    # 資料傳輸物件
-│   │   ├── domain/                 # 領域邏輯
-│   │   ├── exception/              # 例外處理
-│   │   └── security/               # OAuth2 相關
+│   │   │   ├── web/                # 頁面控制器、WebExceptionHandler、ErrorPage 與頁面共用的幫手
+│   │   │   └── api/                # REST API 控制器、ApiExceptionHandler
+│   │   ├── view/                   # 頁面要顯示什麼（*ViewHelper、CategoryLook、RouteText）
+│   │   ├── service/                # 業務流程；external/ 是別家的 API
+│   │   ├── events/                 # TripChanged、TripArea、TripEventHub
+│   │   ├── demo/                   # DemoDataProvider
+│   │   ├── migration/              # PaymentBackfill
+│   │   ├── domain/                 # 規則（權限、結算、分攤、路線）
+│   │   ├── dto/                    # 請求、回應、頁面的表單物件
+│   │   ├── repository/             # 資料存取
+│   │   ├── entity/                 # JPA 實體與列舉
+│   │   ├── security/               # 登入、身分、請求的過濾（ShareViewerFilter、DemoWriteFilter、ApiRateLimitFilter）
+│   │   ├── config/                 # 設定類別
+│   │   ├── exception/              # 例外
+│   │   ├── util/、constant/        # 小工具與常數
 │   ├── resources/
-│   │   ├── templates/              # Thymeleaf 模板 (44 個)
+│   │   ├── templates/              # Thymeleaf 模板
 │   │   ├── static/css/styles.css   # 建置輸出（Tailwind）
 │   │   ├── static/js/dist/         # 建置輸出（esbuild）；沒有手寫的腳本
 │   │   └── application.yml
 │   └── frontend/                   # 前端原始碼：src/tokens.css、src/components/、src/js/；build.mjs
 └── test/
-    └── java/com/wego/             # 測試類別 (143 個測試檔案，2033 tests)
+    └── java/com/wego/             # 測試類別（套件跟著正式程式；共用的在 testsupport/）
 ```
 
 ---
@@ -727,14 +732,14 @@ src/
 | Service | 職責 | 依賴 |
 |---------|------|------|
 | `UserService` | 使用者管理、OAuth 建立/更新 | UserRepository |
-| `TripService` | 行程 CRUD、成員管理 | TripRepository, TripMemberRepository |
+| `TripService` | 行程 CRUD、成員管理；刪除整個行程交給 `TripDeletion`，封面交給 `CoverImageService` | TripRepository, TripMemberRepository |
 | `InviteLinkService` | 邀請連結建立/接受/管理 | InviteLinkRepository, TripMemberRepository |
 | `ActivityService` | 景點 CRUD、排序、拖曳重排 | ActivityRepository, TransportCalculationService |
 | `ExpenseService` | 支出記錄、分帳計算 | ExpenseRepository, SettlementService |
 | `SettlementService` | 結算＝分攤 − 付款紀錄；記一筆付款、刪一筆付款（含 1 分鐘快取，權限檢查在快取之前） | Balances, DebtSimplifier, PaymentRepository, CacheManager |
-| `PaymentBackfill` | 啟動時把舊的「已付」打勾轉成付款紀錄、替沒有匯率的外幣花費補上匯率（可重跑、`wego.payments.backfill`） | PaymentRepository, ExpenseSplitRepository, ExchangeRateService |
+| `PaymentBackfill`（`migration/`） | 啟動時把舊的「已付」打勾轉成付款紀錄、替沒有匯率的外幣花費補上匯率（可重跑、`wego.payments.backfill`） | PaymentRepository, ExpenseSplitRepository, ExchangeRateService |
 | `TodoService` | 代辦事項管理 | TodoRepository |
-| `DocumentService` | 檔案上傳/下載/預覽（Signed URL 快取、批次查詢） | StorageClient, CacheManager |
+| `DocumentService` | 檔案上傳/下載/預覽；回應由 `DocumentResponses` 組（三次查詢）、檔案在儲存空間的路徑是 `Document#storagePath()` | StorageClient, DocumentRepository |
 | `TransportCalculationService` | 交通時間/距離計算、批次重算 | GoogleMapsClient, PlaceRepository |
 | `GlobalExpenseService` | 跨行程支出統計 | ExpenseRepository, TripMemberRepository |
 | `GlobalDocumentService` | 跨行程文件管理 | DocumentRepository, TripMemberRepository |
@@ -742,15 +747,17 @@ src/
 | `StatisticsService` | 支出統計分析 (分類/趨勢/成員) | ExpenseRepository |
 | `WeatherService` | 天氣預報 (5天) | WeatherClient, CacheManager |
 | `PlaceService` | 地點查詢與建立 (find-or-create) | PlaceRepository |
-| `RouteViewHelper` | 路線頁的顯示邏輯（一天的站、站點細節、最短順序的預覽、天氣） | - (純邏輯) |
-| `RouteText` | 站點與交通的文字（「停留 90 分」「步行 6 分，450 m」），總覽與路線頁共用 | - (純邏輯) |
-| `ExpenseViewHelper` | 花費頁的顯示邏輯（摘要、依日期分組與小計、一筆花費的細節、表單裡的人） | - (純邏輯) |
+| `RouteViewHelper`（`view/`） | 路線頁的顯示邏輯（一天的站、站點細節、最短順序的預覽、天氣） | - (純邏輯) |
+| `RouteText`（`view/`） | 站點與交通的文字（「停留 90 分」「步行 6 分，450 m」），總覽與路線頁共用 | - (純邏輯) |
+| `ExpenseViewHelper`（`view/`） | 花費頁的顯示邏輯（摘要、依日期分組與小計、一筆花費的細節、表單裡的人） | - (純邏輯) |
 | `ExpenseForm`（`dto/request`） | 花費表單送來的欄位：檢查分攤、轉成建立／更新的請求（分攤沒變就不送） | - (純邏輯) |
 | `PermissionChecker` | 角色權限檢查 (含請求級 Caffeine 快取) | TripMemberRepository, CacheManager |
-| `ChatService` | AI 聊天 prompt 組裝、輸入清理、Gemini 整合 | GeminiClient, TripRepository, ActivityRepository, PlaceRepository |
+| `ChatService` | 助手的問答：權限、頻率限制、輸入清理、呼叫 Gemini；給助手看的行程資料由 `TripContextBuilder` 寫 | GeminiClient, TripRepository, TripContextBuilder |
+| `StopService` | 路線頁表單的「加一站／改一站」：先確認能改，再找或建地點、存活動 | ActivityService, PlaceService |
+| `MapLookupService` | 地點搜尋、地點細節、兩點路線的查詢與快取 | GoogleMapsClient, CacheManager |
 | `RateLimitService` | 應用層限流（Caffeine 滑動視窗） | Caffeine Cache |
 | `CustomOAuth2UserService` | OAuth2 使用者處理 | UserRepository |
-| `WebExceptionHandler` | Web 錯誤頁面處理 | - |
+| `WebExceptionHandler`（`controller/web/`） | Web 錯誤頁面處理；`SignInNeededException`、`TripUnavailableException`、`SentBackException` 的轉向 | - |
 
 ### Domain 層級 (核心演算法)
 
@@ -901,7 +908,7 @@ Activity/Expense 的 CRUD 路徑存在不一致：
 
 | Handler | 範圍 | 回傳格式 |
 |---------|------|----------|
-| `GlobalExceptionHandler` | API Controllers | JSON (ApiResponse) |
+| `ApiExceptionHandler`（`controller/api/`） | API Controllers | JSON (ApiResponse) |
 | `WebExceptionHandler` | Web Controllers | HTML (error/error.html) |
 
 錯誤頁只有一份模板（`error/error.html`），兩條路都會到這裡：web controller 丟出的例外（`WebExceptionHandler`），以及其他所有錯誤（不存在的網址、filter 設的狀態碼；`ErrorController`）。頁面上的字由 `controller/web/ErrorPage` 依狀態碼決定：

@@ -15,15 +15,11 @@
  *
  * The day's map is route-map.js.
  */
-import { notifyError } from '../elements/wego-toast-region.js';
-import { messageForStatus } from '../htmx-setup.js';
-import { csrfHeaders } from '../lib/csrf.js';
-import { holdUpdatesWhile, ownWrite } from '../lib/live.js';
-import { tabHeaders } from '../lib/tab.js';
+import { isPlainClick } from '../lib/click.js';
+import { holdUpdatesWhile } from '../lib/live.js';
+import { postForm } from '../lib/page-write.js';
 import { replaceWithFragment } from '../lib/fragment.js';
 import { setupRouteMap } from './route-map.js';
-
-/* global WeGo */
 
 /** How long typing has to pause before places are looked up. */
 const SEARCH_DELAY_MS = 300;
@@ -33,8 +29,6 @@ const SEARCH_MAX_RESULTS = 6;
 
 /** Arrow keys walk through the tabs: fetch only the day they stop on. */
 const DAY_DELAY_MS = 120;
-
-const NETWORK_ERROR = '網路連線有問題，請檢查連線後再試一次。';
 
 function dayRegion() {
   return document.getElementById('route-day');
@@ -91,8 +85,7 @@ function setupDays() {
   // The tabs are links, so they work before this script runs; from here on a tab fetches
   // its day instead
   document.addEventListener('click', (event) => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    if (event.target.closest?.('#route-tabs a[role="tab"]')) event.preventDefault();
+    if (isPlainClick(event) && event.target.closest?.('#route-tabs a[role="tab"]')) event.preventDefault();
   });
 
   document.addEventListener('wego-segmented:change', (event) => {
@@ -125,31 +118,9 @@ function setupDays() {
  * null when it was not saved (the reader has been told why).
  */
 async function sendOrder(list, order) {
-  const body = new URLSearchParams({ day: list.dataset.day, ids: order.join(',') });
-  let response;
-  // What someone else changed must not be put over an order that is on its way (lib/live.js)
-  ownWrite();
-  try {
-    response = await fetch(list.dataset.reorder, {
-      method: 'POST',
-      // HX-Request: the controller answers with the day alone, as it does for htmx
-      headers: { 'HX-Request': 'true', ...csrfHeaders(), ...tabHeaders() },
-      body,
-    });
-  } catch {
-    notifyError(NETWORK_ERROR);
-    return null;
-  }
-  if (response.redirected) {
-    // Typically the login page, after the session expired
-    window.location.assign(response.url);
-    return null;
-  }
-  if (!response.ok) {
-    notifyError(messageForStatus(response.status));
-    return null;
-  }
-  return new DOMParser().parseFromString(await response.text(), 'text/html');
+  // HX-Request (lib/page-write.js): the controller answers with the day alone, as it does for htmx
+  const saved = await postForm(list.dataset.reorder, new URLSearchParams({ day: list.dataset.day, ids: order.join(',') }));
+  return saved === null ? null : new DOMParser().parseFromString(saved, 'text/html');
 }
 
 /** Copies the way from each stop to the next out of the saved day into the list. */

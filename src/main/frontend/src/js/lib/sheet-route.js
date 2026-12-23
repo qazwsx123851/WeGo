@@ -39,6 +39,7 @@
 import htmx from 'htmx.org';
 import { toast } from '../elements/wego-toast-region.js';
 import { setButtonState } from './button-state.js';
+import { isPlainClick } from './click.js';
 import { returnTargetFor } from './focus.js';
 import { splitMessage } from './message.js';
 
@@ -90,7 +91,7 @@ export function setupSheetRoute() {
   }
 
   document.addEventListener('click', async (event) => {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (event.defaultPrevented || !isPlainClick(event)) return;
     const link = event.target.closest?.('a[data-sheet-link][href]');
     if (!link || (link.target && link.target !== '_self')) return;
     event.preventDefault();

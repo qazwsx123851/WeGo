@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.config.CacheNames;
 import com.wego.config.ExchangeRateProperties;
 import com.wego.dto.response.ExchangeRateResponse;
 import com.wego.service.external.ExchangeRateClient;
@@ -65,7 +66,6 @@ public class ExchangeRateService {
      *   - pre: toCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns ExchangeRateResponse with rate and cache info
      *   - throws: ExchangeRateException if rate cannot be obtained
-     *   - calledBy: ExchangeRateApiController#getRate
      */
     public ExchangeRateResponse getRate(String fromCurrency, String toCurrency) {
         validateCurrencyCode(fromCurrency);
@@ -74,7 +74,7 @@ public class ExchangeRateService {
         String cacheKey = fromCurrency + "-" + toCurrency;
 
         // Check primary cache
-        Cache primaryCache = cacheManager.getCache("exchange-rate");
+        Cache primaryCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE);
         CachedRate cached = getCachedRate(primaryCache, cacheKey);
 
         if (cached != null) {
@@ -91,7 +91,7 @@ public class ExchangeRateService {
 
             // Update both primary and fallback caches
             putCachedRate(primaryCache, cacheKey, newEntry);
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_FALLBACK);
             putCachedRate(fallbackCache, cacheKey, newEntry);
 
             log.debug("Fresh rate for {}: {}", cacheKey, rate);
@@ -99,7 +99,7 @@ public class ExchangeRateService {
 
         } catch (ExchangeRateException e) {
             // Try fallback cache
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_FALLBACK);
             CachedRate fallback = getCachedRate(fallbackCache, cacheKey);
 
             if (fallback != null) {
@@ -121,14 +121,13 @@ public class ExchangeRateService {
      *   - pre: baseCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns map of currency codes to rates
      *   - throws: ExchangeRateException if rates cannot be obtained
-     *   - calledBy: ExchangeRateApiController#getAllRates
      */
     @SuppressWarnings("unchecked")
     public Map<String, BigDecimal> getAllRates(String baseCurrency) {
         validateCurrencyCode(baseCurrency);
 
         // Check primary cache
-        Cache primaryCache = cacheManager.getCache("exchange-rate-all");
+        Cache primaryCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_ALL);
         if (primaryCache != null) {
             Cache.ValueWrapper wrapper = primaryCache.get(baseCurrency);
             if (wrapper != null) {
@@ -145,7 +144,7 @@ public class ExchangeRateService {
             if (primaryCache != null) {
                 primaryCache.put(baseCurrency, rates);
             }
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-all-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_ALL_FALLBACK);
             if (fallbackCache != null) {
                 fallbackCache.put(baseCurrency, rates);
             }
@@ -155,7 +154,7 @@ public class ExchangeRateService {
 
         } catch (ExchangeRateException e) {
             // Try fallback cache
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-all-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_ALL_FALLBACK);
             if (fallbackCache != null) {
                 Cache.ValueWrapper wrapper = fallbackCache.get(baseCurrency);
                 if (wrapper != null) {
@@ -178,7 +177,6 @@ public class ExchangeRateService {
      *   - pre: toCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns converted amount with 2 decimal places
      *   - throws: ExchangeRateException if rate cannot be obtained
-     *   - calledBy: ExpenseService#convertToBaseCurrency, SettlementService#calculateSettlement
      */
     public BigDecimal convert(BigDecimal amount, String fromCurrency, String toCurrency) {
         if (amount == null) {
@@ -202,7 +200,6 @@ public class ExchangeRateService {
      *           when no usable rate can be had now — the record is then converted at the
      *           rate of the day it is read, until one is fixed (PaymentBackfill)
      *   - post: never throws
-     *   - calledBy: ExpenseService#createExpense, #updateExpense, PaymentBackfill
      *
      * @param fromCurrency the record's currency
      * @param toCurrency the trip's currency
@@ -232,10 +229,10 @@ public class ExchangeRateService {
      * Clears all cached rates.
      */
     public void clearCache() {
-        clearCacheByName("exchange-rate");
-        clearCacheByName("exchange-rate-fallback");
-        clearCacheByName("exchange-rate-all");
-        clearCacheByName("exchange-rate-all-fallback");
+        clearCacheByName(CacheNames.EXCHANGE_RATE);
+        clearCacheByName(CacheNames.EXCHANGE_RATE_FALLBACK);
+        clearCacheByName(CacheNames.EXCHANGE_RATE_ALL);
+        clearCacheByName(CacheNames.EXCHANGE_RATE_ALL_FALLBACK);
         log.info("Exchange rate cache cleared");
     }
 

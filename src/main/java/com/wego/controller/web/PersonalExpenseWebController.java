@@ -7,14 +7,12 @@ import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.PersonalExpense;
 import com.wego.entity.User;
-import com.wego.exception.ForbiddenException;
-import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
-import com.wego.service.CategoryLook;
+import com.wego.view.CategoryLook;
 import com.wego.service.PersonalExpenseService;
-import com.wego.service.PersonalExpenseViewHelper;
+import com.wego.view.PersonalExpenseViewHelper;
 import com.wego.util.MoneyFormat;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -24,7 +22,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,7 +49,6 @@ import java.util.UUID;
  *   - invariant: a personal expense is seen and changed by the person who recorded it only
  *   - invariant: an htmx request gets a fragment, any other request the page or a redirect
  *   - invariant: no message of an exception is shown to the user
- *   - calls: PersonalExpenseService, PersonalExpenseViewHelper
  */
 @Slf4j
 @Controller
@@ -83,21 +79,15 @@ public class PersonalExpenseWebController extends BaseWebController {
      *   - post: the total against the budget, the spending by category and by day, and
      *           the rows day by day
      *   - post: when the figures cannot be loaded the page still opens and says so
-     *   - calls: PersonalExpenseService#getPersonalExpenses, #getPersonalSummary
      */
     @GetMapping(value = "/expenses", params = "tab=personal")
     public String showPersonal(@PathVariable UUID tripId,
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, null, request, model);
         return VIEW;
     }
@@ -126,14 +116,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         PersonalExpenseForm form = PersonalExpenseForm.blank(trip.getBaseCurrency(),
                 PersonalExpenseViewHelper.dayFor(trip, viewerTime.today(request)));
         model.addAttribute("personalForm", form);
@@ -147,7 +132,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: an expense without a name is called after its category
      *   - post: saved: the page's content (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#createPersonalExpense
      */
     @PostMapping("/personal-expenses")
     public String createExpense(@PathVariable UUID tripId,
@@ -157,24 +141,17 @@ public class PersonalExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         if (!check(personalForm, binding, trip, model)) {
             return form(trip, user, personalForm, null, NEW_TITLE, request, model);
         }
         PersonalExpenseItemResponse saved;
         try {
-            saved = personalExpenseService.createPersonalExpense(user.getId(), tripId,
-                    personalForm.toCreateRequest(nameless(personalForm)));
+            saved = personalExpenseService.createPersonalExpense(tripId, personalForm.toCreateRequest(nameless(personalForm)), user.getId());
         } catch (ValidationException e) {
-            // The one thing the service checks that the form could get wrong: the day
-            model.addAttribute("expenseDateError", outsideTheTrip(trip));
+            showDayOutsideTheTrip(e, trip, model);
             return form(trip, user, personalForm, null, NEW_TITLE, request, model);
         }
         log.info("Personal expense {} recorded for trip {} by user {}", saved.getId(), tripId, user.getId());
@@ -187,7 +164,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      * @contract
      *   - pre: the expense is the viewer's own, on this trip; otherwise 404
      *   - post: htmx → the fragment; otherwise the page with the sheet open
-     *   - calls: PersonalExpenseService#getPersonalExpenseById
      */
     @GetMapping("/personal-expenses/{expenseId}/edit")
     public String editExpense(@PathVariable UUID tripId,
@@ -195,15 +171,10 @@ public class PersonalExpenseWebController extends BaseWebController {
                               @CurrentUser UserPrincipal principal,
                               HttpServletRequest request,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(tripId, expenseId, user.getId());
         PersonalExpenseForm form = PersonalExpenseForm.from(expense);
         model.addAttribute("personalForm", form);
         return form(trip, user, form, expenseId, EDIT_TITLE, request, model);
@@ -216,7 +187,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      *   - pre: the expense is the viewer's own, on this trip; otherwise 404
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: saved: the page's content (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#updatePersonalExpense
      */
     @PostMapping("/personal-expenses/{expenseId}")
     public String updateExpense(@PathVariable UUID tripId,
@@ -227,24 +197,18 @@ public class PersonalExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        PersonalExpense before = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        PersonalExpense before = personalExpenseService.getPersonalExpenseById(tripId, expenseId, user.getId());
         if (!check(personalForm, binding, trip, model)) {
             return form(trip, user, personalForm, expenseId, EDIT_TITLE, request, model);
         }
         PersonalExpenseItemResponse saved;
         try {
-            saved = personalExpenseService.updatePersonalExpense(expenseId, user.getId(),
-                    personalForm.toUpdateRequest(nameless(personalForm), before));
+            saved = personalExpenseService.updatePersonalExpense(tripId, expenseId, personalForm.toUpdateRequest(nameless(personalForm), before), user.getId());
         } catch (ValidationException e) {
-            model.addAttribute("expenseDateError", outsideTheTrip(trip));
+            showDayOutsideTheTrip(e, trip, model);
             return form(trip, user, personalForm, expenseId, EDIT_TITLE, request, model);
         }
         log.info("Personal expense {} of trip {} updated by user {}", expenseId, tripId, user.getId());
@@ -257,7 +221,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      * @contract
      *   - pre: the expense is the viewer's own, on this trip; otherwise 404
      *   - post: the page's content without it (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#deletePersonalExpense
      */
     @PostMapping("/personal-expenses/{expenseId}/delete")
     public String deleteExpense(@PathVariable UUID tripId,
@@ -266,16 +229,11 @@ public class PersonalExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
-        personalExpenseService.deletePersonalExpense(expenseId, user.getId());
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(tripId, expenseId, user.getId());
+        personalExpenseService.deletePersonalExpense(tripId, expenseId, user.getId());
         log.info("Personal expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
         return saved(trip, user, null, "已刪除：" + expense.getDescription(), request, response, model);
     }
@@ -292,15 +250,10 @@ public class PersonalExpenseWebController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        PersonalExpenseSummaryResponse summary = personalExpenseService.getPersonalSummary(user.getId(), tripId);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        PersonalExpenseSummaryResponse summary = personalExpenseService.getPersonalSummary(tripId, user.getId());
         String budget = summary.getBudget() != null ? summary.getBudget().stripTrailingZeros().toPlainString() : null;
         return budgetForm(trip, user, budget, null, request, model);
     }
@@ -311,7 +264,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      * @contract
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: saved: the page's content (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#setPersonalBudget
      */
     @PostMapping("/personal-expenses/budget")
     public String setBudget(@PathVariable UUID tripId,
@@ -320,14 +272,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                             HttpServletRequest request,
                             HttpServletResponse response,
                             Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String typed = budget == null ? "" : budget.trim().replace(",", "");
         BigDecimal amount = null;
         String problem = null;
@@ -348,7 +295,7 @@ public class PersonalExpenseWebController extends BaseWebController {
         if (problem != null) {
             return budgetForm(trip, user, budget, problem, request, model);
         }
-        personalExpenseService.setPersonalBudget(tripId, user.getId(), SetPersonalBudgetRequest.builder().budget(amount).build());
+        personalExpenseService.setPersonalBudget(tripId, SetPersonalBudgetRequest.builder().budget(amount).build(), user.getId());
         log.info("Personal budget of trip {} set by user {}", tripId, user.getId());
         return saved(trip, user, null, "預算設成 " + MoneyFormat.format(amount, trip.getBaseCurrency()),
                 request, response, model);
@@ -364,6 +311,21 @@ public class PersonalExpenseWebController extends BaseWebController {
 
     private static String named(PersonalExpenseItemResponse expense) {
         return expense.getDescription() + " " + MoneyFormat.format(expense.getOriginalAmount(), expense.getOriginalCurrency());
+    }
+
+    /**
+     * The one thing the service checks that the form could get wrong is the day; that is
+     * shown at the date. Anything else it refuses is not the form's to explain.
+     *
+     * @contract
+     *   - post: a day outside the trip: the model has expenseDateError
+     *   - throws: the exception itself when it is about something else
+     */
+    private void showDayOutsideTheTrip(ValidationException refused, TripResponse trip, Model model) {
+        if (!PersonalExpenseService.DATE_OUTSIDE_TRIP.equals(refused.getErrorCode())) {
+            throw refused;
+        }
+        model.addAttribute("expenseDateError", outsideTheTrip(trip));
     }
 
     private static String outsideTheTrip(TripResponse trip) {
@@ -384,18 +346,11 @@ public class PersonalExpenseWebController extends BaseWebController {
         if (!binding.hasFieldErrors("expenseDate") && !PersonalExpenseViewHelper.inTrip(trip, form.getExpenseDate())) {
             binding.rejectValue("expenseDate", "outside", outsideTheTrip(trip));
         }
-        for (FieldError error : binding.getFieldErrors()) {
-            String key = error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            String message = switch (error.getField()) {
-                case "amount" -> error.isBindingFailure() ? "金額請只填數字，例如 4500。" : error.getDefaultMessage();
-                case "expenseDate" -> error.isBindingFailure() ? "日期請重新選一次。" : error.getDefaultMessage();
-                default -> error.isBindingFailure() ? "這一欄的內容無法辨識，請重新填。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        FieldErrors.put(binding, model, error -> switch (error.getField()) {
+            case "amount" -> FieldErrors.say(error, "金額請只填數字，例如 4500。");
+            case "expenseDate" -> FieldErrors.say(error, "日期請重新選一次。");
+            default -> FieldErrors.say(error, FieldErrors.UNREADABLE);
+        });
         return !binding.hasErrors();
     }
 
@@ -403,16 +358,13 @@ public class PersonalExpenseWebController extends BaseWebController {
     private void addBoard(TripResponse trip, User user, UUID fresh, HttpServletRequest request, Model model) {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
-        List<PersonalExpenseItemResponse> items = null;
-        PersonalExpenseSummaryResponse summary = null;
-        try {
-            items = personalExpenseService.getPersonalExpenses(user.getId(), tripId);
-            summary = personalExpenseService.getPersonalSummary(user.getId(), tripId);
-        } catch (ForbiddenException | ResourceNotFoundException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            // The page still opens, and says that the figures could not be loaded
-            log.error("Failed to load the personal expenses of trip {}", tripId, e);
+        // Without them the page still opens, and says that the figures could not be loaded
+        List<PersonalExpenseItemResponse> items = PagePart.orNull("the personal expenses of trip " + tripId,
+                () -> personalExpenseService.getPersonalExpenses(tripId, user.getId()));
+        PersonalExpenseSummaryResponse summary = items == null ? null
+                : PagePart.orNull("the personal summary of trip " + tripId,
+                        () -> personalExpenseService.getPersonalSummary(tripId, user.getId()));
+        if (summary == null) {
             items = null;
         }
         model.addAttribute("trip", trip);
@@ -430,12 +382,8 @@ public class PersonalExpenseWebController extends BaseWebController {
         model.addAttribute("formAction", expenseId == null ? base : base + "/" + expenseId);
         model.addAttribute("deleteHref", expenseId == null ? null : base + "/" + expenseId + "/delete");
         model.addAttribute("pageHref", page(trip.getId()));
-        openSheet(model, FORM_FRAGMENT, title, page(trip.getId()));
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, page(trip.getId()))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String budgetForm(TripResponse trip, User user, String budget, String problem,
@@ -445,12 +393,8 @@ public class PersonalExpenseWebController extends BaseWebController {
         model.addAttribute("budgetError", problem);
         model.addAttribute("formAction", "/trips/" + trip.getId() + "/personal-expenses/budget");
         model.addAttribute("pageHref", page(trip.getId()));
-        openSheet(model, BUDGET_FRAGMENT, BUDGET_TITLE, page(trip.getId()));
-        if (isHtmx(request)) {
-            return BUDGET_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, BUDGET_FRAGMENT, BUDGET_TITLE, page(trip.getId()))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String saved(TripResponse trip, User user, UUID fresh, String message,
@@ -459,9 +403,6 @@ public class PersonalExpenseWebController extends BaseWebController {
             return redirectWithSuccess(page(trip.getId()), message);
         }
         addBoard(trip, user, fresh, request, model);
-        response.setHeader("HX-Retarget", "#personal-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#personal-list", UPDATE_FRAGMENT);
     }
 }

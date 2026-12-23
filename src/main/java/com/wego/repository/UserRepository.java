@@ -13,7 +13,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: UserService, CustomOAuth2UserService
  */
 @Repository
 public interface UserRepository extends JpaRepository<User, UUID> {
@@ -24,7 +23,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @contract
      *   - pre: provider != null, providerId != null
      *   - post: Returns Optional containing user if found, empty otherwise
-     *   - calledBy: CustomOAuth2UserService#loadUser
      *
      * @param provider The OAuth provider (e.g., "google")
      * @param providerId The provider-specific user ID
@@ -38,7 +36,6 @@ public interface UserRepository extends JpaRepository<User, UUID> {
      * @contract
      *   - pre: email != null
      *   - post: Returns Optional containing user if found, empty otherwise
-     *   - calledBy: UserService
      *
      * @param email The email address to search for
      * @return Optional containing the user if found

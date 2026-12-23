@@ -77,11 +77,9 @@ class OfflineReadingIntegrationTest {
     void pages() throws Exception {
         UserPrincipal principal = new UserPrincipal(owner);
 
-        // The pages that read stops (the overview, the route, documents) are left out: the test profile's H2 cannot create the
-        // activities table (a column named `day`), so they answer 500 here. They go through
-        // the same interceptor (OfflineReadingTest has their addresses; offline.spec.ts
-        // reads them without a connection).
-        for (String path : new String[] {"/trips", "/trips/" + tripId + "/todos"}) {
+        String trip = "/trips/" + tripId;
+        for (String path : new String[] {"/trips", trip, trip + "/activities", trip + "/expenses",
+                trip + "/documents", trip + "/todos"}) {
             mockMvc.perform(get(path).with(oauth2Login().oauth2User(principal)))
                     .andExpect(status().isOk())
                     .andExpect(header().string(OfflineReading.HEADER, owner()))

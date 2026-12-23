@@ -291,12 +291,7 @@
         <div th:replace="~{fragments/ui/form :: multiline(id='stop-notes', name='notes', label='備註', value=${stopForm.notes},
                 rows=3, maxlength=1000, invalid=${notesError}, testid='stop-notes')}"></div>
 
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${listHref}" data-sheet-close data-testid="stop-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label=${editingId != null} ? '儲存' : '加入路線', variant='accent', type='submit', testid='stop-save')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${listHref}, cancelTestid='stop-cancel', saveLabel=${editingId != null} ? '儲存' : '加入路線', saveTestid='stop-save')}"></div>
     </form>
 </div>
 

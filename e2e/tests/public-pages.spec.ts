@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
+import { appReady } from '../fixtures/page';
 
 /**
  * The pages outside the app: the landing page, signing in and the error page
@@ -80,7 +81,7 @@ test.describe('Landing page', () => {
 
   test('E2E-PUB-002: the name on the board runs to its letters once', async ({ page }) => {
     await page.goto('/');
-    await page.waitForSelector('html[data-app-js="ready"]');
+    await appReady(page);
 
     await expect(page.locator('wego-flap')).toHaveCount(1);
     await expect(page.locator('wego-flap[autoplay]')).toHaveCount(1);
@@ -100,7 +101,7 @@ test.describe('Landing page', () => {
   test('E2E-PUB-002b: with reduced motion the name is there at once', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await page.waitForSelector('html[data-app-js="ready"]');
+    await appReady(page);
 
     const flap = page.getByTestId('home-brand').locator('wego-flap');
     expect(await cells(flap)).toBe('PLAN·PIN');
@@ -110,7 +111,7 @@ test.describe('Landing page', () => {
 
   test('E2E-PUB-012: the film shows one part at a time, goes on by itself, and a part can be chosen', async ({ page }) => {
     await page.goto('/');
-    await page.waitForSelector('html[data-app-js="ready"]');
+    await appReady(page);
     const reel = page.getByTestId('home-reel');
     const stage = page.getByTestId('home-reel-stage');
     const scene = (name: string) => stage.locator(`[data-scene="${name}"]`);
@@ -226,7 +227,7 @@ test.describe('Landing page', () => {
 
   test('E2E-PUB-013: the film can be stopped; stopped, nothing on the page moves', async ({ page, browserName }) => {
     await page.goto('/');
-    await page.waitForSelector('html[data-app-js="ready"]');
+    await appReady(page);
     const reel = page.getByTestId('home-reel');
     const pause = page.getByTestId('home-reel-pause');
     // Off screen it waits (on a phone the film is below the first screen)
@@ -277,7 +278,7 @@ test.describe('Landing page', () => {
   test('E2E-PUB-014: with reduced motion the film is five still pictures and does not go on by itself', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    await page.waitForSelector('html[data-app-js="ready"]');
+    await appReady(page);
     const reel = page.getByTestId('home-reel');
 
     await expect(reel).toHaveAttribute('data-ready', '');
@@ -388,7 +389,7 @@ test.describe('Landing page', () => {
     page.on('pageerror', (error) => problems.push(error.message));
 
     await page.goto('/');
-    await page.waitForSelector('html[data-app-js="ready"]');
+    await appReady(page);
     await page.waitForLoadState('networkidle');
 
     expect(outside).toEqual([]);

@@ -1,7 +1,7 @@
 package com.wego.controller.web;
 
 import com.wego.config.FeatureFlags;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripEventHub;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.ui.Model;

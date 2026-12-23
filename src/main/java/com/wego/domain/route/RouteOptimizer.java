@@ -59,7 +59,6 @@ public class RouteOptimizer {
      *   - pre: placeLookup contains places for all activities with non-null placeId
      *   - post: returns OptimizationResult with valid order
      *   - post: if activities.size() <= 2, optimizationApplied is false
-     *   - calledBy: ActivityService#getOptimizedRoute
      *
      * @param activities The activities to optimize (ordered by current sortOrder)
      * @param placeLookup Map of placeId to Place entity

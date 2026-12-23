@@ -19,8 +19,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -85,11 +85,21 @@ class TransportCalculationServiceTest {
         }
 
         @Test
-        @DisplayName("should return activity unchanged when placeId is null")
-        void calculateTransportFromPrevious_nullPlaceId_shouldReturnUnchanged() {
-            Activity activity = Activity.builder().id(UUID.randomUUID()).build();
+        @DisplayName("a stop without a place has nothing to work out, like in every other recalculation")
+        void calculateTransportFromPrevious_nullPlaceId_hasNothingToWorkOut() {
+            Activity before = Activity.builder().id(UUID.randomUUID()).tripId(tripId).placeId(placeId1).day(1).sortOrder(0).build();
+            Activity activity = Activity.builder().id(UUID.randomUUID()).tripId(tripId).day(1).sortOrder(1)
+                    .transportDurationMinutes(15).transportDistanceMeters(900).build();
+            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1)).thenReturn(List.of(before, activity));
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower));
+
             Activity result = transportCalculationService.calculateTransportFromPrevious(activity);
+
             assertThat(result).isSameAs(activity);
+            assertThat(activity.getTransportDurationMinutes()).isNull();
+            assertThat(activity.getTransportDistanceMeters()).isNull();
+            assertThat(activity.getTransportSource()).isEqualTo(TransportSource.NOT_APPLICABLE);
+            verifyNoInteractions(googleMapsClient);
         }
 
         @Test
@@ -154,8 +164,7 @@ class TransportCalculationServiceTest {
 
             when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1))
                     .thenReturn(List.of(previous, current));
-            when(placeRepository.findById(placeId1)).thenReturn(Optional.of(tokyoTower));
-            when(placeRepository.findById(placeId2)).thenReturn(Optional.of(sensoJi));
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
 
             DirectionResult dirResult = DirectionResult.builder()
                     .distanceMeters(3000)
@@ -196,8 +205,7 @@ class TransportCalculationServiceTest {
 
             when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1))
                     .thenReturn(List.of(previous, current));
-            when(placeRepository.findById(placeId1)).thenReturn(Optional.of(tokyoTower));
-            when(placeRepository.findById(placeId2)).thenReturn(Optional.of(sensoJi));
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
             when(googleMapsClient.getDirections(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any()))
                     .thenThrow(new GoogleMapsException("API error", "QUOTA_EXCEEDED"));
 
@@ -529,5 +537,117 @@ class TransportCalculationServiceTest {
             assertThat(result.getManualCount()).isEqualTo(1);
             assertThat(a2.getTransportDurationMinutes()).isEqualTo(120);
         }
+        @Test
+        @DisplayName("a call that fails counts toward the limit: with the service down, it is tried maxApiCalls times and no more")
+        void batchRecalculate_failedCallsCount() {
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
+            when(googleMapsClient.getDirections(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any()))
+                    .thenThrow(GoogleMapsException.apiError("down"));
+
+            var result = transportCalculationService.batchRecalculateWithRateLimit(walkingDay(6), 2);
+
+            verify(googleMapsClient, times(2)).getDirections(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any());
+            assertThat(result.isRateLimitReached()).isTrue();
+            assertThat(result.getFallbackCount()).isEqualTo(5);
+            assertThat(result.getApiSuccessCount()).isZero();
+        }
+
+        @Test
+        @DisplayName("it waits between two calls, and never before the first")
+        void batchRecalculate_pausesBetweenCalls() {
+            List<Long> waited = new ArrayList<>();
+            transportCalculationService.setPause(waited::add);
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
+            when(googleMapsClient.getDirections(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any()))
+                    .thenReturn(DirectionResult.builder().distanceMeters(1000).durationSeconds(600).build());
+
+            var result = transportCalculationService.batchRecalculateWithRateLimit(walkingDay(4), 50);
+
+            assertThat(result.getApiSuccessCount()).isEqualTo(3);
+            assertThat(waited).containsExactly(100L, 100L);
+        }
+
+        @Test
+        @DisplayName("past the limit a leg is estimated, with the warning its distance and mode call for")
+        void batchRecalculate_pastTheLimit() {
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
+            when(googleMapsClient.getDirections(anyDouble(), anyDouble(), anyDouble(), anyDouble(), any()))
+                    .thenReturn(DirectionResult.builder().distanceMeters(1000).durationSeconds(600).build());
+            List<Activity> day = walkingDay(3);
+
+            var result = transportCalculationService.batchRecalculateWithRateLimit(day, 1);
+
+            assertThat(result.getApiSuccessCount()).isEqualTo(1);
+            assertThat(result.getFallbackCount()).isEqualTo(1);
+            assertThat(day.get(2).getTransportSource()).isEqualTo(TransportSource.HAVERSINE);
+            // Tokyo Tower to Senso-ji is about 7.8 km: more than anyone walks
+            assertThat(day.get(2).getTransportWarning()).isEqualTo(TransportWarning.UNREALISTIC_WALKING);
+        }
+    }
+
+    @Nested
+    @DisplayName("a duration someone typed for a flight or a high-speed train")
+    class ManualDurations {
+
+        private Activity flight() {
+            return Activity.builder().id(UUID.randomUUID()).tripId(tripId).placeId(placeId2).day(1).sortOrder(1)
+                    .transportMode(TransportMode.FLIGHT).transportSource(TransportSource.MANUAL)
+                    .transportDurationMinutes(120).build();
+        }
+
+        private Activity before() {
+            return Activity.builder().id(UUID.randomUUID()).tripId(tripId).placeId(placeId1).day(1).sortOrder(0)
+                    .transportMode(TransportMode.WALKING).build();
+        }
+
+        @Test
+        @DisplayName("is kept when the day is put in another order (batchCalculateTransport)")
+        void keptByBatch() {
+            Activity flight = flight();
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
+
+            transportCalculationService.batchCalculateTransport(new ArrayList<>(List.of(before(), flight)));
+
+            assertThat(flight.getTransportDurationMinutes()).isEqualTo(120);
+            assertThat(flight.getTransportSource()).isEqualTo(TransportSource.MANUAL);
+        }
+
+        @Test
+        @DisplayName("is kept when the stop before it changes (calculateTransportFromPrevious)")
+        void keptBySingle() {
+            Activity flight = flight();
+            when(activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, 1)).thenReturn(List.of(before(), flight));
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
+
+            transportCalculationService.calculateTransportFromPrevious(flight);
+
+            assertThat(flight.getTransportDurationMinutes()).isEqualTo(120);
+            assertThat(flight.getTransportSource()).isEqualTo(TransportSource.MANUAL);
+        }
+
+        @Test
+        @DisplayName("a flight nobody typed a duration for has none, and nothing is estimated")
+        void nothingTyped() {
+            Activity flight = flight();
+            flight.setTransportSource(null);
+            flight.setTransportDurationMinutes(null);
+            when(placeRepository.findAllById(any())).thenReturn(List.of(tokyoTower, sensoJi));
+
+            transportCalculationService.batchCalculateTransport(new ArrayList<>(List.of(before(), flight)));
+
+            assertThat(flight.getTransportDurationMinutes()).isNull();
+            assertThat(flight.getTransportSource()).isEqualTo(TransportSource.NOT_APPLICABLE);
+            verifyNoInteractions(googleMapsClient);
+        }
+    }
+
+    /** A day of stops walked between, alternating between the two places. */
+    private List<Activity> walkingDay(int stops) {
+        List<Activity> day = new ArrayList<>();
+        for (int i = 0; i < stops; i++) {
+            day.add(Activity.builder().id(UUID.randomUUID()).tripId(tripId).placeId(i % 2 == 0 ? placeId1 : placeId2)
+                    .day(1).sortOrder(i).transportMode(TransportMode.WALKING).build());
+        }
+        return day;
     }
 }

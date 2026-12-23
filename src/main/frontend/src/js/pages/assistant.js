@@ -19,278 +19,16 @@
  * - A failure is a message in the log that says what happened, with a way to ask again
  *   where asking again can help. The text is ours; the server's is not shown. What had
  *   arrived of a reply stays on the page.
+ *
+ * This file is the control: what the field, the buttons and the log do. What a reply
+ * says is lib/assistant-reply.js, its elements lib/assistant-messages.js, sending and
+ * reading lib/assistant-transport.js.
  */
-import { csrfHeaders } from '../lib/csrf.js';
-import { featureOn } from '../lib/features.js';
-import { icon } from '../lib/icon.js';
-import { eventJson, takeEvents } from '../lib/sse.js';
+import { MAX_LENGTH, countState, limitNote, problemFor } from '../lib/assistant-reply.js';
+import { fillReply, problemMessage, replyMessage, userMessage, waitingMessage } from '../lib/assistant-messages.js';
+import { assistantAt } from '../lib/assistant-transport.js';
 
-export const MAX_LENGTH = 500;
-/** The longest wait for the reply to start, and between two pieces of it. */
-const IDLE_MS = 35000;
 const ASKED_KEY = 'wego_demo_asked';
-
-/**
- * A line of a reply as runs of plain and strong text (`**strong**`).
- *
- * @param {string} line
- * @returns {{ text: string, strong: boolean }[]}
- */
-export function inlineParts(line) {
-  const parts = [];
-  let rest = line;
-  for (;;) {
-    const found = /\*\*(.+?)\*\*/.exec(rest);
-    if (!found) break;
-    if (found.index > 0) parts.push({ text: rest.slice(0, found.index), strong: false });
-    parts.push({ text: found[1], strong: true });
-    rest = rest.slice(found.index + found[0].length);
-  }
-  if (rest) parts.push({ text: rest, strong: false });
-  return parts;
-}
-
-/**
- * A reply as blocks: the model answers in a small part of Markdown (headings, lists,
- * strong text). Nothing of the reply is ever treated as HTML.
- *
- * @param {string} text
- * @returns {({ kind: 'heading' | 'text', line: string } | { kind: 'bullets' | 'steps', items: string[] })[]}
- */
-export function replyBlocks(text) {
-  const blocks = [];
-  let list = null;
-  let paragraph = null;
-  for (const raw of String(text ?? '').split('\n')) {
-    const line = raw.trimEnd();
-    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
-    const step = /^\s*\d+[.)]\s+(.*)$/.exec(line);
-    if (bullet || step) {
-      const kind = bullet ? 'bullets' : 'steps';
-      if (list?.kind !== kind) {
-        list = { kind, items: [] };
-        blocks.push(list);
-      }
-      list.items.push((bullet ?? step)[1]);
-      paragraph = null;
-      continue;
-    }
-    list = null;
-    if (line.trim() === '') {
-      paragraph = null;
-      continue;
-    }
-    const heading = /^#{1,6}\s+(.*)$/.exec(line);
-    if (heading) {
-      blocks.push({ kind: 'heading', line: heading[1] });
-      paragraph = null;
-    } else if (paragraph) {
-      paragraph.line += `\n${line}`;
-    } else {
-      paragraph = { kind: 'text', line };
-      blocks.push(paragraph);
-    }
-  }
-  return blocks;
-}
-
-/**
- * The sources of a reply that can be linked to: http and https only.
- *
- * @param {{ title?: string, url?: string }[] | null | undefined} sources
- * @returns {{ title: string, href: string }[]}
- */
-export function sourceLinks(sources) {
-  const links = [];
-  for (const source of sources ?? []) {
-    let url;
-    try {
-      url = new URL(source?.url ?? '');
-    } catch {
-      continue;
-    }
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') continue;
-    links.push({ title: source.title?.trim() || url.hostname, href: url.href });
-  }
-  return links;
-}
-
-/**
- * What to say when a question got no reply, and whether asking again can help.
- *
- * @param {number | 'timeout' | 'offline' | 'interrupted'} status the response's status, or
- *        why there was none; 'interrupted' when a reply stopped half-way
- * @returns {{ text: string, again: boolean }}
- */
-export function problemFor(status) {
-  if (status === 'interrupted') return { text: '回覆到一半就斷了，上面不是完整的回答。', again: true };
-  if (status === 'timeout' || status === 504) return { text: '等了很久都沒有回覆。', again: true };
-  if (status === 'offline') return { text: '連不上網路，問題沒有送出去。', again: true };
-  if (status === 429) return { text: '問得太快了，等一下再問。', again: true };
-  if (status === 403) return { text: '你不在這個行程裡，助手沒辦法回答。', again: false };
-  if (status === 401) return { text: '登入已經過期，重新登入之後再問。', again: false };
-  if (status === 400) return { text: '這個問題送不出去。換個說法，或寫短一點。', again: false };
-  return { text: '助手現在沒辦法回答，等一下再試。', again: true };
-}
-
-/**
- * How close the text is to the longest a question can be.
- *
- * @param {number} length
- * @returns {'normal' | 'warning' | 'limit'}
- */
-export function countState(length) {
-  if (length >= MAX_LENGTH * 0.9) return 'limit';
-  if (length >= MAX_LENGTH * 0.7) return 'warning';
-  return 'normal';
-}
-
-/**
- * What the demo says about its questions.
- *
- * @param {number} limit how many the demo answers
- * @param {number} asked how many were answered
- */
-export function limitNote(limit, asked) {
-  const left = Math.max(0, limit - asked);
-  return left > 0
-    ? `範例行程可以問 ${limit} 個問題，還剩 ${left} 個。`
-    : `範例行程的 ${limit} 個問題問完了。登入之後可以繼續問，助手會依你自己的行程回答。`;
-}
-
-function spoken(text) {
-  const span = document.createElement('span');
-  span.className = 'sr-only';
-  span.textContent = text;
-  return span;
-}
-
-function withInline(element, line) {
-  for (const part of inlineParts(line)) {
-    if (part.strong) {
-      const strong = document.createElement('strong');
-      strong.textContent = part.text;
-      element.appendChild(strong);
-    } else {
-      element.appendChild(document.createTextNode(part.text));
-    }
-  }
-  return element;
-}
-
-function message(kind, testid) {
-  const item = document.createElement('div');
-  item.className = `ui-chat__msg ui-chat__msg--${kind}`;
-  item.dataset.testid = testid;
-  return item;
-}
-
-function userMessage(text) {
-  const item = message('user', 'chat-message-user');
-  item.appendChild(spoken('你問：'));
-  const body = document.createElement('p');
-  body.textContent = text;
-  item.appendChild(body);
-  return item;
-}
-
-/**
- * What a streamed reply says so far, from the events that have arrived.
- *
- * @param {{ text: string }} state the text so far
- * @param {{ event: string, data: string }[]} events in order
- * @returns {{ text: string, end: null | { reply: string, sources?: object[] } | { status: number } }}
- *          the text with the new pieces; `end` once the stream said it is over — with the
- *          whole reply, or with the status of a failure
- */
-export function readReply(state, events) {
-  let text = state.text;
-  for (const event of events) {
-    const data = eventJson(event);
-    if (event.event === 'delta' && typeof data?.text === 'string') {
-      text += data.text;
-    } else if (event.event === 'done') {
-      return { text, end: { reply: typeof data?.reply === 'string' && data.reply ? data.reply : text, sources: data?.sources } };
-    } else if (event.event === 'error') {
-      return { text, end: { status: Number(data?.status) || 503 } };
-    }
-  }
-  return { text, end: null };
-}
-
-function replyMessage(text, sources) {
-  return fillReply(message('bot', 'chat-message-bot'), text, sources);
-}
-
-/** Puts a reply into its message; used again each time more of it has arrived. */
-function fillReply(item, text, sources) {
-  item.replaceChildren(spoken('助手：'));
-  for (const block of replyBlocks(text)) {
-    if (block.kind === 'heading') {
-      const heading = withInline(document.createElement('p'), block.line);
-      heading.className = 'ui-chat__heading';
-      item.appendChild(heading);
-    } else if (block.kind === 'text') {
-      item.appendChild(withInline(document.createElement('p'), block.line));
-    } else {
-      const list = document.createElement(block.kind === 'steps' ? 'ol' : 'ul');
-      for (const line of block.items) list.appendChild(withInline(document.createElement('li'), line));
-      item.appendChild(list);
-    }
-  }
-  const links = sourceLinks(sources);
-  if (links.length > 0) {
-    const list = document.createElement('ul');
-    list.className = 'ui-chat__sources';
-    list.dataset.testid = 'chat-sources';
-    list.setAttribute('aria-label', '資料來源');
-    for (const link of links) {
-      const anchor = document.createElement('a');
-      anchor.href = link.href;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.textContent = link.title;
-      anchor.appendChild(spoken('（另開視窗）'));
-      const entry = document.createElement('li');
-      entry.appendChild(anchor);
-      list.appendChild(entry);
-    }
-    item.appendChild(list);
-  }
-  return item;
-}
-
-function waitingMessage() {
-  const item = message('wait', 'chat-waiting');
-  item.appendChild(spoken('助手正在回覆'));
-  const dots = document.createElement('span');
-  dots.className = 'ui-chat__dots';
-  dots.setAttribute('aria-hidden', 'true');
-  dots.append(document.createElement('i'), document.createElement('i'), document.createElement('i'));
-  item.appendChild(dots);
-  return item;
-}
-
-function problemMessage(problem) {
-  const item = message('error', 'chat-message-error');
-  item.appendChild(icon('alert', 20));
-  const body = document.createElement('p');
-  body.textContent = problem.text;
-  item.appendChild(body);
-  if (problem.again) {
-    const again = document.createElement('button');
-    again.type = 'button';
-    again.className = 'ui-btn ui-btn--ghost ui-btn--sm';
-    again.dataset.chatAgain = '';
-    again.dataset.testid = 'chat-again';
-    const label = document.createElement('span');
-    label.className = 'ui-btn__label';
-    label.textContent = '再問一次';
-    again.appendChild(label);
-    item.appendChild(again);
-  }
-  return item;
-}
 
 function readAsked() {
   try {
@@ -327,8 +65,7 @@ export function setupAssistant() {
   let asked = limit > 0 ? readAsked() : 0;
   let sending = false;
   let lastQuestion = '';
-  // Set to false for the rest of the page's life once the server says it has no stream
-  let streams = typeof ReadableStream === 'function' && typeof TextDecoder === 'function';
+  const request = assistantAt(endpoint);
 
   const usedUp = () => limit > 0 && asked >= limit;
 
@@ -364,98 +101,6 @@ export function setupAssistant() {
     return item;
   };
 
-  /** What a response that is not a stream says: a reply, or the status of a failure. */
-  const inOnePiece = async (response) => {
-    let data = null;
-    try {
-      data = await response.json();
-    } catch {
-      // Not JSON (a sign-in page, a proxy's error): handled as the status says
-    }
-    if (response.ok && data?.success && data.data?.reply) {
-      return { reply: data.data.reply, sources: data.data.sources };
-    }
-    return { status: response.ok ? 500 : response.status };
-  };
-
-  /**
-   * Reads a streamed reply to its end.
-   * @returns the reply, or `{ status, partial }` when it stopped before it was complete
-   */
-  const whileItArrives = async (response, onText, alive) => {
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '';
-    let text = '';
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        alive();
-        const taken = takeEvents(buffer + decoder.decode(value, { stream: true }));
-        buffer = taken.rest;
-        const read = readReply({ text }, taken.events);
-        if (read.text !== text) {
-          text = read.text;
-          onText(text);
-        }
-        if (read.end) {
-          reader.cancel().catch(() => {});
-          return read.end.reply ? read.end : { status: read.end.status, partial: text };
-        }
-      }
-    } catch (error) {
-      return { status: error?.name === 'AbortError' ? 'timeout' : 'offline', partial: text };
-    }
-    // The connection closed without the stream saying it was over
-    return { status: 'offline', partial: text };
-  };
-
-  /**
-   * @param {string} question
-   * @param {(text: string) => void} onText called with the reply so far, each time more arrived
-   * @returns {Promise<{ reply: string, sources?: object[] } | { status: number | string, partial?: string }>}
-   */
-  const request = async (question, onText) => {
-    const headers = { 'Content-Type': 'application/json', ...csrfHeaders() };
-    const body = JSON.stringify({
-      message: question,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      searchGrounding: latest?.getAttribute('aria-pressed') === 'true',
-    });
-    const controller = new AbortController();
-    let timer;
-    // The wait starts again with every piece: an answer may take long, a silence may not
-    const alive = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => controller.abort(), IDLE_MS);
-    };
-    alive();
-    try {
-      if (streams && featureOn('assistant-streaming')) {
-        const response = await fetch(`${endpoint}/stream`, {
-          method: 'POST',
-          headers: { ...headers, Accept: 'text/event-stream, application/json' },
-          body,
-          signal: controller.signal,
-        });
-        const isStream = (response.headers.get('Content-Type') ?? '').includes('text/event-stream');
-        if (response.ok && isStream && response.body) return await whileItArrives(response, onText, alive);
-        // No such address: the server has streaming turned off, or is a version without
-        // it. Anything else is this question's answer (a refusal, or a reply in one piece).
-        if (response.status !== 404 && response.status !== 405) return await inOnePiece(response);
-        streams = false;
-        alive();
-      }
-      const response = await fetch(endpoint, { method: 'POST', headers, body, signal: controller.signal });
-      return await inOnePiece(response);
-    } catch (error) {
-      return { status: error?.name === 'AbortError' ? 'timeout' : 'offline' };
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
   const ask = async (text, { again = false } = {}) => {
     const question = text.trim().slice(0, MAX_LENGTH);
     if (!question || sending || usedUp()) return;
@@ -473,7 +118,8 @@ export function setupAssistant() {
     // The reply's message, once the first piece is there. Its top is brought into view
     // once; after that the page does not move under the person reading.
     let arriving = null;
-    const answer = await request(question, (soFar) => {
+    const searchGrounding = latest?.getAttribute('aria-pressed') === 'true';
+    const answer = await request(question, { searchGrounding }, (soFar) => {
       if (arriving) {
         fillReply(arriving, soFar);
       } else {

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestTrip } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * Page transitions between documents (UI refactor 2.5; docs/ui-design-guide.md, section 8;
@@ -74,7 +75,7 @@ async function signInWithTrip(page: Page): Promise<string> {
 async function follow(page: Page, testId: string, url: string | RegExp): Promise<void> {
   await page.getByTestId(testId).first().click();
   await page.waitForURL(url);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 /**

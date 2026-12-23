@@ -106,7 +106,6 @@ public class InviteLink {
      * @contract
      *   - pre: expiresAt != null
      *   - post: returns true if current time is after or equal to expiresAt
-     *   - calledBy: InviteLinkService#acceptInvite
      *
      * @return true if the link has expired
      */
@@ -119,7 +118,6 @@ public class InviteLink {
      *
      * @contract
      *   - post: useCount is incremented by 1
-     *   - calledBy: InviteLinkService#acceptInvite
      */
     public void incrementUseCount() {
         this.useCount++;

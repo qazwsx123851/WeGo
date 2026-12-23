@@ -10,7 +10,6 @@ package com.wego.entity;
  *   - Warnings are determined by TransportCalculationService
  *   - Multiple conditions can trigger warnings based on distance and mode
  *   - UI should display appropriate messages based on warning type
- *   - calledBy: TransportCalculationService
  *
  * @see Activity
  * @see TransportSource

@@ -8,17 +8,19 @@ package com.wego.service.external;
  *   - message: Human-readable error description
  *   - cause: Optional underlying exception
  *
- * Factory methods:
- *   - apiError(reason): General API error
- *   - rateLimitExceeded(): API rate limit exceeded
- *   - invalidApiKey(): Invalid or missing API key
- *   - noResults(query): No results found for query
- *
- * @see com.wego.service.external.GoogleMapsService
+ * Two of the codes are answers rather than failures: the service was reached and said
+ * there is nothing ({@link #NO_ROUTE_FOUND}, {@link #PLACE_NOT_FOUND}). Ask
+ * {@link #isNotFound()} instead of comparing the code: the client and the three places
+ * that answer a request once spelled these codes differently, and "not found" was
+ * reported as a failed gateway.
  */
-public class GoogleMapsException extends RuntimeException {
+public class GoogleMapsException extends ExternalServiceException {
 
-    private final String errorCode;
+    /** No route between the two points for the chosen way of travelling. */
+    public static final String NO_ROUTE_FOUND = "NO_ROUTE_FOUND";
+
+    /** No place with this id. */
+    public static final String PLACE_NOT_FOUND = "PLACE_NOT_FOUND";
 
     /**
      * Creates a GoogleMapsException with a message only.
@@ -26,8 +28,7 @@ public class GoogleMapsException extends RuntimeException {
      * @param message The error message
      */
     public GoogleMapsException(String message) {
-        super(message);
-        this.errorCode = "GOOGLE_MAPS_ERROR";
+        super(Reason.FAILED, "GOOGLE_MAPS_ERROR", message, null);
     }
 
     /**
@@ -37,8 +38,7 @@ public class GoogleMapsException extends RuntimeException {
      * @param message The error message
      */
     public GoogleMapsException(String errorCode, String message) {
-        super(message);
-        this.errorCode = errorCode;
+        super(reasonOf(errorCode), errorCode, message, null);
     }
 
     /**
@@ -48,8 +48,7 @@ public class GoogleMapsException extends RuntimeException {
      * @param cause The underlying exception
      */
     public GoogleMapsException(String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = "GOOGLE_MAPS_ERROR";
+        super(Reason.FAILED, "GOOGLE_MAPS_ERROR", message, cause);
     }
 
     /**
@@ -60,17 +59,40 @@ public class GoogleMapsException extends RuntimeException {
      * @param cause The underlying exception
      */
     public GoogleMapsException(String errorCode, String message, Throwable cause) {
-        super(message, cause);
-        this.errorCode = errorCode;
+        super(reasonOf(errorCode), errorCode, message, cause);
     }
 
     /**
-     * Returns the error code for this exception.
-     *
-     * @return The error code
+     * @contract
+     *   - post: true when the service answered that there is no such route or place;
+     *           false for every failure to get an answer
      */
-    public String getErrorCode() {
-        return errorCode;
+    public boolean isNotFound() {
+        return isNoRoute() || PLACE_NOT_FOUND.equals(getErrorCode());
+    }
+
+    /**
+     * @contract
+     *   - post: true when the service answered that there is no route
+     */
+    public boolean isNoRoute() {
+        return NO_ROUTE_FOUND.equals(getErrorCode());
+    }
+
+    /**
+     * The service found no route.
+     *
+     * @param message What was asked for, for the log
+     */
+    public static GoogleMapsException noRoute(String message) {
+        return new GoogleMapsException(NO_ROUTE_FOUND, message);
+    }
+
+    /**
+     * The service knows no place with this id.
+     */
+    public static GoogleMapsException placeNotFound(String placeId) {
+        return new GoogleMapsException(PLACE_NOT_FOUND, "Place not found: " + placeId);
     }
 
     /**
@@ -112,5 +134,14 @@ public class GoogleMapsException extends RuntimeException {
     public static GoogleMapsException noResults(String query) {
         return new GoogleMapsException("NO_RESULTS",
                 "No results found for query: " + query);
+    }
+
+    /** Which of this service's codes mean what to the rest of the application. */
+    private static Reason reasonOf(String errorCode) {
+        return switch (errorCode) {
+            case NO_ROUTE_FOUND, PLACE_NOT_FOUND -> Reason.NOT_FOUND;
+            case "RATE_LIMIT_EXCEEDED" -> Reason.BUSY;
+            default -> Reason.FAILED;
+        };
     }
 }

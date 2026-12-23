@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTodoRequest;
 import com.wego.dto.request.UpdateTodoRequest;
@@ -13,13 +14,13 @@ import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
+import com.wego.testsupport.TestUsers;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.wego.events.TripArea;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -86,18 +88,13 @@ class TodoServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         todoId = UUID.randomUUID();
         assigneeId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("123456")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         assigneeUser = User.builder()
                 .id(assigneeId)
@@ -198,7 +195,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.createTodo(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("permission");
+                    .hasMessage("你沒有權限修改這個行程。");
             Announced.nothing(events);
         }
 
@@ -235,7 +232,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.createTodo(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("member");
+                    .hasMessageContaining("成員");
         }
     }
 
@@ -565,7 +562,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.updateTodo(tripId, todoId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("member");
+                    .hasMessageContaining("成員");
         }
     }
 

@@ -7,7 +7,6 @@ package com.wego.entity;
  *   - Basic modes (WALKING, TRANSIT, DRIVING, BICYCLING) support Google Maps API
  *   - Extended modes (FLIGHT, HIGH_SPEED_RAIL) require manual duration input
  *   - NOT_CALCULATED skips transport calculation entirely
- *   - calledBy: TransportCalculationService, ActivityService
  *
  * @see Activity
  */
@@ -52,14 +51,21 @@ public enum TransportMode {
     NOT_CALCULATED;
 
     /**
-     * Returns the Google Maps API mode string.
+     * How fast one usually gets on this way, in km/h. An estimate is made with it when no
+     * directions are to be had.
      *
-     * @return Google Maps mode parameter value, or null for unsupported modes
+     * @contract
+     *   - post: above zero for every way of travelling; zero for NOT_CALCULATED
      */
-    public String toGoogleMapsMode() {
+    public double usualSpeedKmh() {
         return switch (this) {
-            case WALKING, TRANSIT, DRIVING, BICYCLING -> name().toLowerCase();
-            case FLIGHT, HIGH_SPEED_RAIL, NOT_CALCULATED -> null;
+            case WALKING -> 5.0;
+            case BICYCLING -> 15.0;
+            case TRANSIT -> 25.0;
+            case DRIVING -> 40.0;
+            case HIGH_SPEED_RAIL -> 250.0;
+            case FLIGHT -> 800.0;
+            case NOT_CALCULATED -> 0.0;
         };
     }
 

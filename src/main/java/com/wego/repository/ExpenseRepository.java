@@ -19,7 +19,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: ExpenseService, SettlementService
  */
 @Repository
 public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
@@ -85,7 +84,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      *
      * @contract
      *   - post: empty once every such expense has a rate
-     *   - calledBy: PaymentBackfill
      *
      * @return those expenses
      */
@@ -116,7 +114,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      * @contract
      *   - pre: tripId != null, activityId != null
      *   - post: Returns expenses ordered by creation date descending
-     *   - calledBy: ExpenseService#getExpensesByActivity
      *
      * @param tripId The trip ID
      * @param activityId The activity ID
@@ -132,7 +129,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      * @contract
      *   - pre: createdBy != null
      *   - post: Returns count >= 0
-     *   - calledBy: ProfileController#showProfile
      *
      * @param createdBy The user ID
      * @return Number of expenses created
@@ -148,7 +144,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      * @contract
      *   - pre: tripId != null, paidBy != null
      *   - post: Returns true if any expense exists
-     *   - calledBy: GhostMemberService#removeGhostMember
      *
      * @param tripId The trip ID
      * @param paidBy The participant UUID (User.id or GhostMember.id)
@@ -163,7 +158,6 @@ public interface ExpenseRepository extends JpaRepository<Expense, UUID> {
      * @contract
      *   - pre: Must be called within a @Transactional context
      *   - post: All matching expenses have paidBy updated, updatedAt refreshed
-     *   - calledBy: GhostMemberService#mergeGhostToUser
      *
      * @param tripId The trip ID
      * @param oldUserId The UUID to replace (ghost member)

@@ -1,5 +1,6 @@
 package com.wego.dto.request;
 
+import com.wego.util.Text;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.PlaceResponse;
 import com.wego.entity.TransportMode;
@@ -27,7 +28,6 @@ import java.util.UUID;
  * @contract
  *   - invariant: a message says what to do, in the page's language; it is shown under the
  *                field it belongs to
- *   - calledBy: ActivityWebController
  */
 @Data
 public class StopForm {
@@ -168,7 +168,7 @@ public class StopForm {
                 .day(day)
                 .startTime(startTime)
                 .durationMinutes(durationMinutes)
-                .note(blankToNull(notes))
+                .note(Text.blankToNull(notes))
                 .transportMode(transportMode)
                 .manualTransportMinutes(manualMinutes())
                 .build();
@@ -198,9 +198,5 @@ public class StopForm {
 
     private Integer manualMinutes() {
         return manualTransportMinutes != null && manualTransportMinutes > 0 ? manualTransportMinutes : null;
-    }
-
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
     }
 }

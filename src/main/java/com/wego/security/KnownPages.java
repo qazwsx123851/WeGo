@@ -24,12 +24,13 @@ import java.util.List;
  * Only the path is compared, not the method or the parameters: this answers
  * "could there be a page here", nothing finer.
  *
+ * Not a bean of its own: SecurityConfig creates it for UnknownPageEntryPoint, so test
+ * slices that import SecurityConfig need nothing extra.
+ *
  * @contract
  *   - post: matches(request) is true when the request's path fits any controller pattern
  *   - post: when the patterns cannot be read, everything counts as known
  *           (the caller then does what it did before this class existed)
- *   - calledBy: UnknownPageEntryPoint (created by SecurityConfig, not a bean of its own,
- *     so that test slices importing SecurityConfig need nothing extra)
  */
 @Slf4j
 public class KnownPages {

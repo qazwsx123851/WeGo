@@ -1,13 +1,13 @@
 package com.wego.controller.web;
 
-import com.wego.config.DemoWriteFilter;
+import com.wego.security.DemoWriteFilter;
 import com.wego.config.SecurityConfig;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.WeatherForecast;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.security.CustomOAuth2UserService;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.RouteViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.RouteViewHelper;
 import com.wego.service.WeatherService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,6 +23,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,10 +59,6 @@ class DemoActivityControllerTest {
 
     @MockitoBean
     private WeatherService weatherService;
-
-    private String body(org.springframework.test.web.servlet.ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
 
     private DemoDataProvider today() {
         return demoDataProvider.on(LocalDate.now(ZoneId.of("Asia/Taipei")));
