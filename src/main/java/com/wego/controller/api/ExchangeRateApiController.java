@@ -2,6 +2,7 @@ package com.wego.controller.api;
 
 import com.wego.dto.ApiResponse;
 import com.wego.dto.response.ExchangeRateResponse;
+import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ExchangeRateService;
@@ -139,8 +140,8 @@ public class ExchangeRateApiController {
         String fromNormalized = from != null ? from.toUpperCase().trim() : null;
         String toNormalized = to != null ? to.toUpperCase().trim() : null;
 
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Amount must be non-negative");
+        if (amount.signum() < 0) {
+            throw new ValidationException("INVALID_AMOUNT", "金額不能是負數。");
         }
 
         ExchangeRateResponse rateResponse = exchangeRateService.getRate(fromNormalized, toNormalized);

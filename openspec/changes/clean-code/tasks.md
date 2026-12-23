@@ -27,7 +27,8 @@
   - 結果：`LimitedCalls`：每問一次就算一次，不管有沒有回答。服務掛掉時問 `maxApiCalls` 次就改用估算。測試 `batchRecalculate_failedCallsCount`
 - [x] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）
   - 結果：`personal_expenses.trip_id` 在程式裡只是欄位、沒有關聯，刪行程時原本不會動到。加 `PersonalExpenseRepository#deleteByTripId`，`deleteTrip` 呼叫它。正式資料庫有沒有外鍵 cascade 沒有查（不連正式資料庫）；有的話這一行是多做一次、沒有害處。測試 `PersonalExpenseRepositoryTest`、`TripServiceTest`
-- [ ] 1.10 `ExchangeRateApiController:145` 負數金額丟 `IllegalArgumentException`，沒有 handler，變成 500（應該是 400）
+- [x] 1.10 `ExchangeRateApiController:145` 負數金額丟 `IllegalArgumentException`，沒有 handler，變成 500（應該是 400）
+  - 結果：改丟 `ValidationException("INVALID_AMOUNT")`，由 advice 回 400。測試 `ExchangeRateApiControllerTest#convert_negativeAmount_shouldReturn400`（修之前是 500）
 - [x] 1.11 （先複核）`batchCalculateTransport`（:299，重新排序與最短順序會用到）蓋掉手動輸入的飛機與鐵路時間，只有 :403 會保留
   - 結果：複核屬實，而且單筆的 `calculateTransportFromPrevious` 也會（前一站改了，下一站手動輸入的時間被清掉）。三種算法共用 `workOutLeg`，飛機與高鐵手動輸入的時間一律保留。測試 `TransportCalculationServiceTest.ManualDurations`
 - [x] 1.12 （先複核）`Thread.sleep(100)` 在 `@Transactional` 的請求裡（`ActivityService:661` 呼叫批次方法），期間佔著資料庫連線

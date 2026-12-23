@@ -263,6 +263,20 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
+        @DisplayName("a negative amount - 400, and no rate is asked for")
+        void convert_negativeAmount_shouldReturn400() throws Exception {
+            mockMvc.perform(get("/api/exchange-rates/convert")
+                            .param("from", "USD")
+                            .param("to", "TWD")
+                            .param("amount", "-1")
+                            .with(oauth2Login().oauth2User(userPrincipal)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value("INVALID_AMOUNT"));
+
+            org.mockito.Mockito.verify(exchangeRateService, org.mockito.Mockito.never()).getRate(anyString(), anyString());
+        }
+
+        @Test
         @DisplayName("should return 400 when amount is missing")
         void convert_missingAmount_shouldReturn400() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/convert")
