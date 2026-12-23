@@ -74,7 +74,7 @@
 - [x] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
   - 結果：`service/TripMoneyCaches`（清、讀、存結算）取代三份；`SettlementService` 不再依賴 `StatisticsService` 與 `CacheManager`，`ExpenseService` 不再依賴 `SettlementService`；`StatisticsService#evictCaches` 沒人用了、刪掉。快取名稱收進 `config/CacheNames`（`PermissionChecker` 在 domain，留著自己的常數）
 - [x] 3.6 權限：`PermissionChecker` 加 `requireView`／`requireEdit`／`requireOwner`，取代 service 裡 63 個 `if (!permissionChecker…)`；訊息統一；`BaseWebController#canEdit` 改用 `Role#canEdit` 與 `TripResponse.currentUserRole`
-  - 結果：`PermissionChecker#requireView／requireEdit／requireMember／requireInvite／requireOwner(tripId, userId, 做什麼)` 取代 service 裡 62 處 `if (!permissionChecker…) throw`；`TripEventsController` 那一處回 404、不是拒絕，照舊。訊息從 30 多種（中英夾雜、「您／你」「建立者／擁有者」混用）收成五句，用「你」「擁有者」；另外五句不是這個模式的拒絕訊息也改成同一個口吻。**行為改變**：API 的 403 回應裡的 `message` 字樣變了（`errorCode` 仍是 `ACCESS_DENIED`）；網頁的 403 頁不顯示這個訊息，不受影響。測試：mock 的 `PermissionChecker` 用 `TestPermissions.enforce(…)` 讓 `require…` 照樣問 `canView` 等（14 個測試類別各一行）。`BaseWebController#canEdit` 改問 `Role#canEdit`
+  - 結果：`PermissionChecker#requireView／requireEdit／requireMember／requireInvite／requireOwner(tripId, userId, 做什麼)` 取代 service 裡 62 處 `if (!permissionChecker…) throw`；`TripEventsController` 那一處回 404、不是拒絕，照舊。訊息從 30 多種（中英夾雜、「您／你」「建立者／擁有者」混用）收成五句，用「你」「建立者」（成員頁上這個角色就叫建立者）；另外五句不是這個模式的拒絕訊息也改成同一個口吻。**行為改變**：API 的 403 回應裡的 `message` 字樣變了（`errorCode` 仍是 `ACCESS_DENIED`）；網頁的 403 頁不顯示這個訊息，不受影響。測試：mock 的 `PermissionChecker` 用 `TestPermissions.enforce(…)` 讓 `require…` 照樣問 `canView` 等（14 個測試類別各一行）。`BaseWebController#canEdit` 改問 `Role#canEdit`
 - [x] 3.7 外部服務的例外：共同的父類別加原因的 enum，controller 不再比對字串（1.3 的結構性修法）；controller 不直接接 `GoogleMapsException`、`StorageException`
   - 結果：`service/external/ExternalServiceException`（`reason()`：NOT_FOUND／REFUSED／BUSY／UNAVAILABLE／FAILED，＋各家自己的 `errorCode`），Google Maps、匯率、天氣、儲存、Gemini 五個例外都繼承它；哪個 code 是哪種原因寫在各自的類別裡一次。`GlobalExceptionHandler` 的兩個 handler（Google、匯率）換成一個 `handleExternalService`：404／400／429／503／502。**行為改變**：(1) 失敗類（502／503／429）不再把例外訊息原樣回給呼叫端——原本 Google 的訊息含上游的錯誤字串；(2) Google 被上游限流從 502 變 429；(3) 天氣、儲存的例外原本落到 500，現在照原因回（座標不被接受 → 400 `INVALID_LOCATION`）；(4) 訊息改成中文。`DocumentWebController` 的兩個 `catch (StorageException)` 留著：它們各有自己的處理（欄位旁顯示錯誤、改走預覽網址），不是重複
 - [x] 3.8 429：`PlaceApi`×2、`DirectionApi`×1、`ExchangeRateApi`×4、`WeatherApi`×2 手寫的回應改丟 `RateLimitedException`；代碼統一（現在有 `RATE_LIMIT_EXCEEDED` 與 `RATE_LIMITED` 兩個）
@@ -86,9 +86,12 @@
 
 ## 4. HTTP 層
 
-- [ ] 4.1 三份一樣的 `requireEdit`（`Activity:595`、`Expense:378`、`Todo:320`）與 `tripBase` 搬進基底類別
-- [ ] 4.2 `openTrip(tripId, principal)`：回傳帶著使用者、行程、角色的物件，開不了就丟專用的例外，`WebExceptionHandler` 用現有的轉向與訊息回答（htmx 的 `HX-Redirect` 要保留）。57 個 handler 改用它；分享連結的訪客與 demo controller 要照顧到
-- [ ] 4.3 「不能編輯」統一成一種回答（現在是 403 頁、帶訊息轉向、不帶訊息轉向三種）
+- [x] 4.1 三份一樣的 `requireEdit`（`Activity:595`、`Expense:378`、`Todo:320`）與 `tripBase` 搬進基底類別
+  - 結果：三份 `requireEdit` 與三份 `tripBase` 刪掉：`BaseWebController#openTripToEdit`、`BaseWebController.tripBase`、`OpenTrip#base()`
+- [x] 4.2 `openTrip(tripId, principal)`：回傳帶著使用者、行程、角色的物件，開不了就丟專用的例外，`WebExceptionHandler` 用現有的轉向與訊息回答（htmx 的 `HX-Redirect` 要保留）。57 個 handler 改用它；分享連結的訪客與 demo controller 要照顧到
+  - 結果：`BaseWebController#openTrip(tripId, principal)` 回 `OpenTrip(user, trip)`（`base()`、`me()`、`canEdit()`、`isOwner()`）；`signedIn(principal)` 給只要使用者的 handler。沒登入丟 `SignInNeededException`、開不了行程丟 `TripUnavailableException`，`WebExceptionHandler` 回答（轉登入頁；回行程列表並顯示 `TRIP_NOT_FOUND`，htmx 請求用 `HX-Redirect`）。53 個 handler 的 8～9 行開頭換成 3 行，另外 14 個換成 1 行；`loadTrip` 不再回 null，`tripNotFound()` 刪掉；轉向的寫法搬到 `Redirects.withFlash`，controller 與 handler 共用。分享連結的訪客走同一條路（`ShareViewerPrincipal` 是 `UserPrincipal`）；demo controller 有自己的基底類別，沒有動。原本 24 個用 `getTrip → null` 的測試不用改，對外的回答一樣。`InviteController` 那一處沒登入要顯示「沒有帳號」，留著
+- [x] 4.3 「不能編輯」統一成一種回答（現在是 403 頁、帶訊息轉向、不帶訊息轉向三種）
+  - 結果：統一成「轉回那一區的頁面並說明原因」（`SentBackException(page, reason)`，`WebExceptionHandler` 回答）——E2E 驗的就是這種（行程設定、文件上傳）。**行為改變**：路線、花費、待辦的新增／編輯表單，檢視者原本看到 403 頁，現在回到清單並顯示「你在這個行程只能檢視，不能修改。」；成員頁看別人的細節原本不帶訊息轉回，現在帶「只有行程的建立者可以調整成員。」。service 自己拒絕的（檢視者直接送出寫入請求——畫面上沒有這個入口）仍是 403 頁。用詞：成員頁上這個角色叫「建立者」，訊息一律用它（3.6 時一度寫成「擁有者」，已改回）
 - [ ] 4.4 基底類別加「存好了」與「抽屜或整頁」；五個 controller 的 `saved`／`changed`／`form`（6–8 個參數）改用它們
 - [ ] 4.5 欄位錯誤轉成 `xxxError` 的迴圈（`Activity:641`、`Expense:436`、`Personal:387`、`Todo#addFieldErrors`）收成一個
 - [ ] 4.6 流程搬進 service：封面圖的上傳、更新、刪舊檔（`TripController:200–217、322–342`）；找或建地點再建站點（`Activity:192、300`）；`PlaceApi`／`DirectionApi` 裡的快取與直接呼叫 client；`DocumentApi:186–188` 自己組儲存路徑

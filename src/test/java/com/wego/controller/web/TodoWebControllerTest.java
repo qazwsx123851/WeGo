@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.sentBack;
 import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
@@ -324,13 +325,13 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("GET /todos/new as a viewer - 403")
+    @DisplayName("GET /todos/new as a viewer - sent back to the list and told why")
     void newTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(get(base() + "/new").header("HX-Request", "true").with(oidcLogin()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
     }
 
     @Test
@@ -453,13 +454,13 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST /todos as a viewer - 403, nothing is saved")
+    @DisplayName("POST /todos as a viewer - sent back to the list and told why, nothing is saved")
     void createTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(post(base()).param("title", "訂機票").header("HX-Request", "true").with(oidcLogin()).with(csrf()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
 
         verify(todoService, never()).createTodo(any(), any(), any());
     }
@@ -529,13 +530,13 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("GET /todos/{id}/edit as a viewer - 403")
+    @DisplayName("GET /todos/{id}/edit as a viewer - sent back to the list and told why")
     void editTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(get(base() + "/" + UUID.randomUUID() + "/edit").header("HX-Request", "true").with(oidcLogin()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
 
         verify(todoService, never()).getTodo(any(), any(), any());
     }
@@ -608,14 +609,14 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST /todos/{id} as a viewer - 403, nothing is saved")
+    @DisplayName("POST /todos/{id} as a viewer - sent back to the list and told why, nothing is saved")
     void updateTodo_viewer_shouldReturn403() throws Exception {
         asViewer();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
 
         mockMvc.perform(post(base() + "/" + UUID.randomUUID()).param("title", "訂機票").header("HX-Request", "true")
                         .with(oidcLogin()).with(csrf()))
-                .andExpect(status().isForbidden());
+                .andExpect(sentBack(base(), BaseWebController.VIEW_ONLY));
 
         verify(todoService, never()).updateTodo(any(), any(), any(), any());
     }
@@ -657,7 +658,7 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST /todos/{id}/delete as a viewer - 403")
+    @DisplayName("POST /todos/{id}/delete as a viewer - sent back to the list and told why")
     void deleteTodo_viewer_shouldReturn403() throws Exception {
         UUID todoId = UUID.randomUUID();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
@@ -733,7 +734,7 @@ class TodoWebControllerTest {
     }
 
     @Test
-    @DisplayName("POST .../status as a viewer - 403")
+    @DisplayName("POST .../status as a viewer - sent back to the list and told why")
     void changeStatus_viewer_shouldReturn403() throws Exception {
         UUID todoId = UUID.randomUUID();
         when(todoService.updateTodo(eq(tripId), eq(todoId), any(), eq(userId)))

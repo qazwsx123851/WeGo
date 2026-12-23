@@ -55,6 +55,7 @@ import java.util.UUID;
 @Slf4j
 public class MemberWebController extends BaseWebController {
 
+    static final String OWNER_ONLY = "只有行程的建立者可以調整成員。";
     static final String VIEW = "trip/view";
     static final String LIST_FRAGMENT = "member/fragments :: list";
     static final String PERSON_FRAGMENT = "member/fragments :: person";
@@ -92,14 +93,9 @@ public class MemberWebController extends BaseWebController {
                        @CurrentUser UserPrincipal principal,
                        HttpServletRequest request,
                        Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         return everyone(trip, user, request, model);
     }
 
@@ -117,16 +113,11 @@ public class MemberWebController extends BaseWebController {
                          @CurrentUser UserPrincipal principal,
                          HttpServletRequest request,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return "redirect:" + page(tripId);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        if (!open.isOwner()) {
+            throw new SentBackException(page(tripId), OWNER_ONLY);
         }
         return onePerson(trip, user, memberId, null, request, model);
     }
@@ -146,14 +137,9 @@ public class MemberWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         inviteLinkService.createInviteLink(tripId, CreateInviteLinkRequest.builder()
                 .role(Role.EDITOR)
                 .expiryDays(MemberViewHelper.INVITE_DAYS)
@@ -177,14 +163,9 @@ public class MemberWebController extends BaseWebController {
                         HttpServletRequest request,
                         HttpServletResponse response,
                         Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         shareLinkService.start(tripId, user.getId());
         return done(tripId, user, true, SHARED, request, response, model);
     }
@@ -203,14 +184,9 @@ public class MemberWebController extends BaseWebController {
                               HttpServletRequest request,
                               HttpServletResponse response,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         shareLinkService.stop(tripId, user.getId());
         return done(tripId, user, true, SHARING_STOPPED, request, response, model);
     }
@@ -233,14 +209,9 @@ public class MemberWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String typed = name != null ? name.trim() : "";
         String wrong = typed.isEmpty() ? NAME_NEEDED : null;
         String added = typed;
@@ -278,14 +249,9 @@ public class MemberWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         TripResponse.MemberSummary member = memberOf(trip, memberId);
         tripService.changeMemberRole(tripId, memberId, role, user.getId());
         log.info("Member {} of trip {} is now {} (by {})", memberId, tripId, role, user.getId());
@@ -311,14 +277,9 @@ public class MemberWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         TripResponse.MemberSummary member = memberOf(trip, memberId);
         if (member.isGhost()) {
             try {
@@ -363,14 +324,9 @@ public class MemberWebController extends BaseWebController {
                         HttpServletRequest request,
                         HttpServletResponse response,
                         Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         TripResponse.MemberSummary member = memberOf(trip, memberId);
         if (!member.isGhost()) {
             throw new ResourceNotFoundException("GhostMember", memberId.toString());
@@ -410,14 +366,9 @@ public class MemberWebController extends BaseWebController {
      */
     @PostMapping("/leave")
     public String leave(@PathVariable UUID tripId, @CurrentUser UserPrincipal principal) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         tripService.removeMember(tripId, user.getId(), user.getId());
         log.info("User {} left trip {}", user.getId(), tripId);
         return redirectWithSuccess("/trips", "已離開：" + trip.getTitle());
@@ -436,7 +387,6 @@ public class MemberWebController extends BaseWebController {
     private static String page(UUID tripId) {
         return "/trips/" + tripId + "/members";
     }
-
 
     /** The member of the trip with this id; 404 when there is none. */
     private static TripResponse.MemberSummary memberOf(TripResponse trip, UUID memberId) {
@@ -537,9 +487,6 @@ public class MemberWebController extends BaseWebController {
             return redirectWithSuccess(page(tripId), message);
         }
         TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
         addEveryone(trip, user, request, model);
         notice(response, message);
         if (!overview) {

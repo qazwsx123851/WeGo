@@ -78,14 +78,9 @@ public class TodoWebController extends BaseWebController {
                             @CurrentUser UserPrincipal principal,
                             HttpServletRequest request,
                             Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         addBoard(trip, user, request, model);
         return isRefresh(request) ? BOARD_FRAGMENT : LIST_VIEW;
@@ -104,15 +99,9 @@ public class TodoWebController extends BaseWebController {
                           @CurrentUser UserPrincipal principal,
                           HttpServletRequest request,
                           Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         model.addAttribute("todoForm", new TodoForm());
         return form(trip, user, null, request, model);
@@ -137,15 +126,9 @@ public class TodoWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         if (binding.hasErrors()) {
             addFieldErrors(binding, model);
@@ -172,15 +155,9 @@ public class TodoWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         TodoResponse todo = todoService.getTodo(tripId, todoId, user.getId());
         model.addAttribute("todoForm", TodoForm.from(todo));
@@ -204,15 +181,9 @@ public class TodoWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/todos");
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         if (binding.hasErrors()) {
             addFieldErrors(binding, model);
@@ -241,14 +212,9 @@ public class TodoWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         todoService.deleteTodo(tripId, todoId, user.getId());
         log.info("Todo {} of trip {} deleted by user {}", todoId, tripId, user.getId());
@@ -272,10 +238,7 @@ public class TodoWebController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         UpdateTodoRequest update = UpdateTodoRequest.builder().status(status).build();
         todoService.updateTodo(tripId, todoId, update, user.getId());
@@ -286,26 +249,8 @@ public class TodoWebController extends BaseWebController {
         }
 
         TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
         addBoard(trip, user, request, model);
         return BOARD_FRAGMENT;
-    }
-
-    /** Where the pages of a trip start. Templates build every link and form action from it. */
-    private static String tripBase(UUID tripId) {
-        return "/trips/" + tripId;
-    }
-
-    /**
-     * @contract
-     *   - post: throws ForbiddenException unless the user is an owner or editor of the trip
-     */
-    private void requireEdit(TripResponse trip, User user) {
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
     }
 
     /**

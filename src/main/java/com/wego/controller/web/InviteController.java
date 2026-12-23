@@ -36,7 +36,6 @@ import java.util.UUID;
 @Slf4j
 public class InviteController extends BaseWebController {
 
-
     static final String VIEW = "trip/invite";
 
     static final String BAD_LINK = "這個邀請連結不能用";
@@ -116,10 +115,7 @@ public class InviteController extends BaseWebController {
             return redirectWithError("/trips", "邀請連結無效，請邀你的人再給你一個新的連結。");
         }
 
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         try {
             UUID tripId = inviteLinkService.acceptInvite(token, user.getId());

@@ -422,7 +422,7 @@ class PermissionCheckerTest {
             permissionChecker.requireMember(tripId, viewerId);
             refused(() -> permissionChecker.requireEdit(tripId, viewerId), "你沒有權限修改這個行程。");
             refused(() -> permissionChecker.requireInvite(tripId, viewerId), "你沒有權限邀請別人或分享這個行程。");
-            refused(() -> permissionChecker.requireOwner(tripId, viewerId, "刪除行程"), "只有行程擁有者可以刪除行程。");
+            refused(() -> permissionChecker.requireOwner(tripId, viewerId, "刪除行程"), "只有行程建立者可以刪除行程。");
         }
 
         @Test
@@ -432,7 +432,7 @@ class PermissionCheckerTest {
 
             permissionChecker.requireEdit(tripId, editorId);
             permissionChecker.requireInvite(tripId, editorId);
-            refused(() -> permissionChecker.requireOwner(tripId, editorId, "移除成員"), "只有行程擁有者可以移除成員。");
+            refused(() -> permissionChecker.requireOwner(tripId, editorId, "移除成員"), "只有行程建立者可以移除成員。");
         }
 
         @Test

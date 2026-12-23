@@ -39,10 +39,7 @@ public class GlobalExpenseController extends BaseWebController {
      */
     @GetMapping
     public String showExpenseOverview(@CurrentUser UserPrincipal principal, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("ledger", viewHelper.ledger(globalExpenseService.getTripSummaries(user.getId())));
         return VIEW;
     }

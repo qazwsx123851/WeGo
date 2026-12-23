@@ -15,7 +15,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ui.Model;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
-import org.springframework.web.servlet.support.RequestContextUtils;
 
 import java.util.UUID;
 
@@ -29,7 +28,8 @@ import java.util.UUID;
  * - canEdit/isOwner: permission checks from member summary
  * - isHtmx: tells a partial-update request from a page load
  * - isRefresh: tells an open page asking for its data again (live updates)
- * - redirectWithError/redirectWithSuccess/tripNotFound: a redirect that carries a message
+ * - openTrip/openTripToEdit: the person and the trip of the request, or the refusal
+ * - redirectWithError/redirectWithSuccess: a redirect that carries a message
  *   the next page shows
  * - openSheet/sheetDone: a form or a detail shown in the page's sheet, and closing it
  *   (docs/CONTRIB.md, 「抽屜有網址」)
@@ -47,6 +47,9 @@ public abstract class BaseWebController {
     /** Shown on the trip list when a trip cannot be opened. */
     public static final String TRIP_NOT_FOUND = "找不到這個行程，或你沒有權限查看。";
 
+    /** Told to someone who may look at a trip and tried to change it. */
+    public static final String VIEW_ONLY = "你在這個行程只能檢視，不能修改。";
+
     /** Event the page listens for to close the sheet after a form in it was saved. */
     public static final String SHEET_DONE_EVENT = "wego:sheet-done";
 
@@ -54,7 +57,7 @@ public abstract class BaseWebController {
     public static final String NOTICE_EVENT = "wego:notice";
 
     /** The view of an answer with nothing in it: the response's headers say what to do. */
-    protected static final String NOTHING = "fragments/ui/state :: nothing";
+    protected static final String NOTHING = Redirects.NOTHING;
 
     @Autowired
     protected TripService tripService;
@@ -70,25 +73,134 @@ public abstract class BaseWebController {
     }
 
     /**
+     * The person asking and the trip they asked for.
+     *
+     * @param user the signed-in person, or whoever reads through a share link
+     * @param trip the trip, as that person may see it
+     */
+    protected record OpenTrip(User user, TripResponse trip) {
+
+        public UUID userId() {
+            return user.getId();
+        }
+
+        public UUID tripId() {
+            return trip.getId();
+        }
+
+        /** Where the pages of the trip start. Templates build every link and form action from it. */
+        public String base() {
+            return tripBase(trip.getId());
+        }
+
+        /**
+         * @contract
+         *   - post: the person's place among the trip's members; null for someone who is
+         *           not one (a share link's reader)
+         */
+        public TripResponse.MemberSummary me() {
+            if (trip.getMembers() == null) {
+                return null;
+            }
+            return trip.getMembers().stream()
+                    .filter(member -> member.getUserId().equals(user.getId()))
+                    .findFirst()
+                    .orElse(null);
+        }
+
+        /** True for the trip's owner and its editors. */
+        public boolean canEdit() {
+            TripResponse.MemberSummary me = me();
+            return me != null && me.getRole() != null && me.getRole().canEdit();
+        }
+
+        /** True for the trip's owner only. */
+        public boolean isOwner() {
+            TripResponse.MemberSummary me = me();
+            return me != null && me.getRole() == Role.OWNER;
+        }
+    }
+
+    /** Where the pages of a trip start. */
+    protected static String tripBase(UUID tripId) {
+        return "/trips/" + tripId;
+    }
+
+    /**
+     * The person behind the request.
+     *
+     * @contract
+     *   - post: never null
+     *   - throws: SignInNeededException when nobody is signed in (answered with a redirect
+     *             to the sign-in page)
+     */
+    protected User signedIn(UserPrincipal principal) {
+        User user = getCurrentUser(principal);
+        if (user == null) {
+            throw new SignInNeededException();
+        }
+        return user;
+    }
+
+    /**
+     * Opens the trip of the request for the person asking. Every page of a trip starts
+     * here.
+     *
+     * @contract
+     *   - post: the person and the trip, neither null
+     *   - throws: SignInNeededException when nobody is signed in
+     *   - throws: TripUnavailableException when there is no such trip or the person may
+     *             not see it (answered by sending them to the trip list, which says so)
+     */
+    protected OpenTrip openTrip(UUID tripId, UserPrincipal principal) {
+        User user = signedIn(principal);
+        return new OpenTrip(user, loadTrip(tripId, user.getId()));
+    }
+
+    /**
+     * Opens the trip for someone who is about to change it.
+     *
+     * @contract
+     *   - pre: page is where this part of the trip is listed, from the trip's base: "/todos"
+     *   - post: as {@link #openTrip}, and the person is the trip's owner or one of its editors
+     *   - throws: SentBackException otherwise: back to that page, told that they may only
+     *             look ({@link #VIEW_ONLY})
+     */
+    protected OpenTrip openTripToEdit(UUID tripId, UserPrincipal principal, String page) {
+        OpenTrip open = openTrip(tripId, principal);
+        if (!open.canEdit()) {
+            throw new SentBackException(open.base() + page, VIEW_ONLY);
+        }
+        return open;
+    }
+
+    /**
      * Loads a trip the person may see.
      *
      * @contract
-     *   - post: null when there is no such trip or the person may not see it (the two are
-     *           answered alike, so the answer does not tell which trips exist)
+     *   - post: the trip, never null
+     *   - throws: TripUnavailableException when there is no such trip or the person may not
+     *             see it (the two are answered alike, so the answer does not tell which
+     *             trips exist)
      *   - throws: anything else that went wrong goes on to the error page; a failure to
      *             read is not "no such trip"
      *
      * @param tripId The trip UUID
      * @param userId The requesting user's UUID
-     * @return The trip response, or null if not found/forbidden
+     * @return The trip response
      */
     protected TripResponse loadTrip(UUID tripId, UUID userId) {
+        TripResponse trip;
         try {
-            return tripService.getTrip(tripId, userId);
+            trip = tripService.getTrip(tripId, userId);
         } catch (ResourceNotFoundException | ForbiddenException e) {
             log.warn("Trip {} cannot be opened by {}: {}", tripId, userId, e.getMessage());
-            return null;
+            throw new TripUnavailableException(tripId);
         }
+        if (trip == null) {
+            throw new TripUnavailableException(tripId);
+        }
+        return trip;
     }
 
     /**
@@ -140,7 +252,7 @@ public abstract class BaseWebController {
      * @return true for a partial-update request
      */
     protected static boolean isHtmx(HttpServletRequest request) {
-        return "true".equals(request.getHeader("HX-Request"));
+        return Redirects.isHtmx(request);
     }
 
     /** The header an open page sends to get the part of itself that shows the data. */
@@ -202,38 +314,9 @@ public abstract class BaseWebController {
         return redirectWithFlash(target, "success", message);
     }
 
-    /**
-     * Leaves for another page with a message for it.
-     *
-     * A page asks for the next one itself; a request sent by htmx is answered for a part
-     * of the page, and a redirect there would be followed inside that request: the message
-     * would be spent on an answer nobody sees. Such a request is told to go to the page
-     * instead (HX-Redirect), and the message waits for it.
-     */
     private String redirectWithFlash(String target, String key, String message) {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.currentRequestAttributes();
-        HttpServletRequest request = attributes.getRequest();
-        HttpServletResponse response = attributes.getResponse();
-        RequestContextUtils.getOutputFlashMap(request).put(key, message);
-        if (isHtmx(request) && response != null) {
-            RequestContextUtils.saveOutputFlashMap(target, request, response);
-            response.setHeader("HX-Redirect", target);
-            return NOTHING;
-        }
-        return "redirect:" + target;
-    }
-
-    /**
-     * The answer when the trip of the request cannot be opened: back to the trip list,
-     * which says so.
-     *
-     * @contract
-     *   - post: redirects to /trips with the flash error {@link #TRIP_NOT_FOUND}
-     *
-     * @return The view name
-     */
-    protected String tripNotFound() {
-        return redirectWithError("/trips", TRIP_NOT_FOUND);
+        return Redirects.withFlash(attributes.getRequest(), attributes.getResponse(), target, key, message);
     }
 
     /**

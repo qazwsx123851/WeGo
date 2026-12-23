@@ -53,6 +53,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.sentBack;
 import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
@@ -532,12 +533,12 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403")
+        @DisplayName("as a viewer - sent back to the list and told why")
         void new_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithStops();
 
-            mockMvc.perform(htmx(get(base() + "/activities/new"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/new"))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
         }
 
         @Test
@@ -745,12 +746,12 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403, nothing is saved")
+        @DisplayName("as a viewer - sent back to the list and told why, nothing is saved")
         void create_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithStops();
 
-            mockMvc.perform(validForm(htmx(post(base() + "/activities")))).andExpect(status().isForbidden());
+            mockMvc.perform(validForm(htmx(post(base() + "/activities")))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
 
             verify(activityService, never()).createActivity(any(), any(), any());
         }
@@ -967,13 +968,13 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403 for both")
+        @DisplayName("as a viewer - sent back to the list and told why for both")
         void viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithStops(flight);
 
-            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/edit"))).andExpect(status().isForbidden());
-            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/duplicate"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/edit"))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
+            mockMvc.perform(htmx(get(base() + "/activities/" + flight.getId() + "/duplicate"))).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
         }
 
         @Test
@@ -1105,7 +1106,7 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403; a stop of another trip - 404; nothing is saved")
+        @DisplayName("as a viewer - sent back to the list and told why; a stop of another trip - 404; nothing is saved")
         void update_notAllowed() throws Exception {
             tripWithStops(temple);
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
@@ -1118,7 +1119,7 @@ class ActivityWebControllerTest {
             asViewer();
             mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + temple.getId())))
                     .param("activityDate", start.toString()).param("transportMode", "WALKING"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
 
             verify(activityService, never()).updateActivity(any(), any(), any());
         }
@@ -1337,12 +1338,12 @@ class ActivityWebControllerTest {
         }
 
         @Test
-        @DisplayName("GET as a viewer - 403")
+        @DisplayName("GET as a viewer - sent back to the list and told why")
         void preview_viewer() throws Exception {
             asViewer();
             tripWithStops(temple, tower, park);
 
-            mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1")).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/activities/optimize")).param("day", "1")).andExpect(sentBack(base() + "/activities", BaseWebController.VIEW_ONLY));
             verify(activityService, never()).getOptimizedRoute(any(), anyInt(), any());
         }
 

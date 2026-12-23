@@ -11,7 +11,6 @@ import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.entity.User;
-import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
@@ -111,14 +110,9 @@ public class ActivityWebController extends BaseWebController {
                                  @CurrentUser UserPrincipal principal,
                                  HttpServletRequest request,
                                  Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addRoute(trip, user, parseDay(day), request, model);
         if (isRefresh(request)) {
             return DAY_UPDATE_FRAGMENT;
@@ -139,15 +133,9 @@ public class ActivityWebController extends BaseWebController {
                           @CurrentUser UserPrincipal principal,
                           HttpServletRequest request,
                           Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/activities");
+        User user = open.user();
+        TripResponse trip = open.trip();
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
         model.addAttribute("stopForm", StopForm.forDay(routeViewHelper.dateOf(trip, shown)));
@@ -170,15 +158,9 @@ public class ActivityWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/activities");
+        User user = open.user();
+        TripResponse trip = open.trip();
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         Integer day = check(stopForm, binding, trip, activities, model);
         if (day == null) {
@@ -206,14 +188,9 @@ public class ActivityWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         ActivityResponse stop = stopOf(tripId, activityId, user);
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         List<ExpenseResponse> expenses = expenseService.getExpensesByActivity(tripId, activityId, user.getId());
@@ -242,15 +219,9 @@ public class ActivityWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/activities");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ActivityResponse stop = stopOf(tripId, activityId, user);
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         model.addAttribute("stopForm", StopForm.from(stop, routeViewHelper.dateOf(trip, stop.getDay())));
@@ -276,15 +247,9 @@ public class ActivityWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/activities");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ActivityResponse stop = stopOf(tripId, activityId, user);
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         Integer day = check(stopForm, binding, trip, activities, model);
@@ -315,14 +280,9 @@ public class ActivityWebController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         ActivityResponse stop = stopOf(tripId, activityId, user);
         activityService.deleteActivity(activityId, user.getId());
         log.info("Stop {} of trip {} deleted by user {}", activityId, tripId, user.getId());
@@ -342,15 +302,9 @@ public class ActivityWebController extends BaseWebController {
                                 @CurrentUser UserPrincipal principal,
                                 HttpServletRequest request,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/activities");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ActivityResponse stop = stopOf(tripId, activityId, user);
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         model.addAttribute("stopForm", StopForm.from(stop, routeViewHelper.dateOf(trip, stop.getDay())));
@@ -374,14 +328,9 @@ public class ActivityWebController extends BaseWebController {
                           @CurrentUser UserPrincipal principal,
                           HttpServletRequest request,
                           Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         activityService.reorderActivities(tripId, new ReorderActivitiesRequest(day, ids), user.getId());
         log.info("Day {} of trip {} reordered by user {}", day, tripId, user.getId());
         if (!isHtmx(request)) {
@@ -404,15 +353,9 @@ public class ActivityWebController extends BaseWebController {
                                  @CurrentUser UserPrincipal principal,
                                  HttpServletRequest request,
                                  Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/activities");
+        User user = open.user();
+        TripResponse trip = open.trip();
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
         RouteOptimizationResponse result = activityService.getOptimizedRoute(tripId, shown, user.getId());
@@ -442,14 +385,9 @@ public class ActivityWebController extends BaseWebController {
                                HttpServletRequest request,
                                HttpServletResponse response,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         activityService.applyOptimizedRoute(tripId, day, ids, user.getId());
         log.info("Shorter order applied to day {} of trip {} by user {}", day, tripId, user.getId());
         return saved(trip, user, day, "已換成比較短的順序", request, response, model);
@@ -470,14 +408,9 @@ public class ActivityWebController extends BaseWebController {
                                        HttpServletRequest request,
                                        HttpServletResponse response,
                                        Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         RecalculationResult result = activityService.recalculateAllTransport(tripId, user.getId(), RECALCULATION_LOOKUPS);
         log.info("Travel times of trip {} recalculated by user {}: {} stops, {} looked up, {} estimated",
                 tripId, user.getId(), result.getTotalActivities(), result.getApiSuccessCount(), result.getFallbackCount());
@@ -502,14 +435,9 @@ public class ActivityWebController extends BaseWebController {
                           @CurrentUser UserPrincipal principal,
                           HttpServletRequest request,
                           Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, viewerTime.today(request));
         if (!isHtmx(request)) {
@@ -552,10 +480,6 @@ public class ActivityWebController extends BaseWebController {
         return message.toString();
     }
 
-    private static String tripBase(UUID tripId) {
-        return "/trips/" + tripId;
-    }
-
     /** A day in the address: a whole number, or nothing. */
     private static Integer parseDay(String day) {
         if (day == null || day.isBlank()) {
@@ -573,13 +497,6 @@ public class ActivityWebController extends BaseWebController {
             return null;
         }
         return (int) ChronoUnit.DAYS.between(trip.getStartDate(), date) + 1;
-    }
-
-
-    private void requireEdit(TripResponse trip, User user) {
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
     }
 
     /** The stop, when it is one of this trip's. */

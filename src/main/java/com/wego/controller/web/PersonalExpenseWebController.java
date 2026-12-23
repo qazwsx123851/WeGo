@@ -88,14 +88,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, null, request, model);
         return VIEW;
     }
@@ -124,14 +119,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         PersonalExpenseForm form = PersonalExpenseForm.blank(trip.getBaseCurrency(),
                 PersonalExpenseViewHelper.dayFor(trip, viewerTime.today(request)));
         model.addAttribute("personalForm", form);
@@ -154,14 +144,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         if (!check(personalForm, binding, trip, model)) {
             return form(trip, user, personalForm, null, NEW_TITLE, request, model);
         }
@@ -190,14 +175,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                               @CurrentUser UserPrincipal principal,
                               HttpServletRequest request,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         PersonalExpense expense = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
         PersonalExpenseForm form = PersonalExpenseForm.from(expense);
         model.addAttribute("personalForm", form);
@@ -221,14 +201,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         PersonalExpense before = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
         if (!check(personalForm, binding, trip, model)) {
             return form(trip, user, personalForm, expenseId, EDIT_TITLE, request, model);
@@ -259,14 +234,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         PersonalExpense expense = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
         personalExpenseService.deletePersonalExpense(expenseId, user.getId());
         log.info("Personal expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
@@ -285,14 +255,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         PersonalExpenseSummaryResponse summary = personalExpenseService.getPersonalSummary(user.getId(), tripId);
         String budget = summary.getBudget() != null ? summary.getBudget().stripTrailingZeros().toPlainString() : null;
         return budgetForm(trip, user, budget, null, request, model);
@@ -312,14 +277,9 @@ public class PersonalExpenseWebController extends BaseWebController {
                             HttpServletRequest request,
                             HttpServletResponse response,
                             Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String typed = budget == null ? "" : budget.trim().replace(",", "");
         BigDecimal amount = null;
         String problem = null;

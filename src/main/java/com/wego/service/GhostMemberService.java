@@ -211,7 +211,7 @@ public class GhostMemberService {
         TripMember targetMember = tripMemberRepository.findByTripIdAndUserId(tripId, targetUserId)
                 .orElseThrow(() -> new ValidationException("TARGET_NOT_MEMBER", "目標用戶不是行程成員"));
         if (targetMember.getRole() == Role.OWNER) {
-            throw new ValidationException("CANNOT_MERGE_TO_OWNER", "不能將虛擬成員合併給行程擁有者");
+            throw new ValidationException("CANNOT_MERGE_TO_OWNER", "不能將虛擬成員合併給行程建立者");
         }
 
         // 1. Bulk update Expense.paidBy

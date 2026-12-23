@@ -117,10 +117,7 @@ public class TripController extends BaseWebController {
      */
     @GetMapping
     public String listTrips(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         addList(user, request, model);
         return LIST_VIEW;
     }
@@ -136,9 +133,7 @@ public class TripController extends BaseWebController {
     @PostMapping("/intro")
     public String closeIntro(@CurrentUser UserPrincipal principal, HttpServletRequest request,
                              HttpServletResponse response) {
-        if (getCurrentUser(principal) == null) {
-            return "redirect:/login";
-        }
+        signedIn(principal);
         response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(INTRO_COOKIE, "seen")
                 .path("/")
                 .maxAge(Duration.ofDays(365))
@@ -158,10 +153,7 @@ public class TripController extends BaseWebController {
      */
     @GetMapping("/create")
     public String showCreateForm(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("tripForm", new TripForm("", "", "", ""));
         return createForm(user, request, model);
     }
@@ -184,10 +176,7 @@ public class TripController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         Checked form = check(title, description, startDate, endDate, coverImage, model);
         if (!form.ok()) {
@@ -228,15 +217,9 @@ public class TripController extends BaseWebController {
                                   @CurrentUser UserPrincipal principal,
                                   HttpServletRequest request,
                                   Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
 
         addOverview(trip, user, request, model);
         // An open page asking again (X-WeGo-Refresh): what the overview shows, and its title
@@ -255,16 +238,11 @@ public class TripController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError("/trips/" + id, OWNER_ONLY);
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        if (!open.isOwner()) {
+            throw new SentBackException(open.base(), OWNER_ONLY);
         }
 
         model.addAttribute("tripForm", new TripForm(trip.getTitle(), trip.getDescription(),
@@ -295,17 +273,12 @@ public class TripController extends BaseWebController {
                              HttpServletRequest request,
                              HttpServletResponse response,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String overview = "/trips/" + id;
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError(overview, OWNER_ONLY);
+        if (!open.isOwner()) {
+            throw new SentBackException(overview, OWNER_ONLY);
         }
 
         Checked form = check(title, description, startDate, endDate, coverImage, model);
@@ -335,9 +308,6 @@ public class TripController extends BaseWebController {
             return redirectWithSuccess(overview, SAVED);
         }
         TripResponse saved = loadTrip(id, user.getId());
-        if (saved == null) {
-            return tripNotFound();
-        }
         addOverview(saved, user, request, model);
         response.setHeader("HX-Retarget", "#main-content");
         response.setHeader("HX-Reswap", "outerHTML");
@@ -374,17 +344,12 @@ public class TripController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(id, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(id, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         String overview = "/trips/" + id;
-        if (!isOwner(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError(overview, DELETE_OWNER_ONLY);
+        if (!open.isOwner()) {
+            throw new SentBackException(overview, DELETE_OWNER_ONLY);
         }
         if (!isHtmx(request) && !"true".equals(confirmed)) {
             model.addAttribute("deleteAction", overview + "/delete");

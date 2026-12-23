@@ -70,7 +70,7 @@ public class DocumentWebController extends BaseWebController {
     static final String NO_SPACE = "這個行程的文件空間（100 MB）放不下這個檔案，請先刪掉用不到的文件。";
     static final String NOT_STORED = "檔案沒有傳上去，請再試一次。";
     static final String NAME_TOO_LONG = "名稱最多 " + NAME_MAX + " 個字。";
-    static final String VIEW_ONLY = "你在這個行程只能檢視，不能上傳文件。";
+    static final String UPLOAD_VIEW_ONLY = "你在這個行程只能檢視，不能上傳文件。";
 
     private final DocumentService documentService;
     private final ActivityService activityService;
@@ -89,14 +89,9 @@ public class DocumentWebController extends BaseWebController {
                                 @CurrentUser UserPrincipal principal,
                                 HttpServletRequest request,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, null, request, model);
         // An open page asking again (X-WeGo-Refresh): the list and the summary
         return isRefresh(request) ? UPDATE_FRAGMENT : VIEW;
@@ -116,16 +111,11 @@ public class DocumentWebController extends BaseWebController {
                                          @CurrentUser UserPrincipal principal,
                                          HttpServletRequest request,
                                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            return redirectWithError(page(tripId), VIEW_ONLY);
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
+        if (!open.canEdit()) {
+            throw new SentBackException(page(tripId), UPLOAD_VIEW_ONLY);
         }
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         String where = activityId != null ? "stop:" + activityId : "";
@@ -154,14 +144,9 @@ public class DocumentWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         String name = description != null ? description.strip() : "";
         String kind = DocumentViewHelper.categoryOf(category);
@@ -217,14 +202,9 @@ public class DocumentWebController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         DocumentResponse doc = documentService.getDocument(tripId, documentId, user.getId());
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         DocumentViewHelper.Detail detail = documentViewHelper.detail(trip, doc, stops,
@@ -259,14 +239,9 @@ public class DocumentWebController extends BaseWebController {
                          HttpServletRequest request,
                          HttpServletResponse response,
                          Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         DocumentResponse doc = documentService.getDocument(tripId, documentId, user.getId());
         documentService.deleteDocument(tripId, documentId, user.getId());
         log.info("Document {} of trip {} deleted by user {}", documentId, tripId, user.getId());

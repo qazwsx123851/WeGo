@@ -2,6 +2,7 @@ package com.wego.controller.web;
 
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,5 +41,27 @@ final class WebTestSupport {
         String header = result.getResponse().getHeader("HX-Trigger");
         assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
         return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
+    }
+
+    /**
+     * The person was sent back to a page of theirs and told why.
+     *
+     * @contract
+     *   - post: passes when the answer leads to page — a redirect, or for an htmx request
+     *           a 200 whose HX-Redirect names it — and the `error` message for that page
+     *           is reason
+     */
+    static ResultMatcher sentBack(String page, String reason) {
+        return result -> {
+            String told = result.getResponse().getHeader("HX-Redirect");
+            if (told != null) {
+                assertThat(result.getResponse().getStatus()).as("status of an htmx answer").isEqualTo(200);
+                assertThat(told).as("HX-Redirect").isEqualTo(page);
+            } else {
+                assertThat(result.getResponse().getStatus()).as("status").isEqualTo(302);
+                assertThat(result.getResponse().getRedirectedUrl()).as("redirect").isEqualTo(page);
+            }
+            assertThat(result.getFlashMap().get("error")).as("the message for the page").isEqualTo(reason);
+        };
     }
 }

@@ -64,14 +64,9 @@ public class SettlementWebController extends BaseWebController {
                                  @CurrentUser UserPrincipal principal,
                                  HttpServletRequest request,
                                  Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, model);
         // An open page asking again (X-WeGo-Refresh): the board alone
         return isRefresh(request) ? BOARD_FRAGMENT : VIEW;
@@ -95,14 +90,9 @@ public class SettlementWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         boolean recorded = settlementService.recordPayment(tripId, from, to, amount, user.getId());
         return changed(trip, user, recorded ? null : NOT_ASKED_ANY_MORE, request, model);
     }
@@ -121,14 +111,9 @@ public class SettlementWebController extends BaseWebController {
                            @CurrentUser UserPrincipal principal,
                            HttpServletRequest request,
                            Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         settlementService.removePayment(tripId, payment, user.getId());
         return changed(trip, user, null, request, model);
     }

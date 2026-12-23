@@ -54,10 +54,7 @@ public class GlobalDocumentController extends BaseWebController {
     public String showDocumentOverview(@CurrentUser UserPrincipal principal,
                                        @RequestParam(required = false) String search,
                                        Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         String asked = search != null && !search.isBlank() ? search.strip() : null;
         if (asked != null && asked.length() > SEARCH_MAX) {

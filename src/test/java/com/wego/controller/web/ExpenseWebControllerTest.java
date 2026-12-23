@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.sentBack;
 import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
@@ -485,13 +486,13 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403")
+        @DisplayName("as a viewer - sent back to the list and told why")
         void new_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithExpenses();
 
-            mockMvc.perform(htmx(get(base() + "/expenses/create"))).andExpect(status().isForbidden());
-            mockMvc.perform(get(base() + "/expenses/new").with(oidcLogin())).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/expenses/create"))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
+            mockMvc.perform(get(base() + "/expenses/new").with(oidcLogin())).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
         }
 
         @Test
@@ -828,13 +829,13 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403, and nothing is saved")
+        @DisplayName("as a viewer - sent back to the list and told why, and nothing is saved")
         void create_viewer_shouldReturn403() throws Exception {
             asViewer();
             tripWithExpenses();
 
-            mockMvc.perform(validForm(htmx(post(base() + "/expenses")))).andExpect(status().isForbidden());
-            mockMvc.perform(validForm(post(base() + "/expenses").with(oidcLogin()))).andExpect(status().isForbidden());
+            mockMvc.perform(validForm(htmx(post(base() + "/expenses")))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
+            mockMvc.perform(validForm(post(base() + "/expenses").with(oidcLogin()))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
             verify(expenseService, never()).createExpense(any(), any(), any());
         }
 
@@ -1057,7 +1058,7 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403; an expense that does not exist - 404")
+        @DisplayName("as a viewer - sent back to the list and told why; an expense that does not exist - 404")
         void edit_forbiddenAndNotFound() throws Exception {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);
             tripWithExpenses(ramen);
@@ -1066,7 +1067,7 @@ class ExpenseWebControllerTest {
             mockMvc.perform(htmx(get(base() + "/expenses/" + missing + "/edit"))).andExpect(status().isNotFound());
 
             asViewer();
-            mockMvc.perform(htmx(get(base() + "/expenses/" + ramen.getId() + "/edit"))).andExpect(status().isForbidden());
+            mockMvc.perform(htmx(get(base() + "/expenses/" + ramen.getId() + "/edit"))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
         }
     }
 
@@ -1181,7 +1182,7 @@ class ExpenseWebControllerTest {
         }
 
         @Test
-        @DisplayName("as a viewer - 403; an expense of another trip - 404; the service refuses - 403")
+        @DisplayName("as a viewer - sent back to the list and told why; an expense of another trip - 404; the service refuses - 403")
         void update_refused() throws Exception {
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
@@ -1193,7 +1194,7 @@ class ExpenseWebControllerTest {
             mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(status().isForbidden());
 
             asViewer();
-            mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(status().isForbidden());
+            mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(sentBack(base() + "/expenses", BaseWebController.VIEW_ONLY));
             verify(expenseService, never()).updateExpense(eq(elsewhere.getId()), any(), any());
         }
     }

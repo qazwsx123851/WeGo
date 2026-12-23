@@ -107,12 +107,12 @@ public class PermissionChecker {
      *
      * @contract
      *   - pre: tripId != null, userId != null
-     *   - pre: toDoWhat ends the sentence "只有行程擁有者可以…", e.g. "刪除行程"
+     *   - pre: toDoWhat ends the sentence "只有行程建立者可以…", e.g. "刪除行程"
      *   - throws: ForbiddenException unless {@link #canManageMembers} (the owner)
      */
     public void requireOwner(UUID tripId, UUID userId, String toDoWhat) {
         if (!canManageMembers(tripId, userId)) {
-            throw new ForbiddenException("只有行程擁有者可以" + toDoWhat + "。");
+            throw new ForbiddenException("只有行程建立者可以" + toDoWhat + "。");
         }
     }
 

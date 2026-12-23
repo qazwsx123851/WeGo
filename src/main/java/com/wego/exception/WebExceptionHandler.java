@@ -1,6 +1,11 @@
 package com.wego.exception;
 
+import com.wego.controller.web.BaseWebController;
 import com.wego.controller.web.ErrorPage;
+import com.wego.controller.web.Redirects;
+import com.wego.controller.web.SentBackException;
+import com.wego.controller.web.SignInNeededException;
+import com.wego.controller.web.TripUnavailableException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
@@ -21,13 +26,51 @@ import org.springframework.web.servlet.ModelAndView;
  * Only applies to controllers in the web package.
  *
  * @contract
- *   - post: every exception is answered with the error page (error/error, ErrorPage) and its status
+ *   - post: every exception is answered with the error page (error/error, ErrorPage) and its status,
+ *           except the two that mean "go elsewhere": nobody signed in, a trip that cannot be opened, something the person may not do here
  */
 @Slf4j
 @Order(1)
 @ControllerAdvice(basePackages = "com.wego.controller.web")
 public class WebExceptionHandler {
 
+
+    /**
+     * Nobody is signed in.
+     *
+     * @contract
+     *   - post: redirect to the sign-in page
+     */
+    @ExceptionHandler(SignInNeededException.class)
+    public String handleSignInNeeded(SignInNeededException ex) {
+        return "redirect:/login";
+    }
+
+    /**
+     * The trip of the request cannot be opened by the person asking.
+     *
+     * @contract
+     *   - post: to the trip list, with the message that says so; an htmx request is told
+     *           to go there (HX-Redirect) instead of being redirected inside itself
+     */
+    @ExceptionHandler(TripUnavailableException.class)
+    public String handleTripUnavailable(TripUnavailableException ex, HttpServletRequest request,
+                                        HttpServletResponse response) {
+        log.warn("{} ({} {})", ex.getMessage(), request.getMethod(), request.getRequestURI());
+        return Redirects.withFlash(request, response, "/trips", "error", BaseWebController.TRIP_NOT_FOUND);
+    }
+
+    /**
+     * The person may not do here what they asked for.
+     *
+     * @contract
+     *   - post: back to the page the controller named, with its reason as the message
+     */
+    @ExceptionHandler(SentBackException.class)
+    public String handleSentBack(SentBackException ex, HttpServletRequest request, HttpServletResponse response) {
+        log.info("Sent back to {} from {} {}", ex.page(), request.getMethod(), request.getRequestURI());
+        return Redirects.withFlash(request, response, ex.page(), "error", ex.getMessage());
+    }
 
     /**
      * Handles ResourceNotFoundException for web controllers.

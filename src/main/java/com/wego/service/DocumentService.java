@@ -317,7 +317,7 @@ public class DocumentService {
         boolean isOwner = permissionChecker.canDelete(document.getTripId(), userId);
 
         if (!isUploader && !isOwner) {
-            throw new ForbiddenException("你沒有權限刪除這個檔案：只有上傳的人和行程擁有者可以。");
+            throw new ForbiddenException("你沒有權限刪除這個檔案：只有上傳的人和行程建立者可以。");
         }
 
         // Delete from storage

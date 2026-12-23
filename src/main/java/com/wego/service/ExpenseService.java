@@ -302,7 +302,7 @@ public class ExpenseService {
 
         if (!isCreator && !canDeleteAsOwner) {
             permissionChecker.requireEdit(expense.getTripId(), userId);
-            throw new ForbiddenException("只有記這筆花費的人和行程擁有者可以刪除它。");
+            throw new ForbiddenException("只有記這筆花費的人和行程建立者可以刪除它。");
         }
 
         UUID tripId = expense.getTripId();

@@ -349,7 +349,7 @@ class DocumentWebControllerTest {
             mockMvc.perform(get(page() + "/new").with(oidcLogin()))
                     .andExpect(status().is3xxRedirection())
                     .andExpect(redirectedUrl(page()))
-                    .andExpect(flash().attribute("error", DocumentWebController.VIEW_ONLY));
+                    .andExpect(flash().attribute("error", DocumentWebController.UPLOAD_VIEW_ONLY));
         }
 
         @Test

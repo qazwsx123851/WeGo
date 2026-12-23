@@ -49,10 +49,7 @@ public class ProfileController extends BaseWebController {
      */
     @GetMapping
     public String showProfile(@CurrentUser UserPrincipal principal, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("profile", userService.getUserProfile(user));
         return VIEW;
     }
@@ -72,10 +69,7 @@ public class ProfileController extends BaseWebController {
      */
     @GetMapping("/edit")
     public String showEditForm(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
         model.addAttribute("nickname", user.getNickname());
         return form(user, request, model);
     }
@@ -106,10 +100,7 @@ public class ProfileController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
+        User user = signedIn(principal);
 
         // The service takes markup out of a name; judge what will be left of it
         String name = nickname != null ? nickname.replaceAll("<[^>]*>", "").strip() : "";

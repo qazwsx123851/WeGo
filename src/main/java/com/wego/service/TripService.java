@@ -425,7 +425,7 @@ public class TripService {
                 .orElseThrow(() -> ResourceNotFoundException.withCode("MEMBER_NOT_FOUND", "找不到此成員"));
 
         if (member.getRole() == Role.OWNER) {
-            throw new ForbiddenException("不能移除行程擁有者。");
+            throw new ForbiddenException("不能移除行程建立者。");
         }
 
         if (targetUserId.equals(requesterId)) {

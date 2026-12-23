@@ -411,7 +411,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 - 表單要自己送出時（文件的上傳要顯示進度，htmx 用的 fetch 做不到）：看 `js/pages/documents.js`。表單本身仍是一般的 `<form method="post">`（沒有 JavaScript 時照常送出、轉向）；腳本攔下送出，用 `XMLHttpRequest` 帶 `HX-Request: true` 與 CSRF 標頭送到同一個網址，controller 不用分兩種寫法。回應交給 `lib/fragment.js` 的 `placeAnswer({ text, header, target })`：它照 htmx 的方式處理 `HX-Retarget`、`HX-Reswap`、`hx-swap-oob` 與 `HX-Trigger`，所以抽屜會關、清單與摘要會換、通知會出現。能在送出前判斷的錯誤（沒選檔案、太大、格式不符）由純函式判斷（`lib/upload.js`，有單元測試），訊息由伺服器放在表單的 `data-msg-*` 上，兩邊說的是同一句話。
 - 檔案欄位用 `fragments/ui/form :: file`（參數 `invalid`、`message`）；錯誤寫在欄位下面的 `{testid}-error`，不出通知。
 - 本機與 E2E 的檔案：`e2e` profile 用 `MockStorageClient`（存在記憶體裡，重啟就沒了）；其他 profile 用 `SupabaseStorageClient`，沒設定金鑰時上傳會回「檔案沒有傳上去」。
-- 找不到行程或沒有權限：`return tripNotFound();`（回行程列表並顯示原因）。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
+- handler 的第一行是 `OpenTrip open = openTrip(tripId, principal);`（會改行程的用 `openTripToEdit`）：拿到使用者與行程（`open.user()`、`open.trip()`、`open.base()`、`open.canEdit()`、`open.isOwner()`）。沒登入、找不到行程或沒有權限看、不能編輯，都由它丟例外、`WebExceptionHandler` 回答（轉到登入頁、回行程列表並顯示原因、403 頁），handler 不用自己判斷。只需要使用者時用 `signedIn(principal)`。其他要帶訊息的轉向用 `redirectWithError`／`redirectWithSuccess`，不用 `?error=xxx`（沒有頁面讀它）。
 
 ### 抽屜有網址
 

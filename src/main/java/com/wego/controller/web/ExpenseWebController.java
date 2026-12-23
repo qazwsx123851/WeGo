@@ -95,14 +95,9 @@ public class ExpenseWebController extends BaseWebController {
                                @CurrentUser UserPrincipal principal,
                                HttpServletRequest request,
                                Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         addBoard(trip, user, null, request, model);
         // An open page asking again (X-WeGo-Refresh): the list and the totals
         return isRefresh(request) ? LIST_UPDATE_FRAGMENT : LIST_VIEW;
@@ -124,15 +119,9 @@ public class ExpenseWebController extends BaseWebController {
                              @CurrentUser UserPrincipal principal,
                              HttpServletRequest request,
                              Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ExpenseForm form = ExpenseForm.blank(trip.getBaseCurrency(), viewerTime.today(request), user.getId(),
                 expenseViewHelper.peopleOf(trip));
         ActivityResponse stop = stopOf(tripId, activityId, user);
@@ -163,15 +152,9 @@ public class ExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
         if (stopOf(tripId, expenseForm.getActivityId(), user) == null) {
             expenseForm.setActivityId(null);
         }
@@ -193,14 +176,9 @@ public class ExpenseWebController extends BaseWebController {
                               @CurrentUser UserPrincipal principal,
                               HttpServletRequest request,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         ExpenseResponse expense = expenseOf(tripId, expenseId, user);
         TripResponse.MemberSummary member = findCurrentMember(trip, user.getId());
         ActivityResponse stop = stopOf(tripId, expense.getActivityId(), user);
@@ -231,15 +209,9 @@ public class ExpenseWebController extends BaseWebController {
                               @CurrentUser UserPrincipal principal,
                               HttpServletRequest request,
                               Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ExpenseForm form = ExpenseForm.from(expenseOf(tripId, expenseId, user));
         model.addAttribute("expenseForm", form);
         return form(trip, user, form, expenseId, EDIT_TITLE, request, model);
@@ -263,15 +235,9 @@ public class ExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
-        requireEdit(trip, user);
+        OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
+        User user = open.user();
+        TripResponse trip = open.trip();
         ExpenseResponse existing = expenseOf(tripId, expenseId, user);
         expenseForm.setActivityId(existing.getActivityId());
         if (!check(expenseForm, binding, trip, model)) {
@@ -297,14 +263,9 @@ public class ExpenseWebController extends BaseWebController {
                                 HttpServletRequest request,
                                 HttpServletResponse response,
                                 Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         expenseOf(tripId, expenseId, user);
         expenseService.deleteExpense(expenseId, user.getId());
         log.info("Expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
@@ -325,14 +286,9 @@ public class ExpenseWebController extends BaseWebController {
                                  @CurrentUser UserPrincipal principal,
                                  HttpServletRequest request,
                                  Model model) {
-        User user = getCurrentUser(principal);
-        if (user == null) {
-            return "redirect:/login";
-        }
-        TripResponse trip = loadTrip(tripId, user.getId());
-        if (trip == null) {
-            return tripNotFound();
-        }
+        OpenTrip open = openTrip(tripId, principal);
+        User user = open.user();
+        TripResponse trip = open.trip();
         UUID userId = user.getId();
         model.addAttribute("stats", expenseChartViewHelper.stats(
                 figures("categories", tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
@@ -356,16 +312,6 @@ public class ExpenseWebController extends BaseWebController {
         } catch (RuntimeException e) {
             log.warn("Failed to load the {} statistics of trip {}", what, tripId, e);
             return null;
-        }
-    }
-
-    private static String tripBase(UUID tripId) {
-        return "/trips/" + tripId;
-    }
-
-    private void requireEdit(TripResponse trip, User user) {
-        if (!canEdit(findCurrentMember(trip, user.getId()))) {
-            throw new ForbiddenException("No permission to edit this trip");
         }
     }
 
