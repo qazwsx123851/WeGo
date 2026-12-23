@@ -19,26 +19,11 @@
 import htmx from 'htmx.org';
 import { confirm } from './elements/wego-dialog.js';
 import { notifyError, toast } from './elements/wego-toast-region.js';
-import { setButtonState } from './lib/button-state.js';
+import { setButtonState, submitButtonOf } from './lib/button-state.js';
 import { csrfHeaders } from './lib/csrf.js';
 import { isOffline } from './lib/offline-state.js';
+import { NETWORK_ERROR, messageForStatus } from './lib/request-messages.js';
 import { tabHeaders } from './lib/tab.js';
-
-/* global WeGo */
-
-const MESSAGES = {
-  401: '登入已過期，請重新登入後再試一次。',
-  403: '沒有權限執行這個操作，或登入已過期。請重新整理頁面後再試一次。',
-  404: '找不到這筆資料，可能已被其他成員刪除。請重新整理頁面。',
-  server: '伺服器發生錯誤，請稍後再試。',
-  other: '操作沒有完成，請重新整理頁面後再試一次。',
-  network: '網路連線有問題，請檢查連線後再試一次。',
-};
-
-export function messageForStatus(status) {
-  if (MESSAGES[status]) return MESSAGES[status];
-  return status >= 500 ? MESSAGES.server : MESSAGES.other;
-}
 
 export function setupHtmx() {
   // An error response is an error page, not a fragment: leave the page as it is.
@@ -91,11 +76,11 @@ export function setupHtmx() {
 
   // A form sent by htmx: its button shows that it is being sent, and cannot be pressed twice
   document.addEventListener('htmx:before:request', (event) => {
-    const button = submitButtonOf(event.detail.ctx);
+    const button = buttonOf(event.detail.ctx);
     if (button) setButtonState(button, 'loading');
   });
   document.addEventListener('htmx:finally:request', (event) => {
-    const button = submitButtonOf(event.detail.ctx);
+    const button = buttonOf(event.detail.ctx);
     if (button?.isConnected) setButtonState(button, null);
   });
 
@@ -109,15 +94,12 @@ export function setupHtmx() {
       toast({ type: 'warning', title: '這一筆還沒在這台裝置上開過', message: '離線中只看得到開過的內容。' });
       return;
     }
-    notifyError(MESSAGES.network);
+    notifyError(NETWORK_ERROR);
   });
 }
 
 /** The `.ui-btn` that sent the form of this request, if a form sent it. */
-function submitButtonOf(ctx) {
+function buttonOf(ctx) {
   const source = ctx.sourceElement;
-  if (!(source instanceof HTMLFormElement)) return null;
-  const submitter = ctx.request?.submitter;
-  if (submitter?.matches?.('.ui-btn')) return submitter;
-  return source.querySelector('.ui-btn[type="submit"]');
+  return source instanceof HTMLFormElement ? submitButtonOf(source, ctx.request?.submitter) : null;
 }

@@ -77,7 +77,7 @@ export function setupButtons() {
   // the pressed button's name and value are already in the form data
   document.addEventListener('submit', (event) => {
     const form = event.target;
-    const submitter = event.submitter?.matches?.('.ui-btn') ? event.submitter : form.querySelector?.('.ui-btn[type="submit"]');
+    const submitter = submitButtonOf(form, event.submitter);
     if (!submitter) return;
     setTimeout(() => {
       if (!event.defaultPrevented) setButtonState(submitter, 'loading');
@@ -89,4 +89,16 @@ export function setupButtons() {
     if (!event.persisted) return;
     for (const button of document.querySelectorAll('.ui-btn[data-state]')) setButtonState(button, null);
   });
+}
+
+/**
+ * The `.ui-btn` that shows a form is being sent.
+ *
+ * @param {Element} form
+ * @param {Element | null | undefined} submitter the button that sent it, when the event says
+ * @returns {Element | null} that button when it is a `.ui-btn`; else the form's own submit button
+ */
+export function submitButtonOf(form, submitter) {
+  if (submitter?.matches?.('.ui-btn')) return submitter;
+  return form.querySelector?.('.ui-btn[type="submit"]') ?? null;
 }

@@ -145,10 +145,14 @@
 
 ## 7. 前端、模板、E2E
 
-- [ ] 7.1 頁面自己送寫入的共用函式（`route.js:127–153`、`documents.js:94–136`：CSRF、`tabHeaders()`、`HX-Request`、`ownWrite()`、轉去登入、狀態訊息）
-- [ ] 7.2 `messageForStatus` 從 `htmx-setup.js` 搬到 `lib/`；網路錯誤的文字一份（`route.js:37`、`htmx-setup.js:35`）
-- [ ] 7.3 `pages/assistant.js`（`setupAssistant` 253 行）分成回覆解析、訊息的 DOM、傳輸、控制
-- [ ] 7.4 小的重複：送出鈕的尋找（3 份）、有按修飾鍵的點擊（3 份）、`FOCUSABLE`（`live.js:62` 與 `focus.js:23` 已經不同）、沒用到的 `/* global WeGo */`
+- [x] 7.1 頁面自己送寫入的共用函式（`route.js:127–153`、`documents.js:94–136`：CSRF、`tabHeaders()`、`HX-Request`、`ownWrite()`、轉去登入、狀態訊息）
+  - 結果：`lib/page-write.js`：`writeHeaders()`（`HX-Request`、CSRF、分頁名稱）與 `postForm(url, body)`（算成自己的寫入、沒回應與非 2xx 的通知、被轉去登入）。路線頁的 `sendOrder` 從 27 行變 4 行；上傳要進度所以仍用 XHR，只共用 `writeHeaders()` 與狀態訊息
+- [x] 7.2 `messageForStatus` 從 `htmx-setup.js` 搬到 `lib/`；網路錯誤的文字一份（`route.js:37`、`htmx-setup.js:35`）
+  - 結果：`lib/request-messages.js`：`messageForStatus` 與 `NETWORK_ERROR` 各一份（`htmx-setup.js`、路線頁、文件頁共用），加 `test/request-messages.test.js`。頁面腳本不再 import `htmx-setup.js`
+- [x] 7.3 `pages/assistant.js`（`setupAssistant` 253 行）分成回覆解析、訊息的 DOM、傳輸、控制
+  - 結果：`pages/assistant.js` 563 → 209 行（只剩控制）；`lib/assistant-reply.js`（回覆解析，純函式，原有 14 個單元測試改指這裡）、`lib/assistant-messages.js`（訊息的 DOM）、`lib/assistant-transport.js`（`assistantAt(endpoint)`：串流、退回一次回覆、逾時）
+- [x] 7.4 小的重複：送出鈕的尋找（3 份）、有按修飾鍵的點擊（3 份）、`FOCUSABLE`（`live.js:62` 與 `focus.js:23` 已經不同）、沒用到的 `/* global WeGo */`
+  - 結果：`lib/click.js` 的 `isPlainClick`（導覽、抽屜連結、路線頁的日期分頁）；`submitButtonOf(form, submitter)` 在 `lib/button-state.js`（htmx、一般表單、上傳共用；`dev-ui.entry.js` 是另一個打包檔，依「進入點只匯入沒有狀態的模組」留著自己那一行）；`FOCUSABLE` 只留 `lib/focus.js` 那一份（不含隱藏欄位），`live.js` 改用它；兩個沒用到的 `/* global WeGo */` 刪掉
 - [ ] 7.5 模板：抽屜表單的「取消＋儲存」（8 個表單）收進 `fragments/ui/sheet`；幣別選單（`expense/fragments.html:299`、`personal-fragments.html:147`）；暫時成員的頭像（5 處手寫）加進 `card :: avatar`
 - [ ] 7.6 E2E：`expectOpen`、`expectClosed`、`markDocument`、`isSameDocument`（各 6 個 spec）、`path()`（9 個、兩種意思）、等 `data-app-js` 的那一行（80 次）收進 fixtures；`apiPost`／`apiPut` 合一
 

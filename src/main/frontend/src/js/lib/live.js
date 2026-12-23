@@ -37,7 +37,7 @@
 import { toast } from '../elements/wego-toast-region.js';
 import { announce } from './announce.js';
 import { featureOn } from './features.js';
-import { hasOpenLayer } from './focus.js';
+import { FOCUSABLE, hasOpenLayer } from './focus.js';
 import { refreshRegion } from './fragment.js';
 import {
   areasOf, concerns, createPending, EVERYTHING, missedSomething, noteFor, sentenceFor,
@@ -58,8 +58,6 @@ const RETRY_MS = [2000, 6000];
 const TOAST_EVERY_MS = 8000;
 /** How often a refused connection is tried again when the page comes back into view. */
 const MAX_REFUSALS = 3;
-
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Counts the reader's own changes: a fetch that one of them overtook is thrown away. */
 let writes = 0;

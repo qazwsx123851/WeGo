@@ -20,7 +20,8 @@
  * `openLayer`.
  */
 
-const FOCUSABLE = [
+/** What Tab can stop at. A hidden field is not one, whatever its attributes say. */
+export const FOCUSABLE = [
   'a[href]',
   'button:not([disabled])',
   'input:not([disabled]):not([type="hidden"])',

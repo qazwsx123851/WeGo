@@ -12,6 +12,7 @@
  * From 1024px the same element is the rail on the left (components/nav.css); it does not
  * fold there.
  */
+import { isPlainClick } from '../lib/click.js';
 import { createSlider } from '../lib/slide.js';
 
 const COMPACT_AFTER_PX = 40; // near the top of the page the bar stays open
@@ -64,7 +65,7 @@ export class WegoNav extends HTMLElement {
     const item = event.target.closest('.ui-nav__item');
     if (!item) return;
     // Opening in a new tab or window leaves this page where it is
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!isPlainClick(event)) return;
     // An item that does not lead to a page (the demo's 文件, which asks to sign up)
     if (item.getAttribute('href') === '#') return;
     this.#moveTo(item, true);
