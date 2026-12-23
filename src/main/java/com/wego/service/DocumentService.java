@@ -370,7 +370,7 @@ public class DocumentService {
      * @throws ForbiddenException if user has no view permission
      */
     @Transactional(readOnly = true)
-    public List<DocumentResponse> getDocumentsByActivity(UUID activityId, UUID tripId, UUID userId) {
+    public List<DocumentResponse> getDocumentsByActivity(UUID tripId, UUID activityId, UUID userId) {
         log.debug("Getting documents for activity {} in trip {} by user {}", activityId, tripId, userId);
 
         permissionChecker.requireView(tripId, userId);

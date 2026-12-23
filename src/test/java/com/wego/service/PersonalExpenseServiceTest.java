@@ -16,6 +16,7 @@ import com.wego.entity.Trip;
 import com.wego.entity.TripMember;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
+import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.ExpenseSplitRepository.AutoSplitProjection;
@@ -133,7 +134,7 @@ class PersonalExpenseServiceTest {
             when(ghostMemberRepository.findAllById(Set.of(placeholderId))).thenReturn(List.of(
                     GhostMember.builder().id(placeholderId).tripId(tripId).displayName("美香").build()));
 
-            List<PersonalExpenseItemResponse> items = personalExpenseService.getPersonalExpenses(userId, tripId);
+            List<PersonalExpenseItemResponse> items = personalExpenseService.getPersonalExpenses(tripId, userId);
 
             assertThat(items).hasSize(1);
             assertThat(items.get(0).getPaidByName()).isEqualTo("美香");
@@ -192,7 +193,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(List.of(manualDay1, manualNullDate));
 
             List<PersonalExpenseItemResponse> result =
-                    personalExpenseService.getPersonalExpenses(userId, tripId);
+                    personalExpenseService.getPersonalExpenses(tripId, userId);
 
             assertThat(result).hasSize(3);
             // Day1 (2024-03-01) first
@@ -211,7 +212,7 @@ class PersonalExpenseServiceTest {
         void getPersonalExpenses_nonMember_throwsForbiddenException() {
             when(permissionChecker.isMember(tripId, userId)).thenReturn(false);
 
-            assertThatThrownBy(() -> personalExpenseService.getPersonalExpenses(userId, tripId))
+            assertThatThrownBy(() -> personalExpenseService.getPersonalExpenses(tripId, userId))
                     .isInstanceOf(ForbiddenException.class);
         }
 
@@ -242,7 +243,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(List.of());
 
             List<PersonalExpenseItemResponse> result =
-                    personalExpenseService.getPersonalExpenses(userId, tripId);
+                    personalExpenseService.getPersonalExpenses(tripId, userId);
 
             assertThat(result).hasSize(1);
             // 10000 * 0.2049 = 2049.00
@@ -271,7 +272,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(List.of(manual));
 
             List<PersonalExpenseItemResponse> result =
-                    personalExpenseService.getPersonalExpenses(userId, tripId);
+                    personalExpenseService.getPersonalExpenses(tripId, userId);
 
             assertThat(result).hasSize(1);
             // Fallback: original amount used as-is
@@ -297,7 +298,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(List.of(twdExpense));
 
             List<PersonalExpenseItemResponse> result =
-                    personalExpenseService.getPersonalExpenses(userId, tripId);
+                    personalExpenseService.getPersonalExpenses(tripId, userId);
 
             assertThat(result).hasSize(1);
             assertThat(result.get(0).getAmount()).isEqualByComparingTo(new BigDecimal("100.00"));
@@ -335,7 +336,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(List.of());
 
             List<PersonalExpenseItemResponse> result =
-                    personalExpenseService.getPersonalExpenses(userId, tripId);
+                    personalExpenseService.getPersonalExpenses(tripId, userId);
 
             assertThat(result).hasSize(1);
             PersonalExpenseItemResponse item = result.get(0);
@@ -382,7 +383,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.empty());
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getTotalAmount()).isEqualByComparingTo(new BigDecimal("100.00"));
         }
@@ -409,7 +410,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.empty());
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getTotalAmount()).isEqualByComparingTo(new BigDecimal("50.00"));
         }
@@ -449,7 +450,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.empty());
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getDailyAmounts()).containsKey(LocalDate.of(2024, 3, 1));
             assertThat(result.getDailyAmounts()).containsKey(LocalDate.of(2024, 3, 2));
@@ -470,7 +471,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.empty());
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getBudgetStatus()).isEqualTo(BudgetStatus.NONE);
             assertThat(result.getBudget()).isNull();
@@ -505,7 +506,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.of(member));
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getBudgetStatus()).isEqualTo(BudgetStatus.RED);
             assertThat(result.getBudgetOverage()).isNotNull();
@@ -558,7 +559,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.of(member));
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             BudgetStatus expected = BudgetStatus.valueOf(expectedStatus);
             assertThat(result.getBudgetStatus()).isEqualTo(expected);
@@ -593,7 +594,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.of(member));
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getBudgetStatus()).isEqualTo(BudgetStatus.GREEN);
             assertThat(result.getBudgetOverage()).isNull();
@@ -628,7 +629,7 @@ class PersonalExpenseServiceTest {
                     .thenReturn(Optional.of(member));
 
             PersonalExpenseSummaryResponse result =
-                    personalExpenseService.getPersonalSummary(userId, tripId);
+                    personalExpenseService.getPersonalSummary(tripId, userId);
 
             assertThat(result.getBudgetStatus()).isEqualTo(BudgetStatus.YELLOW);
             assertThat(result.getBudgetOverage()).isNull();
@@ -666,7 +667,7 @@ class PersonalExpenseServiceTest {
                     .build();
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(savedExpense);
 
-            personalExpenseService.createPersonalExpense(userId, tripId, request);
+            personalExpenseService.createPersonalExpense(tripId, request, userId);
 
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getUserId()).isEqualTo(userId);
@@ -688,7 +689,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             assertThatThrownBy(() ->
-                    personalExpenseService.createPersonalExpense(userId, tripId, request))
+                    personalExpenseService.createPersonalExpense(tripId, request, userId))
                     .isInstanceOf(ValidationException.class);
         }
 
@@ -707,7 +708,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             assertThatThrownBy(() ->
-                    personalExpenseService.createPersonalExpense(userId, tripId, request))
+                    personalExpenseService.createPersonalExpense(tripId, request, userId))
                     .isInstanceOf(ValidationException.class);
         }
 
@@ -732,7 +733,7 @@ class PersonalExpenseServiceTest {
                     .build();
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(savedExpense);
 
-            personalExpenseService.createPersonalExpense(userId, tripId, request);
+            personalExpenseService.createPersonalExpense(tripId, request, userId);
 
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getExchangeRate()).isNull();
@@ -762,7 +763,7 @@ class PersonalExpenseServiceTest {
                     .build();
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(savedExpense);
 
-            personalExpenseService.createPersonalExpense(userId, tripId, request);
+            personalExpenseService.createPersonalExpense(tripId, request, userId);
 
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getExchangeRate())
@@ -792,7 +793,7 @@ class PersonalExpenseServiceTest {
                     .build();
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(savedExpense);
 
-            personalExpenseService.createPersonalExpense(userId, tripId, request);
+            personalExpenseService.createPersonalExpense(tripId, request, userId);
 
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getExchangeRate())
@@ -824,7 +825,7 @@ class PersonalExpenseServiceTest {
                     .build();
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(savedExpense);
 
-            personalExpenseService.createPersonalExpense(userId, tripId, request);
+            personalExpenseService.createPersonalExpense(tripId, request, userId);
 
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getExchangeRate()).isNull();
@@ -854,7 +855,7 @@ class PersonalExpenseServiceTest {
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(savedExpense);
 
             PersonalExpenseItemResponse result =
-                    personalExpenseService.createPersonalExpense(userId, tripId, request);
+                    personalExpenseService.createPersonalExpense(tripId, request, userId);
 
             assertThat(result).isNotNull();
             assertThat(result.getSource()).isEqualTo(Source.MANUAL);
@@ -891,7 +892,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             assertThatThrownBy(() ->
-                    personalExpenseService.updatePersonalExpense(expenseId, userId, request))
+                    personalExpenseService.updatePersonalExpense(tripId, expenseId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
         }
 
@@ -916,7 +917,7 @@ class PersonalExpenseServiceTest {
                     .currency("JPY")
                     .build();
 
-            personalExpenseService.updatePersonalExpense(expenseId, userId, request);
+            personalExpenseService.updatePersonalExpense(tripId, expenseId, request, userId);
 
             verify(exchangeRateService).rateToFix("JPY", "TWD");
             verify(personalExpenseRepository).save(expense);
@@ -944,7 +945,7 @@ class PersonalExpenseServiceTest {
                     .amount(new BigDecimal("2000"))
                     .build();
 
-            personalExpenseService.updatePersonalExpense(expenseId, userId, request);
+            personalExpenseService.updatePersonalExpense(tripId, expenseId, request, userId);
 
             // Rate should remain unchanged
             assertThat(expense.getExchangeRate()).isEqualByComparingTo(existingRate);
@@ -975,7 +976,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             PersonalExpenseItemResponse result =
-                    personalExpenseService.updatePersonalExpense(expenseId, userId, request);
+                    personalExpenseService.updatePersonalExpense(tripId, expenseId, request, userId);
 
             assertThat(result).isNotNull();
             verify(personalExpenseRepository).save(expense);
@@ -1007,8 +1008,28 @@ class PersonalExpenseServiceTest {
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
 
             assertThatThrownBy(() ->
-                    personalExpenseService.deletePersonalExpense(expenseId, userId))
+                    personalExpenseService.deletePersonalExpense(tripId, expenseId, userId))
                     .isInstanceOf(ForbiddenException.class);
+        }
+
+        @Test
+        @DisplayName("an expense of another trip is answered like one that is not there: nothing is deleted or changed")
+        void ofAnotherTrip_notFound() {
+            UUID expenseId = UUID.randomUUID();
+            PersonalExpense expense = PersonalExpense.builder()
+                    .id(expenseId).userId(userId).tripId(UUID.randomUUID())
+                    .description("My expense").amount(new BigDecimal("100.00")).currency("TWD")
+                    .build();
+            when(personalExpenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
+
+            assertThatThrownBy(() -> personalExpenseService.deletePersonalExpense(tripId, expenseId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            assertThatThrownBy(() -> personalExpenseService.updatePersonalExpense(tripId, expenseId,
+                    UpdatePersonalExpenseRequest.builder().description("改").build(), userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+
+            verify(personalExpenseRepository, never()).delete(any());
+            verify(personalExpenseRepository, never()).save(any());
         }
 
         @Test
@@ -1028,7 +1049,7 @@ class PersonalExpenseServiceTest {
             when(personalExpenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
 
-            personalExpenseService.deletePersonalExpense(expenseId, userId);
+            personalExpenseService.deletePersonalExpense(tripId, expenseId, userId);
 
             verify(personalExpenseRepository).delete(expense);
         }
@@ -1050,7 +1071,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             assertThatThrownBy(() ->
-                    personalExpenseService.setPersonalBudget(tripId, userId, request))
+                    personalExpenseService.setPersonalBudget(tripId, request, userId))
                     .isInstanceOf(ValidationException.class)
                     .hasMessageContaining("預算");
         }
@@ -1065,7 +1086,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             assertThatThrownBy(() ->
-                    personalExpenseService.setPersonalBudget(tripId, userId, request))
+                    personalExpenseService.setPersonalBudget(tripId, request, userId))
                     .isInstanceOf(ValidationException.class);
         }
 
@@ -1090,7 +1111,7 @@ class PersonalExpenseServiceTest {
                     .budget(newBudget)
                     .build();
 
-            personalExpenseService.setPersonalBudget(tripId, userId, request);
+            personalExpenseService.setPersonalBudget(tripId, request, userId);
 
             ArgumentCaptor<TripMember> captor = ArgumentCaptor.forClass(TripMember.class);
             verify(tripMemberRepository).save(captor.capture());
@@ -1107,7 +1128,7 @@ class PersonalExpenseServiceTest {
                     .build();
 
             assertThatThrownBy(() ->
-                    personalExpenseService.setPersonalBudget(tripId, userId, request))
+                    personalExpenseService.setPersonalBudget(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class);
         }
     }

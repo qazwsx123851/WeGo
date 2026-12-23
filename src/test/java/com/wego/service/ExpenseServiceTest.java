@@ -386,6 +386,41 @@ class ExpenseServiceTest {
     }
 
     @Nested
+    @DisplayName("getExpense")
+    class GetExpenseTests {
+
+        @Test
+        @DisplayName("the expense of the trip the address names")
+        void ofThisTrip() {
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+
+            assertThat(expenseService.getExpense(tripId, expenseId, userId).getId()).isEqualTo(expenseId);
+        }
+
+        @Test
+        @DisplayName("an expense of another trip is answered like one that is not there, whoever asks")
+        void ofAnotherTrip() {
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            UUID another = UUID.randomUUID();
+
+            assertThatThrownBy(() -> expenseService.getExpense(another, expenseId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verify(permissionChecker, never()).requireView(any(), any());
+        }
+
+        @Test
+        @DisplayName("someone who may not see the trip is refused")
+        void notAllowed() {
+            when(expenseRepository.findById(expenseId)).thenReturn(Optional.of(testExpense));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(false);
+
+            assertThatThrownBy(() -> expenseService.getExpense(tripId, expenseId, userId))
+                    .isInstanceOf(ForbiddenException.class);
+        }
+    }
+
+    @Nested
     @DisplayName("getExpensesByTrip")
     class GetExpensesByTripTests {
 

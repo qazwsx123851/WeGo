@@ -178,7 +178,7 @@ public class ExpenseWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        ExpenseResponse expense = expenseOf(tripId, expenseId, user);
+        ExpenseResponse expense = expenseService.getExpense(tripId, expenseId, user.getId());
         TripResponse.MemberSummary member = findCurrentMember(trip, user.getId());
         ActivityResponse stop = stopOf(tripId, expense.getActivityId(), user);
         String base = tripBase(tripId);
@@ -207,7 +207,7 @@ public class ExpenseWebController extends BaseWebController {
         OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
         User user = open.user();
         TripResponse trip = open.trip();
-        ExpenseForm form = ExpenseForm.from(expenseOf(tripId, expenseId, user));
+        ExpenseForm form = ExpenseForm.from(expenseService.getExpense(tripId, expenseId, user.getId()));
         model.addAttribute("expenseForm", form);
         return form(trip, user, form, expenseId, EDIT_TITLE, request, model);
     }
@@ -233,7 +233,7 @@ public class ExpenseWebController extends BaseWebController {
         OpenTrip open = openTripToEdit(tripId, principal, "/expenses");
         User user = open.user();
         TripResponse trip = open.trip();
-        ExpenseResponse existing = expenseOf(tripId, expenseId, user);
+        ExpenseResponse existing = expenseService.getExpense(tripId, expenseId, user.getId());
         expenseForm.setActivityId(existing.getActivityId());
         if (!check(expenseForm, binding, trip, model)) {
             return form(trip, user, expenseForm, expenseId, EDIT_TITLE, request, model);
@@ -261,7 +261,7 @@ public class ExpenseWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        expenseOf(tripId, expenseId, user);
+        expenseService.getExpense(tripId, expenseId, user.getId());
         expenseService.deleteExpense(expenseId, user.getId());
         log.info("Expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
         return saved(trip, user, null, "已刪除這筆花費", request, response, model);
@@ -307,22 +307,13 @@ public class ExpenseWebController extends BaseWebController {
     }
 
     /** The expense, when it is one of this trip's. */
-    private ExpenseResponse expenseOf(UUID tripId, UUID expenseId, User user) {
-        ExpenseResponse expense = expenseService.getExpense(expenseId, user.getId());
-        if (!tripId.equals(expense.getTripId())) {
-            throw new ResourceNotFoundException("Expense", expenseId.toString());
-        }
-        return expense;
-    }
-
     /** The stop an expense names, when it is one of this trip's; null otherwise. */
     private ActivityResponse stopOf(UUID tripId, UUID activityId, User user) {
         if (activityId == null) {
             return null;
         }
         try {
-            ActivityResponse stop = activityService.getActivity(activityId, user.getId());
-            return tripId.equals(stop.getTripId()) ? stop : null;
+            return activityService.getActivity(tripId, activityId, user.getId());
         } catch (ResourceNotFoundException | ForbiddenException e) {
             // The stop was deleted, or is someone else's: the expense simply has no stop
             return null;

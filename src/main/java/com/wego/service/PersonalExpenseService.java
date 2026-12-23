@@ -87,12 +87,12 @@ public class PersonalExpenseService {
      *   - post: paidByName is the payer's nickname, or the display name of a placeholder member
      *   - post: MANUAL entries have id set, paidByName=null, tripExpenseId=null
      *
-     * @param userId The user ID
      * @param tripId The trip ID
+     * @param userId The user ID
      * @return Merged and sorted list of personal expense items
      * @throws ForbiddenException if user is not a trip member
      */
-    public List<PersonalExpenseItemResponse> getPersonalExpenses(UUID userId, UUID tripId) {
+    public List<PersonalExpenseItemResponse> getPersonalExpenses(UUID tripId, UUID userId) {
         permissionChecker.requireMember(tripId, userId);
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
@@ -102,13 +102,13 @@ public class PersonalExpenseService {
     /**
      * Gets a single personal expense by ID with ownership validation.
      *
+     * @param tripId The trip ID
      * @param id The personal expense ID
      * @param userId The user ID (owner)
-     * @param tripId The trip ID
      * @return The personal expense entity
      * @throws ResourceNotFoundException if not found
      */
-    public PersonalExpense getPersonalExpenseById(UUID id, UUID userId, UUID tripId) {
+    public PersonalExpense getPersonalExpenseById(UUID tripId, UUID id, UUID userId) {
         return personalExpenseRepository.findByIdAndUserIdAndTripId(id, userId, tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
     }
@@ -124,13 +124,13 @@ public class PersonalExpenseService {
      *   - post: budgetStatus = NONE when no budget set
      *   - post: budgetOverage is non-null only when budgetStatus = RED
      *
-     * @param userId The user ID
      * @param tripId The trip ID
+     * @param userId The user ID
      * @return Summary response with totals, daily breakdown, category breakdown, and budget info
      * @throws ForbiddenException if user is not a trip member
      * @throws ResourceNotFoundException if trip not found
      */
-    public PersonalExpenseSummaryResponse getPersonalSummary(UUID userId, UUID tripId) {
+    public PersonalExpenseSummaryResponse getPersonalSummary(UUID tripId, UUID userId) {
         permissionChecker.requireMember(tripId, userId);
 
         var trip = tripRepository.findById(tripId)
@@ -197,17 +197,17 @@ public class PersonalExpenseService {
      *   - post: PersonalExpense persisted with source=MANUAL
      *   - post: currency defaults to trip.baseCurrency when request.currency is null/blank
      *
-     * @param userId  The user ID
      * @param tripId  The trip ID
      * @param request The create request
+     * @param userId  The user ID
      * @return The created personal expense item response
      * @throws ForbiddenException        if user is not a trip member
      * @throws ResourceNotFoundException if trip not found
      * @throws ValidationException       if expenseDate is outside trip date range
      */
     @Transactional
-    public PersonalExpenseItemResponse createPersonalExpense(UUID userId, UUID tripId,
-            CreatePersonalExpenseRequest request) {
+    public PersonalExpenseItemResponse createPersonalExpense(UUID tripId, CreatePersonalExpenseRequest request,
+            UUID userId) {
         permissionChecker.requireMember(tripId, userId);
 
         var trip = tripRepository.findById(tripId)
@@ -252,21 +252,21 @@ public class PersonalExpenseService {
      *   - post: only non-null fields from request are applied
      *   - post: updatedAt is refreshed to Instant.now()
      *
+     * @param tripId  The trip the address names
      * @param id      The personal expense ID
-     * @param userId  The requesting user ID
      * @param request The update request
+     * @param userId  The requesting user ID
      * @return The updated personal expense item response
-     * @throws ResourceNotFoundException if expense not found
+     * @throws ResourceNotFoundException if there is no such expense in this trip
      * @throws ForbiddenException        if expense does not belong to userId
      * @throws ValidationException       if expenseDate is outside trip date range
      */
     @Transactional
-    public PersonalExpenseItemResponse updatePersonalExpense(UUID id, UUID userId,
-            UpdatePersonalExpenseRequest request) {
-        var expense = personalExpenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
+    public PersonalExpenseItemResponse updatePersonalExpense(UUID tripId, UUID id,
+            UpdatePersonalExpenseRequest request, UUID userId) {
+        var expense = inTrip(tripId, id);
 
-        permissionChecker.requireMember(expense.getTripId(), userId);
+        permissionChecker.requireMember(tripId, userId);
 
         if (!expense.getUserId().equals(userId)) {
             throw new ForbiddenException("這筆個人花費不是你的。");
@@ -309,17 +309,17 @@ public class PersonalExpenseService {
      *   - pre: caller must be the owner of the expense (userId check)
      *   - post: PersonalExpense removed from persistence
      *
+     * @param tripId The trip the address names
      * @param id     The personal expense ID
      * @param userId The requesting user ID
-     * @throws ResourceNotFoundException if expense not found
+     * @throws ResourceNotFoundException if there is no such expense in this trip
      * @throws ForbiddenException        if expense does not belong to userId
      */
     @Transactional
-    public void deletePersonalExpense(UUID id, UUID userId) {
-        var expense = personalExpenseRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
+    public void deletePersonalExpense(UUID tripId, UUID id, UUID userId) {
+        var expense = inTrip(tripId, id);
 
-        permissionChecker.requireMember(expense.getTripId(), userId);
+        permissionChecker.requireMember(tripId, userId);
 
         if (!expense.getUserId().equals(userId)) {
             throw new ForbiddenException("這筆個人花費不是你的。");
@@ -327,6 +327,13 @@ public class PersonalExpenseService {
 
         personalExpenseRepository.delete(expense);
         log.debug("Deleted personal expense id={} userId={}", id, userId);
+    }
+
+    /** The expense, when it is one of this trip's; one of another trip is answered like one that is not there. */
+    private PersonalExpense inTrip(UUID tripId, UUID id) {
+        return personalExpenseRepository.findById(id)
+                .filter(found -> tripId.equals(found.getTripId()))
+                .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
     }
 
     /**
@@ -346,7 +353,7 @@ public class PersonalExpenseService {
      * @throws ResourceNotFoundException if TripMember record not found
      */
     @Transactional
-    public void setPersonalBudget(UUID tripId, UUID userId, SetPersonalBudgetRequest request) {
+    public void setPersonalBudget(UUID tripId, SetPersonalBudgetRequest request, UUID userId) {
         permissionChecker.requireMember(tripId, userId);
 
         if (request.getBudget().compareTo(BigDecimal.ZERO) <= 0) {

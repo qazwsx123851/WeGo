@@ -137,7 +137,7 @@ class ActivityServiceTest {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(placeRepository.findById(placeId)).thenReturn(Optional.of(testPlace));
 
-            ActivityResponse result = activityService.getActivity(activityId, userId);
+            ActivityResponse result = activityService.getActivity(tripId, activityId, userId);
 
             assertThat(result).isNotNull();
             assertThat(result.getId()).isEqualTo(activityId);
@@ -150,8 +150,19 @@ class ActivityServiceTest {
         void getActivity_notFound_shouldThrow() {
             when(activityRepository.findById(activityId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> activityService.getActivity(activityId, userId))
+            assertThatThrownBy(() -> activityService.getActivity(tripId, activityId, userId))
                     .isInstanceOf(ResourceNotFoundException.class);
+        }
+
+        @Test
+        @DisplayName("an activity of another trip is answered like one that is not there, whoever asks")
+        void getActivity_ofAnotherTrip_shouldThrowNotFound() {
+            when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
+            UUID another = UUID.randomUUID();
+
+            assertThatThrownBy(() -> activityService.getActivity(another, activityId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verify(permissionChecker, never()).requireView(any(), any());
         }
 
         @Test
@@ -160,7 +171,7 @@ class ActivityServiceTest {
             when(activityRepository.findById(activityId)).thenReturn(Optional.of(testActivity));
             when(permissionChecker.canView(tripId, userId)).thenReturn(false);
 
-            assertThatThrownBy(() -> activityService.getActivity(activityId, userId))
+            assertThatThrownBy(() -> activityService.getActivity(tripId, activityId, userId))
                     .isInstanceOf(ForbiddenException.class);
         }
 
@@ -178,7 +189,7 @@ class ActivityServiceTest {
             when(activityRepository.findById(activityId)).thenReturn(Optional.of(activityNoPlace));
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
 
-            ActivityResponse result = activityService.getActivity(activityId, userId);
+            ActivityResponse result = activityService.getActivity(tripId, activityId, userId);
 
             assertThat(result).isNotNull();
             assertThat(result.getPlace()).isNull();

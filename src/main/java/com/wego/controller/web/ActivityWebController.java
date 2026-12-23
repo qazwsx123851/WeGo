@@ -190,7 +190,7 @@ public class ActivityWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        ActivityResponse stop = stopOf(tripId, activityId, user);
+        ActivityResponse stop = activityService.getActivity(tripId, activityId, user.getId());
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         List<ExpenseResponse> expenses = expenseService.getExpensesByActivity(tripId, activityId, user.getId());
         String base = tripBase(tripId);
@@ -217,7 +217,7 @@ public class ActivityWebController extends BaseWebController {
         OpenTrip open = openTripToEdit(tripId, principal, "/activities");
         User user = open.user();
         TripResponse trip = open.trip();
-        ActivityResponse stop = stopOf(tripId, activityId, user);
+        ActivityResponse stop = activityService.getActivity(tripId, activityId, user.getId());
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         model.addAttribute("stopForm", StopForm.from(stop, routeViewHelper.dateOf(trip, stop.getDay())));
         return form(trip, user, activities, activityId, EDIT_TITLE, stop.getDay(), request, model);
@@ -245,7 +245,7 @@ public class ActivityWebController extends BaseWebController {
         OpenTrip open = openTripToEdit(tripId, principal, "/activities");
         User user = open.user();
         TripResponse trip = open.trip();
-        ActivityResponse stop = stopOf(tripId, activityId, user);
+        ActivityResponse stop = activityService.getActivity(tripId, activityId, user.getId());
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         Integer day = check(stopForm, binding, trip, activities, model);
         if (day == null) {
@@ -278,7 +278,7 @@ public class ActivityWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        ActivityResponse stop = stopOf(tripId, activityId, user);
+        ActivityResponse stop = activityService.getActivity(tripId, activityId, user.getId());
         activityService.deleteActivity(activityId, user.getId());
         log.info("Stop {} of trip {} deleted by user {}", activityId, tripId, user.getId());
         return saved(trip, user, stop.getDay(), "已刪除這一站", request, response, model);
@@ -300,7 +300,7 @@ public class ActivityWebController extends BaseWebController {
         OpenTrip open = openTripToEdit(tripId, principal, "/activities");
         User user = open.user();
         TripResponse trip = open.trip();
-        ActivityResponse stop = stopOf(tripId, activityId, user);
+        ActivityResponse stop = activityService.getActivity(tripId, activityId, user.getId());
         List<ActivityResponse> activities = activityService.getActivitiesByTrip(tripId, user.getId());
         model.addAttribute("stopForm", StopForm.from(stop, routeViewHelper.dateOf(trip, stop.getDay())));
         model.addAttribute("copiedFrom", stop.getPlace() != null ? stop.getPlace().getName() : null);
@@ -491,14 +491,6 @@ public class ActivityWebController extends BaseWebController {
     }
 
     /** The stop, when it is one of this trip's. */
-    private ActivityResponse stopOf(UUID tripId, UUID activityId, User user) {
-        ActivityResponse stop = activityService.getActivity(activityId, user.getId());
-        if (!tripId.equals(stop.getTripId())) {
-            throw new ResourceNotFoundException("Activity", activityId.toString());
-        }
-        return stop;
-    }
-
     /** True when the form names the place the stop already has: nothing to find or create. */
     private static boolean samePlace(PlaceResponse place, StopForm form) {
         if (place == null || place.getId() == null) {

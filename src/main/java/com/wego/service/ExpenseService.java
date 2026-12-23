@@ -164,22 +164,25 @@ public class ExpenseService {
      * Gets a single expense by ID with permission check.
      *
      * @contract
-     *   - pre: expenseId != null, userId != null
-     *   - pre: user has view permission on the expense's trip
+     *   - pre: tripId != null, expenseId != null, userId != null
+     *   - pre: user has view permission on the trip
      *   - post: Returns expense response
      *
+     * @param tripId The trip the address names
      * @param expenseId The expense ID
      * @param userId The ID of the requesting user
      * @return The expense response
-     * @throws ResourceNotFoundException if expense not found
+     * @throws ResourceNotFoundException if there is no such expense in this trip (one of
+     *         another trip is answered the same way)
      * @throws ForbiddenException if user has no view permission
      */
     @Transactional(readOnly = true)
-    public ExpenseResponse getExpense(UUID expenseId, UUID userId) {
+    public ExpenseResponse getExpense(UUID tripId, UUID expenseId, UUID userId) {
         Expense expense = expenseRepository.findById(expenseId)
+                .filter(found -> tripId.equals(found.getTripId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", expenseId.toString()));
 
-        permissionChecker.requireView(expense.getTripId(), userId);
+        permissionChecker.requireView(tripId, userId);
 
         return buildExpenseResponse(expense);
     }

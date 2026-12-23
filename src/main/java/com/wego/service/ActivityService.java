@@ -61,26 +61,27 @@ public class ActivityService {
      * Gets a single activity by ID.
      *
      * @contract
-     *   - pre: activityId != null, userId != null
+     *   - pre: tripId != null, activityId != null, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activity details with place information
      *
+     * @param tripId The trip the address names
      * @param activityId The activity ID
      * @param userId The user ID performing the operation
      * @return The activity response
      * @throws ForbiddenException if user lacks view permission
-     * @throws ResourceNotFoundException if activity not found
+     * @throws ResourceNotFoundException if there is no such activity in this trip (one
+     *         of another trip is answered the same way)
      */
     @Transactional(readOnly = true)
-    public ActivityResponse getActivity(UUID activityId, UUID userId) {
+    public ActivityResponse getActivity(UUID tripId, UUID activityId, UUID userId) {
         log.debug("Getting activity {} by user {}", activityId, userId);
 
-        // Find activity
         Activity activity = activityRepository.findById(activityId)
+                .filter(found -> tripId.equals(found.getTripId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
-        // Check permission
-        permissionChecker.requireView(activity.getTripId(), userId);
+        permissionChecker.requireView(tripId, userId);
 
         // Get place info
         Place place = activity.getPlaceId() != null

@@ -469,7 +469,7 @@ class DocumentApiControllerTest {
         void getDocumentsByActivity_shouldReturn200() throws Exception {
             // Given
             List<DocumentResponse> documents = Arrays.asList(testDocumentResponse);
-            when(documentService.getDocumentsByActivity(eq(activityId), eq(tripId), any(UUID.class)))
+            when(documentService.getDocumentsByActivity(eq(tripId), eq(activityId), any(UUID.class)))
                     .thenReturn(documents);
 
             // When & Then

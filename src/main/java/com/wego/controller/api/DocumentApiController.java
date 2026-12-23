@@ -276,7 +276,7 @@ public class DocumentApiController {
         UUID userId = principal.getId();
         log.debug("GET /api/trips/{}/activities/{}/documents by user {}", tripId, activityId, userId);
 
-        List<DocumentResponse> documents = documentService.getDocumentsByActivity(activityId, tripId, userId);
+        List<DocumentResponse> documents = documentService.getDocumentsByActivity(tripId, activityId, userId);
 
         return ResponseEntity.ok(ApiResponse.success(documents));
     }

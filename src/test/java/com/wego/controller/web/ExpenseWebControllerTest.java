@@ -209,7 +209,7 @@ class ExpenseWebControllerTest {
         BigDecimal total = BigDecimal.ZERO;
         for (ExpenseResponse expense : expenses) {
             total = total.add(expense.getAmount());
-            when(expenseService.getExpense(expense.getId(), userId)).thenReturn(expense);
+            when(expenseService.getExpense(tripId, expense.getId(), userId)).thenReturn(expense);
         }
         List<SettlementResponse.SettlementItemResponse> open = expenses.length == 0 ? List.of() : List.of(
                 SettlementResponse.SettlementItemResponse.builder().fromUserId(mika).toUserId(userId).amount(BigDecimal.TEN).build(),
@@ -457,7 +457,7 @@ class ExpenseWebControllerTest {
         void new_forAStop() throws Exception {
             tripWithExpenses();
             ActivityResponse tower = stop("晴空塔", 3);
-            when(activityService.getActivity(tower.getId(), userId)).thenReturn(tower);
+            when(activityService.getActivity(tripId, tower.getId(), userId)).thenReturn(tower);
 
             String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/create")).param("activityId", tower.getId().toString()))
                     .andExpect(status().isOk()));
@@ -474,9 +474,10 @@ class ExpenseWebControllerTest {
             tripWithExpenses();
             ActivityResponse elsewhere = stop("別人的行程", 1);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             UUID gone = UUID.randomUUID();
-            when(activityService.getActivity(gone, userId)).thenThrow(new ResourceNotFoundException("Activity", gone.toString()));
+            when(activityService.getActivity(tripId, gone, userId)).thenThrow(new ResourceNotFoundException("Activity", gone.toString()));
 
             for (UUID id : List.of(elsewhere.getId(), gone)) {
                 String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/create")).param("activityId", id.toString()))
@@ -644,10 +645,11 @@ class ExpenseWebControllerTest {
             tripWithExpenses(saved);
             when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenReturn(saved);
             ActivityResponse tower = stop("晴空塔", 2);
-            when(activityService.getActivity(tower.getId(), userId)).thenReturn(tower);
+            when(activityService.getActivity(tripId, tower.getId(), userId)).thenReturn(tower);
             ActivityResponse elsewhere = stop("別人的行程", 1);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
 
             mockMvc.perform(validForm(htmx(post(base() + "/expenses"))).param("activityId", tower.getId().toString()))
                     .andExpect(status().isOk());
@@ -919,7 +921,7 @@ class ExpenseWebControllerTest {
             ActivityResponse tower = stop("晴空塔", 2);
             ticket.setActivityId(tower.getId());
             tripWithExpenses(ticket);
-            when(activityService.getActivity(tower.getId(), userId)).thenReturn(tower);
+            when(activityService.getActivity(tripId, tower.getId(), userId)).thenReturn(tower);
 
             String fragment = body(mockMvc.perform(htmx(get(base() + "/expenses/" + ticket.getId()))).andExpect(status().isOk()));
 
@@ -962,12 +964,13 @@ class ExpenseWebControllerTest {
         void detail_notFound() throws Exception {
             tripWithExpenses();
             UUID missing = UUID.randomUUID();
-            when(expenseService.getExpense(missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
+            when(expenseService.getExpense(tripId, missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
             mockMvc.perform(htmx(get(base() + "/expenses/" + missing))).andExpect(status().isNotFound());
 
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
-            when(expenseService.getExpense(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(expenseService.getExpense(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Expense", elsewhere.getId().toString()));
             mockMvc.perform(htmx(get(base() + "/expenses/" + elsewhere.getId()))).andExpect(status().isNotFound());
         }
 
@@ -976,7 +979,7 @@ class ExpenseWebControllerTest {
         void detail_forbidden() throws Exception {
             tripWithExpenses();
             UUID secret = UUID.randomUUID();
-            when(expenseService.getExpense(secret, userId)).thenThrow(new ForbiddenException("expense", "view"));
+            when(expenseService.getExpense(tripId, secret, userId)).thenThrow(new ForbiddenException("expense", "view"));
 
             mockMvc.perform(htmx(get(base() + "/expenses/" + secret))).andExpect(status().isForbidden());
         }
@@ -1063,7 +1066,7 @@ class ExpenseWebControllerTest {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);
             tripWithExpenses(ramen);
             UUID missing = UUID.randomUUID();
-            when(expenseService.getExpense(missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
+            when(expenseService.getExpense(tripId, missing, userId)).thenThrow(new ResourceNotFoundException("Expense", missing.toString()));
             mockMvc.perform(htmx(get(base() + "/expenses/" + missing + "/edit"))).andExpect(status().isNotFound());
 
             asViewer();
@@ -1186,7 +1189,8 @@ class ExpenseWebControllerTest {
         void update_refused() throws Exception {
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
-            when(expenseService.getExpense(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(expenseService.getExpense(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Expense", elsewhere.getId().toString()));
             mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + elsewhere.getId())))).andExpect(status().isNotFound());
 
             when(expenseService.updateExpense(eq(ramen.getId()), any(), eq(userId)))
@@ -1252,7 +1256,8 @@ class ExpenseWebControllerTest {
             tripWithExpenses();
             ExpenseResponse elsewhere = expense("別人的行程", "100", day);
             elsewhere.setTripId(UUID.randomUUID());
-            when(expenseService.getExpense(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(expenseService.getExpense(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Expense", elsewhere.getId().toString()));
 
             mockMvc.perform(htmx(post(base() + "/expenses/" + elsewhere.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isNotFound());

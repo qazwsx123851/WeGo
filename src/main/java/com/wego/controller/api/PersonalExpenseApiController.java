@@ -74,7 +74,7 @@ public class PersonalExpenseApiController {
         log.debug("GET /api/trips/{}/personal-expenses by user {}", tripId, userId);
 
         List<PersonalExpenseItemResponse> items =
-                personalExpenseService.getPersonalExpenses(userId, tripId);
+                personalExpenseService.getPersonalExpenses(tripId, userId);
 
         return ResponseEntity.ok(ApiResponse.success(items));
     }
@@ -104,7 +104,7 @@ public class PersonalExpenseApiController {
         log.debug("POST /api/trips/{}/personal-expenses by user {}", tripId, userId);
 
         PersonalExpenseItemResponse response =
-                personalExpenseService.createPersonalExpense(userId, tripId, request);
+                personalExpenseService.createPersonalExpense(tripId, request, userId);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -121,7 +121,7 @@ public class PersonalExpenseApiController {
      *   - pre: request body is valid
      *   - post: returns 200 with the updated personal expense item
      *
-     * @param tripId    The trip ID (used for route consistency; ownership verified in service)
+     * @param tripId    The trip ID; an expense of another trip is answered 404
      * @param id        The personal expense ID
      * @param request   The update request
      * @param principal The current user
@@ -140,7 +140,7 @@ public class PersonalExpenseApiController {
         log.debug("PUT /api/trips/{}/personal-expenses/{} by user {}", tripId, id, userId);
 
         PersonalExpenseItemResponse response =
-                personalExpenseService.updatePersonalExpense(id, userId, request);
+                personalExpenseService.updatePersonalExpense(tripId, id, request, userId);
 
         return ResponseEntity.ok(ApiResponse.success(response, "Personal expense updated successfully"));
     }
@@ -152,7 +152,7 @@ public class PersonalExpenseApiController {
      *   - pre: user is authenticated and is the owner of the expense
      *   - post: returns 204 No Content on success
      *
-     * @param tripId    The trip ID (used for route consistency; ownership verified in service)
+     * @param tripId    The trip ID; an expense of another trip is answered 404
      * @param id        The personal expense ID
      * @param principal The current user
      * @return Empty 204 response
@@ -168,7 +168,7 @@ public class PersonalExpenseApiController {
         UUID userId = principal.getId();
         log.debug("DELETE /api/trips/{}/personal-expenses/{} by user {}", tripId, id, userId);
 
-        personalExpenseService.deletePersonalExpense(id, userId);
+        personalExpenseService.deletePersonalExpense(tripId, id, userId);
 
         return ResponseEntity.noContent().build();
     }
@@ -199,7 +199,7 @@ public class PersonalExpenseApiController {
         log.debug("GET /api/trips/{}/personal-expenses/summary by user {}", tripId, userId);
 
         PersonalExpenseSummaryResponse response =
-                personalExpenseService.getPersonalSummary(userId, tripId);
+                personalExpenseService.getPersonalSummary(tripId, userId);
 
         return ResponseEntity.ok(ApiResponse.success(response));
     }
@@ -229,7 +229,7 @@ public class PersonalExpenseApiController {
         UUID userId = principal.getId();
         log.debug("PUT /api/trips/{}/personal-expenses/budget by user {}", tripId, userId);
 
-        personalExpenseService.setPersonalBudget(tripId, userId, request);
+        personalExpenseService.setPersonalBudget(tripId, request, userId);
 
         return ResponseEntity.ok(ApiResponse.success(null, "Personal budget updated successfully"));
     }

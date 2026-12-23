@@ -151,8 +151,7 @@ public class PersonalExpenseWebController extends BaseWebController {
         }
         PersonalExpenseItemResponse saved;
         try {
-            saved = personalExpenseService.createPersonalExpense(user.getId(), tripId,
-                    personalForm.toCreateRequest(nameless(personalForm)));
+            saved = personalExpenseService.createPersonalExpense(tripId, personalForm.toCreateRequest(nameless(personalForm)), user.getId());
         } catch (ValidationException e) {
             showDayOutsideTheTrip(e, trip, model);
             return form(trip, user, personalForm, null, NEW_TITLE, request, model);
@@ -177,7 +176,7 @@ public class PersonalExpenseWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
+        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(tripId, expenseId, user.getId());
         PersonalExpenseForm form = PersonalExpenseForm.from(expense);
         model.addAttribute("personalForm", form);
         return form(trip, user, form, expenseId, EDIT_TITLE, request, model);
@@ -203,14 +202,13 @@ public class PersonalExpenseWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        PersonalExpense before = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
+        PersonalExpense before = personalExpenseService.getPersonalExpenseById(tripId, expenseId, user.getId());
         if (!check(personalForm, binding, trip, model)) {
             return form(trip, user, personalForm, expenseId, EDIT_TITLE, request, model);
         }
         PersonalExpenseItemResponse saved;
         try {
-            saved = personalExpenseService.updatePersonalExpense(expenseId, user.getId(),
-                    personalForm.toUpdateRequest(nameless(personalForm), before));
+            saved = personalExpenseService.updatePersonalExpense(tripId, expenseId, personalForm.toUpdateRequest(nameless(personalForm), before), user.getId());
         } catch (ValidationException e) {
             showDayOutsideTheTrip(e, trip, model);
             return form(trip, user, personalForm, expenseId, EDIT_TITLE, request, model);
@@ -236,8 +234,8 @@ public class PersonalExpenseWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(expenseId, user.getId(), tripId);
-        personalExpenseService.deletePersonalExpense(expenseId, user.getId());
+        PersonalExpense expense = personalExpenseService.getPersonalExpenseById(tripId, expenseId, user.getId());
+        personalExpenseService.deletePersonalExpense(tripId, expenseId, user.getId());
         log.info("Personal expense {} of trip {} deleted by user {}", expenseId, tripId, user.getId());
         return saved(trip, user, null, "已刪除：" + expense.getDescription(), request, response, model);
     }
@@ -257,7 +255,7 @@ public class PersonalExpenseWebController extends BaseWebController {
         OpenTrip open = openTrip(tripId, principal);
         User user = open.user();
         TripResponse trip = open.trip();
-        PersonalExpenseSummaryResponse summary = personalExpenseService.getPersonalSummary(user.getId(), tripId);
+        PersonalExpenseSummaryResponse summary = personalExpenseService.getPersonalSummary(tripId, user.getId());
         String budget = summary.getBudget() != null ? summary.getBudget().stripTrailingZeros().toPlainString() : null;
         return budgetForm(trip, user, budget, null, request, model);
     }
@@ -299,7 +297,7 @@ public class PersonalExpenseWebController extends BaseWebController {
         if (problem != null) {
             return budgetForm(trip, user, budget, problem, request, model);
         }
-        personalExpenseService.setPersonalBudget(tripId, user.getId(), SetPersonalBudgetRequest.builder().budget(amount).build());
+        personalExpenseService.setPersonalBudget(tripId, SetPersonalBudgetRequest.builder().budget(amount).build(), user.getId());
         log.info("Personal budget of trip {} set by user {}", tripId, user.getId());
         return saved(trip, user, null, "預算設成 " + MoneyFormat.format(amount, trip.getBaseCurrency()),
                 request, response, model);
@@ -365,8 +363,8 @@ public class PersonalExpenseWebController extends BaseWebController {
         List<PersonalExpenseItemResponse> items = null;
         PersonalExpenseSummaryResponse summary = null;
         try {
-            items = personalExpenseService.getPersonalExpenses(user.getId(), tripId);
-            summary = personalExpenseService.getPersonalSummary(user.getId(), tripId);
+            items = personalExpenseService.getPersonalExpenses(tripId, user.getId());
+            summary = personalExpenseService.getPersonalSummary(tripId, user.getId());
         } catch (ForbiddenException | ResourceNotFoundException e) {
             throw e;
         } catch (RuntimeException e) {

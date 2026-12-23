@@ -210,7 +210,7 @@ class ActivityWebControllerTest {
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
         when(activityService.getActivitiesByTrip(tripId, userId)).thenReturn(new ArrayList<>(List.of(stops)));
         for (ActivityResponse stop : stops) {
-            when(activityService.getActivity(stop.getId(), userId)).thenReturn(stop);
+            when(activityService.getActivity(tripId, stop.getId(), userId)).thenReturn(stop);
         }
     }
 
@@ -853,13 +853,14 @@ class ActivityWebControllerTest {
         void detail_notFound() throws Exception {
             tripWithStops(temple);
             UUID missing = UUID.randomUUID();
-            when(activityService.getActivity(missing, userId))
+            when(activityService.getActivity(tripId, missing, userId))
                     .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
             mockMvc.perform(htmx(get(base() + "/activities/" + missing))).andExpect(status().isNotFound());
 
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             mockMvc.perform(htmx(get(base() + "/activities/" + elsewhere.getId()))).andExpect(status().isNotFound());
         }
 
@@ -868,7 +869,7 @@ class ActivityWebControllerTest {
         void detail_forbidden() throws Exception {
             tripWithStops();
             UUID secret = UUID.randomUUID();
-            when(activityService.getActivity(secret, userId)).thenThrow(new ForbiddenException("activity", "view"));
+            when(activityService.getActivity(tripId, secret, userId)).thenThrow(new ForbiddenException("activity", "view"));
 
             mockMvc.perform(htmx(get(base() + "/activities/" + secret))).andExpect(status().isForbidden());
         }
@@ -982,7 +983,7 @@ class ActivityWebControllerTest {
         void notFound_shouldReturn404() throws Exception {
             tripWithStops();
             UUID missing = UUID.randomUUID();
-            when(activityService.getActivity(missing, userId))
+            when(activityService.getActivity(tripId, missing, userId))
                     .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
 
             mockMvc.perform(htmx(get(base() + "/activities/" + missing + "/edit"))).andExpect(status().isNotFound());
@@ -1111,7 +1112,8 @@ class ActivityWebControllerTest {
             tripWithStops(temple);
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             mockMvc.perform(unchangedPlace(htmx(post(base() + "/activities/" + elsewhere.getId())))
                     .param("activityDate", start.toString()).param("transportMode", "WALKING"))
                     .andExpect(status().isNotFound());
@@ -1169,14 +1171,15 @@ class ActivityWebControllerTest {
                     .andExpect(status().isForbidden());
 
             UUID missing = UUID.randomUUID();
-            when(activityService.getActivity(missing, userId))
+            when(activityService.getActivity(tripId, missing, userId))
                     .thenThrow(new ResourceNotFoundException("Activity", missing.toString()));
             mockMvc.perform(htmx(post(base() + "/activities/" + missing + "/delete")).with(csrf()))
                     .andExpect(status().isNotFound());
 
             ActivityResponse elsewhere = stop("別人的行程", 1, 0);
             elsewhere.setTripId(UUID.randomUUID());
-            when(activityService.getActivity(elsewhere.getId(), userId)).thenReturn(elsewhere);
+            when(activityService.getActivity(tripId, elsewhere.getId(), userId))
+                    .thenThrow(new ResourceNotFoundException("Activity", elsewhere.getId().toString()));
             mockMvc.perform(htmx(post(base() + "/activities/" + elsewhere.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isNotFound());
             verify(activityService, never()).deleteActivity(elsewhere.getId(), userId);
