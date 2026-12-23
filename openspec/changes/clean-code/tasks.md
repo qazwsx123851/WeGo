@@ -91,7 +91,8 @@
 - [ ] 4.5 欄位錯誤轉成 `xxxError` 的迴圈（`Activity:641`、`Expense:436`、`Personal:387`、`Todo#addFieldErrors`）收成一個
 - [ ] 4.6 流程搬進 service：封面圖的上傳、更新、刪舊檔（`TripController:200–217、322–342`）；找或建地點再建站點（`Activity:192、300`）；`PlaceApi`／`DirectionApi` 裡的快取與直接呼叫 client；`DocumentApi:186–188` 自己組儲存路徑
 - [ ] 4.7 `getActivity`／`getExpense` 的簽章加 `tripId`（controller 的 `stopOf`／`expenseOf` 就不用了）；UUID 參數的順序統一成（行程、對象、使用者）
-- [ ] 4.8 刪掉和 advice 重複的 catch：`PlaceApi:131、195`、`DirectionApi:127` 與兩個 `handleGoogleMapsException`
+- [x] 4.8 刪掉和 advice 重複的 catch：`PlaceApi:131、195`、`DirectionApi:127` 與兩個 `handleGoogleMapsException`
+  - 結果：和 3.7 一起做了：三個 `catch (GoogleMapsException)` 與兩個 controller 自己的 `handleGoogleMapsException` 都刪掉，由 `GlobalExceptionHandler#handleExternalService` 回覆
 - [ ] 4.9 「這一區可以沒有」的 catch 三種做法收成一個輔助方法（要留 stack trace）：`Expense:366`、`Settlement:158`、`Personal:411`、`TripOverviewModel:105`、`Activity:550`、`DemoActivity:127`、`Member:485、491`
 - [ ] 4.10 `PersonalExpenseApi` 的更新與刪除（:145、:175）忽略路徑上的 `tripId`
 
