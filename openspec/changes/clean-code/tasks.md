@@ -19,7 +19,8 @@
 - [ ] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
 - [ ] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
 - [ ] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
-- [ ] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）
+- [x] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）
+  - 結果：`personal_expenses.trip_id` 在程式裡只是欄位、沒有關聯，刪行程時原本不會動到。加 `PersonalExpenseRepository#deleteByTripId`，`deleteTrip` 呼叫它。正式資料庫有沒有外鍵 cascade 沒有查（不連正式資料庫）；有的話這一行是多做一次、沒有害處。測試 `PersonalExpenseRepositoryTest`、`TripServiceTest`
 - [ ] 1.10 `ExchangeRateApiController:145` 負數金額丟 `IllegalArgumentException`，沒有 handler，變成 500（應該是 400）
 - [ ] 1.11 （先複核）`batchCalculateTransport`（:299，重新排序與最短順序會用到）蓋掉手動輸入的飛機與鐵路時間，只有 :403 會保留
 - [ ] 1.12 （先複核）`Thread.sleep(100)` 在 `@Transactional` 的請求裡（`ActivityService:661` 呼叫批次方法），期間佔著資料庫連線

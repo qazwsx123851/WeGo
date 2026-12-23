@@ -18,6 +18,7 @@ import com.wego.repository.DocumentRepository;
 import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.PaymentRepository;
+import com.wego.repository.PersonalExpenseRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.InviteLinkRepository;
 import com.wego.repository.ShareLinkRepository;
@@ -78,6 +79,9 @@ class TripServiceTest {
 
     @Mock
     private PaymentRepository paymentRepository;
+
+    @Mock
+    private PersonalExpenseRepository personalExpenseRepository;
 
     @Mock
     private DocumentRepository documentRepository;
@@ -342,6 +346,7 @@ class TripServiceTest {
 
             verify(tripMemberRepository).deleteByTripId(tripId);
             verify(paymentRepository).deleteByTripId(tripId);
+            verify(personalExpenseRepository).deleteByTripId(tripId);
             verify(tripRepository).delete(trip);
             Announced.changed(events, tripId, TripArea.TRIP);
         }
