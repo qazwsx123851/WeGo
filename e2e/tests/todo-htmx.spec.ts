@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiDelete, createTestTodo, createTestTrip } from '../fixtures/test-setup';
+import { appReady, isSameDocument, markDocument } from '../fixtures/page';
 
 /**
  * Partial page updates with htmx, on the todo page (UI refactor 1.8; rebuilt in 3.4).
@@ -30,7 +31,7 @@ async function openTodos(page: Page, titles: string[]): Promise<{ tripId: string
     ids.push((await createTestTodo(page, tripId, title)).id);
   }
   await page.goto(`/trips/${tripId}/todos`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
   return { tripId, ids };
 }
 
@@ -38,13 +39,6 @@ const row = (page: Page, id: string) => page.locator(`[data-testid="todo-row"][d
 const toggle = (page: Page, id: string) => row(page, id).getByTestId('todo-toggle');
 
 /** Marks the document so a later check can tell whether the page was loaded again. */
-async function markDocument(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
-  });
-}
-const isSameDocument = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
 
 test.describe('Todo status with htmx', () => {
   test('E2E-HTMX-001: the list updates in place, focus and scroll position stay', async ({ page }) => {

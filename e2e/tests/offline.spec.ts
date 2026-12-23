@@ -16,6 +16,7 @@ import { BrowserContext, Page, Route } from '@playwright/test';
 import { test, expect, toolMayBeRefused } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, createTestTodo, createTripThroughApi, localDay } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -96,7 +97,7 @@ test.describe('Reading without a connection', () => {
     await expect(noteText(page)).toHaveText(KEPT_NOTE);
     await expect(note(page)).toHaveAttribute('role', 'status');
     // The page is whole: styles and scripts came from the device too
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain('Sofia Sans');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 

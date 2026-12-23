@@ -8,6 +8,7 @@ import {
   joinTrip,
   transitionOver,
 } from '../fixtures/test-setup';
+import { path } from '../fixtures/page';
 
 /**
  * The members of a trip (UI refactor 3.6): a sheet over the trip's overview with everyone,
@@ -45,7 +46,6 @@ const avatars = (page: Page) => page.getByTestId('trip-members-link');
 const success = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-success"]');
 const failure = (page: Page) => page.locator('[data-testid="toast-region"] [data-testid="toast-error"]');
 const confirmDialog = (page: Page) => page.getByTestId('confirm-dialog');
-const path = (page: Page) => new URL(page.url()).pathname;
 
 /** The sheet is open or closed for the reader: its panel is what is seen. */
 const expectOpen = (page: Page) => expect(sheet(page).getByRole('dialog')).toBeVisible();

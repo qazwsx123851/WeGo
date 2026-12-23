@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiDelete, apiPost, apiPut, createTestTodo, createTestTrip } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The todo page (UI refactor 3.4): the list, adding and editing in the sheet, deleting,
@@ -32,7 +33,7 @@ async function openTrip(page: Page): Promise<string> {
 
 async function openTodos(page: Page, tripId: string): Promise<void> {
   await page.goto(`/trips/${tripId}/todos`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 const sheet = (page: Page) => page.getByTestId('route-sheet');
@@ -286,7 +287,7 @@ test.describe('Todo page in the demo trip', () => {
       if (request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`);
     });
     await page.goto('/demo/trip/todos');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     // The product's own page, saying what it is
     await expect(page.locator('html')).toHaveAttribute('data-page', 'todos');

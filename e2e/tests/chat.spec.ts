@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { apiPost, createTripThroughApi } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The travel assistant: a sheet on the pages of a trip, opened from the page header
@@ -33,7 +34,6 @@ import { apiPost, createTripThroughApi } from '../fixtures/test-setup';
  * - E2E-CHAT-015: without a stream (turned off, or no such address) the plain endpoint answers
  */
 
-const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 const entry = (page: Page) => page.getByTestId('chat-toggle');
 const panel = (page: Page) => page.getByTestId('chat-panel').getByRole('dialog');
 const log = (page: Page) => page.getByTestId('chat-messages');
@@ -82,7 +82,7 @@ async function openTrip(page: Page, path = ''): Promise<string> {
   await page.goto('/trips');
   const tripId = await createTripThroughApi(page, { title: '東京四天', startOffset: -1, endOffset: 2 });
   await page.goto(`/trips/${tripId}${path}`);
-  await ready(page);
+  await appReady(page);
   return tripId;
 }
 
@@ -388,7 +388,7 @@ test.describe('Assistant', () => {
       await expect(entry(page), path).toHaveCount(1);
     }
     await page.goto('/demo/trip');
-    await ready(page);
+    await appReady(page);
     await openAssistant(page);
     const limit = page.getByTestId('chat-limit');
 
@@ -404,7 +404,7 @@ test.describe('Assistant', () => {
 
     // The count goes with the visitor to the next page
     await page.goto('/demo/trip/activities');
-    await ready(page);
+    await appReady(page);
     await openAssistant(page);
     await expect(limit).toContainText('還剩 2 個');
     await page.getByTestId('chat-suggestion').first().click();
@@ -423,7 +423,7 @@ test.describe('Assistant', () => {
     await expect(replies(page)).toHaveCount(3);
 
     await page.reload();
-    await ready(page);
+    await appReady(page);
     await openAssistant(page);
     await expect(limit).toContainText('問完了');
     await expect(field(page)).toBeDisabled();
@@ -434,7 +434,7 @@ test.describe('Assistant', () => {
     // This browser thinks it has questions left; the server says it has not
     await answer(page, (route) => route.fulfill(refusal(429, 'Demo 對話次數已達上限')));
     await page.goto('/demo/trip');
-    await ready(page);
+    await appReady(page);
     await openAssistant(page);
     await expect(page.getByTestId('chat-limit')).toContainText('還剩 3 個');
 
@@ -638,7 +638,7 @@ test.describe('Assistant', () => {
 
     // Turned off on the server: the page says so in its list of features, and the stream is not tried
     await page.reload();
-    await ready(page);
+    await appReady(page);
     await page.evaluate(() => document.querySelector('meta[name="wego-features"]')!.setAttribute('content', 'live-updates offline'));
     asks.length = 0;
     await openAssistant(page);
@@ -676,7 +676,7 @@ test.describe('Assistant: the endpoint', () => {
     await authenticateTestUser(page, { email: uniqueEmail('chat-stream-real'), name: '小明' });
     await page.goto('/trips');
     const tripId = await createTripThroughApi(page, { title: '東京四天', startOffset: 3, endOffset: 6 });
-    await ready(page);
+    await appReady(page);
 
     const answered = await page.evaluate(async (url) => {
       const token = document.querySelector('meta[name="_csrf"]')!.getAttribute('content')!;

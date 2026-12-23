@@ -1,0 +1,41 @@
+/**
+ * What the specs ask of a page over and over: are its scripts running, is the sheet open,
+ * is this still the document that was loaded, what is in the address bar.
+ */
+import { expect, type Locator, type Page } from '@playwright/test';
+
+/**
+ * The page's scripts have started (app.entry.js sets `data-app-js="ready"` on <html>).
+ * Wait for it before the first click that a script has to answer.
+ */
+export const appReady = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+
+/** The sheet whose content has an address (fragments/ui/sheet :: route-sheet). */
+export const routeSheet = (page: Page): Locator => page.getByTestId('route-sheet');
+
+/** The sheet is open: <wego-sheet> has `data-open` while it is, whatever its value. */
+export const expectOpen = (page: Page) => expect(routeSheet(page)).toHaveAttribute('data-open', /.*/);
+export const expectClosed = (page: Page) => expect(routeSheet(page)).not.toHaveAttribute('data-open', /.*/);
+
+/**
+ * Marks the document that is loaded now. After a full page load the mark is gone
+ * (`isSameDocument` answers false): how a spec tells "the page was updated in place" from
+ * "the page was loaded again".
+ */
+export async function markDocument(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
+  });
+}
+
+export const isSameDocument = (page: Page): Promise<boolean> =>
+  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
+
+/** The address without its query: /trips/…/todos */
+export const path = (page: Page): string => new URL(page.url()).pathname;
+
+/** The address with its query: /trips/…/activities?day=2 */
+export const pathAndQuery = (page: Page): string => {
+  const url = new URL(page.url());
+  return url.pathname + url.search;
+};

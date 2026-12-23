@@ -4,6 +4,7 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import {
   addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, getCSRFToken,
 } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The two pages across trips: shared expenses (/expenses) and documents (/documents).
@@ -26,7 +27,6 @@ const PNG = Buffer.from(
   'base64'
 );
 
-const ready = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 const tripRows = (page: Page) => page.getByTestId('expense-overview-trip');
 const figures = (page: Page) => page.getByTestId('expense-overview-figure');
 const shelves = (page: Page) => page.getByTestId('document-shelf');
@@ -37,7 +37,7 @@ const words = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
 async function signIn(page: Page, name = '小明'): Promise<string> {
   const user = await authenticateTestUser(page, { email: uniqueEmail('all'), name });
   await page.goto('/trips');
-  await ready(page);
+  await appReady(page);
   return user.userId;
 }
 
@@ -81,7 +81,7 @@ test.describe('Pages across trips', () => {
     await createTripThroughApi(page, { title: '還沒記帳的行程', startOffset: 50, endOffset: 52 });
 
     await page.goto('/expenses');
-    await ready(page);
+    await appReady(page);
     await expect(page.getByTestId('nav-global-expenses')).toHaveAttribute('aria-current', 'page');
 
     // Nothing is converted between currencies: a figure each
@@ -134,7 +134,7 @@ test.describe('Pages across trips', () => {
     await upload(page, tainan, '高鐵票');
 
     await page.goto('/documents');
-    await ready(page);
+    await appReady(page);
     await expect(page.getByTestId('nav-global-documents')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('document-overview-summary')).toContainText('8 份文件');
 
@@ -265,14 +265,14 @@ test.describe('Pages across trips', () => {
     };
 
     await page.goto('/expenses');
-    await ready(page);
+    await appReady(page);
     expect(await sideways()).toBeLessThanOrEqual(0);
     await tall('expense-overview-trip');
     // The figure stays whole beside a long name
     await expect(tripRows(page).locator('.ui-row__amount')).toHaveText('¥61,727,794');
 
     await page.goto('/documents');
-    await ready(page);
+    await appReady(page);
     expect(await sideways()).toBeLessThanOrEqual(0);
     for (const id of ['document-overview-row', 'document-shelf-trip', 'document-search-input', 'document-search-submit']) {
       await tall(id);

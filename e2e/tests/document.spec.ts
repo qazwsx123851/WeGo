@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, createTripThroughApi, getCSRFToken, localDay, transitionOver } from '../fixtures/test-setup';
+import { appReady, expectClosed, expectOpen, pathAndQuery } from '../fixtures/page';
 
 /**
  * The document page (UI refactor 3.5): a trip's tickets and bookings, listed under the stop
@@ -88,12 +89,10 @@ const docsPath = (tripId: string) => `/trips/${tripId}/documents`;
 
 async function openDocs(page: Page, tripId: string): Promise<void> {
   await page.goto(docsPath(tripId));
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 const sheet = (page: Page) => page.getByTestId('route-sheet');
-const expectOpen = (page: Page) => expect(sheet(page)).toHaveAttribute('data-open', /.*/);
-const expectClosed = (page: Page) => expect(sheet(page)).not.toHaveAttribute('data-open', /.*/);
 const rows = (page: Page) => page.getByTestId('document-row');
 const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const groups = (page: Page) => page.getByTestId('document-group');
@@ -106,7 +105,6 @@ const fileError = (page: Page) => page.getByTestId('document-file-error');
 const toasts = (page: Page) => page.getByTestId('toast-region');
 /** A choice drawn as a chip: the radio button itself is one pixel, its label is what is pressed. */
 const chip = (page: Page, testId: string) => page.locator('label').filter({ has: page.getByTestId(testId) });
-const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search;
 
 async function openForm(page: Page): Promise<void> {
   await page.getByTestId('document-upload-open').click();
@@ -127,7 +125,7 @@ test.describe('Document page', () => {
     // 上傳第一份 is a link to the form's address; the form comes into the sheet
     await page.getByTestId('document-upload-first').click();
     await expectOpen(page);
-    await expect.poll(() => path(page)).toBe(`${docsPath(tripId)}/new`);
+    await expect.poll(() => pathAndQuery(page)).toBe(`${docsPath(tripId)}/new`);
     await expect(fileField(page)).toHaveAttribute('accept', /\.pdf.*\.heic/);
     await expect(page.getByTestId('document-category-other')).toBeChecked();
     await expect(page.getByTestId('document-where')).toHaveValue('');
@@ -150,7 +148,7 @@ test.describe('Document page', () => {
 
     // Stored: the sheet closes, the address is the page's, the list has the document, marked as new
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(docsPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(docsPath(tripId));
     await expect(rows(page)).toHaveCount(1);
     await expect(rows(page).first()).toHaveAttribute('data-fresh', 'true');
     await expect(rows(page).first()).toContainText('電子機票 TPE–NRT');
@@ -304,7 +302,7 @@ test.describe('Document page', () => {
     // An image
     await rowOf(page, '渋谷 Sky 入場券').click();
     await expectOpen(page);
-    expect(path(page)).toMatch(/\/documents\/[0-9a-f-]{36}$/);
+    expect(pathAndQuery(page)).toMatch(/\/documents\/[0-9a-f-]{36}$/);
     await expect(sheet(page).getByRole('heading', { name: '渋谷 Sky 入場券' })).toBeVisible();
     const image = page.getByTestId('document-preview-image');
     await expect(image).toHaveAttribute('alt', '渋谷 Sky 入場券的內容');
@@ -369,7 +367,7 @@ test.describe('Document page', () => {
     await page.getByTestId('document-delete').click();
     await page.getByTestId('confirm-dialog-confirm').click();
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(docsPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(docsPath(tripId));
     await expect(rows(page)).toHaveCount(1);
     await expect(rowOf(page, '電子機票')).toHaveCount(0);
     await expect(groupOf(page, '出發前')).toHaveCount(0);
@@ -401,7 +399,7 @@ test.describe('Document page', () => {
       [`${docsPath(tripId)}/${id}`, 'document-detail'],
     ] as const) {
       await page.goto(address);
-      await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+      await appReady(page);
       await expect(page.locator('html')).toHaveAttribute('data-page', 'documents');
       await expectOpen(page);
       await expect(page.getByTestId(testId)).toBeVisible();
@@ -409,14 +407,14 @@ test.describe('Document page', () => {
       // Closing leads to the page
       await page.getByTestId('route-sheet-close').click();
       await expectClosed(page);
-      await expect.poll(() => path(page)).toBe(docsPath(tripId));
+      await expect.poll(() => pathAndQuery(page)).toBe(docsPath(tripId));
     }
 
     // Opened from the page: reload keeps it, back closes it, forward opens it again
     await rows(page).first().click();
     await expectOpen(page);
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(page.getByTestId('document-detail-file')).toHaveText('sky.png');
 
@@ -424,7 +422,7 @@ test.describe('Document page', () => {
     await openForm(page);
     await page.goBack();
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe(docsPath(tripId));
+    await expect.poll(() => pathAndQuery(page)).toBe(docsPath(tripId));
     await page.goForward();
     await expectOpen(page);
     await expect(page.getByTestId('document-upload-form')).toBeVisible();
@@ -493,7 +491,7 @@ test.describe('Document page', () => {
     await upload(page, tripId, { file: 'eticket.pdf', mimeType: 'application/pdf', buffer: PDF, name: '電子機票' });
 
     await page.goto(`/trips/${tripId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     // Only the one for today's stop; yesterday's and the one before the trip are not for today
     const tickets = page.getByTestId('overview-ticket');
@@ -522,10 +520,10 @@ test.describe('Document page', () => {
 
     // The trip's navigation leads to the page
     await page.goto('/demo/trip');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('nav-trip-documents').click();
     await page.waitForURL(/\/demo\/trip\/documents$/);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expect(page.getByTestId('demo-note')).toContainText('這是範例行程');
     await expect(page.getByTestId('nav-trip-documents')).toHaveAttribute('aria-current', 'page');
 
@@ -538,7 +536,7 @@ test.describe('Document page', () => {
     // A sample ticket: the picture is one this application serves; nothing to delete
     await rowOf(page, '渋谷 Sky 入場券').click();
     await expectOpen(page);
-    expect(path(page)).toMatch(/^\/demo\/trip\/documents\/[0-9a-f-]{36}$/);
+    expect(pathAndQuery(page)).toMatch(/^\/demo\/trip\/documents\/[0-9a-f-]{36}$/);
     const image = page.getByTestId('document-preview-image');
     await expect(image).toHaveAttribute('src', '/images/demo/shibuya-sky-ticket.png');
     await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
@@ -546,7 +544,7 @@ test.describe('Document page', () => {
     await expect(page.getByTestId('document-delete')).toHaveCount(0);
     await page.getByTestId('route-sheet-close').click();
     await expectClosed(page);
-    await expect.poll(() => path(page)).toBe('/demo/trip/documents');
+    await expect.poll(() => pathAndQuery(page)).toBe('/demo/trip/documents');
 
     // A sample PDF
     await rowOf(page, '電子機票').click();
@@ -565,7 +563,7 @@ test.describe('Document page', () => {
     expect(writes).toEqual([]);
     expect(formLoads).toEqual([]);
     expect(failed).toEqual([]);
-    await expect.poll(() => path(page)).toBe('/demo/trip/documents');
+    await expect.poll(() => pathAndQuery(page)).toBe('/demo/trip/documents');
 
     // The overview's documents of today lead into the demo's page
     await page.goto('/demo/trip');

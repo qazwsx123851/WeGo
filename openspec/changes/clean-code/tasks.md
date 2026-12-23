@@ -155,10 +155,13 @@
   - 結果：`lib/click.js` 的 `isPlainClick`（導覽、抽屜連結、路線頁的日期分頁）；`submitButtonOf(form, submitter)` 在 `lib/button-state.js`（htmx、一般表單、上傳共用；`dev-ui.entry.js` 是另一個打包檔，依「進入點只匯入沒有狀態的模組」留著自己那一行）；`FOCUSABLE` 只留 `lib/focus.js` 那一份（不含隱藏欄位），`live.js` 改用它；兩個沒用到的 `/* global WeGo */` 刪掉
 - [x] 7.5 模板：抽屜表單的「取消＋儲存」（8 個表單）收進 `fragments/ui/sheet`；幣別選單（`expense/fragments.html:299`、`personal-fragments.html:147`）；暫時成員的頭像（5 處手寫）加進 `card :: avatar`
   - 結果：`sheet :: actions`（八個表單的「取消＋送出」改成一行；路線「最短順序」那一列結構不同，沒有動）；`amount :: currency(id, codes, chosen)` 取代兩份幣別選單，樣式從 `expense.css` 的 `.exp-currency` 搬到 `amount.css` 的 `.ui-amount__currency`；`card :: beside-name(name, tone, size, ghost)` 取代五處手寫的頭像（沒有加進 `avatar`：它有固定的三個參數與 `title`，八個呼叫處都要改）。手寫的那幾份遇到空的名字會丟例外，片段會顯示「?」。輸出的 HTML 只差 class 的順序與幣別選單的 class 名稱；487 個頁面測試過
-- [ ] 7.6 E2E：`expectOpen`、`expectClosed`、`markDocument`、`isSameDocument`（各 6 個 spec）、`path()`（9 個、兩種意思）、等 `data-app-js` 的那一行（80 次）收進 fixtures；`apiPost`／`apiPut` 合一
+- [x] 7.6 E2E：`expectOpen`、`expectClosed`、`markDocument`、`isSameDocument`（各 6 個 spec）、`path()`（9 個、兩種意思）、等 `data-app-js` 的那一行（80 次）收進 fixtures；`apiPost`／`apiPut` 合一
+  - 結果：新的 `e2e/fixtures/page.ts`：`appReady`、`routeSheet`、`expectOpen`、`expectClosed`、`markDocument`、`isSameDocument`、`path`（不含查詢字串）、`pathAndQuery`（含）。29 個 spec 改用它：等 `data-app-js` 的 109 處都是 `appReady(page)`；原本叫 `path` 但其實帶查詢字串的三個 spec（花費、文件、個人花費）改叫 `pathAndQuery`。`member`、`profile`、`trip` 的 `expectOpen`／`sheet` 看的是對話框本身，意思不同，留在各自的 spec。`apiPost`／`apiPut` 共用一個 `apiSend`。`tsc` 無錯誤
 
 ## 8. 收尾
 
-- [ ] 8.1 整套 Java 測試、JS 單元測試（`npm test`）、`npm run build` 後輸出一起提交
-- [ ] 8.2 E2E（Chromium）
+- [x] 8.1 整套 Java 測試、JS 單元測試（`npm test`）、`npm run build` 後輸出一起提交
+  - 結果：Java 整套 2264 個測試通過（含 `ArchitectureTest` 12 條）；`npm test` 169 個通過；`npm run build` 之後輸出與已提交的相同
+- [x] 8.2 E2E（Chromium）
+  - 結果：Chromium：398 通過、0 失敗、5 跳過（`dark-mode.spec.ts` 四個是「外觀選擇目前不提供」本來就跳過；`visual-baseline` 要 `VISUAL_BASELINE=1`）。伺服器是另外用 `-Dskip.frontend=true` 啟動的：Playwright 自己啟動時 Maven 的前端外掛在 `src/main/frontend/node/` 找不到 npm（本機環境的問題，與這次改動無關，沒有處理）。mobile-chrome、WebKit、Firefox 沒有跑
 - [ ] 8.3 這份清單每一項寫上結果；沒做的寫明原因

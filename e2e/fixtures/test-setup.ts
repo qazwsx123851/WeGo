@@ -106,16 +106,19 @@ export async function getCSRFToken(page: Page): Promise<string> {
 }
 
 /**
- * Makes an authenticated POST request with CSRF token.
+ * Sends JSON to the API as the signed-in user, with the page's CSRF token.
+ *
+ * @returns the status and the body: parsed when it is JSON, as text when it is not
  */
-export async function apiPost<T = unknown>(
+async function apiSend<T>(
+  method: 'post' | 'put',
   page: Page,
   url: string,
   data: Record<string, unknown>
 ): Promise<{ status: number; data: T }> {
   const csrfToken = await getCSRFToken(page);
 
-  const response = await page.request.post(`${BASE_URL}${url}`, {
+  const response = await page.request[method](`${BASE_URL}${url}`, {
     data,
     headers: {
       'Content-Type': 'application/json',
@@ -123,46 +126,24 @@ export async function apiPost<T = unknown>(
     },
   });
 
-  const status = response.status();
   let body: T;
-
   try {
     body = await response.json();
   } catch {
     body = (await response.text()) as unknown as T;
   }
 
-  return { status, data: body };
+  return { status: response.status(), data: body };
 }
 
-/**
- * Makes an authenticated PUT request with CSRF token.
- */
-export async function apiPut<T = unknown>(
-  page: Page,
-  url: string,
-  data: Record<string, unknown>
-): Promise<{ status: number; data: T }> {
-  const csrfToken = await getCSRFToken(page);
+/** An authenticated POST with the CSRF token. */
+export function apiPost<T = unknown>(page: Page, url: string, data: Record<string, unknown>) {
+  return apiSend<T>('post', page, url, data);
+}
 
-  const response = await page.request.put(`${BASE_URL}${url}`, {
-    data,
-    headers: {
-      'Content-Type': 'application/json',
-      'X-XSRF-TOKEN': csrfToken,
-    },
-  });
-
-  const status = response.status();
-  let body: T;
-
-  try {
-    body = await response.json();
-  } catch {
-    body = (await response.text()) as unknown as T;
-  }
-
-  return { status, data: body };
+/** An authenticated PUT with the CSRF token. */
+export function apiPut<T = unknown>(page: Page, url: string, data: Record<string, unknown>) {
+  return apiSend<T>('put', page, url, data);
 }
 
 /**

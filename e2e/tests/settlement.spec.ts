@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addExpenseThroughApi, addPersonWithoutAccount, createTripThroughApi, transitionOver } from '../fixtures/test-setup';
+import { appReady, isSameDocument, markDocument } from '../fixtures/page';
 
 /**
  * The settling page (UI refactor 3.3.9–3.3.11; payment records, change payment-records): who
@@ -49,7 +50,7 @@ async function hotelPaidByMe(page: Page, trip: Trip): Promise<void> {
 
 async function openSettlement(page: Page, tripId: string): Promise<void> {
   await page.goto(`/trips/${tripId}/settlement`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 const board = (page: Page) => page.getByTestId('settle-board');
@@ -58,14 +59,6 @@ const open = (page: Page) => page.getByTestId('settle-card');
 const paid = (page: Page) => page.getByTestId('settle-card-paid');
 const pay = (page: Page, who: string) => page.getByRole('button', { name: new RegExp(`^標記已付：${who}`) });
 const undo = (page: Page, who: string) => page.getByRole('button', { name: new RegExp(`^改回未付：${who}`) });
-
-async function markDocument(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
-  });
-}
-const isSameDocument = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
 
 test.describe('Settling page', () => {
   test('E2E-SETTLE-001: who pays whom; a payment marked as paid is stamped at once, then the page says what is left', async ({ page }) => {
@@ -138,7 +131,7 @@ test.describe('Settling page', () => {
     await expect(page.getByTestId('expense-open')).toHaveCount(0);
     await page.getByTestId('expense-settle').click();
     await page.waitForURL(new RegExp(`/trips/${trip.tripId}/settlement$`));
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await markDocument(page);
 
     // Taking one back: the stamp goes at once, then the payment is open again
@@ -335,10 +328,10 @@ test.describe('Settling page', () => {
       if (request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`);
     });
     await page.goto('/demo/trip/expenses');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.getByTestId('expense-settle').click();
     await page.waitForURL(/\/demo\/trip\/settlement$/);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     await expect(page.locator('html')).toHaveAttribute('data-page', 'settlement');
     await expect(page.getByTestId('demo-note')).toContainText('這是範例行程');

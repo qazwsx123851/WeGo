@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, apiPost, createTripThroughApi, localDay } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The overview of a trip (UI refactor 3.1): one page with three contents, by where the
@@ -39,7 +40,7 @@ async function signIn(page: Page, name = '小明'): Promise<Me> {
 
 async function openOverview(page: Page, tripId: string): Promise<void> {
   await page.goto(`/trips/${tripId}`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 const overview = (page: Page) => page.getByTestId('trip-overview-page');
@@ -369,7 +370,7 @@ test.describe('Trip overview in the demo trip', () => {
       if (request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`);
     });
     await page.goto('/demo/trip');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     // The product's own page, saying what it is
     await expect(page.locator('html')).toHaveAttribute('data-page', 'overview');
@@ -410,7 +411,7 @@ test.describe('Trip overview in the demo trip', () => {
 
   test('E2E-OV-012: the assistant opens', async ({ page }) => {
     await page.goto('/demo/trip');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     // In the header, after the members and the settings (the assistant itself: chat.spec.ts)
     const toggle = page.getByTestId('page-header').getByTestId('chat-toggle');

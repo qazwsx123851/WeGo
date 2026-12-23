@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The two navigation bars (UI refactor 2.4; docs/ui-design-guide.md, section 5).
@@ -219,7 +220,7 @@ test.describe('Navigation', () => {
 
     // A form is in a sheet that lies over the bar: its buttons can be pressed, on a phone …
     await page.goto(`/trips/${tripId}/personal-expenses/create`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expect(page.locator('#route-sheet')).toHaveAttribute('data-open', '');
     const save = page.getByTestId('personal-save');
     await save.scrollIntoViewIfNeeded();
@@ -232,7 +233,7 @@ test.describe('Navigation', () => {
     // … and on a desktop, where the sheet is a panel on the other side from the rail
     await page.setViewportSize(DESKTOP);
     await page.goto(`/trips/${tripId}/personal-expenses/create`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     const rail = await box(page.locator('wego-nav'));
     const panel = await box(page.locator('#route-sheet .ui-sheet__panel'));
     expect(panel.x).toBeGreaterThanOrEqual(rail.x + rail.width);
@@ -390,7 +391,7 @@ test.describe('Navigation', () => {
 
       // Closed once: it does not come back
       await page.reload();
-      await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+      await appReady(page);
       await expect(page.getByTestId('trip-list-page')).toBeVisible();
       await expect(card).toHaveCount(0);
     } finally {

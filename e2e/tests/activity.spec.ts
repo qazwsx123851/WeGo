@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, createTripThroughApi, localDay, transitionOver } from '../fixtures/test-setup';
+import { appReady, expectClosed, expectOpen, isSameDocument, markDocument, pathAndQuery } from '../fixtures/page';
 
 /**
  * The route page (UI refactor 3.2): one day at a time, the stops of the day, and the sheet
@@ -51,29 +52,15 @@ async function makeTrip(page: Page, stops: Array<Omit<Stop, 'date'> & { day: num
 
 async function openRoute(page: Page, tripId: string, day?: number): Promise<void> {
   await page.goto(`/trips/${tripId}/activities${day ? `?day=${day}` : ''}`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 const sheet = (page: Page) => page.getByTestId('route-sheet');
-const expectOpen = (page: Page) => expect(sheet(page)).toHaveAttribute('data-open', /.*/);
-const expectClosed = (page: Page) => expect(sheet(page)).not.toHaveAttribute('data-open', /.*/);
 const dayPanel = (page: Page) => page.getByTestId('route-day');
 const rows = (page: Page) => page.getByTestId('route-stop');
 const rowOf = (page: Page, name: string) => rows(page).filter({ hasText: name });
 const names = (page: Page) => rows(page).evaluateAll((all) => all.map((row) => row.getAttribute('data-name')));
 const tab = (page: Page, day: number) => page.locator(`#route-tab-${day}`);
-const pathAndQuery = (page: Page) => {
-  const url = new URL(page.url());
-  return url.pathname + url.search;
-};
-
-async function markDocument(page: Page): Promise<void> {
-  await page.evaluate(() => {
-    (window as unknown as { __sameDocument?: boolean }).__sameDocument = true;
-  });
-}
-const isSameDocument = (page: Page) =>
-  page.evaluate(() => (window as unknown as { __sameDocument?: boolean }).__sameDocument === true);
 
 test.describe('Route page', () => {
   test('E2E-ROUTE-001: a trip without stops: a tab per day, the empty state, the first stop', async ({ page }) => {
@@ -281,7 +268,7 @@ test.describe('Route page', () => {
 
     // The address opened directly: the stop's day underneath, the sheet open
     await page.goto(`/trips/${tripId}/activities/${id}`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(page.getByTestId('stop-detail')).toBeVisible();
     await expect(dayPanel(page)).toHaveAttribute('data-day', '2');
@@ -328,7 +315,7 @@ test.describe('Route page', () => {
 
     // The edit form at its own address
     await page.goto(`/trips/${tripId}/activities/${id}/edit`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expectOpen(page);
     await expect(page.getByTestId('stop-name')).toHaveValue('淺草寺・雷門');
     await page.getByTestId('stop-cancel').click();
@@ -611,7 +598,7 @@ test.describe('Route page: the rest', () => {
       if (request.method() !== 'GET') writes.push(`${request.method()} ${request.url()}`);
     });
     await page.goto('/demo/trip/activities');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
 
     await expect(page.locator('html')).toHaveAttribute('data-page', 'route');
     await expect(page.getByTestId('demo-note')).toContainText('這是範例行程');

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect, prepareContext } from '../fixtures/test';
+import { appReady } from '../fixtures/page';
 
 /**
  * The sample trip, walked the way a visitor who is not signed in walks it: from the landing
@@ -74,7 +75,7 @@ test.describe('The sample trip', () => {
         }
         await expect(page).toHaveURL(new RegExp(`${address}(\\?.*)?$`));
         await expect(page.locator('html')).toHaveAttribute('data-page', pageId);
-        await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+        await appReady(page);
         await expect(page.locator('body')).toHaveAttribute('data-demo', 'true');
         await expect(page.getByTestId('demo-note')).toBeVisible();
         await expect(page.getByTestId('demo-signup')).toHaveAttribute('href', '/login');
@@ -129,7 +130,7 @@ test.describe('The sample trip', () => {
 
     // A request sent anyway, with the page's own token, changes nothing and asks to sign in
     await page.goto('/demo/trip/todos');
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     const before = await page.getByTestId('todo-row').count();
     expect(before).toBeGreaterThan(0);
     const answers = await page.evaluate(async () => {

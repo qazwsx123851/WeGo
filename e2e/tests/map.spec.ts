@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext, toolMayBeRefused } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, createTripThroughApi, localDay } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * The map of the route page (UI refactor 4.5, 4.4.2): the day's stops where they are,
@@ -54,7 +55,7 @@ async function makeTrip(page: Page, stops = DAY_ONE): Promise<string> {
 
 async function openRoute(page: Page, tripId: string, day?: number): Promise<void> {
   await page.goto(`/trips/${tripId}/activities${day ? `?day=${day}` : ''}`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
 }
 
 /** Requests for the map's file, from now on. */
@@ -87,7 +88,7 @@ test.describe('Route map', () => {
 
     // Another page of the trip does not fetch the map
     await page.goto(`/trips/${tripId}`);
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await page.waitForLoadState('networkidle');
     expect(asked).toHaveLength(0);
 
@@ -156,7 +157,7 @@ test.describe('Route map', () => {
 
     // Left open: open on the next page of this tab too
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+    await appReady(page);
     await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
     await expect(pins(page)).toHaveCount(3);
   });

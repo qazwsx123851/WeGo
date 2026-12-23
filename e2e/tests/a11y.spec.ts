@@ -7,6 +7,7 @@ import {
   addExpenseThroughApi, addPersonWithoutAccount, addStopThroughForm, apiPost,
   createTripThroughApi, getCSRFToken, joinTrip, localDay, setTripDates,
 } from '../fixtures/test-setup';
+import { appReady } from '../fixtures/page';
 
 /**
  * Accessibility (a11y) checks — WCAG 2.2 AA
@@ -289,7 +290,7 @@ function everyState(first: number, what: string, scans: (scene: Scene) => Promis
         const results = await new AxeBuilder({ page: target }).withTags(WCAG_TAGS).analyze();
         found.push(...results.violations.map((v) => `${state}: ${v.id}(${v.impact ?? 'n/a'})x${v.nodes.length}: ${v.help}${where(v)}`));
       };
-      const ready = () => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+      const ready = () => appReady(page);
 
       await scans({ page, browser, theme, check, found, ready });
 
@@ -337,7 +338,7 @@ async function payTheRest(page: Page): Promise<void> {
 /** Settles a trip: every payment marked as paid */
 async function payEverything(page: Page, trip: string): Promise<void> {
   await page.goto(`/trips/${trip}/settlement`);
-  await expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+  await appReady(page);
   await expect(page.getByTestId('settle-card').first()).toBeVisible();
   await payTheRest(page);
 }
@@ -799,7 +800,7 @@ test.describe('Accessibility: pages in every state', () => {
 
       await setTheme(friend.page, theme);
       await friend.page.goto(members);
-      await expect(friend.page.locator('html')).toHaveAttribute('data-app-js', 'ready');
+      await appReady(friend.page);
       await expect(friend.page.getByTestId('member-leave')).toBeVisible();
       await check('members, for someone who can only look', friend.page);
     } finally {
@@ -1069,7 +1070,7 @@ test.describe('Accessibility: pages in every state', () => {
       ];
       for (const [address, shown] of pages) {
         await view.goto(`/trips/${trip}${address}`);
-        await expect(view.locator('html')).toHaveAttribute('data-app-js', 'ready');
+        await appReady(view);
         await expect(view.getByTestId(shown)).toBeVisible();
         await expect(view.getByTestId('share-note')).toBeVisible();
         await check(`a shared trip read without signing in: ${address || 'the overview'}`, view);
