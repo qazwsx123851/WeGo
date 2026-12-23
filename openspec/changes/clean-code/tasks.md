@@ -45,6 +45,8 @@
   - 結果：`SplitCalculator#rescale`：每個人照原本的比例分新的金額。測試 `ExpenseServiceTest#update_custom_newAmountOnly`、`SplitCalculatorTest.Rescaled`
 - [x] 1.18 （做 1.14 時發現）刪掉一站、把一站移到另一天之後，原本排在它後面那一站的交通沒有重算；移到另一天時沿用舊的順序號，會和那一天的站點撞號；「下一站」是用順序號 +1 找的，刪過站點之後號碼不連續就找不到
   - 結果：`refreshStopAfter`（找順序號比它大的第一站）取代 `updateNextActivityTransport`；刪除與移動都會呼叫。移到另一天時排到那一天的最後。建立時原本也會找「下一站」，但新站一定排最後，那次查詢拿掉。測試 `ActivityServiceTest`：`updateActivity_movedToAnotherDay`、`_sameDay`、`_placeChanged_stopAfter`、`deleteActivity_stopAfter`
+- [x] 1.19 （做 2.3 時發現）`FileValidationUtils` 的 JPEG 只認 `FF D8 FF E0／E1／E8` 三種開頭，其他合法的 JPEG（相機直出的 `DB`、Adobe 的 `EE`、帶 ICC 的 `E2`）上傳封面或文件時會被當成「內容與格式不符」拒收
+  - 結果：簽名改成 `FF D8 FF`。測試 `FileValidationUtilsTest#jpegOfAnyKind`（修之前 7 種裡 4 種失敗）
 
 ## 2. 測試支援
 

@@ -22,10 +22,11 @@ public final class FileValidationUtils {
      */
     private static final Map<String, byte[][]> MAGIC_BYTES = Map.of(
             "application/pdf", new byte[][] { {0x25, 0x50, 0x44, 0x46} },
+            // Start of image, then the first byte of whatever segment follows. Which segment
+            // that is depends on what wrote the file (JFIF E0, Exif E1, a camera's tables DB,
+            // Adobe EE, ...), so it is not part of the signature.
             "image/jpeg", new byte[][] {
-                    {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0},
-                    {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE1},
-                    {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE8}
+                    {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF}
             },
             "image/png", new byte[][] {
                     {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
