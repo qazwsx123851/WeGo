@@ -33,7 +33,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -286,24 +285,12 @@ public class ExpenseWebController extends BaseWebController {
         TripResponse trip = open.trip();
         UUID userId = user.getId();
         model.addAttribute("stats", expenseChartViewHelper.stats(
-                figures("categories", tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
-                figures("trend", tripId, () -> statisticsService.getTrend(tripId, userId)),
-                figures("members", tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
+                PagePart.orNull("the categories statistics of trip " + tripId, () -> statisticsService.getCategoryBreakdown(tripId, userId)),
+                PagePart.orNull("the trend statistics of trip " + tripId, () -> statisticsService.getTrend(tripId, userId)),
+                PagePart.orNull("the members statistics of trip " + tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
                 trip, viewerTime.today(request)));
         return openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses")
                 .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
-    }
-
-    /** One set of figures; null (and a line in the log) when it cannot be worked out. */
-    private <T> T figures(String what, UUID tripId, java.util.function.Supplier<T> source) {
-        try {
-            return source.get();
-        } catch (ForbiddenException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            log.warn("Failed to load the {} statistics of trip {}", what, tripId, e);
-            return null;
-        }
     }
 
     /** The expense, when it is one of this trip's. */

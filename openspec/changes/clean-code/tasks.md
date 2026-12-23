@@ -96,12 +96,14 @@
   - 結果：基底類別兩個方法：`openSheet(…).over(頁面, request, 填頁面)`（htmx 回片段、其餘回抽屜開著的整頁；16 處的 4 行變 1 行）、`closeSheet(response, 訊息, 目標, 片段)`（三個標頭只寫在這裡；7 處）。`sheetDone` 併進 `closeSheet`。各 controller 的 `saved`／`form` 留著但變短；參數仍是 5～8 個——`request`、`response`、`model` 是 Spring 交給 handler 的，再包一層型別並沒有少知道什麼，所以沒包
 - [x] 4.5 欄位錯誤轉成 `xxxError` 的迴圈（`Activity:641`、`Expense:436`、`Personal:387`、`Todo#addFieldErrors`）收成一個
   - 結果：`controller/web/FieldErrors`：`put(binding, model, 這個錯誤要說什麼)` 與 `say(error, 讀不懂時的固定句)`；四個 controller 只剩「哪一欄說哪一句」。待辦的負責人訊息的 model 名稱從 `assigneeError` 改成跟其他欄位一樣的 `assigneeIdError`（模板一處）；待辦的預設句子「請重新輸入」統一成「請重新填」
-- [ ] 4.6 流程搬進 service：封面圖的上傳、更新、刪舊檔（`TripController:200–217、322–342`）；找或建地點再建站點（`Activity:192、300`）；`PlaceApi`／`DirectionApi` 裡的快取與直接呼叫 client；`DocumentApi:186–188` 自己組儲存路徑
+- [x] 4.6 流程搬進 service：封面圖的上傳、更新、刪舊檔（`TripController:200–217、322–342`）；找或建地點再建站點（`Activity:192、300`）；`PlaceApi`／`DirectionApi` 裡的快取與直接呼叫 client；`DocumentApi:186–188` 自己組儲存路徑
+  - 結果：三段流程搬進 service：(1) `StopService#add`／`change`——找或建地點、再存站點，在同一個交易裡、先檢查能不能編輯（原本 controller 先建地點，被拒絕時留下沒人用的地點）；「表單說的還是不是原來那個地點」也在這裡。(2) `MapLookupService`——地點搜尋、地點細節、路線的快取與對 Google 的呼叫；兩個 API controller 不再碰 `CacheManager` 與 `GoogleMapsClient`。(3) `DocumentService#getPreview`——儲存路徑只在 service 組（`storagePathOf`），API controller 不再拿 `StorageClient`；預覽原本沒有任何測試，補了 service 4 個、API 2 個。封面圖先前已在 `CoverImageService`
 - [x] 4.7 `getActivity`／`getExpense` 的簽章加 `tripId`（controller 的 `stopOf`／`expenseOf` 就不用了）；UUID 參數的順序統一成（行程、對象、使用者）
   - 結果：`ActivityService#getActivity`、`ExpenseService#getExpense` 改成 `(tripId, id, userId)`：不是這個行程的一律 `ResourceNotFoundException`（先於權限檢查），controller 的 `stopOf`／`expenseOf` 刪掉。參數順序統一成（行程、物件、使用者）：`DocumentService#getDocumentsByActivity`、`PersonalExpenseService` 的七個方法。呼叫點 118 處用解析參數的腳本改寫（清單留在腳本的 log），沒有靠手改。`updateActivity`／`deleteActivity`／`updateExpense`／`deleteExpense` 沒有加 `tripId`：API 的路徑是 `/api/activities/{id}`、`/api/expenses/{id}`，本來就沒有行程
 - [x] 4.8 刪掉和 advice 重複的 catch：`PlaceApi:131、195`、`DirectionApi:127` 與兩個 `handleGoogleMapsException`
   - 結果：和 3.7 一起做了：三個 `catch (GoogleMapsException)` 與兩個 controller 自己的 `handleGoogleMapsException` 都刪掉，由 `GlobalExceptionHandler#handleExternalService` 回覆
-- [ ] 4.9 「這一區可以沒有」的 catch 三種做法收成一個輔助方法（要留 stack trace）：`Expense:366`、`Settlement:158`、`Personal:411`、`TripOverviewModel:105`、`Activity:550`、`DemoActivity:127`、`Member:485、491`
+- [x] 4.9 「這一區可以沒有」的 catch 三種做法收成一個輔助方法（要留 stack trace）：`Expense:366`、`Settlement:158`、`Personal:411`、`TripOverviewModel:105`、`Activity:550`、`DemoActivity:127`、`Member:485、491`
+  - 結果：`controller/web/PagePart.orNull(這一塊叫什麼, 怎麼取)`：失敗時記下例外（含 stack trace）回 null，頁面照常顯示；`ForbiddenException` 與 `ResourceNotFoundException` 不吞（那是整頁的答案）。8 處改用它。**行為改變**：行程總覽與成員抽屜的某一塊被拒絕或行程不見時，原本吞掉、現在整頁回 403／404；天氣與總覽的失敗原本只記訊息、現在帶 stack trace；結算與個人花費載入失敗的 log 從 ERROR 變 WARN
 - [x] 4.10 `PersonalExpenseApi` 的更新與刪除（:145、:175）忽略路徑上的 `tripId`
   - 結果：`PersonalExpenseService#updatePersonalExpense`／`deletePersonalExpense` 收 `tripId`：路徑裡的行程不是這筆花費的行程時回 404、什麼都不改（原本照做）。**行為改變**：`PUT`／`DELETE /api/trips/{tripId}/personal-expenses/{id}` 的 `tripId` 寫錯時從成功變成 404
 

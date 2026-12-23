@@ -405,18 +405,12 @@ public class MemberWebController extends BaseWebController {
         InviteLinkResponse link = null;
         String shareUrl = null;
         if (canInvite) {
-            try {
-                List<InviteLinkResponse> links = inviteLinkService.getActiveInviteLinks(tripId, user.getId());
-                link = linkToShow(links);
-            } catch (RuntimeException e) {
-                // The people are still worth showing; making a link again will say what is wrong
-                log.warn("Invite links of trip {} could not be read", tripId, e);
-            }
-            try {
-                shareUrl = shareLinkService.addressOf(tripId, user.getId()).orElse(null);
-            } catch (RuntimeException e) {
-                log.warn("The share link of trip {} could not be read", tripId, e);
-            }
+            // The people are still worth showing; making a link again will say what is wrong
+            List<InviteLinkResponse> links = PagePart.orNull("the invite links of trip " + tripId,
+                    () -> inviteLinkService.getActiveInviteLinks(tripId, user.getId()));
+            link = links == null ? null : linkToShow(links);
+            shareUrl = PagePart.orNull("the share link of trip " + tripId,
+                    () -> shareLinkService.addressOf(tripId, user.getId()).orElse(null));
         }
         String base = "/trips/" + tripId;
         model.addAttribute("memberSheet", memberViewHelper.sheet(trip.getMembers(), user.getId(), isOwner(me),

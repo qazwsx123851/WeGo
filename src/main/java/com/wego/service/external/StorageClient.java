@@ -1,6 +1,5 @@
 package com.wego.service.external;
 
-import java.io.InputStream;
 
 /**
  * Interface for external storage operations.

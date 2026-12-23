@@ -23,7 +23,9 @@ import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.ExpenseService;
+import com.wego.domain.permission.PermissionChecker;
 import com.wego.service.PlaceService;
+import com.wego.service.StopService;
 import com.wego.service.RateLimitService;
 import com.wego.service.RouteViewHelper;
 import com.wego.service.TripService;
@@ -91,7 +93,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   - 200 / 403 / 404 for every address
  */
 @WebMvcTest(ActivityWebController.class)
-@Import({RouteViewHelper.class, ViewerTime.class})
+// StopService is the real one: what the form becomes (the place, then the stop) is checked here end to end
+@Import({RouteViewHelper.class, ViewerTime.class, StopService.class})
 @ActiveProfiles("test")
 class ActivityWebControllerTest {
 
@@ -111,6 +114,9 @@ class ActivityWebControllerTest {
 
     @MockitoBean
     private PlaceService placeService;
+
+    @MockitoBean
+    private PermissionChecker permissionChecker;
 
     @MockitoBean
     private ExpenseService expenseService;

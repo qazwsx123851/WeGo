@@ -94,12 +94,7 @@ public class TripOverviewModel {
      * of them cannot be read the rest is still worth showing, and the page it belongs to
      * will say what is wrong.
      */
-    private <T> T load(String what, UUID tripId, Supplier<T> source) {
-        try {
-            return source.get();
-        } catch (RuntimeException e) {
-            log.warn("Overview of trip {}: could not load {}: {}", tripId, what, e.getMessage());
-            return null;
-        }
+    private static <T> T load(String what, UUID tripId, Supplier<T> source) {
+        return PagePart.orNull("the " + what + " of trip " + tripId + " for its overview", source);
     }
 }

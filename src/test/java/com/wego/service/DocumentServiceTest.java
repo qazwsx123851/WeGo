@@ -666,6 +666,58 @@ class DocumentServiceTest {
     }
 
     @Nested
+    @DisplayName("getPreview: the file itself, for the page to show")
+    class GetPreviewTests {
+
+        @Test
+        @DisplayName("someone who may see the trip gets the file from where it is stored (trip/file), with its name and kind")
+        void preview_ofTheTripsDocument() {
+            byte[] file = {1, 2, 3};
+            when(documentRepository.findById(documentId)).thenReturn(Optional.of(testDocument));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+            when(storageClient.downloadFile("documents", tripId + "/" + testDocument.getFileName())).thenReturn(file);
+
+            var preview = documentService.getPreview(tripId, documentId, userId);
+
+            assertThat(preview.content()).isEqualTo(file);
+            assertThat(preview.originalFileName()).isEqualTo(testDocument.getOriginalFileName());
+            assertThat(preview.mimeType()).isEqualTo(testDocument.getMimeType());
+        }
+
+        @Test
+        @DisplayName("a document of another trip is answered like one that is not there; storage is not asked")
+        void preview_ofAnotherTrip() {
+            when(documentRepository.findById(documentId)).thenReturn(Optional.of(testDocument));
+
+            assertThatThrownBy(() -> documentService.getPreview(UUID.randomUUID(), documentId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+            verify(storageClient, never()).downloadFile(anyString(), anyString());
+        }
+
+        @Test
+        @DisplayName("someone who may not see the trip is refused; storage is not asked")
+        void preview_refused() {
+            when(documentRepository.findById(documentId)).thenReturn(Optional.of(testDocument));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(false);
+
+            assertThatThrownBy(() -> documentService.getPreview(tripId, documentId, userId))
+                    .isInstanceOf(ForbiddenException.class);
+            verify(storageClient, never()).downloadFile(anyString(), anyString());
+        }
+
+        @Test
+        @DisplayName("a file that is gone from storage (nothing comes back) is not found, not an empty page")
+        void preview_fileGone() {
+            when(documentRepository.findById(documentId)).thenReturn(Optional.of(testDocument));
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+            when(storageClient.downloadFile(anyString(), anyString())).thenReturn(new byte[0]);
+
+            assertThatThrownBy(() -> documentService.getPreview(tripId, documentId, userId))
+                    .isInstanceOf(ResourceNotFoundException.class);
+        }
+    }
+
+    @Nested
     @DisplayName("getDownloadUrl - 取得下載連結測試")
     class GetDownloadUrlTests {
 

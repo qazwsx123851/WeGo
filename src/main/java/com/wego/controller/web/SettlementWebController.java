@@ -4,7 +4,6 @@ import com.wego.dto.response.PaymentResponse;
 import com.wego.dto.response.SettlementResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.User;
-import com.wego.exception.ForbiddenException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.SettlementService;
@@ -131,16 +130,12 @@ public class SettlementWebController extends BaseWebController {
     private void addBoard(TripResponse trip, User user, Model model) {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
-        SettlementResponse settlement;
-        List<PaymentResponse> paid;
-        try {
-            settlement = settlementService.calculateSettlement(tripId, user.getId());
-            paid = settlementService.getPayments(tripId, user.getId());
-        } catch (ForbiddenException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            // The page still opens, and says that the figures could not be worked out
-            log.error("Failed to work out the settlement of trip {}", tripId, e);
+        // Without them the page still opens, and says that the figures could not be worked out
+        SettlementResponse settlement = PagePart.orNull("the settlement of trip " + tripId,
+                () -> settlementService.calculateSettlement(tripId, user.getId()));
+        List<PaymentResponse> paid = settlement == null ? null
+                : PagePart.orNull("the payments of trip " + tripId, () -> settlementService.getPayments(tripId, user.getId()));
+        if (paid == null) {
             settlement = null;
             paid = List.of();
             model.addAttribute("settleFailed", true);

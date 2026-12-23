@@ -10,7 +10,6 @@ import com.wego.dto.response.TrendResponse;
 import com.wego.entity.Expense;
 import com.wego.entity.ExpenseSplit;
 import com.wego.entity.Payment;
-import com.wego.entity.GhostMember;
 import com.wego.entity.Trip;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.repository.ExpenseRepository;

@@ -48,7 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(PlaceApiController.class)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import(TestSecurityConfig.class)
+// MapLookupService is the real one, over the mocked client and cache
+@Import({TestSecurityConfig.class, com.wego.service.MapLookupService.class})
 class PlaceApiControllerTest {
 
     @Autowired

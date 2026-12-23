@@ -117,13 +117,10 @@ public class DemoActivityController extends DemoWebController {
         LocalDate date = routeViewHelper.dateOf(trip, shown);
         RouteViewHelper.Weather weather = null;
         if (spot != null && date != null) {
-            try {
-                WeatherResponse answer = weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date);
-                if (answer != null && answer.isAvailable()) {
-                    weather = routeViewHelper.weather(answer.getForecast(), spot.name());
-                }
-            } catch (RuntimeException e) {
-                log.warn("No forecast for day {} of the sample trip: {}", shown, e.getMessage());
+            WeatherResponse answer = PagePart.orNull("the forecast for day " + shown + " of the sample trip",
+                    () -> weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date));
+            if (answer != null && answer.isAvailable()) {
+                weather = routeViewHelper.weather(answer.getForecast(), spot.name());
             }
         }
         model.addAttribute("weather", weather);

@@ -1,24 +1,21 @@
 package com.wego.controller.web;
 
-import com.wego.util.Text;
 import com.wego.dto.request.ReorderActivitiesRequest;
 import com.wego.dto.request.StopForm;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
-import com.wego.dto.response.PlaceResponse;
 import com.wego.dto.response.RecalculationResult;
 import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.entity.User;
-import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.ExpenseService;
-import com.wego.service.PlaceService;
 import com.wego.service.RateLimitService;
 import com.wego.service.RouteViewHelper;
+import com.wego.service.StopService;
 import com.wego.service.WeatherService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -87,7 +84,7 @@ public class ActivityWebController extends BaseWebController {
     private static final int WEATHER_PER_MINUTE = 30;
 
     private final ActivityService activityService;
-    private final PlaceService placeService;
+    private final StopService stopService;
     private final ExpenseService expenseService;
     private final WeatherService weatherService;
     private final RateLimitService rateLimitService;
@@ -167,10 +164,7 @@ public class ActivityWebController extends BaseWebController {
                     viewerTime.today(request));
             return form(trip, user, activities, null, NEW_TITLE, shown, request, model);
         }
-        UUID place = placeService.findOrCreate(stopForm.getPlaceId(), stopForm.getPlaceName().trim(),
-                Text.blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
-                stopForm.getType());
-        ActivityResponse stop = activityService.createActivity(tripId, stopForm.toCreateRequest(place, day), user.getId());
+        ActivityResponse stop = stopService.add(tripId, stopForm, day, user.getId());
         log.info("Stop {} added to day {} of trip {} by user {}", stop.getId(), day, tripId, user.getId());
         return saved(trip, user, day, "已加入路線", request, response, model);
     }
@@ -251,12 +245,7 @@ public class ActivityWebController extends BaseWebController {
         if (day == null) {
             return form(trip, user, activities, activityId, EDIT_TITLE, stop.getDay(), request, model);
         }
-        UUID place = samePlace(stop.getPlace(), stopForm)
-                ? stop.getPlace().getId()
-                : placeService.findOrCreate(stopForm.getPlaceId(), stopForm.getPlaceName().trim(),
-                        Text.blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
-                        stopForm.getType());
-        activityService.updateActivity(activityId, stopForm.toUpdateRequest(place, day), user.getId());
+        stopService.change(tripId, activityId, stopForm, day, user.getId());
         log.info("Stop {} of trip {} edited by user {}", activityId, tripId, user.getId());
         return saved(trip, user, day, "已儲存這一站", request, response, model);
     }
@@ -448,16 +437,12 @@ public class ActivityWebController extends BaseWebController {
             log.warn("Too many forecast requests by user {}", user.getId());
             return null;
         }
-        try {
-            WeatherResponse answer = weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date);
-            return answer != null && answer.isAvailable()
-                    ? routeViewHelper.weather(answer.getForecast(), spot.name())
-                    : null;
-        } catch (RuntimeException e) {
-            // The forecast is an extra: without it the page says so and goes on
-            log.warn("No forecast for day {} of trip {}: {}", day, trip.getId(), e.getMessage());
-            return null;
-        }
+        // The forecast is an extra: without it the page says so and goes on
+        WeatherResponse answer = PagePart.orNull("the forecast for day " + day + " of trip " + trip.getId(),
+                () -> weatherService.getWeatherForDate(spot.latitude(), spot.longitude(), date));
+        return answer != null && answer.isAvailable()
+                ? routeViewHelper.weather(answer.getForecast(), spot.name())
+                : null;
     }
 
     private static String recalculated(RecalculationResult result) {
@@ -491,17 +476,6 @@ public class ActivityWebController extends BaseWebController {
     }
 
     /** The stop, when it is one of this trip's. */
-    /** True when the form names the place the stop already has: nothing to find or create. */
-    private static boolean samePlace(PlaceResponse place, StopForm form) {
-        if (place == null || place.getId() == null) {
-            return false;
-        }
-        return Objects.equals(place.getName(), form.getPlaceName().trim())
-                && Objects.equals(Text.blankToNull(place.getAddress()), Text.blankToNull(form.getAddress()))
-                && Objects.equals(Text.blankToNull(place.getGooglePlaceId()), Text.blankToNull(form.getPlaceId()))
-                && StopForm.typeOf(place.getCategory()).equals(StopForm.typeOf(PlaceService.mapTypeToCategory(form.getType())));
-    }
-
     /**
      * Checks what the annotations cannot: the day is one of the trip's, and a journey with
      * no route to look up has a time. Puts each field's message in the model.

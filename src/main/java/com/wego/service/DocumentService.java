@@ -4,7 +4,7 @@ import com.wego.config.SupabaseProperties;
 import com.wego.domain.file.FileValidationUtils;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateDocumentRequest;
-import com.wego.dto.response.DocumentPreviewInfo;
+import com.wego.dto.response.DocumentPreview;
 import com.wego.dto.response.DocumentResponse;
 import com.wego.entity.Document;
 import com.wego.entity.User;
@@ -276,7 +276,7 @@ public class DocumentService {
 
         permissionChecker.requireView(document.getTripId(), userId);
 
-        String storagePath = document.getTripId() + "/" + document.getFileName();
+        String storagePath = storagePathOf(document);
         return storageClient.getSignedUrl(
                 supabaseProperties.getStorageBucket(),
                 storagePath,
@@ -321,7 +321,7 @@ public class DocumentService {
         }
 
         // Delete from storage
-        String storagePath = document.getTripId() + "/" + document.getFileName();
+        String storagePath = storagePathOf(document);
         storageClient.deleteFile(supabaseProperties.getStorageBucket(), storagePath);
 
         // Invalidate cached signed URL immediately
@@ -382,23 +382,24 @@ public class DocumentService {
     }
 
     /**
-     * Gets the raw file content of a document for inline preview.
+     * Gets a document's file, to show it in the page.
      *
      * @contract
      *   - pre: tripId != null, documentId != null, userId != null
-     *   - pre: document must belong to the specified trip
-     *   - pre: user has view permission on the document's trip
-     *   - post: returns raw file bytes
+     *   - pre: user has view permission on the trip
+     *   - post: the file's bytes (never empty) with its name and kind
      *
-     * @param tripId The expected trip ID (for security validation)
+     * @param tripId The trip the address names
      * @param documentId The document ID
      * @param userId The requesting user's ID
-     * @return The document entity (caller uses it for bytes + metadata)
-     * @throws ResourceNotFoundException if document not found or doesn't belong to trip
+     * @return the file
+     * @throws ResourceNotFoundException if the trip has no such document, or its file is
+     *         no longer in storage
      * @throws ForbiddenException if user has no view permission
+     * @throws StorageException if storage could not be read
      */
     @Transactional(readOnly = true)
-    public DocumentPreviewInfo getDocumentForPreview(UUID tripId, UUID documentId, UUID userId) {
+    public DocumentPreview getPreview(UUID tripId, UUID documentId, UUID userId) {
         log.debug("Getting document content for preview: {} from trip {} by user {}", documentId, tripId, userId);
 
         Document document = findDocumentById(documentId);
@@ -407,14 +408,20 @@ public class DocumentService {
             throw ResourceNotFoundException.withCode("DOCUMENT_NOT_FOUND", "檔案不存在");
         }
 
-        permissionChecker.requireView(document.getTripId(), userId);
+        permissionChecker.requireView(tripId, userId);
 
-        return new DocumentPreviewInfo(
-                document.getTripId(),
-                document.getFileName(),
-                document.getOriginalFileName(),
-                document.getMimeType()
-        );
+        String storagePath = storagePathOf(document);
+        byte[] content = storageClient.downloadFile(supabaseProperties.getStorageBucket(), storagePath);
+        if (content == null || content.length == 0) {
+            log.warn("Stored file is empty for preview: {}", storagePath);
+            throw ResourceNotFoundException.withCode("DOCUMENT_NOT_FOUND", "檔案不存在");
+        }
+        return new DocumentPreview(content, document.getOriginalFileName(), document.getMimeType());
+    }
+
+    /** Where a document's file is in the bucket. */
+    private static String storagePathOf(Document document) {
+        return document.getTripId() + "/" + document.getFileName();
     }
 
     // Private helper methods
@@ -543,7 +550,7 @@ public class DocumentService {
 
             // Generate signed URL for direct CDN access (images and PDFs only)
             if (includeSignedUrls && (doc.isImage() || doc.isPdf())) {
-                String storagePath = doc.getTripId() + "/" + doc.getFileName();
+                String storagePath = storagePathOf(doc);
                 try {
                     String signedUrl = signedUrlCache.get(storagePath, key ->
                             storageClient.getSignedUrl(

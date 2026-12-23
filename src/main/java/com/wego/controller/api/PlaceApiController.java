@@ -1,18 +1,15 @@
 package com.wego.controller.api;
 
-import com.wego.config.CacheNames;
 import com.wego.dto.ApiResponse;
 import com.wego.dto.response.PlaceDetails;
 import com.wego.dto.response.PlaceSearchResult;
 import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.MapLookupService;
 import com.wego.service.RateLimitService;
-import com.wego.service.external.GoogleMapsClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,9 +48,8 @@ public class PlaceApiController {
     // Pattern to detect potentially dangerous characters (XSS, SQL injection)
     private static final Pattern SAFE_QUERY_PATTERN = Pattern.compile("^[\\p{L}\\p{N}\\s\\-_.,&'()]+$");
 
-    private final GoogleMapsClient googleMapsClient;
+    private final MapLookupService mapLookupService;
     private final RateLimitService rateLimitService;
-    private final CacheManager cacheManager;
 
     /**
      * Searches for places near a location.
@@ -96,23 +92,7 @@ public class PlaceApiController {
 
         rateLimitService.require("places:search:" + principal.getId(), RATE_LIMIT_SEARCH);
 
-        // Check cache
-        String cacheKey = String.format("search:%s:%.4f:%.4f:%d", sanitizedQuery, lat, lng, radius);
-        Cache cache = cacheManager.getCache(CacheNames.PLACES);
-        if (cache != null) {
-            Cache.ValueWrapper wrapper = cache.get(cacheKey);
-            if (wrapper != null) {
-                @SuppressWarnings("unchecked")
-                List<PlaceSearchResult> cachedResult = (List<PlaceSearchResult>) wrapper.get();
-                log.debug("Cache hit for place search: {}", cacheKey);
-                return ResponseEntity.ok(ApiResponse.success(cachedResult));
-            }
-        }
-
-        List<PlaceSearchResult> results = googleMapsClient.searchPlaces(sanitizedQuery, lat, lng, radius);
-        if (cache != null) {
-            cache.put(cacheKey, results);
-        }
+        List<PlaceSearchResult> results = mapLookupService.searchPlaces(sanitizedQuery, lat, lng, radius);
         return ResponseEntity.ok(ApiResponse.success(results));
     }
 
@@ -143,23 +123,7 @@ public class PlaceApiController {
 
         rateLimitService.require("places:details:" + principal.getId(), RATE_LIMIT_DETAILS);
 
-        // Check cache
-        String cacheKey = "details:" + sanitizedPlaceId;
-        Cache cache = cacheManager.getCache(CacheNames.PLACES);
-        if (cache != null) {
-            Cache.ValueWrapper wrapper = cache.get(cacheKey);
-            if (wrapper != null) {
-                @SuppressWarnings("unchecked")
-                PlaceDetails cachedResult = (PlaceDetails) wrapper.get();
-                log.debug("Cache hit for place details: {}", sanitizedPlaceId);
-                return ResponseEntity.ok(ApiResponse.success(cachedResult));
-            }
-        }
-
-        PlaceDetails details = googleMapsClient.getPlaceDetails(sanitizedPlaceId);
-        if (cache != null) {
-            cache.put(cacheKey, details);
-        }
+        PlaceDetails details = mapLookupService.placeDetails(sanitizedPlaceId);
         return ResponseEntity.ok(ApiResponse.success(details));
     }
 

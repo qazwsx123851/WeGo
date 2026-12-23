@@ -7,8 +7,6 @@ import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.PersonalExpense;
 import com.wego.entity.User;
-import com.wego.exception.ForbiddenException;
-import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
@@ -360,16 +358,13 @@ public class PersonalExpenseWebController extends BaseWebController {
     private void addBoard(TripResponse trip, User user, UUID fresh, HttpServletRequest request, Model model) {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
-        List<PersonalExpenseItemResponse> items = null;
-        PersonalExpenseSummaryResponse summary = null;
-        try {
-            items = personalExpenseService.getPersonalExpenses(tripId, user.getId());
-            summary = personalExpenseService.getPersonalSummary(tripId, user.getId());
-        } catch (ForbiddenException | ResourceNotFoundException e) {
-            throw e;
-        } catch (RuntimeException e) {
-            // The page still opens, and says that the figures could not be loaded
-            log.error("Failed to load the personal expenses of trip {}", tripId, e);
+        // Without them the page still opens, and says that the figures could not be loaded
+        List<PersonalExpenseItemResponse> items = PagePart.orNull("the personal expenses of trip " + tripId,
+                () -> personalExpenseService.getPersonalExpenses(tripId, user.getId()));
+        PersonalExpenseSummaryResponse summary = items == null ? null
+                : PagePart.orNull("the personal summary of trip " + tripId,
+                        () -> personalExpenseService.getPersonalSummary(tripId, user.getId()));
+        if (summary == null) {
             items = null;
         }
         model.addAttribute("trip", trip);

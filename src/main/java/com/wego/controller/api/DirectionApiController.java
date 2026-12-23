@@ -1,18 +1,15 @@
 package com.wego.controller.api;
 
-import com.wego.config.CacheNames;
 import com.wego.dto.ApiResponse;
 import com.wego.dto.response.DirectionResult;
 import com.wego.entity.TransportMode;
 import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.MapLookupService;
 import com.wego.service.RateLimitService;
-import com.wego.service.external.GoogleMapsClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -40,9 +37,8 @@ public class DirectionApiController {
 
     private static final int RATE_LIMIT_DIRECTIONS = 30; // 30 requests per minute
 
-    private final GoogleMapsClient googleMapsClient;
+    private final MapLookupService mapLookupService;
     private final RateLimitService rateLimitService;
-    private final CacheManager cacheManager;
 
     /**
      * Gets directions between two geographic coordinates.
@@ -90,25 +86,7 @@ public class DirectionApiController {
 
         rateLimitService.require("directions:" + principal.getId(), RATE_LIMIT_DIRECTIONS);
 
-        // Check cache (round coordinates to 4 decimal places for better cache hits)
-        String cacheKey = String.format("%.4f:%.4f:%.4f:%.4f:%s",
-                originLat, originLng, destLat, destLng, transportMode);
-        Cache cache = cacheManager.getCache(CacheNames.DIRECTIONS);
-        if (cache != null) {
-            Cache.ValueWrapper wrapper = cache.get(cacheKey);
-            if (wrapper != null) {
-                log.debug("Cache hit for directions: {}", cacheKey);
-                return ResponseEntity.ok(ApiResponse.success((DirectionResult) wrapper.get()));
-            }
-        }
-
-        DirectionResult result = googleMapsClient.getDirections(
-                originLat, originLng,
-                destLat, destLng,
-                transportMode);
-        if (cache != null) {
-            cache.put(cacheKey, result);
-        }
+        DirectionResult result = mapLookupService.directions(originLat, originLng, destLat, destLng, transportMode);
         return ResponseEntity.ok(ApiResponse.success(result));
     }
 
