@@ -259,20 +259,6 @@ export async function createTestActivity(
 }
 
 /**
- * Authenticates and creates a trip, returning both user info and trip ID.
- * Common setup pattern for tests that need both auth + trip.
- */
-export async function setupAuthenticatedTrip(
-  page: Page,
-  user?: { email?: string; name?: string },
-  trip?: Partial<TestTrip>
-): Promise<{ user: AuthenticatedUser; tripId: string }> {
-  const authUser = await authenticateTestUser(page, user);
-  const tripId = await createTestTrip(page, trip);
-  return { user: authUser, tripId };
-}
-
-/**
  * A day `offset` days from today in the browser's (and this machine's) own time zone, as
  * the API takes it (`iso`), as the pages show it (`shown`, MM/dd), and as a chart names it
  * under its bar, where there is less room (`brief`, M/d: ExpenseChartViewHelper).

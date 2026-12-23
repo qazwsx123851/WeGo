@@ -1,6 +1,5 @@
 package com.wego.controller.web;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
 import com.wego.dto.response.ActivityResponse;
@@ -845,7 +844,7 @@ class ExpenseWebControllerTest {
         @DisplayName("the service refuses - 403")
         void create_serviceForbidden() throws Exception {
             tripWithExpenses();
-            when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenThrow(new ForbiddenException("expense", "create"));
+            when(expenseService.createExpense(eq(tripId), any(), eq(userId))).thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(validForm(htmx(post(base() + "/expenses")))).andExpect(status().isForbidden());
         }
@@ -979,7 +978,7 @@ class ExpenseWebControllerTest {
         void detail_forbidden() throws Exception {
             tripWithExpenses();
             UUID secret = UUID.randomUUID();
-            when(expenseService.getExpense(tripId, secret, userId)).thenThrow(new ForbiddenException("expense", "view"));
+            when(expenseService.getExpense(tripId, secret, userId)).thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(htmx(get(base() + "/expenses/" + secret))).andExpect(status().isForbidden());
         }
@@ -1194,7 +1193,7 @@ class ExpenseWebControllerTest {
             mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + elsewhere.getId())))).andExpect(status().isNotFound());
 
             when(expenseService.updateExpense(eq(ramen.getId()), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("expense", "edit"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(sameMoney(htmx(post(base() + "/expenses/" + ramen.getId())))).andExpect(status().isForbidden());
 
             asViewer();
@@ -1244,7 +1243,7 @@ class ExpenseWebControllerTest {
         void delete_forbidden() throws Exception {
             ExpenseResponse ramen = expense("一蘭拉麵", "4500", day);
             tripWithExpenses(ramen);
-            doThrow(new ForbiddenException("expense", "delete")).when(expenseService).deleteExpense(ramen.getId(), userId);
+            doThrow(new ForbiddenException("refused")).when(expenseService).deleteExpense(ramen.getId(), userId);
 
             mockMvc.perform(htmx(post(base() + "/expenses/" + ramen.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isForbidden());

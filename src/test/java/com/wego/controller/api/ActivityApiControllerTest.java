@@ -173,7 +173,7 @@ class ActivityApiControllerTest {
                     .build();
 
             when(activityService.createActivity(eq(tripId), any(CreateActivityRequest.class), any(UUID.class)))
-                    .thenThrow(new ForbiddenException("activity", "create"));
+                    .thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(post("/api/trips/{tripId}/activities", tripId)
                             .with(oauth2Login().oauth2User(userPrincipal))

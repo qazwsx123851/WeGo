@@ -1,6 +1,5 @@
 package com.wego.controller.web;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateActivityRequest;
 import com.wego.dto.request.ReorderActivitiesRequest;
 import com.wego.dto.request.UpdateActivityRequest;
@@ -875,7 +874,7 @@ class ActivityWebControllerTest {
         void detail_forbidden() throws Exception {
             tripWithStops();
             UUID secret = UUID.randomUUID();
-            when(activityService.getActivity(tripId, secret, userId)).thenThrow(new ForbiddenException("activity", "view"));
+            when(activityService.getActivity(tripId, secret, userId)).thenThrow(new ForbiddenException("refused"));
 
             mockMvc.perform(htmx(get(base() + "/activities/" + secret))).andExpect(status().isForbidden());
         }
@@ -1172,7 +1171,7 @@ class ActivityWebControllerTest {
         void delete_notAllowed() throws Exception {
             ActivityResponse temple = stop("淺草寺", 2, 0);
             tripWithStops(temple);
-            doThrow(new ForbiddenException("activity", "delete")).when(activityService).deleteActivity(temple.getId(), userId);
+            doThrow(new ForbiddenException("refused")).when(activityService).deleteActivity(temple.getId(), userId);
             mockMvc.perform(htmx(post(base() + "/activities/" + temple.getId() + "/delete")).with(csrf()))
                     .andExpect(status().isForbidden());
 
@@ -1247,7 +1246,7 @@ class ActivityWebControllerTest {
                     .andExpect(status().isBadRequest());
 
             when(activityService.reorderActivities(eq(tripId), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("activity", "reorder"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(htmx(post(base() + "/activities/reorder"))
                     .param("day", "1").param("ids", UUID.randomUUID().toString()).with(csrf()))
                     .andExpect(status().isForbidden());
@@ -1384,7 +1383,7 @@ class ActivityWebControllerTest {
                     .andExpect(status().isBadRequest());
 
             when(activityService.applyOptimizedRoute(eq(tripId), eq(1), any(), eq(userId)))
-                    .thenThrow(new ForbiddenException("activity", "reorder"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(htmx(post(base() + "/activities/optimize"))
                     .param("day", "1").param("ids", temple.getId().toString()).with(csrf()))
                     .andExpect(status().isForbidden());
@@ -1429,7 +1428,7 @@ class ActivityWebControllerTest {
         void recalculate_refused() throws Exception {
             tripWithStops();
             when(activityService.recalculateAllTransport(tripId, userId, 50))
-                    .thenThrow(new ForbiddenException("activity", "recalculate transport"));
+                    .thenThrow(new ForbiddenException("refused"));
             mockMvc.perform(htmx(post(base() + "/recalculate-transport")).with(csrf())).andExpect(status().isForbidden());
 
             mockMvc.perform(htmx(post(base() + "/recalculate-transport"))).andExpect(status().isForbidden());

@@ -149,30 +149,12 @@ class ExceptionsTest {
     class ForbiddenExceptionTests {
 
         @Test
-        @DisplayName("Should use default message")
-        void forbiddenException_defaultConstructor_shouldUseDefaultMessage() {
-            ForbiddenException ex = new ForbiddenException();
-
-            assertThat(ex.getErrorCode()).isEqualTo("ACCESS_DENIED");
-            assertThat(ex.getMessage()).isEqualTo("You do not have permission to perform this action");
-        }
-
-        @Test
         @DisplayName("Should accept custom message")
         void forbiddenException_withMessage_shouldUseCustomMessage() {
             ForbiddenException ex = new ForbiddenException("Cannot edit this trip");
 
             assertThat(ex.getErrorCode()).isEqualTo("ACCESS_DENIED");
             assertThat(ex.getMessage()).isEqualTo("Cannot edit this trip");
-        }
-
-        @Test
-        @DisplayName("Should format resource type and action")
-        void forbiddenException_withResourceAndAction_shouldFormatMessage() {
-            ForbiddenException ex = new ForbiddenException("trip", "delete");
-
-            assertThat(ex.getErrorCode()).isEqualTo("ACCESS_DENIED");
-            assertThat(ex.getMessage()).isEqualTo("You do not have permission to delete this trip");
         }
     }
 }

@@ -119,8 +119,10 @@
   - 結果：查了才發現「文件清單附簽名網址」在正式程式裡沒有人走：`getDocumentsByTrip(…, includeSignedUrls)` 的每個呼叫者都傳 `false`，Caffeine 快取只有被清、沒有被填。所以不是拆成兩個類別，而是刪掉：旗標、三個參數的多載、`signedUrlCache` 與 `@PostConstruct`、四個只測這條路的測試。回應的組裝拆成 `DocumentResponses`（`DocumentService` 少三個 repository，589 → 約 470 行）。儲存路徑的規則放到 `Document#storagePath()`，`DocumentService` 與 `TripDeletion` 共用。**留著沒動**：`DocumentResponse.signedUrl` 欄位（現在永遠是 null，但它在 API 的輸出裡）
 - [x] 5.5 `GoogleMapsClientImpl`（840 行）依 API 家族分開
   - 結果：`GoogleMapsClientImpl`（814 行）分成四個：`GoogleRoutes`（兩點之間，Routes API 與舊的 Distance Matrix）、`GooglePlaces`（搜尋與細節）、`GoogleMapsCalls`（金鑰、連線、兩邊共用的一個斷路器、錯誤的轉換），`GoogleMapsClientImpl` 剩 76 行，只把介面的四個方法交給前兩者。三處重複的標頭收成 `calls.headers(fieldMask)`。行為沒有改，原有的 `GoogleMapsClientImplTest` 沒有動、全過
-- [ ] 5.6 沒人呼叫的：`TransportCalculationService#recalculateForActivityAndNext`（:581）、`ActivityService#recalculateAllTransportAsync`（:682）、`Place#distanceTo`、`Expense`／`PersonalExpense#getAmountInBaseCurrency`；`e2e` fixtures 13 個沒人用的 export
-- [ ] 5.7 （先確認沒有外部使用者）前端沒有用到的 API：directions、exchange-rates、weather、statistics、auth——只列出來，不刪
+- [x] 5.6 沒人呼叫的：`TransportCalculationService#recalculateForActivityAndNext`（:581）、`ActivityService#recalculateAllTransportAsync`（:682）、`Place#distanceTo`、`Expense`／`PersonalExpense#getAmountInBaseCurrency`；`e2e` fixtures 13 個沒人用的 export
+  - 結果：刪掉：`Place#distanceTo`、`Expense`／`PersonalExpense#getAmountInBaseCurrency`（只有測試在叫；換算一律走 `atFixedRate`）、`ForbiddenException()` 與 `ForbiddenException(resourceType, action)`（只有測試在用，而且會把英文訊息送到使用者面前；測試改用一個參數的），連同只測它們的 11 個測試。`recalculateForActivityAndNext`、`recalculateAllTransportAsync` 在第 2 節就已經不在了。E2E fixtures 刪了 17 個沒人匯入的 export（`test-data.ts` 250 → 31 行，`auth-helper.ts` 少 92 行，`setupAuthenticatedTrip`）；`tsc --noEmit` 過
+- [x] 5.7 （先確認沒有外部使用者）前端沒有用到的 API：directions、exchange-rates、weather、statistics、auth——只列出來，不刪
+  - 結果：只列出、沒有刪（可能有頁面以外的呼叫者，要你決定）。模板、前端 JS、E2E 都沒有呼叫的：整個家族——`GET /api/directions`、`/api/exchange-rates`（4 個）、`/api/weather`（2 個）、`/api/trips/{id}/statistics/*`（3 個）、`/api/auth/me` 與 `/api/auth/logout`；單一端點——`PUT`／`DELETE /api/activities/{id}`、`POST …/activities/apply-optimization`、`PUT`／`DELETE /api/expenses/{id}`、`GET …/documents/{id}/download`、`GET …/todos/stats`、`DELETE …/members/me`、`GET …/personal-expenses/summary`。只有 E2E 拿來準備資料的：`PersonalExpenseApiController` 其餘 5 個、`GhostMemberApiController` 的 3 個、`…/invites` 的 2 個
 
 ## 6. 套件
 

@@ -107,22 +107,6 @@ public class Expense {
     private Instant updatedAt;
 
     /**
-     * Converts the amount to the trip's base currency.
-     *
-     * @contract
-     *   - pre: exchangeRate != null if currency != baseCurrency
-     *   - post: returns amount in base currency
-     *
-     * @return The amount in base currency
-     */
-    public BigDecimal getAmountInBaseCurrency() {
-        if (exchangeRate == null || exchangeRate.compareTo(BigDecimal.ZERO) == 0) {
-            return amount;
-        }
-        return amount.multiply(exchangeRate).setScale(2, java.math.RoundingMode.HALF_UP);
-    }
-
-    /**
      * A part of this expense (all of it, or one person's share) in the trip's currency, at
      * the rate that was fixed when the expense was recorded.
      *

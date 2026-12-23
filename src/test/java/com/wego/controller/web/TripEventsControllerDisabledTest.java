@@ -1,7 +1,6 @@
 package com.wego.controller.web;
 
 import com.wego.domain.permission.PermissionChecker;
-import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TripEventHub;
 import com.wego.service.UserService;

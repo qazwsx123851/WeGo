@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.*;
 /**
  * Unit tests for PersonalExpense entity.
  *
- * Covers: builder defaults, getAmountInBaseCurrency, equals/hashCode, toString.
+ * Covers: builder defaults, equals/hashCode, toString.
  */
 @Tag("fast")
 @DisplayName("PersonalExpense Entity Tests")
@@ -86,58 +86,6 @@ class PersonalExpenseTest {
             assertNull(expense.getExpenseDate());
             assertNull(expense.getNote());
             assertNull(expense.getUpdatedAt());
-        }
-    }
-
-    @Nested
-    @DisplayName("getAmountInBaseCurrency")
-    class GetAmountInBaseCurrency {
-
-        @Test
-        @DisplayName("Should return amount as-is when exchangeRate is null")
-        void getAmountInBaseCurrency_nullRate_shouldReturnAmount() {
-            PersonalExpense expense = PersonalExpense.builder()
-                    .amount(BigDecimal.valueOf(100))
-                    .exchangeRate(null)
-                    .build();
-
-            assertEquals(BigDecimal.valueOf(100), expense.getAmountInBaseCurrency());
-        }
-
-        @Test
-        @DisplayName("Should return amount as-is when exchangeRate is zero")
-        void getAmountInBaseCurrency_zeroRate_shouldReturnAmount() {
-            PersonalExpense expense = PersonalExpense.builder()
-                    .amount(BigDecimal.valueOf(100))
-                    .exchangeRate(BigDecimal.ZERO)
-                    .build();
-
-            assertEquals(BigDecimal.valueOf(100), expense.getAmountInBaseCurrency());
-        }
-
-        @Test
-        @DisplayName("Should multiply amount by exchangeRate when rate is set")
-        void getAmountInBaseCurrency_withRate_shouldMultiply() {
-            PersonalExpense expense = PersonalExpense.builder()
-                    .amount(BigDecimal.valueOf(50))
-                    .exchangeRate(BigDecimal.valueOf(30.5))
-                    .build();
-
-            // 50 * 30.5 = 1525.0
-            assertEquals(0, BigDecimal.valueOf(1525.0).compareTo(expense.getAmountInBaseCurrency()));
-        }
-
-        @Test
-        @DisplayName("Should handle decimal exchange rates correctly")
-        void getAmountInBaseCurrency_decimalRate_shouldMultiplyCorrectly() {
-            PersonalExpense expense = PersonalExpense.builder()
-                    .amount(new BigDecimal("33.33"))
-                    .exchangeRate(new BigDecimal("4.500000"))
-                    .build();
-
-            // 33.33 * 4.5 = 149.985000, rounded to 2 decimal places = 149.99
-            BigDecimal result = expense.getAmountInBaseCurrency();
-            assertEquals(0, new BigDecimal("149.99").compareTo(result));
         }
     }
 

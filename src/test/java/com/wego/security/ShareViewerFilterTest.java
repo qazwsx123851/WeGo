@@ -1,7 +1,6 @@
 package com.wego.security;
 
 import com.wego.domain.permission.PermissionChecker;
-import com.wego.entity.User;
 import com.wego.testsupport.TestUsers;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;

@@ -1,6 +1,5 @@
 package com.wego.controller.web;
 
-import tools.jackson.databind.ObjectMapper;
 import com.wego.dto.request.CreateTodoRequest;
 import com.wego.dto.request.UpdateTodoRequest;
 import com.wego.dto.response.TodoResponse;
@@ -23,16 +22,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
-import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static com.wego.controller.web.WebTestSupport.sentBack;
@@ -170,7 +166,7 @@ class TodoWebControllerTest {
     @Test
     @DisplayName("GET /todos asking again for a trip one may not see - the page's own refusal, no fragment")
     void listTodos_refresh_notAMember() throws Exception {
-        when(tripService.getTrip(tripId, userId)).thenThrow(new ForbiddenException("trip", "view"));
+        when(tripService.getTrip(tripId, userId)).thenThrow(new ForbiddenException("refused"));
 
         mockMvc.perform(get(base()).with(oidcLogin()).header("X-WeGo-Refresh", "1"))
                 .andExpect(status().is3xxRedirection());
@@ -662,7 +658,7 @@ class TodoWebControllerTest {
     void deleteTodo_viewer_shouldReturn403() throws Exception {
         UUID todoId = UUID.randomUUID();
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
-        doThrow(new ForbiddenException("todo", "delete")).when(todoService).deleteTodo(tripId, todoId, userId);
+        doThrow(new ForbiddenException("refused")).when(todoService).deleteTodo(tripId, todoId, userId);
 
         mockMvc.perform(post(base() + "/" + todoId + "/delete").header("HX-Request", "true").with(oidcLogin()).with(csrf()))
                 .andExpect(status().isForbidden());
@@ -738,7 +734,7 @@ class TodoWebControllerTest {
     void changeStatus_viewer_shouldReturn403() throws Exception {
         UUID todoId = UUID.randomUUID();
         when(todoService.updateTodo(eq(tripId), eq(todoId), any(), eq(userId)))
-                .thenThrow(new ForbiddenException("todo", "update"));
+                .thenThrow(new ForbiddenException("refused"));
 
         mockMvc.perform(post(base() + "/{todoId}/status", todoId)
                         .param("status", "COMPLETED")

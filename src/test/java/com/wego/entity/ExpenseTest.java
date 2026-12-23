@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -50,44 +49,6 @@ class ExpenseTest {
                     .build();
 
             assertEquals(SplitType.EQUAL, expense.getSplitType());
-        }
-    }
-
-    @Nested
-    @DisplayName("Currency Conversion")
-    class CurrencyConversion {
-
-        @Test
-        @DisplayName("Should convert to base currency with exchange rate")
-        void getAmountInBaseCurrency_withExchangeRate_shouldConvert() {
-            Expense expense = Expense.builder()
-                    .tripId(UUID.randomUUID())
-                    .description("Dinner")
-                    .amount(new BigDecimal("10000"))
-                    .currency("JPY")
-                    .exchangeRate(new BigDecimal("0.22"))
-                    .paidBy(UUID.randomUUID())
-                    .createdBy(UUID.randomUUID())
-                    .build();
-
-            BigDecimal converted = expense.getAmountInBaseCurrency();
-
-            assertEquals(new BigDecimal("2200.00"), converted);
-        }
-
-        @Test
-        @DisplayName("Should return original amount when no exchange rate")
-        void getAmountInBaseCurrency_withoutExchangeRate_shouldReturnOriginal() {
-            Expense expense = Expense.builder()
-                    .tripId(UUID.randomUUID())
-                    .description("Lunch")
-                    .amount(new BigDecimal("500"))
-                    .currency("TWD")
-                    .paidBy(UUID.randomUUID())
-                    .createdBy(UUID.randomUUID())
-                    .build();
-
-            assertEquals(new BigDecimal("500"), expense.getAmountInBaseCurrency());
         }
     }
 

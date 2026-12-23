@@ -5,7 +5,6 @@ import com.wego.dto.response.InviteLinkResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.GhostMember;
 import com.wego.entity.Role;
-import com.wego.entity.User;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ValidationException;
@@ -40,7 +39,6 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
