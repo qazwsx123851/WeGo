@@ -81,7 +81,7 @@ class GeminiClientImplTest {
     void setUp() {
         properties = new GeminiProperties();
         properties.setApiKey("test-api-key");
-        properties.setModel("gemini-4-hydrogen");
+        properties.setModel("gemini-helium");
         properties.setEnabled(true);
         client = new GeminiClientImpl(properties, restTemplate);
     }
@@ -175,7 +175,7 @@ class GeminiClientImplTest {
 
             // API key should be in header, not URL
             assertThat(urlCaptor.getValue()).doesNotContain("test-api-key");
-            assertThat(urlCaptor.getValue()).contains("gemini-4-hydrogen");
+            assertThat(urlCaptor.getValue()).contains("gemini-helium");
             assertThat(entityCaptor.getValue().getHeaders().getFirst("x-goog-api-key")).isEqualTo("test-api-key");
         }
 
@@ -513,7 +513,7 @@ class GeminiClientImplTest {
             ArgumentCaptor<RequestCallback> callback = ArgumentCaptor.forClass(RequestCallback.class);
             verify(restTemplate).execute(url.capture(), eq(HttpMethod.POST), callback.capture(), any(ResponseExtractor.class));
             assertThat(url.getValue())
-                    .isEqualTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:streamGenerateContent?alt=sse")
+                    .isEqualTo("https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:streamGenerateContent?alt=sse")
                     .doesNotContain("test-api-key");
 
             MockClientHttpRequest sent = new MockClientHttpRequest();

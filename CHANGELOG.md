@@ -7,6 +7,10 @@
 
 ## [Unreleased]
 
+### 助手的模型（2026-12-23）
+
+- 助手的模型從 `gemini-4-hydrogen` 換成 `gemini-helium`（Google 2026-12-18 推出；ID 沒有世代數字）。價格相同（每百萬 token 輸入 $1.50、輸出 $7.50），預設的思考等級下輸出的 token 較少。請求的內容沒有改。Railway 上如果設了 `GEMINI_MODEL`，要改的是那個變數；要退回去就把它設成 `gemini-4-hydrogen`
+
 ### 安全（2026-12-15）
 
 - 行程裡「還沒加入的人」的名單與備註（`GET /api/trips/{tripId}/ghost-members`）只給這個行程的成員：之前只要登入、知道行程的 ID 就讀得到，離開或被移除的人也是。拿分享連結看行程的人讀不到備註
