@@ -35,6 +35,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
+import com.wego.domain.trip.ParticipantInfo;
 
 /**
  * Service for managing expenses.
@@ -491,7 +494,7 @@ public class ExpenseService {
         Set<UUID> people = new HashSet<>();
         expenses.forEach(expense -> people.add(expense.getPaidBy()));
         allSplits.forEach(split -> people.add(split.getUserId()));
-        Map<UUID, ParticipantResolver.ParticipantInfo> known = participantResolver.resolveAll(people);
+        Map<UUID, ParticipantInfo> known = participantResolver.resolveAll(people);
 
         return expenses.stream()
                 .map(expense -> responseOf(expense, splitsByExpense.getOrDefault(expense.getId(), List.of()), known))
@@ -505,10 +508,10 @@ public class ExpenseService {
      *           has no name
      */
     private static ExpenseResponse responseOf(Expense expense, List<ExpenseSplit> splits,
-                                              Map<UUID, ParticipantResolver.ParticipantInfo> known) {
+                                              Map<UUID, ParticipantInfo> known) {
         ExpenseResponse response = ExpenseResponse.fromEntity(expense);
 
-        ParticipantResolver.ParticipantInfo payer = known.get(expense.getPaidBy());
+        ParticipantInfo payer = known.get(expense.getPaidBy());
         if (payer != null) {
             response.setPaidByName(payer.nickname());
             response.setPaidByAvatarUrl(payer.avatarUrl());
@@ -518,7 +521,7 @@ public class ExpenseService {
         response.setSplits(splits.stream()
                 .map(split -> {
                     ExpenseSplitResponse share = ExpenseSplitResponse.fromEntity(split);
-                    ParticipantResolver.ParticipantInfo sharer = known.get(split.getUserId());
+                    ParticipantInfo sharer = known.get(split.getUserId());
                     if (sharer != null) {
                         share.setUserNickname(sharer.nickname());
                         share.setUserAvatarUrl(sharer.avatarUrl());

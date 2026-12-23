@@ -30,6 +30,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for managing ghost members (non-registered trip participants).

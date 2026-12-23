@@ -18,7 +18,7 @@ import com.wego.repository.PaymentRepository;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
-import com.wego.service.ParticipantResolver.ParticipantInfo;
+import com.wego.domain.trip.ParticipantInfo;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

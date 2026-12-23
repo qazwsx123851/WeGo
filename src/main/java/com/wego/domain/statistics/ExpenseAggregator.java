@@ -4,7 +4,7 @@ import com.wego.entity.Expense;
 import com.wego.domain.settlement.Balances;
 import com.wego.entity.ExpenseSplit;
 import com.wego.entity.Payment;
-import com.wego.service.ParticipantResolver.ParticipantInfo;
+import com.wego.domain.trip.ParticipantInfo;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;

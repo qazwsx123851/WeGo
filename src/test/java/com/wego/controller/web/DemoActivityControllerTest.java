@@ -1,13 +1,13 @@
 package com.wego.controller.web;
 
-import com.wego.config.DemoWriteFilter;
+import com.wego.security.DemoWriteFilter;
 import com.wego.config.SecurityConfig;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.WeatherForecast;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.security.CustomOAuth2UserService;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.RouteViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.RouteViewHelper;
 import com.wego.service.WeatherService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

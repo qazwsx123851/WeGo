@@ -4,7 +4,7 @@ import com.wego.dto.response.TripExpenseSummaryResponse;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.GlobalExpenseService;
-import com.wego.service.GlobalExpenseViewHelper;
+import com.wego.view.GlobalExpenseViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import com.wego.testsupport.TestUsers;

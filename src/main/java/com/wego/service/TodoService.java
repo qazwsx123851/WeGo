@@ -25,6 +25,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for managing todo items.

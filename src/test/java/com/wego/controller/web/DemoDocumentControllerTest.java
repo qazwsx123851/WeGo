@@ -1,11 +1,11 @@
 package com.wego.controller.web;
 
-import com.wego.config.DemoWriteFilter;
+import com.wego.security.DemoWriteFilter;
 import com.wego.config.SecurityConfig;
 import com.wego.dto.response.DocumentResponse;
 import com.wego.security.CustomOAuth2UserService;
-import com.wego.service.DemoDataProvider;
-import com.wego.service.DocumentViewHelper;
+import com.wego.demo.DemoDataProvider;
+import com.wego.view.DocumentViewHelper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

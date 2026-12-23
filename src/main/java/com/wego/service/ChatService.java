@@ -26,6 +26,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
+import com.wego.demo.DemoDataProvider;
 
 /**
  * Service for AI chat functionality.

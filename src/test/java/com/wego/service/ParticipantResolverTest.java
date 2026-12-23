@@ -5,7 +5,7 @@ import com.wego.entity.GhostMember;
 import com.wego.entity.User;
 import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.UserRepository;
-import com.wego.service.ParticipantResolver.ParticipantInfo;
+import com.wego.domain.trip.ParticipantInfo;
 import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

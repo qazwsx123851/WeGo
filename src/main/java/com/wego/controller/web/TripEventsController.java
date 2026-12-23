@@ -4,7 +4,7 @@ import com.wego.config.FeatureFlags;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripEventHub;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;

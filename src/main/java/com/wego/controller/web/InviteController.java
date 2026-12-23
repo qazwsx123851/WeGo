@@ -4,7 +4,7 @@ import com.wego.dto.response.InvitePageData;
 import com.wego.entity.User;
 import com.wego.exception.ValidationException;
 import com.wego.service.InviteLinkService;
-import com.wego.service.MemberViewHelper;
+import com.wego.view.MemberViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

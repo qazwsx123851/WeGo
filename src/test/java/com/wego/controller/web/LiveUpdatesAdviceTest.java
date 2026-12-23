@@ -1,7 +1,7 @@
 package com.wego.controller.web;
 
 import com.wego.config.FeatureFlags;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripEventHub;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;

@@ -14,7 +14,7 @@ import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.ExpenseService;
 import com.wego.service.RateLimitService;
-import com.wego.service.RouteViewHelper;
+import com.wego.view.RouteViewHelper;
 import com.wego.service.StopService;
 import com.wego.service.WeatherService;
 import jakarta.servlet.http.HttpServletRequest;

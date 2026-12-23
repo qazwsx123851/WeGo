@@ -1,7 +1,7 @@
 package com.wego.controller.web;
 
 import com.wego.exception.ListenerGoneException;
-import com.wego.service.TripListener;
+import com.wego.events.TripListener;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 

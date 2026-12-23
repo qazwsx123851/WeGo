@@ -31,6 +31,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
+import com.wego.domain.trip.ParticipantInfo;
 
 /**
  * Who still owes whom in a trip, and the payments that were made.
@@ -246,12 +249,12 @@ public class SettlementService {
         Set<UUID> people = payments.stream()
                 .flatMap(payment -> java.util.stream.Stream.of(payment.getPayerId(), payment.getPayeeId()))
                 .collect(Collectors.toSet());
-        Map<UUID, ParticipantResolver.ParticipantInfo> infos = participantResolver.resolveAll(people);
+        Map<UUID, ParticipantInfo> infos = participantResolver.resolveAll(people);
 
         return payments.stream()
                 .map(payment -> {
-                    ParticipantResolver.ParticipantInfo from = infos.get(payment.getPayerId());
-                    ParticipantResolver.ParticipantInfo to = infos.get(payment.getPayeeId());
+                    ParticipantInfo from = infos.get(payment.getPayerId());
+                    ParticipantInfo to = infos.get(payment.getPayeeId());
                     return PaymentResponse.builder()
                             .id(payment.getId())
                             .fromUserId(payment.getPayerId())
@@ -289,13 +292,13 @@ public class SettlementService {
         Set<UUID> participantIds = settlements.stream()
                 .flatMap(s -> java.util.stream.Stream.of(s.getFromUserId(), s.getToUserId()))
                 .collect(Collectors.toSet());
-        Map<UUID, ParticipantResolver.ParticipantInfo> participantMap =
+        Map<UUID, ParticipantInfo> participantMap =
                 participantResolver.resolveAll(participantIds);
 
         List<SettlementResponse.SettlementItemResponse> settlementItems = settlements.stream()
                 .map(settlement -> {
-                    ParticipantResolver.ParticipantInfo fromInfo = participantMap.get(settlement.getFromUserId());
-                    ParticipantResolver.ParticipantInfo toInfo = participantMap.get(settlement.getToUserId());
+                    ParticipantInfo fromInfo = participantMap.get(settlement.getFromUserId());
+                    ParticipantInfo toInfo = participantMap.get(settlement.getToUserId());
 
                     return SettlementResponse.SettlementItemResponse.builder()
                             .fromUserId(settlement.getFromUserId())

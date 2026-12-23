@@ -8,7 +8,7 @@ import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.SettlementService;
-import com.wego.service.SettlementViewHelper;
+import com.wego.view.SettlementViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import org.junit.jupiter.api.BeforeEach;

@@ -2,8 +2,8 @@ package com.wego.controller.web;
 
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.security.UserPrincipal;
-import com.wego.service.TripEventHub;
-import com.wego.service.TripListener;
+import com.wego.events.TripEventHub;
+import com.wego.events.TripListener;
 import com.wego.service.UserService;
 import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;

@@ -13,7 +13,7 @@ import com.wego.exception.ValidationException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
 import com.wego.service.DocumentService;
-import com.wego.service.DocumentViewHelper;
+import com.wego.view.DocumentViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import com.wego.service.external.StorageException;

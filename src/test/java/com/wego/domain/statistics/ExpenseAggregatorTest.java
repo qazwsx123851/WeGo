@@ -3,7 +3,7 @@ package com.wego.domain.statistics;
 import com.wego.entity.Expense;
 import com.wego.entity.ExpenseSplit;
 import com.wego.entity.Payment;
-import com.wego.service.ParticipantResolver.ParticipantInfo;
+import com.wego.domain.trip.ParticipantInfo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;

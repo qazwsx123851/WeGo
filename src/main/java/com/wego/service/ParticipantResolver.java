@@ -1,6 +1,7 @@
 package com.wego.service;
 
 import com.wego.domain.TripConstants;
+import com.wego.domain.trip.ParticipantInfo;
 import com.wego.entity.GhostMember;
 import com.wego.entity.User;
 import com.wego.repository.GhostMemberRepository;
@@ -34,16 +35,6 @@ public class ParticipantResolver {
 
     private final UserRepository userRepository;
     private final GhostMemberRepository ghostMemberRepository;
-
-    /**
-     * Display information for a participant (real user or ghost member).
-     */
-    public record ParticipantInfo(
-            UUID id,
-            String nickname,
-            String avatarUrl,
-            boolean isGhost
-    ) {}
 
     /**
      * Batch-resolves a set of participant UUIDs to display information.

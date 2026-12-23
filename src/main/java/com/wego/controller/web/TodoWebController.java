@@ -10,7 +10,7 @@ import com.wego.exception.ForbiddenException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TodoService;
-import com.wego.service.TodoViewHelper;
+import com.wego.view.TodoViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;

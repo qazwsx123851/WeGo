@@ -5,7 +5,7 @@ import com.wego.dto.response.GlobalDocumentOverviewResponse;
 import com.wego.entity.User;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
-import com.wego.service.DocumentViewHelper;
+import com.wego.view.DocumentViewHelper;
 import com.wego.service.GlobalDocumentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;

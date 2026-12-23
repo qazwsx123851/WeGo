@@ -24,6 +24,8 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import com.wego.events.TripChanged;
+import com.wego.events.TripArea;
 
 /**
  * Service for document management operations.

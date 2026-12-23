@@ -14,7 +14,7 @@ import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.GhostMemberService;
 import com.wego.service.InviteLinkService;
-import com.wego.service.MemberViewHelper;
+import com.wego.view.MemberViewHelper;
 import com.wego.service.ShareLinkService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

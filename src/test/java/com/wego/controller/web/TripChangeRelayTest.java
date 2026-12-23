@@ -1,8 +1,8 @@
 package com.wego.controller.web;
 
-import com.wego.service.TripArea;
-import com.wego.service.TripChanged;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripArea;
+import com.wego.events.TripChanged;
+import com.wego.events.TripEventHub;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

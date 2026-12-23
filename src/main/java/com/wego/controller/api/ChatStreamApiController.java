@@ -29,7 +29,7 @@ import java.util.UUID;
  *
  * Everything that can refuse a question — the feature being off, validation, membership,
  * the rate limit, too many streams — happens before the stream starts, on the request's
- * thread, and is an ordinary JSON error (GlobalExceptionHandler). Once the stream has
+ * thread, and is an ordinary JSON error (ApiExceptionHandler). Once the stream has
  * started the status is 200 and a failure is an `error` event.
  *
  * @contract

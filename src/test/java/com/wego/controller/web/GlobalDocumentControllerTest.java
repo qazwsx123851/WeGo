@@ -6,7 +6,7 @@ import com.wego.dto.response.GlobalDocumentOverviewResponse;
 import com.wego.dto.response.TripSummary;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
-import com.wego.service.DocumentViewHelper;
+import com.wego.view.DocumentViewHelper;
 import com.wego.service.GlobalDocumentService;
 import com.wego.service.TripService;
 import com.wego.service.UserService;

@@ -1,7 +1,7 @@
 package com.wego.controller.web;
 
-import com.wego.service.TripChanged;
-import com.wego.service.TripEventHub;
+import com.wego.events.TripChanged;
+import com.wego.events.TripEventHub;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

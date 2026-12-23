@@ -43,6 +43,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import com.wego.events.TripArea;
+import com.wego.domain.trip.ParticipantInfo;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -141,12 +143,12 @@ class ExpenseServiceTest {
         when(ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(any())).thenReturn(List.of());
         when(participantResolver.resolveAll(any())).thenAnswer(invocation -> {
             Set<UUID> ids = invocation.getArgument(0);
-            Map<UUID, ParticipantResolver.ParticipantInfo> map = new java.util.HashMap<>();
+            Map<UUID, ParticipantInfo> map = new java.util.HashMap<>();
             if (ids.contains(userId)) {
-                map.put(userId, new ParticipantResolver.ParticipantInfo(userId, "Test User", null, false));
+                map.put(userId, new ParticipantInfo(userId, "Test User", null, false));
             }
             if (ids.contains(testUser2.getId())) {
-                map.put(testUser2.getId(), new ParticipantResolver.ParticipantInfo(testUser2.getId(), "Test User 2", null, false));
+                map.put(testUser2.getId(), new ParticipantInfo(testUser2.getId(), "Test User 2", null, false));
             }
             return map;
         });

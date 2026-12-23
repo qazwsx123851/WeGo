@@ -11,7 +11,7 @@ import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TodoService;
-import com.wego.service.TodoViewHelper;
+import com.wego.view.TodoViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import org.junit.jupiter.api.BeforeEach;

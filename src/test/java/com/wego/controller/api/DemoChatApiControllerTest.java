@@ -38,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * the status and body of each outcome.
  *
  * @contract
- *   - tests: DemoChatApiController, and GlobalExceptionHandler for its failures
+ *   - tests: DemoChatApiController, and ApiExceptionHandler for its failures
  */
 @WebMvcTest(DemoChatApiController.class)
 @AutoConfigureMockMvc(addFilters = false)

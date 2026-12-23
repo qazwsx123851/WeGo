@@ -17,7 +17,7 @@ import com.wego.repository.ExpenseRepository;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.PaymentRepository;
 import com.wego.repository.TripRepository;
-import com.wego.service.ParticipantResolver.ParticipantInfo;
+import com.wego.domain.trip.ParticipantInfo;
 import com.wego.service.external.ExchangeRateException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import com.wego.events.TripArea;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

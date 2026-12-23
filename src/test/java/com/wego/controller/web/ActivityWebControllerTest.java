@@ -26,7 +26,7 @@ import com.wego.domain.permission.PermissionChecker;
 import com.wego.service.PlaceService;
 import com.wego.service.StopService;
 import com.wego.service.RateLimitService;
-import com.wego.service.RouteViewHelper;
+import com.wego.view.RouteViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
 import com.wego.service.WeatherService;

@@ -7,7 +7,7 @@ import com.wego.entity.User;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.SettlementService;
-import com.wego.service.SettlementViewHelper;
+import com.wego.view.SettlementViewHelper;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

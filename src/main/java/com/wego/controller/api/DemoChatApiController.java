@@ -36,7 +36,7 @@ public class DemoChatApiController {
      *   - pre: Request body validated (message not blank, ≤500 chars)
      *   - post: Returns 200 with AI reply
      *   - post: 429 once the session has used its questions; 503/504 when the
-     *           assistant did not answer (GlobalExceptionHandler)
+     *           assistant did not answer (ApiExceptionHandler)
      */
     @PostMapping("/chat")
     public ResponseEntity<ApiResponse<ChatResponse>> demoChat(

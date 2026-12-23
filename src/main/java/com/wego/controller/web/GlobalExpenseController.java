@@ -4,7 +4,7 @@ import com.wego.entity.User;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.GlobalExpenseService;
-import com.wego.service.GlobalExpenseViewHelper;
+import com.wego.view.GlobalExpenseViewHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

@@ -16,7 +16,7 @@ import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.PaymentRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
-import com.wego.service.ParticipantResolver.ParticipantInfo;
+import com.wego.domain.trip.ParticipantInfo;
 import com.wego.service.StatisticsCalculator.Figures;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
