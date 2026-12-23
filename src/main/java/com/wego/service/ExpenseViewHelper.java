@@ -22,7 +22,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -41,11 +40,9 @@ import java.util.stream.Collectors;
 @Component
 public class ExpenseViewHelper {
 
-
     /** The currencies the form offers after the trip's own. */
     static final List<String> CURRENCIES = List.of("TWD", "JPY", "USD", "EUR", "KRW", "CNY", "HKD", "GBP", "THB");
 
-    static final String NO_DATE = "沒有日期";
     private static final String SOMEONE = "已離開的成員";
 
     /**
@@ -144,23 +141,9 @@ public class ExpenseViewHelper {
     public Board board(TripResponse trip, List<ExpenseResponse> expenses, SettlementResponse settlement, UUID viewer,
                        String tripBase, UUID fresh, LocalDate today, ZoneId zone) {
         String base = trip.getBaseCurrency();
-        Map<LocalDate, List<ExpenseResponse>> byDay = new TreeMap<>(Comparator.reverseOrder());
-        List<ExpenseResponse> undated = new ArrayList<>();
-        for (ExpenseResponse expense : expenses) {
-            LocalDate day = dayOf(expense, zone);
-            if (day != null) {
-                byDay.computeIfAbsent(day, key -> new ArrayList<>()).add(expense);
-            } else {
-                undated.add(expense);
-            }
-        }
-
-        List<Group> groups = new ArrayList<>();
-        byDay.forEach((day, list) -> groups.add(group(dated(day, today), list, base, tripBase, fresh)));
-        if (!undated.isEmpty()) {
-            groups.add(group(NO_DATE, undated, base, tripBase, fresh));
-        }
-        return new Board(summary(trip, settlement, viewer, !expenses.isEmpty()), List.copyOf(groups), expenses.size());
+        List<Group> groups = DayGroups.of(expenses, expense -> dayOf(expense, zone), today,
+                (heading, list) -> group(heading, list, base, tripBase, fresh));
+        return new Board(summary(trip, settlement, viewer, !expenses.isEmpty()), groups, expenses.size());
     }
 
     private Group group(String date, List<ExpenseResponse> expenses, String base, String tripBase, UUID fresh) {
@@ -372,13 +355,6 @@ public class ExpenseViewHelper {
         }
         return expense.getCreatedAt() != null ? expense.getCreatedAt().atZone(zone).toLocalDate() : null;
     }
-
-    /** 「04/10 週五」; with the year when it is not this year. */
-    static String dated(LocalDate day, LocalDate today) {
-        boolean anotherYear = today != null && day.getYear() != today.getYear();
-        return (anotherYear ? DateText.fullDay(day) : DateText.day(day)) + " " + DateText.weekday(day);
-    }
-
 
     private static String currencyOf(ExpenseResponse expense, String base) {
         return expense.getCurrency() != null ? expense.getCurrency() : base;

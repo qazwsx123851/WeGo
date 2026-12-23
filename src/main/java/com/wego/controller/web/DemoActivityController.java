@@ -58,7 +58,7 @@ public class DemoActivityController extends DemoWebController {
         LocalDate today = viewerTime.today(request);
         DemoDataProvider demo = demoDataProvider.on(today);
         addRoute(demo, parseDay(day), today, model);
-        return isHtmx(request) ? ActivityWebController.DAY_FRAGMENT : ActivityWebController.LIST_VIEW;
+        return BaseWebController.isHtmx(request) ? ActivityWebController.DAY_FRAGMENT : ActivityWebController.LIST_VIEW;
     }
 
     /**
@@ -85,7 +85,7 @@ public class DemoActivityController extends DemoWebController {
         model.addAttribute("sheetView", ActivityWebController.DETAIL_FRAGMENT);
         model.addAttribute("sheetTitle", detail.name());
         model.addAttribute("sheetCloseHref", detail.listHref());
-        if (isHtmx(request)) {
+        if (BaseWebController.isHtmx(request)) {
             return ActivityWebController.DETAIL_FRAGMENT;
         }
         addRoute(demo, stop.getDay(), today, model);
@@ -110,7 +110,7 @@ public class DemoActivityController extends DemoWebController {
         TripResponse trip = demo.getDemoTrip();
         List<ActivityResponse> activities = demo.getAllDemoActivities();
         int shown = routeViewHelper.dayToShow(parseDay(day), trip, activities, today);
-        if (!isHtmx(request)) {
+        if (!BaseWebController.isHtmx(request)) {
             return "redirect:" + routeViewHelper.listHref(TRIP_BASE, shown);
         }
         RouteViewHelper.Spot spot = routeViewHelper.spotOf(activities, shown);
@@ -139,9 +139,6 @@ public class DemoActivityController extends DemoWebController {
         model.addAttribute("canSort", false);
     }
 
-    private static boolean isHtmx(HttpServletRequest request) {
-        return "true".equals(request.getHeader("HX-Request"));
-    }
 
     private static Integer parseDay(String day) {
         if (day == null || day.isBlank()) {

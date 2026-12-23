@@ -1,5 +1,6 @@
 package com.wego.dto.request;
 
+import com.wego.util.Text;
 import com.wego.domain.expense.SplitCalculator;
 import com.wego.constant.ExpenseCategories;
 import com.wego.dto.response.ExpenseResponse;
@@ -284,7 +285,7 @@ public class ExpenseForm {
                 .category(categoryOf(category))
                 .expenseDate(expenseDate)
                 .activityId(activityId)
-                .note(blankToNull(notes))
+                .note(Text.blankToNull(notes))
                 .build();
     }
 
@@ -369,15 +370,11 @@ public class ExpenseForm {
     }
 
     private String title(String fallback) {
-        String typed = blankToNull(description);
+        String typed = Text.blankToNull(description);
         return typed != null ? typed : fallback;
     }
 
     private static String plain(BigDecimal number) {
         return number == null ? "" : number.stripTrailingZeros().toPlainString();
-    }
-
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
     }
 }

@@ -73,7 +73,7 @@ public class DemoExpenseController extends DemoWebController {
         model.addAttribute("sheetView", ExpenseWebController.DETAIL_FRAGMENT);
         model.addAttribute("sheetTitle", detail.title());
         model.addAttribute("sheetCloseHref", detail.listHref());
-        if (isHtmx(request)) {
+        if (BaseWebController.isHtmx(request)) {
             return ExpenseWebController.DETAIL_FRAGMENT;
         }
         addBoard(demo, request, model);
@@ -96,7 +96,7 @@ public class DemoExpenseController extends DemoWebController {
         model.addAttribute("sheetView", ExpenseWebController.STATS_FRAGMENT);
         model.addAttribute("sheetTitle", "統計");
         model.addAttribute("sheetCloseHref", TRIP_BASE + "/expenses");
-        if (isHtmx(request)) {
+        if (BaseWebController.isHtmx(request)) {
             return ExpenseWebController.STATS_FRAGMENT;
         }
         addBoard(demo, request, model);
@@ -117,9 +117,5 @@ public class DemoExpenseController extends DemoWebController {
     /** The visitor sees the sample trip as its first member does. */
     private static UUID viewerOf(TripResponse trip) {
         return trip.getMembers() != null && !trip.getMembers().isEmpty() ? trip.getMembers().get(0).getUserId() : null;
-    }
-
-    private static boolean isHtmx(HttpServletRequest request) {
-        return "true".equals(request.getHeader("HX-Request"));
     }
 }

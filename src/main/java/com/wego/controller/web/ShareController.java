@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * Where a share link leads (ADR-011): straight to the trip, which can then be read without
@@ -36,8 +35,6 @@ public class ShareController extends BaseWebController {
 
     static final String VIEW = "trip/share";
 
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
-    private static final int MAX_TOKEN_LENGTH = 64;
 
     private final ShareLinkService shareLinkService;
 
@@ -60,7 +57,7 @@ public class ShareController extends BaseWebController {
     public String open(@PathVariable String token,
                        @CurrentUser UserPrincipal principal,
                        HttpServletRequest request) {
-        if (!isValidTokenFormat(token)) {
+        if (!LinkToken.looksValid(token)) {
             return VIEW;
         }
         UUID userId = principal != null && !principal.isShareViewer() ? principal.getId() : null;
@@ -91,11 +88,5 @@ public class ShareController extends BaseWebController {
     @GetMapping("/share")
     public String ended() {
         return VIEW;
-    }
-
-    private static boolean isValidTokenFormat(String token) {
-        return token != null
-                && token.length() <= MAX_TOKEN_LENGTH
-                && TOKEN_PATTERN.matcher(token).matches();
     }
 }

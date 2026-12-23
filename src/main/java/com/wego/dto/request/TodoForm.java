@@ -1,5 +1,6 @@
 package com.wego.dto.request;
 
+import com.wego.util.Text;
 import com.wego.dto.response.TodoResponse;
 import com.wego.entity.TodoStatus;
 import jakarta.validation.constraints.NotBlank;
@@ -69,7 +70,7 @@ public class TodoForm {
     public CreateTodoRequest toCreateRequest() {
         return CreateTodoRequest.builder()
                 .title(title.trim())
-                .description(blankToNull(description))
+                .description(Text.blankToNull(description))
                 .assigneeId(assigneeId)
                 .dueDate(dueDate)
                 .build();
@@ -93,9 +94,5 @@ public class TodoForm {
                 .clearDueDate(dueDate == null)
                 .status(status)
                 .build();
-    }
-
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
     }
 }

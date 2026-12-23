@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.Optional;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
  * Where an invite link leads: the page that says which trip one is invited to, and joining.
@@ -37,8 +36,6 @@ import java.util.regex.Pattern;
 @Slf4j
 public class InviteController extends BaseWebController {
 
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[A-Za-z0-9_-]+");
-    private static final int MAX_TOKEN_LENGTH = 64;
 
     static final String VIEW = "trip/invite";
 
@@ -65,7 +62,7 @@ public class InviteController extends BaseWebController {
                                   @CurrentUser UserPrincipal principal,
                                   HttpServletRequest request,
                                   Model model) {
-        if (!isValidTokenFormat(token)) {
+        if (!LinkToken.looksValid(token)) {
             model.addAttribute("inviteProblem", BAD_LINK);
             return VIEW;
         }
@@ -115,7 +112,7 @@ public class InviteController extends BaseWebController {
      */
     @PostMapping("/{token}/accept")
     public String acceptInvite(@PathVariable String token, @CurrentUser UserPrincipal principal) {
-        if (!isValidTokenFormat(token)) {
+        if (!LinkToken.looksValid(token)) {
             return redirectWithError("/trips", "邀請連結無效，請邀你的人再給你一個新的連結。");
         }
 
@@ -151,11 +148,4 @@ public class InviteController extends BaseWebController {
             return redirectWithError("/invite/" + token, message);
         }
     }
-
-    private boolean isValidTokenFormat(String token) {
-        return token != null
-                && token.length() <= MAX_TOKEN_LENGTH
-                && TOKEN_PATTERN.matcher(token).matches();
-    }
-
 }

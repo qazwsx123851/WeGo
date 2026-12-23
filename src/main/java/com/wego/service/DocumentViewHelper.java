@@ -440,6 +440,6 @@ public class DocumentViewHelper {
         if (trip.getStartDate() == null) {
             return "第 " + day + " 天";
         }
-        return ExpenseViewHelper.dated(trip.getStartDate().plusDays(day - 1L), today);
+        return DayGroups.heading(trip.getStartDate().plusDays(day - 1L), today);
     }
 }

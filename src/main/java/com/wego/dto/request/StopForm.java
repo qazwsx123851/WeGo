@@ -1,5 +1,6 @@
 package com.wego.dto.request;
 
+import com.wego.util.Text;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.PlaceResponse;
 import com.wego.entity.TransportMode;
@@ -167,7 +168,7 @@ public class StopForm {
                 .day(day)
                 .startTime(startTime)
                 .durationMinutes(durationMinutes)
-                .note(blankToNull(notes))
+                .note(Text.blankToNull(notes))
                 .transportMode(transportMode)
                 .manualTransportMinutes(manualMinutes())
                 .build();
@@ -197,9 +198,5 @@ public class StopForm {
 
     private Integer manualMinutes() {
         return manualTransportMinutes != null && manualTransportMinutes > 0 ? manualTransportMinutes : null;
-    }
-
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
     }
 }

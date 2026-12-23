@@ -1,5 +1,6 @@
 package com.wego.controller.web;
 
+import com.wego.util.Text;
 import com.wego.dto.request.CreateInviteLinkRequest;
 import com.wego.dto.response.InviteLinkResponse;
 import com.wego.dto.response.TripResponse;
@@ -245,7 +246,7 @@ public class MemberWebController extends BaseWebController {
         String added = typed;
         if (wrong == null) {
             try {
-                added = ghostMemberService.createGhostMember(tripId, typed, blankToNull(note), user.getId()).getDisplayName();
+                added = ghostMemberService.createGhostMember(tripId, typed, Text.blankToNull(note), user.getId()).getDisplayName();
             } catch (ValidationException e) {
                 log.warn("No placeholder member in trip {}: {}", tripId, e.getMessage());
                 wrong = messageForName(e.getErrorCode());
@@ -436,9 +437,6 @@ public class MemberWebController extends BaseWebController {
         return "/trips/" + tripId + "/members";
     }
 
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
-    }
 
     /** The member of the trip with this id; 404 when there is none. */
     private static TripResponse.MemberSummary memberOf(TripResponse trip, UUID memberId) {

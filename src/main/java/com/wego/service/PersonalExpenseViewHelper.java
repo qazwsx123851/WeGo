@@ -13,13 +13,10 @@ import org.springframework.stereotype.Component;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 
 /**
@@ -140,23 +137,11 @@ public class PersonalExpenseViewHelper {
                     List.of(), 0, List.of(), chartHelper.daily(Map.of(), null, null, today, base), true);
         }
 
-        Map<LocalDate, List<PersonalExpenseItemResponse>> byDay = new TreeMap<>(Comparator.reverseOrder());
-        List<PersonalExpenseItemResponse> undated = new ArrayList<>();
-        for (PersonalExpenseItemResponse item : items) {
-            if (item.getExpenseDate() != null) {
-                byDay.computeIfAbsent(item.getExpenseDate(), key -> new ArrayList<>()).add(item);
-            } else {
-                undated.add(item);
-            }
-        }
-        List<Group> groups = new ArrayList<>();
-        byDay.forEach((day, list) -> groups.add(group(ExpenseViewHelper.dated(day, today), list, base, tripBase, fresh)));
-        if (!undated.isEmpty()) {
-            groups.add(group(ExpenseViewHelper.NO_DATE, undated, base, tripBase, fresh));
-        }
+        List<Group> groups = DayGroups.of(items, PersonalExpenseItemResponse::getExpenseDate, today,
+                (heading, list) -> group(heading, list, base, tripBase, fresh));
 
         BigDecimal total = summary.getTotalAmount() != null ? summary.getTotalAmount() : BigDecimal.ZERO;
-        return new Board(MoneyFormat.format(total, base), budget(summary, total, base), List.copyOf(groups), items.size(),
+        return new Board(MoneyFormat.format(total, base), budget(summary, total, base), groups, items.size(),
                 ExpenseChartViewHelper.shares(summary.getCategoryBreakdown(), base),
                 chartHelper.daily(summary.getDailyAmounts(), trip.getStartDate(), trip.getEndDate(), today, base),
                 false);

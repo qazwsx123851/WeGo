@@ -239,20 +239,7 @@ public class PersonalExpenseService {
         var saved = personalExpenseRepository.save(expense);
         log.debug("Created personal expense id={} userId={} tripId={}", saved.getId(), userId, tripId);
 
-        BigDecimal baseAmount = toBaseWithFallback(
-                saved.getAmount(), saved.getExchangeRate(),
-                saved.getCurrency(), trip.getBaseCurrency());
-        return PersonalExpenseItemResponse.builder()
-                .source(Source.MANUAL)
-                .id(saved.getId())
-                .description(saved.getDescription())
-                .amount(baseAmount)
-                .originalAmount(saved.getAmount())
-                .originalCurrency(saved.getCurrency())
-                .exchangeRate(saved.getExchangeRate())
-                .category(saved.getCategory())
-                .expenseDate(saved.getExpenseDate())
-                .build();
+        return itemOf(saved, trip.getBaseCurrency());
     }
 
     /**
@@ -311,20 +298,7 @@ public class PersonalExpenseService {
         var saved = personalExpenseRepository.save(expense);
         log.debug("Updated personal expense id={} userId={}", saved.getId(), userId);
 
-        BigDecimal baseAmount = toBaseWithFallback(
-                saved.getAmount(), saved.getExchangeRate(),
-                saved.getCurrency(), trip.getBaseCurrency());
-        return PersonalExpenseItemResponse.builder()
-                .source(Source.MANUAL)
-                .id(saved.getId())
-                .description(saved.getDescription())
-                .amount(baseAmount)
-                .originalAmount(saved.getAmount())
-                .originalCurrency(saved.getCurrency())
-                .exchangeRate(saved.getExchangeRate())
-                .category(saved.getCategory())
-                .expenseDate(saved.getExpenseDate())
-                .build();
+        return itemOf(saved, trip.getBaseCurrency());
     }
 
     /**
@@ -473,22 +447,7 @@ public class PersonalExpenseService {
         }
 
         for (PersonalExpense manual : manualItems) {
-            BigDecimal baseAmount = toBaseWithFallback(
-                    manual.getAmount(), manual.getExchangeRate(),
-                    manual.getCurrency(), baseCurrency);
-            result.add(PersonalExpenseItemResponse.builder()
-                    .source(Source.MANUAL)
-                    .id(manual.getId())
-                    .description(manual.getDescription())
-                    .amount(baseAmount)
-                    .originalAmount(manual.getAmount())
-                    .originalCurrency(manual.getCurrency())
-                    .exchangeRate(manual.getExchangeRate())
-                    .category(manual.getCategory())
-                    .expenseDate(manual.getExpenseDate())
-                    .paidByName(null)
-                    .tripExpenseId(null)
-                    .build());
+            result.add(itemOf(manual, baseCurrency));
         }
 
         result.sort(Comparator.comparing(
@@ -496,6 +455,28 @@ public class PersonalExpenseService {
                 Comparator.nullsLast(Comparator.naturalOrder())));
 
         return result;
+    }
+
+    /**
+     * A record the person kept themselves, as an item of their list.
+     *
+     * @contract
+     *   - post: source is MANUAL; amount is in the trip's currency, the original amount
+     *           and currency are as recorded
+     *   - post: no payer and no shared expense behind it
+     */
+    private PersonalExpenseItemResponse itemOf(PersonalExpense manual, String baseCurrency) {
+        return PersonalExpenseItemResponse.builder()
+                .source(Source.MANUAL)
+                .id(manual.getId())
+                .description(manual.getDescription())
+                .amount(toBaseWithFallback(manual.getAmount(), manual.getExchangeRate(), manual.getCurrency(), baseCurrency))
+                .originalAmount(manual.getAmount())
+                .originalCurrency(manual.getCurrency())
+                .exchangeRate(manual.getExchangeRate())
+                .category(manual.getCategory())
+                .expenseDate(manual.getExpenseDate())
+                .build();
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.wego.controller.web;
 
+import com.wego.util.Text;
 import com.wego.dto.request.ReorderActivitiesRequest;
 import com.wego.dto.request.StopForm;
 import com.wego.dto.response.ActivityResponse;
@@ -186,7 +187,7 @@ public class ActivityWebController extends BaseWebController {
             return form(trip, user, activities, null, NEW_TITLE, shown, request, model);
         }
         UUID place = placeService.findOrCreate(stopForm.getPlaceId(), stopForm.getPlaceName().trim(),
-                blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
+                Text.blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
                 stopForm.getType());
         ActivityResponse stop = activityService.createActivity(tripId, stopForm.toCreateRequest(place, day), user.getId());
         log.info("Stop {} added to day {} of trip {} by user {}", stop.getId(), day, tripId, user.getId());
@@ -293,7 +294,7 @@ public class ActivityWebController extends BaseWebController {
         UUID place = samePlace(stop.getPlace(), stopForm)
                 ? stop.getPlace().getId()
                 : placeService.findOrCreate(stopForm.getPlaceId(), stopForm.getPlaceName().trim(),
-                        blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
+                        Text.blankToNull(stopForm.getAddress()), stopForm.getLatitude(), stopForm.getLongitude(),
                         stopForm.getType());
         activityService.updateActivity(activityId, stopForm.toUpdateRequest(place, day), user.getId());
         log.info("Stop {} of trip {} edited by user {}", activityId, tripId, user.getId());
@@ -574,9 +575,6 @@ public class ActivityWebController extends BaseWebController {
         return (int) ChronoUnit.DAYS.between(trip.getStartDate(), date) + 1;
     }
 
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
-    }
 
     private void requireEdit(TripResponse trip, User user) {
         if (!canEdit(findCurrentMember(trip, user.getId()))) {
@@ -599,8 +597,8 @@ public class ActivityWebController extends BaseWebController {
             return false;
         }
         return Objects.equals(place.getName(), form.getPlaceName().trim())
-                && Objects.equals(blankToNull(place.getAddress()), blankToNull(form.getAddress()))
-                && Objects.equals(blankToNull(place.getGooglePlaceId()), blankToNull(form.getPlaceId()))
+                && Objects.equals(Text.blankToNull(place.getAddress()), Text.blankToNull(form.getAddress()))
+                && Objects.equals(Text.blankToNull(place.getGooglePlaceId()), Text.blankToNull(form.getPlaceId()))
                 && StopForm.typeOf(place.getCategory()).equals(StopForm.typeOf(PlaceService.mapTypeToCategory(form.getType())));
     }
 

@@ -81,7 +81,8 @@
   - 結果：`RateLimitService#require(key, 每分鐘幾次)` 丟 `RateLimitedException`，9 處手寫的 429（Place ×2、Direction ×1、匯率 ×4、天氣 ×2）與 `ChatService` 的一處都改用它；`RateLimitConfig` 的 filter 用同一個 code。**行為改變**：`errorCode` 統一為 `RATE_LIMITED`（原本這 9 處與 filter 是 `RATE_LIMIT_EXCEEDED`；前端沒有讀這個值），訊息改中文。**順手修的缺陷**：匯率的 `/latest`、`/convert`、`/currencies` 原本共用一個全站的桶（key 是 `exchange-rates`，沒有帶使用者），一個人打滿 30 次所有人都被擋；改成每人一個。**沒改、要使用者知道的**：`WeatherApiController` 用 `X-Forwarded-For` 的第一段當 key，那一段是呼叫端自己可以填的，換個值就繞過限流
 - [x] 3.9 日期文字：日期格式在約七個 ViewHelper 各定義一次、星期四個，收成一個類別
   - 結果：`util/DateText`（`day`「04/10」、`fullDay`「2026/04/10」、`time`「09:05」、`weekday`「週五」、`weekdayCharacter`、`dayAndWeekday`），放在 `MoneyFormat` 旁邊。8 個 ViewHelper 與 `TrendResponse` 的 14 個 `DateTimeFormatter` 常數、4 份 `weekday()`、3 個 `WEEKDAYS` 都刪掉。星期原本有兩種算法（自己查表、`getDisplayName(SHORT, Locale.TAIWAN)`），現在只有查表那一種，不靠 JDK 的語系資料
-- [ ] 3.10 小的重複：`blankToNull` 6 份、demo controller 重新宣告的 `isHtmx` 2 份、`InviteController:158` 與 `ShareController:100` 的 token 檢查、`PersonalExpenseService` 的回應組裝 3 份、`ExpenseService` 的回應組裝 2 份（:618、:663）、`ExpenseViewHelper` 與 `PersonalExpenseViewHelper` 的依日分組
+- [x] 3.10 小的重複：`blankToNull` 6 份、demo controller 重新宣告的 `isHtmx` 2 份、`InviteController:158` 與 `ShareController:100` 的 token 檢查、`PersonalExpenseService` 的回應組裝 3 份、`ExpenseService` 的回應組裝 2 份（:618、:663）、`ExpenseViewHelper` 與 `PersonalExpenseViewHelper` 的依日分組
+  - 結果：`util/Text.blankToNull`（6 份 → 1）；demo controller 改用 `BaseWebController.isHtmx`（刪 2 份）；`controller/web/LinkToken.looksValid`（邀請與分享連結的 token 檢查，刪 2 份 pattern＋長度）；`PersonalExpenseService#itemOf`（手動紀錄的回應組裝 3 份 → 1）；`ExpenseService#responseOf`（單筆與整批共用，2 份 → 1）；`service/DayGroups`（花費與個人花費的「依日分組、沒有日期放最後」，連同日期標題 `heading`）。新類別各有測試
 
 ## 4. HTTP 層
 

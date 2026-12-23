@@ -1,5 +1,6 @@
 package com.wego.dto.request;
 
+import com.wego.util.Text;
 import com.wego.constant.ExpenseCategories;
 import com.wego.entity.PersonalExpense;
 import jakarta.validation.constraints.DecimalMin;
@@ -118,7 +119,7 @@ public class PersonalExpenseForm {
                 .currency(currency)
                 .category(categoryOf(category))
                 .expenseDate(expenseDate)
-                .note(blankToNull(notes))
+                .note(Text.blankToNull(notes))
                 .build();
     }
 
@@ -151,9 +152,5 @@ public class PersonalExpenseForm {
 
     private String nameOr(String nameless) {
         return description == null || description.isBlank() ? nameless : description.trim();
-    }
-
-    private static String blankToNull(String text) {
-        return text == null || text.isBlank() ? null : text.trim();
     }
 }

@@ -457,103 +457,76 @@ public class ExpenseService {
     }
 
     /**
-     * Builds an ExpenseResponse from an Expense entity.
-     * Uses batch user loading to minimize DB queries (2 queries instead of 3).
+     * One expense as it is shown, with who paid and who shares it.
+     *
+     * @contract
+     *   - post: 1 query for the shares, at most 2 for the people's names
      */
     private ExpenseResponse buildExpenseResponse(Expense expense) {
-        ExpenseResponse response = ExpenseResponse.fromEntity(expense);
-
-        // 1 query: get splits
         List<ExpenseSplit> splits = expenseSplitRepository.findByExpenseId(expense.getId());
 
-        // Collect ALL participant IDs (payer + split participants) for batch resolve
-        Set<UUID> allParticipantIds = new HashSet<>();
-        allParticipantIds.add(expense.getPaidBy());
-        splits.forEach(s -> allParticipantIds.add(s.getUserId()));
+        Set<UUID> people = new HashSet<>();
+        people.add(expense.getPaidBy());
+        splits.forEach(split -> people.add(split.getUserId()));
 
-        // Max 2 queries: batch resolve from User + GhostMember tables
-        Map<UUID, ParticipantResolver.ParticipantInfo> participantMap =
-                participantResolver.resolveAll(allParticipantIds);
+        return responseOf(expense, splits, participantResolver.resolveAll(people));
+    }
 
-        // Set payer info
-        ParticipantResolver.ParticipantInfo payer = participantMap.get(expense.getPaidBy());
+    /**
+     * A trip's expenses as they are shown, without a query per expense.
+     *
+     * @contract
+     *   - post: 1 query for every share of the trip, at most 2 for the people's names,
+     *           however many expenses there are
+     */
+    private List<ExpenseResponse> buildExpenseResponsesBatch(List<Expense> expenses, UUID tripId) {
+        if (expenses.isEmpty()) {
+            return List.of();
+        }
+        List<ExpenseSplit> allSplits = expenseSplitRepository.findByTripId(tripId);
+        Map<UUID, List<ExpenseSplit>> splitsByExpense = allSplits.stream()
+                .collect(Collectors.groupingBy(ExpenseSplit::getExpenseId));
+
+        Set<UUID> people = new HashSet<>();
+        expenses.forEach(expense -> people.add(expense.getPaidBy()));
+        allSplits.forEach(split -> people.add(split.getUserId()));
+        Map<UUID, ParticipantResolver.ParticipantInfo> known = participantResolver.resolveAll(people);
+
+        return expenses.stream()
+                .map(expense -> responseOf(expense, splitsByExpense.getOrDefault(expense.getId(), List.of()), known))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * @contract
+     *   - pre: known holds whoever of the payer and the sharers could be found
+     *   - post: someone who could not be found (a member since removed) keeps their id and
+     *           has no name
+     */
+    private static ExpenseResponse responseOf(Expense expense, List<ExpenseSplit> splits,
+                                              Map<UUID, ParticipantResolver.ParticipantInfo> known) {
+        ExpenseResponse response = ExpenseResponse.fromEntity(expense);
+
+        ParticipantResolver.ParticipantInfo payer = known.get(expense.getPaidBy());
         if (payer != null) {
             response.setPaidByName(payer.nickname());
             response.setPaidByAvatarUrl(payer.avatarUrl());
             response.setPaidByIsGhost(payer.isGhost());
         }
 
-        List<ExpenseSplitResponse> splitResponses = splits.stream()
+        response.setSplits(splits.stream()
                 .map(split -> {
-                    ExpenseSplitResponse splitResponse = ExpenseSplitResponse.fromEntity(split);
-                    ParticipantResolver.ParticipantInfo info = participantMap.get(split.getUserId());
-                    if (info != null) {
-                        splitResponse.setUserNickname(info.nickname());
-                        splitResponse.setUserAvatarUrl(info.avatarUrl());
-                        splitResponse.setGhost(info.isGhost());
+                    ExpenseSplitResponse share = ExpenseSplitResponse.fromEntity(split);
+                    ParticipantResolver.ParticipantInfo sharer = known.get(split.getUserId());
+                    if (sharer != null) {
+                        share.setUserNickname(sharer.nickname());
+                        share.setUserAvatarUrl(sharer.avatarUrl());
+                        share.setGhost(sharer.isGhost());
                     }
-                    return splitResponse;
+                    return share;
                 })
-                .collect(Collectors.toList());
-
-        response.setSplits(splitResponses);
-
+                .collect(Collectors.toList()));
         return response;
-    }
-
-    /**
-     * Builds ExpenseResponses in batch to avoid N+1 queries.
-     * Uses a single query for all splits and a single query for all users.
-     */
-    private List<ExpenseResponse> buildExpenseResponsesBatch(List<Expense> expenses, UUID tripId) {
-        if (expenses.isEmpty()) {
-            return List.of();
-        }
-
-        // 1 query: batch load all splits for the trip
-        List<ExpenseSplit> allSplits = expenseSplitRepository.findByTripId(tripId);
-        Map<UUID, List<ExpenseSplit>> splitsByExpenseId = allSplits.stream()
-                .collect(Collectors.groupingBy(ExpenseSplit::getExpenseId));
-
-        // Collect all participant IDs (payers + split participants)
-        Set<UUID> allParticipantIds = new HashSet<>();
-        expenses.forEach(e -> allParticipantIds.add(e.getPaidBy()));
-        allSplits.forEach(s -> allParticipantIds.add(s.getUserId()));
-
-        // Max 2 queries: batch resolve from User + GhostMember tables
-        Map<UUID, ParticipantResolver.ParticipantInfo> participantMap =
-                participantResolver.resolveAll(allParticipantIds);
-
-        // Map in memory — no additional DB queries
-        return expenses.stream()
-                .map(expense -> {
-                    ExpenseResponse response = ExpenseResponse.fromEntity(expense);
-
-                    ParticipantResolver.ParticipantInfo payer = participantMap.get(expense.getPaidBy());
-                    if (payer != null) {
-                        response.setPaidByName(payer.nickname());
-                        response.setPaidByAvatarUrl(payer.avatarUrl());
-                        response.setPaidByIsGhost(payer.isGhost());
-                    }
-
-                    List<ExpenseSplit> splits = splitsByExpenseId.getOrDefault(expense.getId(), List.of());
-                    List<ExpenseSplitResponse> splitResponses = splits.stream()
-                            .map(split -> {
-                                ExpenseSplitResponse splitResponse = ExpenseSplitResponse.fromEntity(split);
-                                ParticipantResolver.ParticipantInfo info = participantMap.get(split.getUserId());
-                                if (info != null) {
-                                    splitResponse.setUserNickname(info.nickname());
-                                    splitResponse.setUserAvatarUrl(info.avatarUrl());
-                                    splitResponse.setGhost(info.isGhost());
-                                }
-                                return splitResponse;
-                            })
-                            .collect(Collectors.toList());
-
-                    response.setSplits(splitResponses);
-                    return response;
-                })
-                .collect(Collectors.toList());
     }
 
     /**
