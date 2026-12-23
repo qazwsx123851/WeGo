@@ -19,8 +19,9 @@ import com.wego.repository.PlaceRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
@@ -28,7 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -50,6 +51,7 @@ public class ActivityService {
     private final RouteOptimizer routeOptimizer;
     private final TransportCalculationService transportCalculationService;
     private final ApplicationEventPublisher events;
+    private final PlatformTransactionManager transactionManager;
 
     /**
      * Gets a single activity by ID.
@@ -603,78 +605,32 @@ public class ActivityService {
     }
 
     /**
-     * Recalculates all transport times for a trip.
-     *
-     * Uses Google Maps API with rate limiting. Falls back to Haversine when API fails.
-     * Manual inputs (FLIGHT/HIGH_SPEED_RAIL) are preserved.
+     * Works out again how one gets to every stop of a trip.
      *
      * @contract
      *   - pre: tripId != null, userId != null
      *   - pre: user has edit permission on the trip
-     *   - pre: maxApiCalls > 0
-     *   - post: All activities in trip have transport info recalculated
-     *   - post: Returns RecalculationResult with statistics
+     *   - post: every stop's duration, distance, source and warning are as
+     *           TransportCalculationService#batchRecalculateWithRateLimit left them;
+     *           durations typed for a flight or a high-speed train are kept
+     *   - post: nothing else about a stop is written: what someone changed meanwhile stays
+     *   - invariant: no transaction is open while the directions service is asked (the
+     *                calls and the pauses between them take seconds); one is opened only
+     *                to write the result
      *
      * @param tripId The trip ID
      * @param userId The user ID performing the operation
-     * @param maxApiCalls Maximum number of API calls allowed (default 50)
-     * @return RecalculationResult with statistics
+     * @param maxApiCalls how many times the directions service may be asked
+     * @return what was done, in numbers and as a sentence
      * @throws ForbiddenException if user lacks edit permission
      */
-    /**
-     * Checks if user has edit permission on the trip.
-     * Used by controller to validate before dispatching async operations.
-     *
-     * @throws ForbiddenException if user lacks edit permission
-     */
-    public void checkTransportRecalculatePermission(UUID tripId, UUID userId) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "recalculate transport");
-        }
-    }
-
-    @Transactional
     public RecalculationResult recalculateAllTransport(UUID tripId, UUID userId, int maxApiCalls) {
-        log.info("Recalculating all transport for trip {} by user {}, max API calls: {}",
-                tripId, userId, maxApiCalls);
-        return recalculateAllTransportInternal(tripId, userId, maxApiCalls);
-    }
-
-    /**
-     * Async variant of recalculateAllTransport for non-blocking execution.
-     *
-     * Runs on the "transportExecutor" thread pool. Falls back to synchronous
-     * execution (CallerRunsPolicy) when the pool is saturated.
-     *
-     * @contract
-     *   - pre: tripId != null, userId != null, maxApiCalls > 0
-     *   - post: All activities have transport times recalculated asynchronously
-     *   - post: Returns CompletableFuture with RecalculationResult
-     */
-    @Async("transportExecutor")
-    @Transactional
-    public CompletableFuture<RecalculationResult> recalculateAllTransportAsync(
-            UUID tripId, UUID userId, int maxApiCalls) {
-        log.info("Starting async transport recalculation for trip {} by user {}", tripId, userId);
-        try {
-            RecalculationResult result = recalculateAllTransportInternal(tripId, userId, maxApiCalls);
-            return CompletableFuture.completedFuture(result);
-        } catch (Exception e) {
-            log.error("Async transport recalculation failed for trip {}: {}", tripId, e.getMessage(), e);
-            return CompletableFuture.failedFuture(e);
-        }
-    }
-
-    /**
-     * Internal implementation shared by sync and async variants.
-     */
-    private RecalculationResult recalculateAllTransportInternal(UUID tripId, UUID userId, int maxApiCalls) {
         if (!permissionChecker.canEdit(tripId, userId)) {
             throw new ForbiddenException("activity", "recalculate transport");
         }
+        log.info("Recalculating all transport for trip {} by user {}, max API calls: {}", tripId, userId, maxApiCalls);
 
         List<Activity> activities = activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId);
-
         if (activities.isEmpty()) {
             return RecalculationResult.builder()
                     .totalActivities(0)
@@ -682,15 +638,21 @@ public class ActivityService {
                     .build();
         }
 
-        RecalculationResult result = transportCalculationService.batchRecalculateWithRateLimit(
-                activities, maxApiCalls);
+        RecalculationResult result = transportCalculationService.batchRecalculateWithRateLimit(activities, maxApiCalls);
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            writeTransport(activities);
+            events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
+        });
 
-        activityRepository.saveAll(activities);
-
-        log.info("Completed transport recalculation for trip {}: {}",
-                tripId, result.getMessage());
-        events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
-
+        log.info("Completed transport recalculation for trip {}: {}", tripId, result.getMessage());
         return result;
+    }
+
+    /** Writes the transport of the stops worked out onto the stops as they are stored now. */
+    private void writeTransport(List<Activity> workedOut) {
+        Map<UUID, Activity> byId = workedOut.stream().collect(Collectors.toMap(Activity::getId, Function.identity()));
+        List<Activity> stored = activityRepository.findAllById(byId.keySet());
+        stored.forEach(stop -> stop.takeTransportFrom(byId.get(stop.getId())));
+        activityRepository.saveAll(stored);
     }
 }

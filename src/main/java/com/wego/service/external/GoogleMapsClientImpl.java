@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
@@ -361,6 +362,11 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
         }
     }
 
+    /** The mode as the Distance Matrix API names it. Only modes that can be calculated get here. */
+    private static String distanceMatrixMode(TransportMode mode) {
+        return mode.name().toLowerCase(Locale.ROOT);
+    }
+
     /**
      * Maps WeGo TransportMode to Routes API travelMode string.
      */
@@ -572,7 +578,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
                 DISTANCE_MATRIX_URL,
                 origin,
                 destination,
-                mode.toGoogleMapsMode()
+                distanceMatrixMode(mode)
         );
     }
 

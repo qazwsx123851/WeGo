@@ -23,12 +23,15 @@
   - 結果：改成對照表（完整的名稱對數字），不再用 `contains` 依序比。測試 `GoogleMapsClientImplTest#priceLevels`（六種）
 - [x] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
   - 結果：改用 `TripMoneyCaches#evict`：結算與三個統計一起清，現在清一次、提交後再清一次。測試 `GhostMemberServicePaymentsTest#merge_forgetsWhatWasKept`、`TripMoneyCachesTest`
-- [ ] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
+- [x] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
+  - 結果：`LimitedCalls`：每問一次就算一次，不管有沒有回答。服務掛掉時問 `maxApiCalls` 次就改用估算。測試 `batchRecalculate_failedCallsCount`
 - [x] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）
   - 結果：`personal_expenses.trip_id` 在程式裡只是欄位、沒有關聯，刪行程時原本不會動到。加 `PersonalExpenseRepository#deleteByTripId`，`deleteTrip` 呼叫它。正式資料庫有沒有外鍵 cascade 沒有查（不連正式資料庫）；有的話這一行是多做一次、沒有害處。測試 `PersonalExpenseRepositoryTest`、`TripServiceTest`
 - [ ] 1.10 `ExchangeRateApiController:145` 負數金額丟 `IllegalArgumentException`，沒有 handler，變成 500（應該是 400）
-- [ ] 1.11 （先複核）`batchCalculateTransport`（:299，重新排序與最短順序會用到）蓋掉手動輸入的飛機與鐵路時間，只有 :403 會保留
-- [ ] 1.12 （先複核）`Thread.sleep(100)` 在 `@Transactional` 的請求裡（`ActivityService:661` 呼叫批次方法），期間佔著資料庫連線
+- [x] 1.11 （先複核）`batchCalculateTransport`（:299，重新排序與最短順序會用到）蓋掉手動輸入的飛機與鐵路時間，只有 :403 會保留
+  - 結果：複核屬實，而且單筆的 `calculateTransportFromPrevious` 也會（前一站改了，下一站手動輸入的時間被清掉）。三種算法共用 `workOutLeg`，飛機與高鐵手動輸入的時間一律保留。測試 `TransportCalculationServiceTest.ManualDurations`
+- [x] 1.12 （先複核）`Thread.sleep(100)` 在 `@Transactional` 的請求裡（`ActivityService:661` 呼叫批次方法），期間佔著資料庫連線
+  - 結果：複核屬實（`ActivityService#recalculateAllTransport` 是 `@Transactional`，裡面最多等 5 秒外加每次對 Google 的請求）。改成：讀站點、算（不開交易）、開交易只寫回四個交通欄位（`Activity#takeTransportFrom`，寫到現在存著的那一筆上，期間別人改的其他欄位不會被蓋掉）。等待改成可替換的 `pause`，測試不用真的等
 - [x] 1.13 （先複核）Google client 把「沒有路線」「找不到地點」算成失敗（:345、:546），連續五次有效的否定回答會打開斷路器
   - 結果：複核屬實（四個 `catch (GoogleMapsException) { recordFailure(); }`）。改成 `recordAnswer(e)`：「沒有路線」「沒有這個地點」算服務正常。測試 `GoogleMapsClientImplTest#notFoundDoesNotOpenTheBreaker`
 - [ ] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
@@ -49,7 +52,8 @@
 
 - [ ] 3.1 換算成行程貨幣：`SettlementService:430–475`、`StatisticsCacheDelegate:185–205`、`PersonalExpenseService:561` 三份，失敗時都悄悄用原金額。收成一個物件，失敗是明確的結果；`StatisticsCacheDelegate:138–180` 為了帶換算後的金額而造出游離的 entity，改成值物件
 - [ ] 3.2 `SplitCalculator`：四種分法各一個實作，尾數與驗證各一處（含 1.4、1.5）；`ExpenseForm` 的份數算術（:208、:325）也用它
-- [ ] 3.3 交通：三個方法（:86、:299、:403）共用一個「算一段」的函式與一個計數物件；「清掉並標成不適用」的四行收成一個方法；速度放進 `TransportMode`（`TransportCalculationService:50` 與 `MockGoogleMapsClient:40` 的大眾運輸是 25 對 30）
+- [x] 3.3 交通：三個方法（:86、:299、:403）共用一個「算一段」的函式與一個計數物件；「清掉並標成不適用」的四行收成一個方法；速度放進 `TransportMode`（`TransportCalculationService:50` 與 `MockGoogleMapsClient:40` 的大眾運輸是 25 對 30）
+  - 結果：`workOutLeg`（一條規則）＋`forEachLeg`＋`LimitedCalls`；8 個計數器換成 `EnumMap<Leg, Integer>`；`batchRecalculateWithRateLimit` 166 行 → 40 行、整個檔 700 → 480 行。速度在 `TransportMode#usualSpeedKmh`（mock 的大眾運輸 30 → 25，和估算一致）；`toGoogleMapsMode` 搬回 `GoogleMapsClientImpl`。過了上限改用估算時，警告也照距離與方式判斷（原本一律是「估算」）。**行為改變**：單筆重算遇到沒有地點的站點，原本原封不動、現在和整批一樣清掉
 - [ ] 3.4 `CircuitBreaker` 一個類別（`GoogleMapsClientImpl:814`、`GeminiClientImpl:287`、`ExchangeRateApiClient:234` 各一份）；client 重複的三段 catch 收成一個包裝
 - [x] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
   - 結果：`service/TripMoneyCaches`（清、讀、存結算）取代三份；`SettlementService` 不再依賴 `StatisticsService` 與 `CacheManager`，`ExpenseService` 不再依賴 `SettlementService`；`StatisticsService#evictCaches` 沒人用了、刪掉。快取名稱收進 `config/CacheNames`（`PermissionChecker` 在 domain，留著自己的常數）

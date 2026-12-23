@@ -36,12 +36,6 @@ import java.util.UUID;
 public class MockGoogleMapsClient implements GoogleMapsClient {
 
 
-    // Average speeds in km/h for different transport modes
-    private static final double WALKING_SPEED_KMH = 5.0;
-    private static final double BICYCLING_SPEED_KMH = 15.0;
-    private static final double TRANSIT_SPEED_KMH = 30.0;
-    private static final double DRIVING_SPEED_KMH = 40.0;
-
     private final Random random = new Random();
 
     /**
@@ -97,7 +91,7 @@ public class MockGoogleMapsClient implements GoogleMapsClient {
                 originLat, originLng, destLat, destLng
         );
 
-        double speedKmH = getSpeedForMode(mode);
+        double speedKmH = mode.usualSpeedKmh();
         int durationSeconds = calculateDuration(distanceMeters, speedKmH);
 
         String distanceText = formatDistance(distanceMeters);
@@ -254,21 +248,6 @@ public class MockGoogleMapsClient implements GoogleMapsClient {
      */
     private double calculateHaversineDistance(double lat1, double lon1, double lat2, double lon2) {
         return GeoUtils.haversineDistanceMeters(lat1, lon1, lat2, lon2);
-    }
-
-    /**
-     * Returns average speed in km/h for a transport mode.
-     */
-    private double getSpeedForMode(TransportMode mode) {
-        return switch (mode) {
-            case WALKING -> WALKING_SPEED_KMH;
-            case BICYCLING -> BICYCLING_SPEED_KMH;
-            case TRANSIT -> TRANSIT_SPEED_KMH;
-            case DRIVING -> DRIVING_SPEED_KMH;
-            case HIGH_SPEED_RAIL -> 250.0;
-            case FLIGHT -> 800.0;
-            case NOT_CALCULATED -> 0.0;
-        };
     }
 
     /**

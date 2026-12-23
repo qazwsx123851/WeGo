@@ -11,18 +11,21 @@ import com.wego.entity.TransportWarning;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
 import com.wego.service.external.GoogleMapsClient;
-import com.wego.service.external.GoogleMapsException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import com.wego.dto.response.RecalculationResult;
 
+import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
+import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
 
 /**
@@ -44,14 +47,6 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class TransportCalculationService {
 
-    // Speed constants (km/h)
-    private static final double WALKING_SPEED_KMH = 5.0;
-    private static final double BICYCLING_SPEED_KMH = 15.0;
-    private static final double TRANSIT_SPEED_KMH = 25.0;
-    private static final double DRIVING_SPEED_KMH = 40.0;
-    private static final double HIGH_SPEED_RAIL_SPEED_KMH = 250.0;
-    private static final double FLIGHT_SPEED_KMH = 800.0;
-
     // Warning thresholds (meters)
     private static final double WALKING_WARNING_THRESHOLD_METERS = 5_000;      // 5 km
     private static final double BICYCLING_WARNING_THRESHOLD_METERS = 30_000;   // 30 km
@@ -62,105 +57,149 @@ public class TransportCalculationService {
     private final PlaceRepository placeRepository;
     private final ActivityRepository activityRepository;
 
+    /** Waits between two calls to the directions service; a test replaces it so it need not wait. */
+    private LongConsumer pause = TransportCalculationService::sleep;
+    private static final long PAUSE_BETWEEN_CALLS_MILLIS = 100;
+
+    void setPause(LongConsumer pause) {
+        this.pause = pause;
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** What working out one leg — from the stop before to a stop — came to. */
+    private enum Leg { NOTHING_TO_WORK_OUT, KEPT_AS_TYPED, FROM_THE_SERVICE, ESTIMATED }
+
+    /** How the distance and time between two places are found. */
+    @FunctionalInterface
+    private interface Between {
+        TransportCalculationResult of(Place from, Place to, TransportMode mode);
+    }
+
     /**
-     * Calculates transport info from the previous activity to the given activity.
-     *
-     * Uses Google Maps Directions API if available, falls back to Haversine calculation.
-     * Sets transportSource and transportWarning fields on the activity.
+     * Works out how one gets to a stop from the stop before it on the same day.
      *
      * @contract
-     *   - pre: activity != null
-     *   - pre: activity.tripId != null
-     *   - pre: activity.day >= 1
-     *   - post: Updates activity.transportDurationMinutes, transportDistanceMeters,
-     *           transportSource, and transportWarning
-     *   - post: If no previous activity or no coordinates, fields are set to null/NOT_APPLICABLE
+     *   - pre: activity carries its trip, day and position
+     *   - post: the activity's duration, distance, source and warning are set as
+     *           {@link #workOutLeg} says; nothing is saved
      *
-     * @param activity The activity to calculate transport for
-     * @return Activity with updated transport fields (same instance, mutated)
+     * @param activity The activity to calculate transport for, may be null
+     * @return the same activity
      */
     public Activity calculateTransportFromPrevious(Activity activity) {
-        if (activity == null || activity.getPlaceId() == null) {
-            log.debug("Activity or placeId is null, skipping transport calculation");
-            return activity;
+        if (activity == null) {
+            return null;
         }
-
-        // Handle NOT_CALCULATED mode - skip calculation entirely
-        if (activity.getTransportMode() == TransportMode.NOT_CALCULATED) {
-            log.debug("Transport mode is NOT_CALCULATED, skipping calculation");
-            clearTransportInfo(activity);
-            activity.setTransportSource(TransportSource.NOT_APPLICABLE);
-            activity.setTransportWarning(TransportWarning.NONE);
-            return activity;
-        }
-
-        // Find the previous activity in the same day by sortOrder
-        List<Activity> dayActivities = activityRepository
-                .findByTripIdAndDayOrderBySortOrderAsc(activity.getTripId(), activity.getDay());
-
-        Optional<Activity> previousOpt = dayActivities.stream()
-                .filter(a -> a.getSortOrder() < activity.getSortOrder())
-                .reduce((first, second) -> second); // Get the last one (highest sortOrder before current)
-
-        if (previousOpt.isEmpty()) {
-            // First activity of the day - no transport info needed
-            log.debug("No previous activity found for activity {}, clearing transport info", activity.getId());
-            clearTransportInfo(activity);
-            activity.setTransportSource(TransportSource.NOT_APPLICABLE);
-            activity.setTransportWarning(TransportWarning.NONE);
-            return activity;
-        }
-
-        Activity previous = previousOpt.get();
-        if (previous.getPlaceId() == null) {
-            log.debug("Previous activity has no place, clearing transport info");
-            clearTransportInfo(activity);
-            activity.setTransportSource(TransportSource.NOT_APPLICABLE);
-            activity.setTransportWarning(TransportWarning.NONE);
-            return activity;
-        }
-
-        // Get places for both activities
-        Optional<Place> fromPlaceOpt = placeRepository.findById(previous.getPlaceId());
-        Optional<Place> toPlaceOpt = placeRepository.findById(activity.getPlaceId());
-
-        if (fromPlaceOpt.isEmpty() || toPlaceOpt.isEmpty()) {
-            log.warn("Place not found for activity transport calculation");
-            return activity;
-        }
-
-        Place fromPlace = fromPlaceOpt.get();
-        Place toPlace = toPlaceOpt.get();
-
-        // Validate coordinates
-        if (!hasValidCoordinates(fromPlace) || !hasValidCoordinates(toPlace)) {
-            log.debug("Invalid coordinates for transport calculation");
-            clearTransportInfo(activity);
-            activity.setTransportSource(TransportSource.NOT_APPLICABLE);
-            activity.setTransportWarning(TransportWarning.NONE);
-            return activity;
-        }
-
-        // Calculate transport info with warnings
-        TransportMode mode = activity.getTransportMode() != null
-                ? activity.getTransportMode()
-                : TransportMode.WALKING;
-
-        TransportCalculationResult result = calculateTransportWithWarnings(
-                fromPlace.getLatitude(), fromPlace.getLongitude(),
-                toPlace.getLatitude(), toPlace.getLongitude(),
-                mode
-        );
-
-        // Apply result to activity
-        applyResultToActivity(activity, result);
-
-        log.debug("Calculated transport for activity {}: {} minutes, {} meters, source={}, warning={}",
-                activity.getId(), activity.getTransportDurationMinutes(),
-                activity.getTransportDistanceMeters(), activity.getTransportSource(),
-                activity.getTransportWarning());
-
+        Activity previous = stopBefore(activity);
+        workOutLeg(previous, activity, placesOf(previous == null ? List.of(activity) : List.of(previous, activity)),
+                this::askTheService);
         return activity;
+    }
+
+    /** The stop of the same day that comes just before, or null for the first of the day. */
+    private Activity stopBefore(Activity activity) {
+        return activityRepository.findByTripIdAndDayOrderBySortOrderAsc(activity.getTripId(), activity.getDay()).stream()
+                .filter(other -> other.getSortOrder() < activity.getSortOrder())
+                .reduce((earlier, later) -> later)
+                .orElse(null);
+    }
+
+    /**
+     * One leg: the one rule for every way of recalculating.
+     *
+     * @contract
+     *   - post: the first stop of a day, a stop whose mode is "not calculated", a stop
+     *           without a place or whose places have no usable coordinates: no duration,
+     *           no distance, source NOT_APPLICABLE
+     *   - post: a mode that cannot be calculated (flight, high-speed rail): the duration
+     *           someone typed is kept as it is; with none typed there is none, and none
+     *           is estimated
+     *   - post: otherwise what `between` finds
+     */
+    private Leg workOutLeg(Activity previous, Activity current, Map<UUID, Place> places, Between between) {
+        TransportMode mode = current.getTransportMode() != null ? current.getTransportMode() : TransportMode.WALKING;
+        if (previous == null || mode == TransportMode.NOT_CALCULATED) {
+            return nothingToWorkOut(current);
+        }
+        if (!mode.supportsAutoCalculation()) {
+            boolean typed = current.getTransportSource() == TransportSource.MANUAL
+                    && current.getTransportDurationMinutes() != null;
+            return typed ? Leg.KEPT_AS_TYPED : nothingToWorkOut(current);
+        }
+        Place from = places.get(previous.getPlaceId());
+        Place to = places.get(current.getPlaceId());
+        if (!hasValidCoordinates(from) || !hasValidCoordinates(to)) {
+            return nothingToWorkOut(current);
+        }
+
+        TransportCalculationResult result = between.of(from, to, mode);
+        applyResultToActivity(current, result);
+        return result.getSource() == TransportSource.GOOGLE_API ? Leg.FROM_THE_SERVICE : Leg.ESTIMATED;
+    }
+
+    private Leg nothingToWorkOut(Activity activity) {
+        activity.setTransportDurationMinutes(null);
+        activity.setTransportDistanceMeters(null);
+        activity.setTransportSource(TransportSource.NOT_APPLICABLE);
+        activity.setTransportWarning(TransportWarning.NONE);
+        return Leg.NOTHING_TO_WORK_OUT;
+    }
+
+    private Map<UUID, Place> placesOf(List<Activity> activities) {
+        List<UUID> placeIds = activities.stream()
+                .map(Activity::getPlaceId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        if (placeIds.isEmpty()) {
+            return Map.of();
+        }
+        return placeRepository.findAllById(placeIds).stream()
+                .collect(Collectors.toMap(Place::getId, Function.identity()));
+    }
+
+    /** Calls `leg` with each stop and the stop before it on the same day (null for the first). */
+    private static void forEachLeg(List<Activity> activities, BiConsumer<Activity, Activity> leg) {
+        activities.stream().collect(Collectors.groupingBy(Activity::getDay)).values().forEach(day -> {
+            day.sort(Comparator.comparingInt(Activity::getSortOrder));
+            Activity previous = null;
+            for (Activity current : day) {
+                leg.accept(previous, current);
+                previous = current;
+            }
+        });
+    }
+
+    private TransportCalculationResult askTheService(Place from, Place to, TransportMode mode) {
+        return calculateTransportWithWarnings(
+                from.getLatitude(), from.getLongitude(), to.getLatitude(), to.getLongitude(), mode);
+    }
+
+    /** The straight line between two places and how long it takes at the mode's usual speed. */
+    private TransportCalculationResult estimate(double originLat, double originLng, double destLat, double destLng,
+                                                TransportMode mode) {
+        double distanceMeters = calculateDistanceMeters(originLat, originLng, destLat, destLng);
+        return result(distanceMeters, estimateDurationSeconds(distanceMeters, mode), mode, TransportSource.HAVERSINE);
+    }
+
+    private TransportCalculationResult result(double distanceMeters, int durationSeconds, TransportMode mode,
+                                              TransportSource source) {
+        return TransportCalculationResult.builder()
+                .distanceMeters((int) distanceMeters)
+                .durationMinutes(durationSeconds / 60)
+                .distanceText(formatDistance(distanceMeters))
+                .durationText(formatDuration(durationSeconds))
+                .transportMode(mode)
+                .source(source)
+                .warning(determineWarning(distanceMeters, mode, source))
+                .build();
     }
 
     /**
@@ -197,41 +236,13 @@ public class TransportCalculationService {
                     .build();
         }
 
-        // Try Google Maps API first
-        TransportSource source = TransportSource.GOOGLE_API;
-        DirectionResult directionResult = null;
-        double distanceMeters;
-        int durationSeconds;
-
         try {
-            directionResult = googleMapsClient.getDirections(
-                    originLat, originLng, destLat, destLng, mode);
-            distanceMeters = directionResult.getDistanceMeters();
-            durationSeconds = directionResult.getDurationSeconds();
-        } catch (GoogleMapsException e) {
-            log.warn("Google Maps API failed, using Haversine fallback: {}", e.getMessage());
-            source = TransportSource.HAVERSINE;
-            distanceMeters = calculateDistanceMeters(originLat, originLng, destLat, destLng);
-            durationSeconds = estimateDurationSeconds(distanceMeters, mode);
-        } catch (Exception e) {
-            log.error("Unexpected error getting directions, using fallback: {}", e.getMessage());
-            source = TransportSource.HAVERSINE;
-            distanceMeters = calculateDistanceMeters(originLat, originLng, destLat, destLng);
-            durationSeconds = estimateDurationSeconds(distanceMeters, mode);
+            DirectionResult directions = googleMapsClient.getDirections(originLat, originLng, destLat, destLng, mode);
+            return result(directions.getDistanceMeters(), directions.getDurationSeconds(), mode, TransportSource.GOOGLE_API);
+        } catch (RuntimeException e) {
+            log.warn("No directions from the service, estimating instead: {}", e.toString());
+            return estimate(originLat, originLng, destLat, destLng, mode);
         }
-
-        // Determine warning based on distance, mode, and source
-        TransportWarning warning = determineWarning(distanceMeters, mode, source);
-
-        return TransportCalculationResult.builder()
-                .distanceMeters((int) distanceMeters)
-                .durationMinutes(durationSeconds / 60)
-                .distanceText(formatDistance(distanceMeters))
-                .durationText(formatDuration(durationSeconds))
-                .transportMode(mode)
-                .source(source)
-                .warning(warning)
-                .build();
     }
 
     /**
@@ -276,131 +287,41 @@ public class TransportCalculationService {
     }
 
     /**
-     * Batch calculates transport info for a list of ordered activities.
-     *
-     * Efficiently processes multiple activities using a single place lookup.
-     * Sets transportSource and transportWarning for each activity.
+     * Works out every leg of the stops given (after a day was put in another order).
      *
      * @contract
-     *   - pre: activities ordered by day and sortOrder ascending
-     *   - post: All activities (except first of each day) have transport info calculated
+     *   - pre: the stops of whole days; their order in the list does not matter
+     *   - post: every stop is set as {@link #workOutLeg} says; nothing is saved
      *
-     * @param activities List of activities to calculate transport for
-     * @return Same list with updated transport fields
+     * @param activities List of activities to calculate transport for, may be null
+     * @return the same list
      */
     public List<Activity> batchCalculateTransport(List<Activity> activities) {
-        if (activities == null || activities.size() < 2) {
-            if (activities != null && activities.size() == 1) {
-                // Single activity - clear transport info
-                Activity single = activities.get(0);
-                clearTransportInfo(single);
-                single.setTransportSource(TransportSource.NOT_APPLICABLE);
-                single.setTransportWarning(TransportWarning.NONE);
-            }
-            return activities;
+        if (activities == null) {
+            return null;
         }
-
-        // Pre-fetch all places for efficiency
-        List<UUID> placeIds = activities.stream()
-                .map(Activity::getPlaceId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
-
-        Map<UUID, Place> placeMap = placeRepository.findAllById(placeIds).stream()
-                .collect(Collectors.toMap(Place::getId, Function.identity()));
-
-        // Group by day to handle first activity of each day correctly
-        Map<Integer, List<Activity>> byDay = activities.stream()
-                .collect(Collectors.groupingBy(Activity::getDay));
-
-        for (List<Activity> dayActivities : byDay.values()) {
-            // Sort by sortOrder within day
-            dayActivities.sort((a, b) -> Integer.compare(a.getSortOrder(), b.getSortOrder()));
-
-            for (int i = 0; i < dayActivities.size(); i++) {
-                Activity current = dayActivities.get(i);
-
-                if (i == 0) {
-                    // First activity of the day - no transport from previous
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    continue;
-                }
-
-                // Handle NOT_CALCULATED mode
-                if (current.getTransportMode() == TransportMode.NOT_CALCULATED) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    continue;
-                }
-
-                Activity previous = dayActivities.get(i - 1);
-
-                if (previous.getPlaceId() == null || current.getPlaceId() == null) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    continue;
-                }
-
-                Place fromPlace = placeMap.get(previous.getPlaceId());
-                Place toPlace = placeMap.get(current.getPlaceId());
-
-                if (fromPlace == null || toPlace == null ||
-                        !hasValidCoordinates(fromPlace) || !hasValidCoordinates(toPlace)) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    continue;
-                }
-
-                TransportMode mode = current.getTransportMode() != null
-                        ? current.getTransportMode()
-                        : TransportMode.WALKING;
-
-                TransportCalculationResult result = calculateTransportWithWarnings(
-                        fromPlace.getLatitude(), fromPlace.getLongitude(),
-                        toPlace.getLatitude(), toPlace.getLongitude(),
-                        mode
-                );
-
-                applyResultToActivity(current, result);
-            }
-        }
-
+        Map<UUID, Place> places = placesOf(activities);
+        forEachLeg(activities, (previous, current) -> workOutLeg(previous, current, places, this::askTheService));
         log.debug("Batch calculated transport for {} activities", activities.size());
         return activities;
     }
 
     /**
-     * Batch recalculates transport for activities with rate limiting and statistics.
-     *
-     * Uses Google Maps API with 100ms delay between calls to avoid rate limiting.
-     * Falls back to Haversine when API fails. Returns detailed statistics.
+     * Works out every leg of a trip again, asking the directions service a limited number
+     * of times.
      *
      * @contract
-     *   - pre: activities ordered by day and sortOrder ascending
-     *   - pre: maxApiCalls >= 0
-     *   - post: All activities have transport info recalculated
-     *   - post: Returns RecalculationResult with statistics
+     *   - pre: maxApiCalls >= 0 (0 = no limit)
+     *   - post: every stop is set as {@link #workOutLeg} says; nothing is saved
+     *   - post: the service is asked at most maxApiCalls times, whether it answers or
+     *           not; the legs after that are estimated
+     *   - post: there is a pause before every call but the first
      *
-     * @param activities List of activities to recalculate
+     * @param activities List of activities to recalculate, may be null
      * @param maxApiCalls Maximum number of API calls allowed (0 = unlimited)
-     * @return RecalculationResult with statistics
+     * @return what was done, in numbers and as a sentence
      */
     public RecalculationResult batchRecalculateWithRateLimit(List<Activity> activities, int maxApiCalls) {
-        int total = activities != null ? activities.size() : 0;
-        int recalculated = 0;
-        int apiSuccess = 0;
-        int fallback = 0;
-        int skipped = 0;
-        int manual = 0;
-        int apiCallCount = 0;
-        boolean rateLimitReached = false;
-
         if (activities == null || activities.isEmpty()) {
             return RecalculationResult.builder()
                     .totalActivities(0)
@@ -408,187 +329,62 @@ public class TransportCalculationService {
                     .build();
         }
 
-        // Pre-fetch all places for efficiency
-        List<UUID> placeIds = activities.stream()
-                .map(Activity::getPlaceId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
+        Map<UUID, Place> places = placesOf(activities);
+        LimitedCalls calls = new LimitedCalls(maxApiCalls);
+        Map<Leg, Integer> counted = new EnumMap<>(Leg.class);
+        forEachLeg(activities, (previous, current) ->
+                counted.merge(workOutLeg(previous, current, places, calls), 1, Integer::sum));
 
-        Map<UUID, Place> placeMap = placeRepository.findAllById(placeIds).stream()
-                .collect(Collectors.toMap(Place::getId, Function.identity()));
-
-        // Group by day
-        Map<Integer, List<Activity>> byDay = activities.stream()
-                .collect(Collectors.groupingBy(Activity::getDay));
-
-        for (List<Activity> dayActivities : byDay.values()) {
-            dayActivities.sort((a, b) -> Integer.compare(a.getSortOrder(), b.getSortOrder()));
-
-            for (int i = 0; i < dayActivities.size(); i++) {
-                Activity current = dayActivities.get(i);
-
-                // First activity of the day - skip
-                if (i == 0) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    skipped++;
-                    continue;
-                }
-
-                // NOT_CALCULATED mode - skip
-                if (current.getTransportMode() == TransportMode.NOT_CALCULATED) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    skipped++;
-                    continue;
-                }
-
-                // Manual mode (FLIGHT/HIGH_SPEED_RAIL) - keep existing or skip if no manual input
-                TransportMode mode = current.getTransportMode() != null
-                        ? current.getTransportMode()
-                        : TransportMode.WALKING;
-
-                if (!mode.supportsAutoCalculation()) {
-                    // Keep existing manual input if present
-                    if (current.getTransportSource() == TransportSource.MANUAL &&
-                        current.getTransportDurationMinutes() != null) {
-                        manual++;
-                        continue;
-                    }
-                    // No manual input - skip and don't use Haversine
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    skipped++;
-                    continue;
-                }
-
-                Activity previous = dayActivities.get(i - 1);
-
-                if (previous.getPlaceId() == null || current.getPlaceId() == null) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    skipped++;
-                    continue;
-                }
-
-                Place fromPlace = placeMap.get(previous.getPlaceId());
-                Place toPlace = placeMap.get(current.getPlaceId());
-
-                if (fromPlace == null || toPlace == null ||
-                        !hasValidCoordinates(fromPlace) || !hasValidCoordinates(toPlace)) {
-                    clearTransportInfo(current);
-                    current.setTransportSource(TransportSource.NOT_APPLICABLE);
-                    current.setTransportWarning(TransportWarning.NONE);
-                    skipped++;
-                    continue;
-                }
-
-                // Check if rate limit reached
-                if (maxApiCalls > 0 && apiCallCount >= maxApiCalls) {
-                    rateLimitReached = true;
-                    // Use Haversine fallback
-                    double distanceMeters = calculateDistanceMeters(
-                            fromPlace.getLatitude(), fromPlace.getLongitude(),
-                            toPlace.getLatitude(), toPlace.getLongitude());
-                    int durationSeconds = estimateDurationSeconds(distanceMeters, mode);
-
-                    current.setTransportDurationMinutes(durationSeconds / 60);
-                    current.setTransportDistanceMeters((int) distanceMeters);
-                    current.setTransportSource(TransportSource.HAVERSINE);
-                    current.setTransportWarning(TransportWarning.ESTIMATED_DISTANCE);
-                    fallback++;
-                    recalculated++;
-                    continue;
-                }
-
-                // Rate limiting: wait 100ms between API calls
-                if (apiCallCount > 0) {
-                    try {
-                        Thread.sleep(100);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        log.warn("Rate limiting sleep interrupted");
-                    }
-                }
-
-                // Call API
-                TransportCalculationResult result = calculateTransportWithWarnings(
-                        fromPlace.getLatitude(), fromPlace.getLongitude(),
-                        toPlace.getLatitude(), toPlace.getLongitude(),
-                        mode
-                );
-
-                applyResultToActivity(current, result);
-                recalculated++;
-
-                if (result.getSource() == TransportSource.GOOGLE_API) {
-                    apiSuccess++;
-                    apiCallCount++;
-                } else {
-                    fallback++;
-                }
-            }
-        }
-
+        int fromService = counted.getOrDefault(Leg.FROM_THE_SERVICE, 0);
+        int estimated = counted.getOrDefault(Leg.ESTIMATED, 0);
+        int skipped = counted.getOrDefault(Leg.NOTHING_TO_WORK_OUT, 0);
+        int typed = counted.getOrDefault(Leg.KEPT_AS_TYPED, 0);
         String message = String.format(
                 "處理完成：%d 個景點中，%d 個使用 Google API，%d 個使用估算，%d 個跳過",
-                total, apiSuccess, fallback, skipped);
-
-        if (rateLimitReached) {
-            message += "（已達 API 呼叫上限）";
-        }
-
+                activities.size(), fromService, estimated, skipped)
+                + (calls.limitReached ? "（已達 API 呼叫上限）" : "");
         log.info("Batch recalculation complete: total={}, api={}, fallback={}, skipped={}, manual={}",
-                total, apiSuccess, fallback, skipped, manual);
+                activities.size(), fromService, estimated, skipped, typed);
 
         return RecalculationResult.builder()
-                .totalActivities(total)
-                .recalculatedCount(recalculated)
-                .apiSuccessCount(apiSuccess)
-                .fallbackCount(fallback)
+                .totalActivities(activities.size())
+                .recalculatedCount(fromService + estimated)
+                .apiSuccessCount(fromService)
+                .fallbackCount(estimated)
                 .skippedCount(skipped)
-                .manualCount(manual)
-                .rateLimitReached(rateLimitReached)
+                .manualCount(typed)
+                .rateLimitReached(calls.limitReached)
                 .message(message)
                 .build();
     }
 
     /**
-     * Recalculates transport for a specific activity and the next activity if exists.
-     *
-     * @contract
-     *   - pre: activity != null and already saved to database
-     *   - post: Current activity's transport info updated based on previous
-     *   - post: Next activity's transport info updated based on current
-     *
-     * @param activity The activity that was updated
+     * Asks the directions service a limited number of times, pausing between calls; past
+     * the limit it estimates. A call counts whether or not the service answers: a service
+     * that is down is not asked again and again.
      */
-    public void recalculateForActivityAndNext(Activity activity) {
-        if (activity == null) {
-            return;
+    private final class LimitedCalls implements Between {
+
+        private final int max;
+        private int made;
+        private boolean limitReached;
+
+        private LimitedCalls(int max) {
+            this.max = max;
         }
 
-        // Recalculate for current activity
-        calculateTransportFromPrevious(activity);
-        activityRepository.save(activity);
-
-        // Find and recalculate next activity
-        List<Activity> dayActivities = activityRepository
-                .findByTripIdAndDayOrderBySortOrderAsc(activity.getTripId(), activity.getDay());
-
-        dayActivities.stream()
-                .filter(a -> a.getSortOrder() == activity.getSortOrder() + 1)
-                .findFirst()
-                .ifPresent(next -> {
-                    calculateTransportFromPrevious(next);
-                    activityRepository.save(next);
-                    log.debug("Updated transport for next activity {}", next.getId());
-                });
+        @Override
+        public TransportCalculationResult of(Place from, Place to, TransportMode mode) {
+            if (max > 0 && made >= max) {
+                limitReached = true;
+                return estimate(from.getLatitude(), from.getLongitude(), to.getLatitude(), to.getLongitude(), mode);
+            }
+            if (made > 0) {
+                pause.accept(PAUSE_BETWEEN_CALLS_MILLIS);
+            }
+            made++;
+            return askTheService(from, to, mode);
+        }
     }
 
     /**
@@ -623,14 +419,6 @@ public class TransportCalculationService {
     }
 
     /**
-     * Clears transport info fields on an activity.
-     */
-    private void clearTransportInfo(Activity activity) {
-        activity.setTransportDurationMinutes(null);
-        activity.setTransportDistanceMeters(null);
-    }
-
-    /**
      * Applies calculation result to activity fields.
      */
     private void applyResultToActivity(Activity activity, TransportCalculationResult result) {
@@ -655,16 +443,7 @@ public class TransportCalculationService {
      * @return Duration in seconds
      */
     private int estimateDurationSeconds(double distanceMeters, TransportMode mode) {
-        double speedKmh = switch (mode) {
-            case WALKING -> WALKING_SPEED_KMH;
-            case BICYCLING -> BICYCLING_SPEED_KMH;
-            case TRANSIT -> TRANSIT_SPEED_KMH;
-            case DRIVING -> DRIVING_SPEED_KMH;
-            case HIGH_SPEED_RAIL -> HIGH_SPEED_RAIL_SPEED_KMH;
-            case FLIGHT -> FLIGHT_SPEED_KMH;
-            case NOT_CALCULATED -> 0.0;
-        };
-
+        double speedKmh = mode.usualSpeedKmh();
         if (speedKmh == 0) {
             return 0;
         }

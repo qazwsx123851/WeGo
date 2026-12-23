@@ -12,12 +12,14 @@ import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.entity.Activity;
 import com.wego.entity.Place;
 import com.wego.entity.TransportMode;
+import com.wego.entity.TransportSource;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -59,6 +61,9 @@ class ActivityServiceTest {
 
     @Mock
     private ApplicationEventPublisher events;
+
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @InjectMocks
     private ActivityService activityService;
@@ -684,25 +689,40 @@ class ActivityServiceTest {
         }
 
         @Test
-        @DisplayName("should delegate to transport service when activities exist")
-        void recalculateAllTransport_withActivities_shouldDelegate() {
+        @DisplayName("the stops as they are stored now get the transport worked out, and nothing else of them is written")
+        void recalculateAllTransport_writesOnlyTheTransport() {
             RecalculationResult expectedResult = RecalculationResult.builder()
                     .totalActivities(2)
                     .recalculatedCount(1)
                     .apiSuccessCount(1)
                     .message("OK")
                     .build();
+            Activity storedNow = Activity.builder().id(testActivity.getId()).tripId(tripId).day(1).sortOrder(0)
+                    .note("改過的備註").build();
 
             when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
             when(activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId))
                     .thenReturn(List.of(testActivity));
-            when(transportCalculationService.batchRecalculateWithRateLimit(any(), eq(50)))
-                    .thenReturn(expectedResult);
+            when(transportCalculationService.batchRecalculateWithRateLimit(any(), eq(50))).thenAnswer(invocation -> {
+                // the directions service is asked, and waited for, with no transaction open
+                verify(transactionManager, never()).getTransaction(any());
+                testActivity.setTransportDurationMinutes(25);
+                testActivity.setTransportDistanceMeters(1800);
+                testActivity.setTransportSource(TransportSource.GOOGLE_API);
+                return expectedResult;
+            });
+            when(activityRepository.findAllById(any())).thenReturn(List.of(storedNow));
 
             RecalculationResult result = activityService.recalculateAllTransport(tripId, userId, 50);
 
             assertThat(result.getTotalActivities()).isEqualTo(2);
-            verify(activityRepository).saveAll(any());
+            verify(transactionManager).getTransaction(any());
+            verify(activityRepository).saveAll(List.of(storedNow));
+            assertThat(storedNow.getTransportDurationMinutes()).isEqualTo(25);
+            assertThat(storedNow.getTransportDistanceMeters()).isEqualTo(1800);
+            assertThat(storedNow.getTransportSource()).isEqualTo(TransportSource.GOOGLE_API);
+            assertThat(storedNow.getNote()).isEqualTo("改過的備註");
+            Announced.changed(events, tripId, TripArea.ROUTE);
         }
 
         @Test
