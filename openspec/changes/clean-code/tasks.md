@@ -35,11 +35,14 @@
   - 結果：複核屬實（`ActivityService#recalculateAllTransport` 是 `@Transactional`，裡面最多等 5 秒外加每次對 Google 的請求）。改成：讀站點、算（不開交易）、開交易只寫回四個交通欄位（`Activity#takeTransportFrom`，寫到現在存著的那一筆上，期間別人改的其他欄位不會被蓋掉）。等待改成可替換的 `pause`，測試不用真的等
 - [x] 1.13 （先複核）Google client 把「沒有路線」「找不到地點」算成失敗（:345、:546），連續五次有效的否定回答會打開斷路器
   - 結果：複核屬實（四個 `catch (GoogleMapsException) { recordFailure(); }`）。改成 `recordAnswer(e)`：「沒有路線」「沒有這個地點」算服務正常。測試 `GoogleMapsClientImplTest#notFoundDoesNotOpenTheBreaker`
-- [ ] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
+- [x] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
+  - 結果：`ActivityService#requireDayOfTrip`：建立與移動時檢查 1 ≤ day ≤ 行程天數，不合丟 `ValidationException("INVALID_DAY")`（API 回 400）。web 表單自己的檢查保留（它給的是欄位旁的訊息）
 - [ ] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
 - [ ] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）
 - [x] 1.17 （做 1.4 時發現）不是均分的花費只改金額、沒給分攤時，原本的分攤不動，加起來不等於新金額
   - 結果：`SplitCalculator#rescale`：每個人照原本的比例分新的金額。測試 `ExpenseServiceTest#update_custom_newAmountOnly`、`SplitCalculatorTest.Rescaled`
+- [x] 1.18 （做 1.14 時發現）刪掉一站、把一站移到另一天之後，原本排在它後面那一站的交通沒有重算；移到另一天時沿用舊的順序號，會和那一天的站點撞號；「下一站」是用順序號 +1 找的，刪過站點之後號碼不連續就找不到
+  - 結果：`refreshStopAfter`（找順序號比它大的第一站）取代 `updateNextActivityTransport`；刪除與移動都會呼叫。移到另一天時排到那一天的最後。建立時原本也會找「下一站」，但新站一定排最後，那次查詢拿掉。測試 `ActivityServiceTest`：`updateActivity_movedToAnotherDay`、`_sameDay`、`_placeChanged_stopAfter`、`deleteActivity_stopAfter`
 
 ## 2. 測試支援
 

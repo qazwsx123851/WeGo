@@ -11,11 +11,14 @@ import com.wego.dto.response.RecalculationResult;
 import com.wego.dto.response.RouteOptimizationResponse;
 import com.wego.entity.Activity;
 import com.wego.entity.Place;
+import com.wego.entity.Trip;
 import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
+import com.wego.exception.ValidationException;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.PlaceRepository;
+import com.wego.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -52,6 +55,7 @@ public class ActivityService {
     private final TransportCalculationService transportCalculationService;
     private final ApplicationEventPublisher events;
     private final PlatformTransactionManager transactionManager;
+    private final TripRepository tripRepository;
 
     /**
      * Gets a single activity by ID.
@@ -113,6 +117,8 @@ public class ActivityService {
             throw new ForbiddenException("activity", "create");
         }
 
+        requireDayOfTrip(tripId, request.getDay());
+
         // Validate place exists
         Place place = placeRepository.findById(request.getPlaceId())
                 .orElseThrow(() -> new ResourceNotFoundException("Place", request.getPlaceId().toString()));
@@ -148,9 +154,7 @@ public class ActivityService {
         log.info("Created activity {} for trip {}", saved.getId(), tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.ROUTE, userId));
 
-        // Update transport info for next activity (if exists)
-        updateNextActivityTransport(saved);
-
+        // It is the last stop of its day: no stop follows whose leg would change
         return ActivityResponse.fromEntity(saved, place);
     }
 
@@ -237,6 +241,13 @@ public class ActivityService {
             throw new ForbiddenException("activity", "update");
         }
 
+        boolean moved = request.getDay() != null && request.getDay() != activity.getDay();
+        int dayBefore = activity.getDay();
+        int positionBefore = activity.getSortOrder();
+        if (moved) {
+            requireDayOfTrip(activity.getTripId(), request.getDay());
+        }
+
         // Update place if provided
         Place place;
         if (request.getPlaceId() != null) {
@@ -250,8 +261,12 @@ public class ActivityService {
         }
 
         // Update fields if provided (partial update pattern)
-        if (request.getDay() != null) {
+        if (moved) {
+            // To the end of the day it moves to: its old position may be taken there
             activity.setDay(request.getDay());
+            activity.setSortOrder(activityRepository.findMaxSortOrderByTripIdAndDay(activity.getTripId(), request.getDay())
+                    .map(last -> last + 1)
+                    .orElse(0));
         }
         if (request.getStartTime() != null) {
             activity.setStartTime(request.getStartTime());
@@ -280,10 +295,9 @@ public class ActivityService {
             // Use manual transport duration
             transportCalculationService.setManualTransportDuration(activity, request.getManualTransportMinutes());
             log.debug("Using manual transport duration: {} minutes", request.getManualTransportMinutes());
-        } else if (transportModeChanged || request.getPlaceId() != null) {
-            // Recalculate transport if mode changed or place changed
+        } else if (transportModeChanged || request.getPlaceId() != null || moved) {
+            // It gets here another way, to another place, or from another stop
             transportCalculationService.calculateTransportFromPrevious(activity);
-            log.debug("Recalculated transport due to mode or place change");
         }
 
         activity.setUpdatedAt(Instant.now());
@@ -293,9 +307,10 @@ public class ActivityService {
 
         events.publishEvent(new TripChanged(saved.getTripId(), TripArea.ROUTE, userId));
 
-        // Update transport for next activity if place or transport changed
-        if (request.getPlaceId() != null || transportModeChanged) {
-            updateNextActivityTransport(saved);
+        if (moved) {
+            refreshStopAfter(saved.getTripId(), dayBefore, positionBefore);
+        } else if (request.getPlaceId() != null) {
+            refreshStopAfter(saved.getTripId(), saved.getDay(), saved.getSortOrder());
         }
 
         return ActivityResponse.fromEntity(saved, place);
@@ -329,6 +344,7 @@ public class ActivityService {
 
         activityRepository.delete(activity);
         log.info("Deleted activity {}", activityId);
+        refreshStopAfter(activity.getTripId(), activity.getDay(), activity.getSortOrder());
         events.publishEvent(new TripChanged(activity.getTripId(), TripArea.ROUTE, userId));
     }
 
@@ -581,27 +597,35 @@ public class ActivityService {
     }
 
     /**
-     * Updates transport info for the activity following the given activity.
-     *
-     * When a new activity is inserted, the next activity's transport info
-     * needs to be recalculated based on the new previous activity.
+     * The stop that follows a position on a day gets there from somewhere else now (the
+     * stop before it changed place, moved away or was deleted): its leg is worked out again.
      *
      * @contract
-     *   - pre: saved != null and already persisted
-     *   - post: Next activity's transport info updated if exists
-     *
-     * @param saved The newly created/updated activity
+     *   - post: the first stop of the day after `position`, if there is one, has its
+     *           transport worked out again and is saved; positions need not be consecutive
      */
-    private void updateNextActivityTransport(Activity saved) {
-        activityRepository.findByTripIdAndDayOrderBySortOrderAsc(saved.getTripId(), saved.getDay())
-                .stream()
-                .filter(a -> a.getSortOrder() == saved.getSortOrder() + 1)
+    private void refreshStopAfter(UUID tripId, int day, int position) {
+        activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, day).stream()
+                .filter(stop -> stop.getSortOrder() > position)
                 .findFirst()
                 .ifPresent(next -> {
                     transportCalculationService.calculateTransportFromPrevious(next);
                     activityRepository.save(next);
-                    log.debug("Updated transport for next activity {}", next.getId());
                 });
+    }
+
+    /**
+     * @contract
+     *   - throws: ValidationException INVALID_DAY when the trip has no such day;
+     *             ResourceNotFoundException when there is no such trip
+     */
+    private void requireDayOfTrip(UUID tripId, int day) {
+        Trip trip = tripRepository.findById(tripId)
+                .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
+        if (day < 1 || day > trip.getDurationDays()) {
+            throw new ValidationException("INVALID_DAY",
+                    "這一天不在行程的日期裡（行程共 " + trip.getDurationDays() + " 天）。");
+        }
     }
 
     /**
