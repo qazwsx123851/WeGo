@@ -26,8 +26,11 @@ import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
-import com.wego.service.external.StorageClient;
 import com.wego.testsupport.TestUsers;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Page;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +47,7 @@ import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -103,7 +107,7 @@ class TripServiceTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private StorageClient storageClient;
+    private CoverImageService coverImages;
 
     @Mock
     private StorageCleanup storageCleanup;
@@ -320,6 +324,98 @@ class TripServiceTest {
     }
 
     @Nested
+    @DisplayName("getUserTrips: the trips on someone's list")
+    class UserTrips {
+
+        private final Pageable firstPage = PageRequest.of(0, 10);
+
+        private Trip trip(UUID id, String title) {
+            return Trip.builder().id(id).title(title).startDate(LocalDate.now().plusDays(1))
+                    .endDate(LocalDate.now().plusDays(5)).ownerId(testUser.getId()).build();
+        }
+
+        @Test
+        @DisplayName("each trip carries its members with an account, their number, and the role of the one asking")
+        void membersAndRole() {
+            UUID other = UUID.randomUUID();
+            UUID mikaId = UUID.randomUUID();
+            UUID goneId = UUID.randomUUID();
+            when(tripRepository.findTripsByMemberId(testUser.getId(), firstPage))
+                    .thenReturn(new PageImpl<>(List.of(trip(tripId, "東京"), trip(other, "大阪")), firstPage, 2));
+            when(tripMemberRepository.findByTripIdIn(List.of(tripId, other))).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(testUser.getId()).role(Role.OWNER).build(),
+                    TripMember.builder().tripId(tripId).userId(mikaId).role(Role.EDITOR).build(),
+                    TripMember.builder().tripId(other).userId(testUser.getId()).role(Role.VIEWER).build(),
+                    TripMember.builder().tripId(other).userId(goneId).role(Role.OWNER).build()));
+            when(userRepository.findAllById(Set.of(testUser.getId(), mikaId, goneId)))
+                    .thenReturn(List.of(testUser, TestUsers.user(mikaId, "美香")));
+
+            Page<TripResponse> page = tripService.getUserTrips(testUser.getId(), firstPage);
+
+            TripResponse tokyo = page.getContent().get(0);
+            assertEquals(2, tokyo.getMemberCount());
+            assertEquals(Role.OWNER, tokyo.getCurrentUserRole());
+            assertEquals(List.of("Test User", "美香"),
+                    tokyo.getMembers().stream().map(TripResponse.MemberSummary::getNickname).toList());
+            TripResponse osaka = page.getContent().get(1);
+            assertEquals(Role.VIEWER, osaka.getCurrentUserRole());
+            // a member whose account is gone still counts, under the name for an unknown person
+            assertEquals(List.of("Test User", com.wego.domain.TripConstants.UNKNOWN_USER_NAME),
+                    osaka.getMembers().stream().map(TripResponse.MemberSummary::getNickname).toList());
+            // the list does not go looking for the people added by name only
+            verifyNoInteractions(ghostMemberRepository);
+        }
+
+        @Test
+        @DisplayName("no trips - an empty page, and nobody is looked up")
+        void none() {
+            when(tripRepository.findTripsByMemberId(testUser.getId(), firstPage)).thenReturn(Page.empty(firstPage));
+
+            assertTrue(tripService.getUserTrips(testUser.getId(), firstPage).isEmpty());
+            verifyNoInteractions(tripMemberRepository, userRepository);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateTrip: the cover")
+    class UpdateCover {
+
+        private Trip tripWithCover(String cover) {
+            Trip trip = Trip.builder().id(tripId).title("Test").startDate(LocalDate.now().plusDays(1))
+                    .endDate(LocalDate.now().plusDays(5)).ownerId(testUser.getId()).coverImageUrl(cover).build();
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            return trip;
+        }
+
+        @Test
+        @DisplayName("a new cover - it is the trip's, and the one it replaces is removed after the commit")
+        void replaced() {
+            Trip trip = tripWithCover("https://files.example/old.png");
+
+            tripService.updateTrip(tripId, UpdateTripRequest.builder().coverImageUrl("https://files.example/new.png").build(),
+                    testUser.getId());
+
+            assertEquals("https://files.example/new.png", trip.getCoverImageUrl());
+            verify(coverImages).removeAfterCommit(tripId, "https://files.example/old.png");
+        }
+
+        @Test
+        @DisplayName("no cover in the request, or the one it already has - the cover stays and nothing is removed")
+        void kept() {
+            Trip trip = tripWithCover("https://files.example/old.png");
+
+            tripService.updateTrip(tripId, UpdateTripRequest.builder().title("改名").build(), testUser.getId());
+            tripService.updateTrip(tripId, UpdateTripRequest.builder().coverImageUrl("https://files.example/old.png").build(),
+                    testUser.getId());
+
+            assertEquals("https://files.example/old.png", trip.getCoverImageUrl());
+            verifyNoInteractions(coverImages);
+        }
+    }
+
+    @Nested
     @DisplayName("Delete Trip")
     class DeleteTrip {
 
@@ -360,15 +456,13 @@ class TripServiceTest {
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
             when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
             when(supabaseProperties.getStorageBucket()).thenReturn("documents");
-            when(supabaseProperties.getCoverImageBucket()).thenReturn("covers");
             when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
                     .thenReturn(List.of(Document.builder().tripId(tripId).fileName("ticket.pdf").build()));
 
             tripService.deleteTrip(tripId, testUser.getId());
 
             verify(storageCleanup).removeAfterCommit("documents", List.of(tripId + "/ticket.pdf"), tripId);
-            verify(storageCleanup).removeAfterCommit("covers", List.of("covers/" + tripId + "/cover.jpg"), tripId);
-            verifyNoInteractions(storageClient);
+            verify(coverImages).removeAfterCommit(tripId, trip.getCoverImageUrl());
         }
 
         @Test

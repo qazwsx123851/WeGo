@@ -2,7 +2,6 @@ package com.wego.service;
 
 import com.wego.config.SupabaseProperties;
 import com.wego.domain.TripConstants;
-import com.wego.domain.file.FileValidationUtils;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
@@ -27,7 +26,6 @@ import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
-import com.wego.service.external.StorageClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -35,9 +33,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,13 +60,6 @@ import java.util.stream.Collectors;
 public class TripService {
 
     private static final int MAX_MEMBERS_PER_TRIP = com.wego.domain.TripConstants.MAX_MEMBERS_PER_TRIP;
-    private static final long MAX_COVER_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp");
-    private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of(
-            "image/jpeg",
-            "image/png",
-            "image/webp"
-    );
 
     private final TripRepository tripRepository;
     private final TripMemberRepository tripMemberRepository;
@@ -86,8 +75,8 @@ public class TripService {
     private final ShareLinkRepository shareLinkRepository;
     private final GhostMemberRepository ghostMemberRepository;
     private final PermissionChecker permissionChecker;
-    private final StorageClient storageClient;
     private final StorageCleanup storageCleanup;
+    private final CoverImageService coverImages;
     private final SupabaseProperties supabaseProperties;
     private final ApplicationEventPublisher events;
 
@@ -233,7 +222,8 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, request != null, userId != null
      *   - pre: user must be OWNER
-     *   - post: Trip is updated
+     *   - post: Trip is updated; a field the request leaves out stays as it is
+     *   - post: a new cover replaces the old one, whose file is removed after the commit
      *
      * @param tripId The trip ID
      * @param request The update request
@@ -272,7 +262,9 @@ public class TripService {
         if (request.getBaseCurrency() != null) {
             trip.setBaseCurrency(request.getBaseCurrency());
         }
-        if (request.getCoverImageUrl() != null) {
+        if (request.getCoverImageUrl() != null && !request.getCoverImageUrl().equals(trip.getCoverImageUrl())) {
+            // The cover it had goes once the new one is the trip's for good
+            coverImages.removeAfterCommit(tripId, trip.getCoverImageUrl());
             trip.setCoverImageUrl(request.getCoverImageUrl());
         }
 
@@ -354,10 +346,7 @@ public class TripService {
 
         // 10. The files go once this transaction has committed, off this thread
         storageCleanup.removeAfterCommit(supabaseProperties.getStorageBucket(), storagePaths, tripId);
-        String coverPath = coverImageUrl == null ? null : extractStoragePath(coverImageUrl);
-        if (coverPath != null) {
-            storageCleanup.removeAfterCommit(supabaseProperties.getCoverImageBucket(), List.of(coverPath), tripId);
-        }
+        coverImages.removeAfterCommit(tripId, coverImageUrl);
 
         log.info("Deleted trip and all related data: {} by user: {}", tripId, userId);
         events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
@@ -576,162 +565,4 @@ public class TripService {
     }
 
     // ===== Cover Image Upload Methods =====
-
-    /**
-     * Uploads a cover image for a trip.
-     *
-     * @contract
-     *   - pre: file != null, file.size <= 5MB
-     *   - pre: file type is JPEG, PNG, or WebP
-     *   - pre: file content matches declared MIME type (magic bytes validated)
-     *   - pre: tripId != null (trip must exist first to prevent orphaned files)
-     *   - pre: user has OWNER or EDITOR permission on the trip
-     *   - post: Image uploaded to storage at covers/{tripId}/{uuid}.{ext}
-     *   - post: Returns public URL of uploaded image
-     *
-     * @param tripId The trip ID (required - trip must exist first)
-     * @param userId The user performing the upload
-     * @param file The cover image file
-     * @return The public URL of the uploaded image
-     * @throws ValidationException if file validation fails
-     * @throws ForbiddenException if user lacks permission
-     * @throws IllegalArgumentException if tripId is null
-     */
-    @Transactional
-    public String uploadCoverImage(UUID tripId, UUID userId, MultipartFile file) {
-        // tripId is required to prevent orphaned files
-        if (tripId == null) {
-            throw new IllegalArgumentException("tripId is required - create trip first before uploading cover image");
-        }
-        if (userId == null) {
-            throw new IllegalArgumentException("userId is required for cover image upload");
-        }
-
-        log.debug("Uploading cover image for trip {} by user {}", tripId, userId);
-
-        // Validate file
-        validateCoverImage(file);
-
-        // Permission check
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限修改此行程");
-        }
-
-        // Generate storage path: covers/{tripId}/{uuid}.{ext}
-        String fileExtension = getFileExtension(file.getOriginalFilename());
-        String storedFileName = UUID.randomUUID() + (fileExtension.isEmpty() ? ".jpg" : "." + fileExtension);
-        String storagePath = "covers/" + tripId + "/" + storedFileName;
-
-        try {
-            byte[] content = file.getBytes();
-            String fileUrl = storageClient.uploadFile(
-                    supabaseProperties.getCoverImageBucket(),
-                    storagePath,
-                    content,
-                    file.getContentType()
-            );
-
-            log.info("Uploaded cover image to {}", storagePath);
-            return fileUrl;
-        } catch (IOException e) {
-            log.error("Failed to read cover image content", e);
-            throw new ValidationException("FILE_READ_ERROR", "無法讀取圖片內容");
-        }
-    }
-
-    /**
-     * Deletes a cover image from storage.
-     *
-     * @contract
-     *   - pre: coverImageUrl != null
-     *   - post: File deleted from storage (silently ignores if not found)
-     *
-     * @param coverImageUrl The URL of the cover image to delete
-     */
-    public void deleteCoverImage(String coverImageUrl) {
-        if (coverImageUrl == null || coverImageUrl.isEmpty()) {
-            return;
-        }
-
-        try {
-            // Extract path from URL
-            String path = extractStoragePath(coverImageUrl);
-            if (path != null) {
-                storageClient.deleteFile(supabaseProperties.getCoverImageBucket(), path);
-                log.info("Deleted old cover image: {}", path);
-            }
-        } catch (Exception e) {
-            log.warn("Failed to delete old cover image: {}", coverImageUrl, e);
-            // Don't throw - old image cleanup failure shouldn't block operation
-        }
-    }
-
-    /**
-     * Checks that a file can be a trip's cover, before anything is stored.
-     *
-     * @contract
-     *   - post: returns normally only for a JPEG, PNG or WebP of at most 5 MB whose content
-     *           is what its type says
-     *
-     * @param file the chosen file
-     * @throws ValidationException EMPTY_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT or
-     *                             INVALID_FILE_CONTENT
-     */
-    public void validateCoverImage(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw new ValidationException("EMPTY_FILE", "請選擇要上傳的封面圖片");
-        }
-
-        if (file.getSize() > MAX_COVER_IMAGE_SIZE) {
-            throw new ValidationException("FILE_TOO_LARGE",
-                    "封面圖片大小超過限制 (最大 5 MB)");
-        }
-
-        String contentType = file.getContentType();
-        if (contentType == null || !ALLOWED_IMAGE_TYPES.contains(contentType)) {
-            throw new ValidationException("UNSUPPORTED_FORMAT",
-                    "不支援的圖片格式。支援格式：JPEG, PNG, WebP");
-        }
-
-        if (!FileValidationUtils.matchesMagicBytes(file, contentType)) {
-            log.warn("Image content does not match declared MIME type: {}", contentType);
-            throw new ValidationException("INVALID_FILE_CONTENT",
-                    "圖片內容與宣告的格式不符");
-        }
-    }
-
-
-    private String extractStoragePath(String url) {
-        // Extract path after /public/bucket/
-        // Use coverImageBucket for cover images, not storageBucket (documents)
-        String marker = "/public/" + supabaseProperties.getCoverImageBucket() + "/";
-        int index = url.indexOf(marker);
-        if (index >= 0) {
-            String path = url.substring(index + marker.length());
-
-            // SECURITY: Prevent path traversal attacks
-            if (path.contains("..") || path.contains("//") || path.startsWith("/")) {
-                log.warn("Potential path traversal detected in URL: {}", url);
-                return null;
-            }
-
-            // Validate path starts with expected prefix (covers/)
-            if (!path.startsWith("covers/")) {
-                log.warn("Path does not start with expected prefix: {}", path);
-                return null;
-            }
-
-            return path;
-        }
-        return null;
-    }
-
-    private String getFileExtension(String fileName) {
-        if (fileName == null || !fileName.contains(".")) {
-            return "";
-        }
-        String extension = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
-        // Only allow known safe extensions to prevent executable file uploads
-        return ALLOWED_EXTENSIONS.contains(extension) ? extension : "";
-    }
 }

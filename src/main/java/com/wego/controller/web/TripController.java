@@ -7,6 +7,7 @@ import com.wego.entity.User;
 import com.wego.exception.ValidationException;
 import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
+import com.wego.service.CoverImageService;
 import com.wego.service.TripListViewHelper;
 import com.wego.service.TripViewHelper;
 import com.wego.service.external.StorageException;
@@ -88,6 +89,7 @@ public class TripController extends BaseWebController {
     static final String OWNER_ONLY = "只有行程的建立者可以修改行程設定。";
     static final String DELETE_OWNER_ONLY = "只有行程的建立者可以刪除行程。";
 
+    private final CoverImageService coverImageService;
     private final TripViewHelper tripViewHelper;
     private final TripListViewHelper tripListViewHelper;
     private final TripOverviewModel tripOverviewModel;
@@ -311,7 +313,6 @@ public class TripController extends BaseWebController {
             return editForm(trip, user, request, model);
         }
 
-        String oldCover = trip.getCoverImageUrl();
         String newCover = null;
         if (hasFile(coverImage)) {
             newCover = storeCover(id, user.getId(), coverImage);
@@ -329,9 +330,6 @@ public class TripController extends BaseWebController {
                 .coverImageUrl(newCover)
                 .build(), user.getId());
         log.info("Updated trip {} by user {}", id, user.getId());
-        if (newCover != null && oldCover != null) {
-            tripService.deleteCoverImage(oldCover);
-        }
 
         if (!isHtmx(request)) {
             return redirectWithSuccess(overview, SAVED);
@@ -487,7 +485,7 @@ public class TripController extends BaseWebController {
         }
         if (hasFile(coverImage)) {
             try {
-                tripService.validateCoverImage(coverImage);
+                coverImageService.check(coverImage);
             } catch (ValidationException e) {
                 model.addAttribute("coverError", coverMessage(e.getErrorCode()));
                 ok = false;
@@ -503,7 +501,7 @@ public class TripController extends BaseWebController {
      */
     private String storeCover(UUID tripId, UUID userId, MultipartFile coverImage) {
         try {
-            return tripService.uploadCoverImage(tripId, userId, coverImage);
+            return coverImageService.store(tripId, userId, coverImage);
         } catch (ValidationException | StorageException e) {
             log.warn("Cover of trip {} could not be stored", tripId, e);
             return null;

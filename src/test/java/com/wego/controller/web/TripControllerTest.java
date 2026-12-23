@@ -13,6 +13,7 @@ import com.wego.entity.TodoStatus;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
+import com.wego.service.CoverImageService;
 import com.wego.service.DocumentService;
 import com.wego.service.ExpenseService;
 import com.wego.service.SettlementService;
@@ -112,6 +113,9 @@ class TripControllerTest {
 
     @MockitoBean
     private TripService tripService;
+
+    @MockitoBean
+    private CoverImageService coverImageService;
 
     @MockitoBean
     private ActivityService activityService;
@@ -618,7 +622,7 @@ class TripControllerTest {
             assertThat(request.getValue().getStartDate()).hasToString(start);
             assertThat(request.getValue().getEndDate()).hasToString(end);
             assertThat(request.getValue().getBaseCurrency()).isEqualTo("TWD");
-            verify(tripService, never()).uploadCoverImage(any(), any(), any());
+            verify(coverImageService, never()).store(any(), any(), any());
         }
 
         @Test
@@ -699,7 +703,7 @@ class TripControllerTest {
                     "INVALID_FILE_CONTENT", TripController.COVER_NOT_IMAGE);
             for (Map.Entry<String, String> reason : reasons.entrySet()) {
                 doThrow(new ValidationException(reason.getKey(), "service wording"))
-                        .when(tripService).validateCoverImage(any());
+                        .when(coverImageService).check(any());
 
                 String html = body(mockMvc.perform(htmx(multipart("/trips/create").file(picture())
                                 .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -714,7 +718,7 @@ class TripControllerTest {
         @Test
         @DisplayName("with a cover: stored after the trip exists, then made the trip's")
         void createTrip_withCover() throws Exception {
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenReturn("https://files.example/cover.png");
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenReturn("https://files.example/cover.png");
 
             mockMvc.perform(plain(multipart("/trips/create").file(picture())
                             .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -730,7 +734,7 @@ class TripControllerTest {
         @Test
         @DisplayName("a cover that could not be stored does not undo the trip; the message says what is missing")
         void createTrip_coverNotStored() throws Exception {
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
 
             mockMvc.perform(plain(multipart("/trips/create").file(picture())
                             .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -854,8 +858,7 @@ class TripControllerTest {
             assertThat(request.getValue().getStartDate()).hasToString(start);
             assertThat(request.getValue().getEndDate()).hasToString(end);
             assertThat(request.getValue().getCoverImageUrl()).isNull();
-            verify(tripService, never()).uploadCoverImage(any(), any(), any());
-            verify(tripService, never()).deleteCoverImage(any());
+            verify(coverImageService, never()).store(any(), any(), any());
         }
 
         @Test
@@ -890,10 +893,10 @@ class TripControllerTest {
         }
 
         @Test
-        @DisplayName("a new cover replaces the old one, which is removed from storage")
+        @DisplayName("a new cover is stored and handed to the trip (which removes the one it replaces)")
         void updateTrip_newCover() throws Exception {
             testTrip.setCoverImageUrl("https://files.example/old.png");
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenReturn("https://files.example/new.png");
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenReturn("https://files.example/new.png");
 
             mockMvc.perform(plain(multipart("/trips/{id}/edit", tripId).file(picture())
                             .param("title", "Tokyo Trip").param("startDate", start).param("endDate", end)))
@@ -902,13 +905,12 @@ class TripControllerTest {
             ArgumentCaptor<UpdateTripRequest> request = ArgumentCaptor.forClass(UpdateTripRequest.class);
             verify(tripService).updateTrip(eq(tripId), request.capture(), eq(userId));
             assertThat(request.getValue().getCoverImageUrl()).isEqualTo("https://files.example/new.png");
-            verify(tripService).deleteCoverImage("https://files.example/old.png");
         }
 
         @Test
         @DisplayName("a new cover that could not be stored: said at the field; nothing is changed")
         void updateTrip_coverNotStored() throws Exception {
-            when(tripService.uploadCoverImage(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
+            when(coverImageService.store(eq(tripId), eq(userId), any())).thenThrow(new StorageException("bucket down"));
 
             String html = body(mockMvc.perform(htmx(multipart("/trips/{id}/edit", tripId).file(picture())
                             .param("title", "Osaka Trip").param("startDate", start).param("endDate", end)))

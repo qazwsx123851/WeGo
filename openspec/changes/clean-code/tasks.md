@@ -54,7 +54,8 @@
   - 結果：`testsupport/TestUsers`（`user(id, name)`、`principal(user)`）。只換了寫法完全一樣、而且那個檔不檢查 email／providerId 的 17 處；其餘的各有不同的欄位（頭像、email、沒有 id），測試本身在驗這些欄位，留著。`TripResponse` 每個測試組的成員都不同，沒有抽
 - [x] 2.2 web 測試的輔助方法：`oidcLogin()`（10 個檔）、`body(...)`（15）、`htmx(...)`（6）、`sheetDoneMessage(...)`（5）、`base()`（4）、`asViewer()`（3）；舊腳本名稱的檢查收進 `LayoutAssertions`
   - 結果：`WebTestSupport.body(...)`、`sheetDoneMessage(...)`：14 個檔的私有版本刪掉，另 9 處行內的寫法改用它。`oidcLogin()`、`htmx()`、`base()`、`asViewer()` 沒有抽：各檔的版本不一樣（有的帶 CSRF、有的不帶；網址與成員各自不同），而且都綁著那個測試自己的資料，抽出去要多傳參數、不會比較短。不再用的函式庫（anime.js、flatpickr、Lottie、Chart.js、canvas）改由 `LayoutAssertions#usesNoRetiredLibrary` 檢查，每一頁的版面檢查都會帶到
-- [ ] 2.3 補沒有測試的分支：`TripService` 的封面圖三個方法與 `getUserTrips`、`FileValidationUtils`（副檔名與內容不符、WebP、太短的檔）、`ParticipantResolver`（暫時成員、不認識的人）
+- [x] 2.3 補沒有測試的分支：`TripService` 的封面圖三個方法與 `getUserTrips`、`FileValidationUtils`（副檔名與內容不符、WebP、太短的檔）、`ParticipantResolver`（暫時成員、不認識的人）
+  - 結果：`FileValidationUtilsTest`（13，找到 1.19）、`ParticipantResolverTest`（4）、`TripServiceTest.UserTrips`（2）、`UpdateCover`（2）。封面圖的三個方法直接搬進新的 `CoverImageService` 並在那裡測（`CoverImageServiceTest` 18 個），見 5.1
 - [ ] 2.4 `ShareLinkIntegrationTest:46`、`OfflineReadingIntegrationTest:80` 說「H2 建不出 activities」而略過三個頁面：這個限制在 Spring Boot 升級時修掉了，補上那三頁
 - [ ] 2.5 `TestSecurityConfig` 重寫了一份授權規則（而且對 `/api/weather/**` 忽略 CSRF，正式的沒有）：改成用正式的 `SecurityConfig`
 
