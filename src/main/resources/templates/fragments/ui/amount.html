@@ -25,6 +25,12 @@
 
     In a sheet the amount is where typing starts (data-sheet-focus).
 
+    currency(id, codes, chosen) — a currency <select> for `aside`, sent as `currency`:
+        ~{fragments/ui/amount :: currency('expense-currency', ${formView.currencies}, ${expenseForm.currency})}
+      id      id of the <select>, also its test id
+      codes   the ISO 4217 codes to choose from
+      chosen  the code that is selected
+
     The element fires `wego-amount:change` with `detail.value` and `detail.currency`.
 
     The signs below are the same list as in js/lib/amount.js (`currencySymbol`); the server
@@ -43,4 +49,15 @@
     </div>
     <p th:if="${invalid != null}" class="ui-field__msg" role="alert" th:id="|${id}-msg|" th:text="${invalid}">請輸入金額。</p>
 </wego-amount>
+
+<th:block th:fragment="currency(id, codes, chosen)">
+    <label class="sr-only" th:for="${id}">幣別</label>
+    <span class="ui-select ui-amount__currency">
+        <select th:id="${id}" name="currency" th:attr="data-testid=${id}">
+            <option th:each="code : ${codes}" th:value="${code}" th:text="${code}"
+                    th:selected="${code == chosen}">JPY</option>
+        </select>
+        <svg th:replace="~{fragments/ui/icon :: icon('down', 16)}"></svg>
+    </span>
+</th:block>
 </html>

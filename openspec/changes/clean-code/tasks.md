@@ -153,7 +153,8 @@
   - 結果：`pages/assistant.js` 563 → 209 行（只剩控制）；`lib/assistant-reply.js`（回覆解析，純函式，原有 14 個單元測試改指這裡）、`lib/assistant-messages.js`（訊息的 DOM）、`lib/assistant-transport.js`（`assistantAt(endpoint)`：串流、退回一次回覆、逾時）
 - [x] 7.4 小的重複：送出鈕的尋找（3 份）、有按修飾鍵的點擊（3 份）、`FOCUSABLE`（`live.js:62` 與 `focus.js:23` 已經不同）、沒用到的 `/* global WeGo */`
   - 結果：`lib/click.js` 的 `isPlainClick`（導覽、抽屜連結、路線頁的日期分頁）；`submitButtonOf(form, submitter)` 在 `lib/button-state.js`（htmx、一般表單、上傳共用；`dev-ui.entry.js` 是另一個打包檔，依「進入點只匯入沒有狀態的模組」留著自己那一行）；`FOCUSABLE` 只留 `lib/focus.js` 那一份（不含隱藏欄位），`live.js` 改用它；兩個沒用到的 `/* global WeGo */` 刪掉
-- [ ] 7.5 模板：抽屜表單的「取消＋儲存」（8 個表單）收進 `fragments/ui/sheet`；幣別選單（`expense/fragments.html:299`、`personal-fragments.html:147`）；暫時成員的頭像（5 處手寫）加進 `card :: avatar`
+- [x] 7.5 模板：抽屜表單的「取消＋儲存」（8 個表單）收進 `fragments/ui/sheet`；幣別選單（`expense/fragments.html:299`、`personal-fragments.html:147`）；暫時成員的頭像（5 處手寫）加進 `card :: avatar`
+  - 結果：`sheet :: actions`（八個表單的「取消＋送出」改成一行；路線「最短順序」那一列結構不同，沒有動）；`amount :: currency(id, codes, chosen)` 取代兩份幣別選單，樣式從 `expense.css` 的 `.exp-currency` 搬到 `amount.css` 的 `.ui-amount__currency`；`card :: beside-name(name, tone, size, ghost)` 取代五處手寫的頭像（沒有加進 `avatar`：它有固定的三個參數與 `title`，八個呼叫處都要改）。手寫的那幾份遇到空的名字會丟例外，片段會顯示「?」。輸出的 HTML 只差 class 的順序與幣別選單的 class 名稱；487 個頁面測試過
 - [ ] 7.6 E2E：`expectOpen`、`expectClosed`、`markDocument`、`isSameDocument`（各 6 個 spec）、`path()`（9 個、兩種意思）、等 `data-app-js` 的那一行（80 次）收進 fixtures；`apiPost`／`apiPut` 合一
 
 ## 8. 收尾

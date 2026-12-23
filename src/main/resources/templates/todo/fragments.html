@@ -108,12 +108,7 @@
         </div>
         <div th:replace="~{fragments/ui/form :: multiline(id='todo-description', name='description', label='備註', value=${todoForm.description},
                 rows=3, maxlength=1000, invalid=${descriptionError}, testid='todo-description')}"></div>
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="|${tripBase}/todos|" data-sheet-close data-testid="todo-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label=${editingId != null} ? '儲存' : '新增待辦', variant='accent', type='submit', testid='todo-save')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=|${tripBase}/todos|, cancelTestid='todo-cancel', saveLabel=${editingId != null} ? '儲存' : '新增待辦', saveTestid='todo-save')}"></div>
     </form>
 
     <!--/* Deleting asks first (hx-confirm, shown as the page's dialog: js/htmx-setup.js) */-->

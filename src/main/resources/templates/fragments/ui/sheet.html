@@ -24,7 +24,17 @@
       data-sheet-focus   on the element that should get focus when the sheet opens (the
                          first field). Without it the panel itself takes focus.
       data-sheet-close   on a 取消 button
-      .ui-sheet__actions the row with 取消 and the main action
+      .ui-sheet__actions the row with 取消 and the main action; for a form: `actions`, below
+
+    actions — the row that ends a form in a sheet: 取消 (a link back to the page, so it
+    works without JavaScript; with it, it closes the sheet) and the button that sends the form.
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${listHref}, cancelTestid='stop-cancel', saveLabel='加入路線', saveTestid='stop-save')}"></div>
+    Parameters are passed by name:
+      cancelHref    where 取消 leads without JavaScript: the page under the sheet
+      cancelTestid  data-testid of 取消
+      saveLabel     the result of sending the form: 「儲存」「加入路線」「上傳」
+      saveTestid    data-testid of that button
+      saveIcon      optional: an icon before the label
 
     Events on the element: `wego-sheet:open`, `wego-sheet:close`.
 
@@ -50,6 +60,13 @@
         <div class="ui-sheet__body" th:insert="${body}"></div>
     </div>
 </wego-sheet>
+
+<div th:fragment="actions" class="ui-sheet__actions">
+    <a class="ui-btn" th:href="${cancelHref}" data-sheet-close th:attr="data-testid=${cancelTestid}">
+        <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
+    </a>
+    <button th:replace="~{fragments/ui/button :: btn(label=${saveLabel}, variant='accent', type='submit', icon=${saveIcon}, testid=${saveTestid})}"></button>
+</div>
 
 <wego-sheet th:fragment="route-sheet" id="route-sheet" data-testid="route-sheet" data-dock
             th:hidden="${sheetView == null}"

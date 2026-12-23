@@ -133,8 +133,7 @@
             <dt>誰先付</dt>
             <dd data-testid="expense-detail-payer">
                 <span class="exp-who">
-                    <span class="ui-avatar ui-avatar--24" aria-hidden="true" th:classappend="${expense.payerGhost} ? 'ui-avatar--ghost'"
-                          th:attr="data-tone=${expense.payerTone}" th:text="${#strings.substring(expense.payer, 0, 1)}">小</span>
+                    <span th:replace="~{fragments/ui/card :: beside-name(${expense.payer}, ${expense.payerTone}, 24, ${expense.payerGhost})}"></span>
                     <span th:text="${expense.payer}">小明</span>
                 </span>
             </dd>
@@ -146,8 +145,7 @@
                 <ul th:if="${!#lists.isEmpty(expense.shares)}" class="exp-shares" data-testid="expense-detail-shares">
                     <li th:each="share : ${expense.shares}" data-testid="expense-detail-share">
                         <span class="exp-who">
-                            <span class="ui-avatar ui-avatar--24" aria-hidden="true" th:classappend="${share.ghost} ? 'ui-avatar--ghost'"
-                                  th:attr="data-tone=${share.tone}" th:text="${#strings.substring(share.name, 0, 1)}">小</span>
+                            <span th:replace="~{fragments/ui/card :: beside-name(${share.name}, ${share.tone}, 24, ${share.ghost})}"></span>
                             <span th:text="${share.name}">小明</span>
                         </span>
                         <span class="exp-shares__end">
@@ -207,7 +205,7 @@
         <input th:if="${expenseForm.activityId != null}" type="hidden" name="activityId" th:value="${expenseForm.activityId}">
 
         <wego-amount th:replace="~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${formView.amount},
-                ${expenseForm.currency}, ~{expense/fragments :: currency-choice}, ${amountError})}"></wego-amount>
+                ${expenseForm.currency}, ~{fragments/ui/amount :: currency('expense-currency', ${formView.currencies}, ${expenseForm.currency})}, ${amountError})}"></wego-amount>
 
         <div th:replace="~{fragments/ui/form :: text(id='expense-description', name='description', label='品項，可以之後再補',
                 value=${expenseForm.description}, maxlength=200, autocomplete='off', invalid=${descriptionError}, testid='expense-description')}"></div>
@@ -220,8 +218,7 @@
             <legend>誰先付</legend>
             <label th:each="person : ${formView.people}" class="ui-chip exp-person">
                 <input type="radio" name="payerId" th:value="${person.id}" th:checked="${person.payer}" data-testid="expense-payer-option">
-                <span class="ui-avatar ui-avatar--24" aria-hidden="true" th:classappend="${person.ghost} ? 'ui-avatar--ghost'"
-                      th:attr="data-tone=${person.tone}" th:text="${#strings.substring(person.name, 0, 1)}">小</span>
+                <span th:replace="~{fragments/ui/card :: beside-name(${person.name}, ${person.tone}, 24, ${person.ghost})}"></span>
                 <span th:text="${person.name}">小明</span>
             </label>
             <p th:if="${payerIdError != null}" class="ui-field__msg exp-fieldset__msg" role="alert" data-testid="expense-payer-error" th:text="${payerIdError}">選這筆是誰先付的。</p>
@@ -287,26 +284,9 @@
         <div th:replace="~{fragments/ui/form :: multiline(id='expense-notes', name='notes', label='備註', value=${expenseForm.notes},
                 rows=2, maxlength=500, invalid=${notesError}, testid='expense-notes')}"></div>
 
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${listHref}" data-sheet-close data-testid="expense-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='expense-save')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${listHref}, cancelTestid='expense-cancel', saveLabel='儲存', saveTestid='expense-save')}"></div>
     </form>
 </div>
-
-<!--/* The currency of the amount, inside the amount field (wego-amount follows it). */-->
-<th:block th:fragment="currency-choice">
-    <label class="sr-only" for="expense-currency">幣別</label>
-    <span class="ui-select exp-currency">
-        <select id="expense-currency" name="currency" data-testid="expense-currency">
-            <option th:each="code : ${formView.currencies}" th:value="${code}" th:text="${code}"
-                    th:selected="${code == expenseForm.currency}">JPY</option>
-        </select>
-        <svg th:replace="~{fragments/ui/icon :: icon('down', 16)}"></svg>
-    </span>
-</th:block>
 
 <th:block th:fragment="category-chips">
     <label th:replace="~{fragments/ui/form :: chip(name='category', value='FOOD', label='餐飲', icon='food', line='food', checked=${kind == 'FOOD'}, testid='expense-category-food')}"></label>

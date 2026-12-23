@@ -124,8 +124,7 @@
 <!--/* A person: their avatar, their name and what they are in the trip. */-->
 <th:block th:fragment="who(p, size)">
     <span th:if="${!p.waiting}" aria-hidden="true"><span th:replace="~{fragments/ui/card :: avatar(${p.name}, ${p.tone}, ${size})}"></span></span>
-    <span th:if="${p.waiting}" class="ui-avatar ui-avatar--ghost" aria-hidden="true" th:classappend="|ui-avatar--${size}|"
-          th:text="${#strings.substring(p.name, 0, 1)}">阿</span>
+    <th:block th:if="${p.waiting}"><span th:replace="~{fragments/ui/card :: beside-name(${p.name}, null, ${size}, true)}"></span></th:block>
     <span class="mem-row__name" data-testid="member-name">
         <b th:text="${p.name}">美香</b><span th:if="${p.me}">（你）</span>
     </span>

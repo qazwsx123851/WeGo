@@ -19,12 +19,7 @@
         <div th:replace="~{fragments/ui/form :: text(id='profile-nickname', name='nickname', label='暱稱', value=${nickname},
                 maxlength=50, required=true, autocomplete='nickname', invalid=${nicknameError}, focus=true,
                 hint='同行的人在行程裡看到的名字', testid='profile-nickname-input')}"></div>
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${sheetCloseHref}" data-sheet-close data-testid="profile-form-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label='儲存', variant='accent', type='submit', testid='profile-form-submit')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${sheetCloseHref}, cancelTestid='profile-form-cancel', saveLabel='儲存', saveTestid='profile-form-submit')}"></div>
     </form>
 </div>
 

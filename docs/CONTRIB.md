@@ -335,11 +335,12 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 | 送出中與完成 | 表單送出時，送出鍵自己變成送出中，不用寫。腳本裡的請求用 `WeGo.ui.busy(button, fetch(…), { doneText: '已儲存' })`：成功打勾、失敗回到原本的字，寬度不變 |
 | 文字欄位 | `~{fragments/ui/form :: text(id='trip-title', name='title', label='行程名稱', value=${trip.title}, maxlength=50, invalid=${titleError}, testid='trip-title')}`；多行用 `multiline`，選單用 `dropdown`，另有 `switch`、`checkbox`、`radio`、`chips`＋`chip`（類別）、`file` |
 | 幾選一（分攤方式、幣別） | `~{fragments/ui/segmented :: choice('split', '怎麼分', 'splitType', ${form.splitType}, ~{::split-modes})}`，項目是 `<button role="radio" data-value="EQUAL">`；改變時是事件 `wego-segmented:change`（`detail.value`）。分頁用 `tabs`，項目是 `role="tab"` 加 `aria-controls` |
-| 金額 | `~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${form.amount}, ${form.currency}, ~{::currencies})}`；送出的是不含千分位的值。事件 `wego-amount:change` |
+| 金額 | `~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${form.amount}, ${form.currency}, ~{::currencies})}`；送出的是不含千分位的值。事件 `wego-amount:change`。金額旁的幣別選單：`~{fragments/ui/amount :: currency('expense-currency', ${formView.currencies}, ${form.currency})}` |
 | 行程的起訖日 | `~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${start}, ${end}, ${today}, true)}`；送出的欄位名稱與原生欄位相同。單一日期用 `text(type='date')` |
 | 可以排序的清單 | `<wego-sortable data-unit="站"><ol class="ui-route" data-sortable-list aria-label="第 1 天的路線">` 裡面放 `~{fragments/ui/list :: stop(id=…, name=…, sortable=true, …)}`；順序改變時是事件 `wego-sortable:change`（`detail.order`、`detail.id`、`detail.to`），存檔失敗就呼叫 `detail.revert()` 並發錯誤通知 |
 | 清單的一列 | `list :: expense`、`doc`、`todo`、`settle`；摘要卡 `total`、預算條 `budget` |
-| 行程卡、頭像、標記 | `card :: pass`、`avatar`、`avatars`、`tag` |
+| 行程卡、頭像、標記 | `card :: pass`、`avatar`、`avatars`、`tag`；名字就寫在旁邊的頭像用 `beside-name(name, tone, size, ghost)`（裝飾用、不重複念名字；`ghost=true` 是還沒有帳號的人） |
+| 抽屜表單最後的「取消＋送出」 | `~{fragments/ui/sheet :: actions(cancelHref=${listHref}, cancelTestid='stop-cancel', saveLabel='加入路線', saveTestid='stop-save')}`；取消是回到底下那一頁的連結，沒有 JavaScript 也能用 |
 | 頁首 | `~{fragments/ui/page-header :: page-header('花費', ${trip.title}, @{/trips/{id}(id=${trip.id})}, '返回行程總覽', ~{::header-actions})}`；最上層的頁面 `backHref` 給 `null` |
 | 沒有資料、載入中、載入失敗 | `state :: empty(title, text, action)`、`skeleton(count, shape)`、`error(id, title, text, retryHref)`。骨架外面的區塊要有 `aria-busy="true"` 與名稱 |
 

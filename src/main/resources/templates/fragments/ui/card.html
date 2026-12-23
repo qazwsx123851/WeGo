@@ -36,6 +36,12 @@
       tone  0 … 4: a tint to tell people apart; use the person's position in the member list
       size  24, 32, 40 or 56
 
+    beside-name(name, tone, size, ghost) — the avatar next to a name that is written out:
+    decoration (aria-hidden, no title), so the name is read once.
+      tone   0 … 4, or null for none
+      size   24, 32, 40, 56, or null for the default
+      ghost  true: someone who was added without an account of their own (dashed outline)
+
     avatars(names, max, size) — a stack of avatars; names beyond `max` become 「+N」.
 
     tag(text, tone) — tone: null (neutral), 'accent', 'pos', 'neg', 'warn', 'ink', or 'dash'
@@ -68,6 +74,11 @@
 
 <span th:fragment="avatar(name, tone, size)" class="ui-avatar" th:classappend="|ui-avatar--${size ?: 32}|"
       th:attr="data-tone=${tone ?: 0}, title=${name}"
+      th:text="${name != null and #strings.length(name) > 0 ? #strings.substring(name, 0, 1) : '?'}">小</span>
+
+<span th:fragment="beside-name(name, tone, size, ghost)" class="ui-avatar" aria-hidden="true"
+      th:classappend="|${size != null ? 'ui-avatar--' + size : ''} ${ghost == true ? 'ui-avatar--ghost' : ''}|"
+      th:attr="data-tone=${tone}"
       th:text="${name != null and #strings.length(name) > 0 ? #strings.substring(name, 0, 1) : '?'}">小</span>
 
 <span th:fragment="avatars(names, max, size)" class="ui-avatars" role="img"

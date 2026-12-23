@@ -57,12 +57,7 @@
                     hint='JPG、PNG 或 WebP，最大 5 MB', accept='image/jpeg,image/png,image/webp',
                     invalid=${coverError}, testid='trip-cover')}"></div>
         </div>
-        <div class="ui-sheet__actions">
-            <a class="ui-btn" th:href="${sheetCloseHref}" data-sheet-close data-testid="trip-cancel">
-                <th:block th:replace="~{fragments/ui/button :: content('取消', null)}"></th:block>
-            </a>
-            <button th:replace="~{fragments/ui/button :: btn(label=${editing} ? '儲存' : '建立行程', variant='accent', type='submit', testid='trip-save')}"></button>
-        </div>
+        <div th:replace="~{fragments/ui/sheet :: actions(cancelHref=${sheetCloseHref}, cancelTestid='trip-cancel', saveLabel=${editing} ? '儲存' : '建立行程', saveTestid='trip-save')}"></div>
     </form>
 
     <!--/* Deleting asks first (hx-confirm, shown as the page's dialog: js/htmx-setup.js) */-->
