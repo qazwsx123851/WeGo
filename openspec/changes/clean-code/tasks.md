@@ -117,7 +117,8 @@
   - 結果：`TripContextBuilder`（寫給助手看的行程資料：進度、每一站、今天的空檔）從 `ChatService` 拆出，`ChatService` 594 → 約 290 行，只剩問答、頻率限制與 demo 的次數。`sanitizeField` 在 `GhostMemberService` 有一份一模一樣的（註解寫著「跟 ChatService 的一樣」），兩份收成 `Text.oneLine`。測試跟著搬：`TripContextBuilderTest`、`TextTest`
 - [x] 5.4 `DocumentService`：回應的組裝與簽名網址（:80–97、:516）各自一個類別；`buildDocumentResponses(docs, includeSignedUrls)` 的旗標拿掉
   - 結果：查了才發現「文件清單附簽名網址」在正式程式裡沒有人走：`getDocumentsByTrip(…, includeSignedUrls)` 的每個呼叫者都傳 `false`，Caffeine 快取只有被清、沒有被填。所以不是拆成兩個類別，而是刪掉：旗標、三個參數的多載、`signedUrlCache` 與 `@PostConstruct`、四個只測這條路的測試。回應的組裝拆成 `DocumentResponses`（`DocumentService` 少三個 repository，589 → 約 470 行）。儲存路徑的規則放到 `Document#storagePath()`，`DocumentService` 與 `TripDeletion` 共用。**留著沒動**：`DocumentResponse.signedUrl` 欄位（現在永遠是 null，但它在 API 的輸出裡）
-- [ ] 5.5 `GoogleMapsClientImpl`（840 行）依 API 家族分開
+- [x] 5.5 `GoogleMapsClientImpl`（840 行）依 API 家族分開
+  - 結果：`GoogleMapsClientImpl`（814 行）分成四個：`GoogleRoutes`（兩點之間，Routes API 與舊的 Distance Matrix）、`GooglePlaces`（搜尋與細節）、`GoogleMapsCalls`（金鑰、連線、兩邊共用的一個斷路器、錯誤的轉換），`GoogleMapsClientImpl` 剩 76 行，只把介面的四個方法交給前兩者。三處重複的標頭收成 `calls.headers(fieldMask)`。行為沒有改，原有的 `GoogleMapsClientImplTest` 沒有動、全過
 - [ ] 5.6 沒人呼叫的：`TransportCalculationService#recalculateForActivityAndNext`（:581）、`ActivityService#recalculateAllTransportAsync`（:682）、`Place#distanceTo`、`Expense`／`PersonalExpense#getAmountInBaseCurrency`；`e2e` fixtures 13 個沒人用的 export
 - [ ] 5.7 （先確認沒有外部使用者）前端沒有用到的 API：directions、exchange-rates、weather、statistics、auth——只列出來，不刪
 
