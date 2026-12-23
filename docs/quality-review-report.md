@@ -396,7 +396,7 @@ Tailwind CSS v3.4.19，暗色模式完整，RWD 全面。
 
 ## 3.5 N+1 查詢
 
-**已修復**: ExpenseService 批次、TripService 批次、ActivityService 批次、DocumentService 批次、ChatService 批次、PersonalExpenseService 3-query 模式、StatisticsCacheDelegate。
+**已修復**: ExpenseService 批次、TripService 批次、ActivityService 批次、DocumentService 批次、ChatService 批次、PersonalExpenseService 3-query 模式、StatisticsCalculator。
 
 | 嚴重度 | 問題 | 檔案 |
 |--------|------|------|
@@ -454,7 +454,7 @@ pool-size 10, minimum-idle 2, `open-in-view: false`。無需調整。
 5. PermissionChecker 5 秒 Caffeine 快取
 6. ExchangeRateService 雙層快取
 7. 4/5 外部 API Client Circuit Breaker
-8. StatisticsCacheDelegate 正確解決 AOP self-invocation
+8. StatisticsCalculator 正確解決 AOP self-invocation
 9. DocumentService signedUrlCache
 10. UUID 主鍵 + 應用層生成
 11. Content-hash 版本化靜態資源 + 365 天快取
@@ -753,7 +753,7 @@ Plan Pin 專案整體品質優秀，綜合健康度 **8.6/10**。五個審查面
 
 - **零 SQL Injection、零 XSS（th:utext）、零 System.out**
 - **1,182 測試全部通過**，104 端點 100% 覆蓋
-- **多層快取架構**完善（12 Caffeine 快取 + StatisticsCacheDelegate）
+- **多層快取架構**完善（12 Caffeine 快取 + StatisticsCalculator）
 - **外部 API 管理成熟**（共享連線池 + Circuit Breaker + Rate Limiting）
 - **集中式權限檢查**（PermissionChecker）確保授權一致性
 - **外部服務全面介面化**（5 組 Client + Mock），支援 fallback

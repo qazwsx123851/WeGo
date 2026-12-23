@@ -126,14 +126,22 @@
 
 ## 6. 套件
 
-- [ ] 6.1 `service/` 的 `*ViewHelper`、`CategoryLook`、`RouteText` → `view/`
-- [ ] 6.2 `TripEventHub`、`TripListener`、`TripChanged`、`TripArea` → `events/`
-- [ ] 6.3 `DemoDataProvider` → `demo/`；`PaymentBackfill` → `migration/`
-- [ ] 6.4 `config/` 的 `RateLimitConfig` 裡的 filter 與 `DemoWriteFilter`、`exception/WebExceptionHandler` 與 `controller/web/ErrorPage` 放到 web 層同一處
-- [ ] 6.5 改名：`GlobalExceptionHandler` → `ApiExceptionHandler`；`StatisticsCacheDelegate` → `StatisticsCalculator`
-- [ ] 6.6 `ParticipantInfo` 搬到 `domain`（`ExpenseAggregator` 現在 import `service`）
-- [ ] 6.7 一個檢查套件依賴方向的測試
-- [ ] 6.8 文件：`docs/software-design-document.md` 2.3 節（列著不存在的 `dto/mapper/`、`enum/`、`AuthController`）、`CLAUDE.md` 與 `docs/CONTRIB.md` 裡提到的類別位置
+- [x] 6.1 `service/` 的 `*ViewHelper`、`CategoryLook`、`RouteText` → `view/`
+  - 結果：12 個 `*ViewHelper`、`CategoryLook`、`RouteText`，加上只有它們在用的 `DayGroups` → `com.wego.view`（測試跟著搬）。搬完之後 `view` 不 import `service`、`repository`
+- [x] 6.2 `TripEventHub`、`TripListener`、`TripChanged`、`TripArea` → `events/`
+  - 結果：四個類別 → `com.wego.events`（`TripEventHubTest` 跟著搬；`Announced` 是 service 測試的幫手，留在原處）
+- [x] 6.3 `DemoDataProvider` → `demo/`；`PaymentBackfill` → `migration/`
+  - 結果：`com.wego.demo.DemoDataProvider`、`com.wego.migration.PaymentBackfill`（測試跟著搬）
+- [x] 6.4 `config/` 的 `RateLimitConfig` 裡的 filter 與 `DemoWriteFilter`、`exception/WebExceptionHandler` 與 `controller/web/ErrorPage` 放到 web 層同一處
+  - 結果：跟計劃寫的不完全一樣：兩個例外處理器搬到各自的 controller 旁邊（`controller/web/WebExceptionHandler` 與 `ErrorPage` 同一處、`controller/api/ApiExceptionHandler`），`exception/` 只剩例外、不再 import `controller` 與 `dto`。Filter 放到 `security/`，跟已經在那裡的 `ShareViewerFilter` 同一處：`DemoWriteFilter` 搬過去，`RateLimitConfig` 裡的匿名 filter 拆成有名字的 `ApiRateLimitFilter`（`RateLimitConfig` 207 → 62 行，只剩註冊）。`config/` 只剩設定
+- [x] 6.5 改名：`GlobalExceptionHandler` → `ApiExceptionHandler`；`StatisticsCacheDelegate` → `StatisticsCalculator`
+  - 結果：`GlobalExceptionHandler` → `ApiExceptionHandler`（連同測試與註解裡的名字）；`StatisticsCalculator` 先前已改。文件：`CONTRIB.md`、`RUNBOOK.md`、`software-design-document.md`、`quality-review-report.md` 改了；`docs/archive/` 與其他 `openspec/changes/*` 是當時的紀錄，沒有改
+- [x] 6.6 `ParticipantInfo` 搬到 `domain`（`ExpenseAggregator` 現在 import `service`）
+  - 結果：`ParticipantResolver.ParticipantInfo` → 獨立的 `com.wego.domain.trip.ParticipantInfo`；`domain` 不再 import `service`
+- [x] 6.7 一個檢查套件依賴方向的測試
+  - 結果：`ArchitectureTest`（ArchUnit 1.5.1，test scope；用 core 而不是 JUnit 引擎的整合，免得綁 JUnit 版本）：十二條規則全過，含「頂層套件沒有循環」。故意加一條不成立的規則確認過它會失敗（628 行違規訊息），再改回來
+- [x] 6.8 文件：`docs/software-design-document.md` 2.3 節（列著不存在的 `dto/mapper/`、`enum/`、`AuthController`）、`CLAUDE.md` 與 `docs/CONTRIB.md` 裡提到的類別位置
+  - 結果：SDD 2.3 重寫成「套件＋職責＋誰能依賴誰」，不再列每個檔案（原本列著不存在的 `dto/mapper/`、`enum/`、`AuthController`）；`CONTRIB.md` 的專案結構與核心服務表、`CLAUDE.md` 的分層表（加 View 一列與 `ArchitectureTest`）
 
 ## 7. 前端、模板、E2E
 

@@ -94,138 +94,69 @@
 | 層級 | 職責 | 主要元件 |
 |------|------|----------|
 | Presentation | 處理 HTTP 請求/回應、頁面渲染 | Controllers, Templates, DTOs |
-| Application | 協調業務流程、轉換資料 | Services, Mappers |
+| Application | 協調業務流程、轉換資料 | Services, View helpers |
 | Domain | 核心業務邏輯、領域規則 | Entities, Value Objects, Domain Services |
 | Infrastructure | 技術實作、外部整合 | Repositories, API Clients, Security |
 
 ### 2.3 套件結構
 
+每個套件一種職責。這裡只列套件與代表性的類別，不列每個檔案（清單會過期，檔案用 IDE 找）。
+
 ```
 com.wego
-├── WegoApplication.java              # Spring Boot 入口
+├── WegoApplication.java     # Spring Boot 入口
 │
-├── config/                           # 設定類別
-│   ├── SecurityConfig.java           # Spring Security 設定
-│   ├── WebConfig.java                # Web MVC 設定
-│   ├── CacheConfig.java              # 快取設定
-│   └── SupabaseProperties.java       # Supabase 設定
+├── controller/
+│   ├── web/                 # 頁面（回 HTML）：*WebController、Demo*Controller、BaseWebController
+│   │                        #   同層的幫手：WebExceptionHandler、ErrorPage、Redirects、FieldErrors、
+│   │                        #   PagePart、ViewerTime、TripOverviewModel、TripChangeRelay
+│   ├── api/                 # REST（回 JSON）：*ApiController、ApiExceptionHandler
+│   └── TestAuthController   # 只在 test、e2e profile
 │
-├── controller/                       # 控制器層
-│   ├── web/                          # 頁面控制器 (37 個 Web 端點)
-│   │   ├── BaseWebController.java    # Web Controller 基礎類別
-│   │   ├── HomeController.java
-│   │   ├── TripController.java
-│   │   ├── AuthController.java
-│   │   ├── GlobalExpenseController.java
-│   │   ├── GlobalDocumentController.java
-│   │   ├── ProfileController.java
-│   │   ├── DocumentWebController.java # 文件列表與上傳
-│   │   ├── MemberWebController.java   # 成員管理頁面
-│   │   ├── ExpenseWebController.java
-│   │   ├── TodoWebController.java
-│   │   ├── SettlementWebController.java
-│   │   └── InviteController.java
-│   └── api/                          # REST API 控制器 (55 個 REST 端點)
-│       ├── TripApiController.java
-│       ├── ActivityApiController.java
-│       ├── ExpenseApiController.java
-│       ├── DocumentApiController.java
-│       ├── TodoApiController.java
-│       ├── ExchangeRateApiController.java
-│       ├── PlaceApiController.java
-│       ├── DirectionApiController.java
-│       ├── WeatherApiController.java
-│       ├── StatisticsApiController.java
-│       ├── HealthController.java
-│       └── AuthApiController.java
+├── view/                    # 頁面要顯示什麼：*ViewHelper、CategoryLook、RouteText、DayGroups
+│                            #   只用 dto、domain、entity、util；不呼叫 service、不讀資料庫
 │
-├── service/                          # 服務層 (20 個 Service)
-│   ├── UserService.java
-│   ├── TripService.java
-│   ├── InviteLinkService.java
-│   ├── ActivityService.java
-│   ├── ExpenseService.java
-│   ├── SettlementService.java
-│   ├── DocumentService.java
-│   ├── TodoService.java
-│   ├── TransportCalculationService.java
-│   ├── GlobalExpenseService.java
-│   ├── GlobalDocumentService.java
-│   ├── StatisticsService.java
-│   ├── ExchangeRateService.java
-│   ├── PlaceService.java
-│   ├── RouteViewHelper.java          # 路線頁的顯示邏輯（一天的站、站點細節、最短順序、天氣）
-│   ├── RouteText.java                # 站點與交通的文字（總覽與路線頁共用）
-│   ├── ExpenseViewHelper.java        # 花費頁的顯示邏輯（摘要、分組、細節、表單裡的人）
-│   └── external/                     # 外部服務整合 (4 個，各有 Mock 實作)
-│       ├── GoogleMapsService.java
-│       ├── WeatherService.java
-│       ├── ExchangeRateClient.java
-│       └── StorageClient.java
+├── service/                 # 業務流程：*Service，以及從大的 service 拆出來的單一職責類別
+│   │                        #   （TripDeletion、TripContextBuilder、DocumentResponses、StopService、
+│   │                        #   MapLookupService、StatisticsCalculator、TripMoneyCaches、ParticipantResolver…）
+│   └── external/            # 別家的 API：*Client 介面、正式實作與 Mock*、CircuitBreaker
+│                            #   Google Maps 依 API 家族分成 GoogleRoutes、GooglePlaces
 │
-├── repository/                       # 資料存取層 (10 個 Repository)
-│   ├── UserRepository.java
-│   ├── TripRepository.java
-│   ├── TripMemberRepository.java
-│   ├── ActivityRepository.java
-│   ├── PlaceRepository.java
-│   ├── ExpenseRepository.java
-│   ├── ExpenseSplitRepository.java
-│   ├── DocumentRepository.java
-│   ├── TodoRepository.java
-│   └── InviteLinkRepository.java
+├── events/                  # 「這個行程改了」：TripChanged、TripArea、TripEventHub、TripListener
+├── demo/                    # demo 行程的假資料：DemoDataProvider
+├── migration/               # 啟動時補舊資料：PaymentBackfill
 │
-├── entity/                           # JPA 實體 (10 個 Entity)
-│   ├── User.java
-│   ├── Trip.java
-│   ├── TripMember.java
-│   ├── Activity.java
-│   ├── Place.java
-│   ├── Expense.java
-│   ├── ExpenseSplit.java
-│   ├── Document.java
-│   ├── Todo.java
-│   └── InviteLink.java
+├── domain/                  # 規則，不依賴 service 與 web
+│   ├── permission/          #   PermissionChecker（誰能看、能改）
+│   ├── settlement/          #   Balances、DebtSimplifier、Settlement（誰欠誰）
+│   ├── expense/             #   SplitCalculator（怎麼分）
+│   ├── statistics/          #   ExpenseAggregator 與統計的資料型別
+│   ├── route/               #   RouteOptimizer
+│   ├── trip/                #   TripPhase、ParticipantInfo
+│   ├── geo/、file/          #   GeoUtils、FileValidationUtils
+│   └── TripConstants
 │
-├── dto/                              # 資料傳輸物件
-│   ├── request/                      # 請求 DTO
-│   ├── response/                     # 回應 DTO
-│   └── mapper/                       # 映射器
+├── dto/                     # ApiResponse；request/（含頁面表單的 *Form）、response/
+├── repository/              # Spring Data JPA
+├── entity/                  # JPA 實體與它們的列舉（Role、TransportMode、SplitType、TodoStatus…）
 │
-├── domain/                           # 領域邏輯 (5 個 Domain 元件)
-│   ├── TripConstants.java            # 共用常數 (MAX_MEMBERS_PER_TRIP)
-│   ├── settlement/
-│   │   ├── DebtSimplifier.java       # 債務簡化演算法
-│   │   └── Settlement.java           # 結算結果
-│   ├── route/
-│   │   └── RouteOptimizer.java       # 路線優化演算法
-│   ├── permission/
-│   │   ├── Permission.java
-│   │   └── PermissionChecker.java    # 含請求級 Caffeine 快取
-│   └── expense/
-│       └── ExpenseAggregator.java    # 支出聚合
-│
-├── exception/                        # 例外處理
-│   ├── GlobalExceptionHandler.java
-│   ├── WebExceptionHandler.java
-│   ├── BusinessException.java
-│   ├── ResourceNotFoundException.java
-│   ├── UnauthorizedException.java
-│   └── ForbiddenException.java
-│
-├── security/                         # 安全相關
-│   ├── CustomOAuth2UserService.java
-│   ├── UserPrincipal.java
-│   └── CurrentUser.java              # 自訂註解
-│
-└── enum/                             # 列舉類別 (6 個 Enum)
-    ├── Role.java
-    ├── TransportMode.java
-    ├── TransportSource.java
-    ├── TransportWarning.java
-    ├── ExpenseCategory.java
-    └── TodoStatus.java
+├── security/                # 登入與身分（CustomOAuth2UserService、UserPrincipal、ShareViewerPrincipal）、
+│                            #   請求的過濾（ShareViewerFilter、DemoWriteFilter、ApiRateLimitFilter）
+├── config/                  # 設定：SecurityConfig、CacheConfig、*Properties、FeatureFlags…
+├── exception/               # 例外（BusinessException 與它的子類別）；處理它們的在 controller/web、controller/api
+├── util/                    # 沒有狀態的小工具：Text、DateText、MoneyFormat、CurrencyConverter
+└── constant/                # ExpenseCategories
 ```
+
+**誰可以依賴誰**（由 `ArchitectureTest` 檢查，違反時測試失敗並指出類別與行號）：
+
+- `entity`、`constant`、`util`、`exception` 不依賴專案裡其他套件
+- `repository` 只認得 `entity`；`domain` 不認得 `dto`、`service`、`view`、`controller`
+- `service` 不認得 `view` 與 `controller`；`service.external` 不認得 `service`
+- `view` 不認得 `service`、`repository`、`controller`
+- `config`、`security` 不認得 `service`、`view`、`controller`
+- `controller.web` 與 `controller.api` 互不認得，也都不直接用 `repository`
+- 頂層套件之間沒有循環
 
 ---
 

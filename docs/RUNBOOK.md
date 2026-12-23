@@ -743,7 +743,7 @@ Railway 用專案的 `Dockerfile` 建置（`railway.toml`：`builder = "DOCKERFI
 
 ### 錯誤處理架構
 
-系統採用雙層錯誤處理：API Controller 的例外由 GlobalExceptionHandler 處理並回傳 JSON Response；Web Controller 的例外由 WebExceptionHandler 處理並渲染 `error/error.html` 模板回傳 HTML Response。
+系統採用雙層錯誤處理：API Controller 的例外由 ApiExceptionHandler 處理並回傳 JSON Response；Web Controller 的例外由 WebExceptionHandler 處理並渲染 `error/error.html` 模板回傳 HTML Response。
 
 **自訂錯誤碼**:
 | ErrorCode | HTTP Status | 說明 |

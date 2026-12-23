@@ -113,10 +113,13 @@ User ─┬─< TripMember >─── Trip ──< Activity, Expense, Document, 
 ### 分層架構
 | 層級 | 職責 | 依賴 |
 |------|------|------|
-| Controller | HTTP 處理 | Service, DTO |
+| Controller | HTTP 處理 | Service, View, DTO |
+| View（`view/` 的 `*ViewHelper`） | 頁面要顯示什麼 | DTO, Domain（不呼叫 Service、不讀資料庫） |
 | Service | 業務協調 | Domain, Repository |
 | Domain | 核心邏輯 | Entity |
 | Repository | 資料存取 | Entity |
+
+套件之間誰能依賴誰由 `ArchitectureTest` 檢查（清單在 `docs/software-design-document.md` 2.3）；它失敗時把程式搬到該在的那一層，不改規則。
 
 ### 命名規範
 - **Entity**: 單數 (`User`, `Trip`)
