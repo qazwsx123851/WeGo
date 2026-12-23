@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.PlaceResponse;
@@ -12,7 +13,6 @@ import org.springframework.stereotype.Component;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -43,9 +43,6 @@ public class RouteViewHelper {
     /** From this many stops on, the optimiser's order is only an approximation (RouteOptimizer). */
     private static final int STOPS_FOR_ROUGH_ORDER = 15;
 
-    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MM/dd");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final String WEEKDAYS = "一二三四五六日";
 
     /**
      * A day of the trip, as a tab.
@@ -233,8 +230,8 @@ public class RouteViewHelper {
         for (int number = 1; number <= days; number++) {
             LocalDate date = dateOf(trip, number);
             tabs.add(new DayTab(number,
-                    date != null ? DATE.format(date) : "第 " + number + " 天",
-                    date != null ? weekday(date) : null,
+                    date != null ? DateText.day(date) : "第 " + number + " 天",
+                    date != null ? DateText.weekday(date) : null,
                     stopsPerDay.getOrDefault(number, 0L).intValue(),
                     number == day,
                     date != null && date.equals(today),
@@ -263,7 +260,7 @@ public class RouteViewHelper {
         DayRoute shown = new DayRoute(day,
                 date != null ? date.toString() : null,
                 "第 " + day + " 天",
-                date != null ? DATE.format(date) + " " + weekday(date) : null,
+                date != null ? DateText.day(date) + " " + DateText.weekday(date) : null,
                 rows.isEmpty() ? "還沒排" : rows.size() + " 站",
                 rows,
                 rows.size() >= STOPS_TO_OPTIMIZE,
@@ -293,7 +290,7 @@ public class RouteViewHelper {
         for (int number = 1; number <= days; number++) {
             LocalDate date = dateOf(trip, number);
             options.add(new DayOption(date.toString(),
-                    "第 " + number + " 天　" + DATE.format(date) + " " + weekday(date)));
+                    "第 " + number + " 天　" + DateText.day(date) + " " + DateText.weekday(date)));
         }
         return options;
     }
@@ -329,15 +326,15 @@ public class RouteViewHelper {
 
         String time = null;
         if (stop.getStartTime() != null) {
-            time = TIME.format(stop.getStartTime());
+            time = DateText.time(stop.getStartTime());
             if (stop.getEndTime() != null && stop.getEndTime().isAfter(stop.getStartTime())) {
-                time += " 到 " + TIME.format(stop.getEndTime());
+                time += " 到 " + DateText.time(stop.getEndTime());
             }
         }
 
         LocalDate date = dateOf(trip, stop.getDay());
         String when = "第 " + stop.getDay() + " 天"
-                + (date != null ? "　" + DATE.format(date) + " " + weekday(date) : "");
+                + (date != null ? "　" + DateText.day(date) + " " + DateText.weekday(date) : "");
 
         List<ExpenseLine> lines = orEmpty(expenses).stream()
                 .map(expense -> {
@@ -481,7 +478,7 @@ public class RouteViewHelper {
 
     private StopRow row(ActivityResponse stop, RouteText.Leg leg, String tripBase) {
         CategoryLook look = CategoryLook.ofPlace(stop.getPlace() != null ? stop.getPlace().getCategory() : null);
-        String time = stop.getStartTime() != null ? TIME.format(stop.getStartTime()) : null;
+        String time = stop.getStartTime() != null ? DateText.time(stop.getStartTime()) : null;
         String stay = RouteText.stay(stop.getDurationMinutes());
         if (time == null && stay == null) {
             stay = "還沒排時間";
@@ -527,9 +524,6 @@ public class RouteViewHelper {
         return href;
     }
 
-    private static String weekday(LocalDate date) {
-        return "週" + WEEKDAYS.charAt(date.getDayOfWeek().getValue() - 1);
-    }
 
     private static <T> List<T> orEmpty(List<T> list) {
         return list != null ? list : List.of();

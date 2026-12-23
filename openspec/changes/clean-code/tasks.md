@@ -79,7 +79,8 @@
   - 結果：`service/external/ExternalServiceException`（`reason()`：NOT_FOUND／REFUSED／BUSY／UNAVAILABLE／FAILED，＋各家自己的 `errorCode`），Google Maps、匯率、天氣、儲存、Gemini 五個例外都繼承它；哪個 code 是哪種原因寫在各自的類別裡一次。`GlobalExceptionHandler` 的兩個 handler（Google、匯率）換成一個 `handleExternalService`：404／400／429／503／502。**行為改變**：(1) 失敗類（502／503／429）不再把例外訊息原樣回給呼叫端——原本 Google 的訊息含上游的錯誤字串；(2) Google 被上游限流從 502 變 429；(3) 天氣、儲存的例外原本落到 500，現在照原因回（座標不被接受 → 400 `INVALID_LOCATION`）；(4) 訊息改成中文。`DocumentWebController` 的兩個 `catch (StorageException)` 留著：它們各有自己的處理（欄位旁顯示錯誤、改走預覽網址），不是重複
 - [x] 3.8 429：`PlaceApi`×2、`DirectionApi`×1、`ExchangeRateApi`×4、`WeatherApi`×2 手寫的回應改丟 `RateLimitedException`；代碼統一（現在有 `RATE_LIMIT_EXCEEDED` 與 `RATE_LIMITED` 兩個）
   - 結果：`RateLimitService#require(key, 每分鐘幾次)` 丟 `RateLimitedException`，9 處手寫的 429（Place ×2、Direction ×1、匯率 ×4、天氣 ×2）與 `ChatService` 的一處都改用它；`RateLimitConfig` 的 filter 用同一個 code。**行為改變**：`errorCode` 統一為 `RATE_LIMITED`（原本這 9 處與 filter 是 `RATE_LIMIT_EXCEEDED`；前端沒有讀這個值），訊息改中文。**順手修的缺陷**：匯率的 `/latest`、`/convert`、`/currencies` 原本共用一個全站的桶（key 是 `exchange-rates`，沒有帶使用者），一個人打滿 30 次所有人都被擋；改成每人一個。**沒改、要使用者知道的**：`WeatherApiController` 用 `X-Forwarded-For` 的第一段當 key，那一段是呼叫端自己可以填的，換個值就繞過限流
-- [ ] 3.9 日期文字：日期格式在約七個 ViewHelper 各定義一次、星期四個，收成一個類別
+- [x] 3.9 日期文字：日期格式在約七個 ViewHelper 各定義一次、星期四個，收成一個類別
+  - 結果：`util/DateText`（`day`「04/10」、`fullDay`「2026/04/10」、`time`「09:05」、`weekday`「週五」、`weekdayCharacter`、`dayAndWeekday`），放在 `MoneyFormat` 旁邊。8 個 ViewHelper 與 `TrendResponse` 的 14 個 `DateTimeFormatter` 常數、4 份 `weekday()`、3 個 `WEEKDAYS` 都刪掉。星期原本有兩種算法（自己查表、`getDisplayName(SHORT, Locale.TAIWAN)`），現在只有查表那一種，不靠 JDK 的語系資料
 - [ ] 3.10 小的重複：`blankToNull` 6 份、demo controller 重新宣告的 `isHtmx` 2 份、`InviteController:158` 與 `ShareController:100` 的 token 檢查、`PersonalExpenseService` 的回應組裝 3 份、`ExpenseService` 的回應組裝 2 份（:618、:663）、`ExpenseViewHelper` 與 `PersonalExpenseViewHelper` 的依日分組
 
 ## 4. HTTP 層

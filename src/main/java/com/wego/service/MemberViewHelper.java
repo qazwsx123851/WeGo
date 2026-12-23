@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.dto.response.InviteLinkResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
@@ -7,11 +8,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -24,8 +22,6 @@ import java.util.UUID;
 @Component
 public class MemberViewHelper {
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     /** How long a new invite link can be used, in days. */
     public static final int INVITE_DAYS = 7;
@@ -246,7 +242,6 @@ public class MemberViewHelper {
      */
     public static String untilText(Instant end, ZoneId zone) {
         var local = end.atZone(zone);
-        return DAY.format(local) + " " + local.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.TAIWAN)
-                + " " + TIME.format(local) + " 前有效";
+        return DateText.dayAndWeekday(local.toLocalDate()) + " " + DateText.time(local) + " 前有效";
     }
 }

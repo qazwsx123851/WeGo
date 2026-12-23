@@ -1,12 +1,12 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.dto.response.TodoResponse;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.TodoStatus;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -20,7 +20,6 @@ import java.util.UUID;
 @Component
 public class TodoViewHelper {
 
-    private static final DateTimeFormatter DUE = DateTimeFormatter.ofPattern("MM/dd");
 
     /** How many colours an avatar can have (components/card.css, data-tone 0 … 4). */
     private static final int AVATAR_TONES = 5;
@@ -95,7 +94,7 @@ public class TodoViewHelper {
                     note,
                     status,
                     done,
-                    dueDate != null ? DUE.format(dueDate) : null,
+                    dueDate != null ? DateText.day(dueDate) : null,
                     dueDate != null && !done && dueDate.isBefore(today),
                     todo.getAssigneeName(),
                     toneOf(todo.getAssigneeId(), members)));

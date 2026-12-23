@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.domain.trip.TripPhase;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.CategoryBreakdownResponse;
@@ -16,7 +17,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -53,9 +53,6 @@ public class TripOverviewViewHelper {
     /** A trip longer than this shows its first days only: the row of days is a glance, not a calendar. */
     static final int DAYS_SHOWN = 60;
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final String WEEKDAYS = "一二三四五六日";
 
     /**
      * What the overview is built from. The lists a phase does not show may be null.
@@ -231,9 +228,9 @@ public class TripOverviewViewHelper {
         // 「2027 年出發 03/15」「回程 03/19」. In the figure it would make the row too long
         // for a phone.
         boolean showsStart = phase != TripPhase.DURING;
-        Stat leaves = new Stat(dated("出發", start, today.getYear()), null, DAY.format(start), null, false);
+        Stat leaves = new Stat(dated("出發", start, today.getYear()), null, DateText.day(start), null, false);
         Stat returns = new Stat(dated("回程", end, showsStart ? start.getYear() : today.getYear()),
-                null, DAY.format(end), null, false);
+                null, DateText.day(end), null, false);
         Stat inAll = new Stat("共", null, String.valueOf(days), "天", false);
 
         return switch (phase) {
@@ -252,9 +249,6 @@ public class TripOverviewViewHelper {
         return date.getYear() == yearInMind ? label : date.getYear() + " 年" + label;
     }
 
-    private String weekday(LocalDate date) {
-        return "週" + WEEKDAYS.charAt(date.getDayOfWeek().getValue() - 1);
-    }
 
     // ========== Before ==========
 
@@ -283,7 +277,7 @@ public class TripOverviewViewHelper {
                 .limit(TODOS_SHOWN)
                 .map(todo -> new TodoLine(
                         todo.getTitle(),
-                        todo.getDueDate() != null ? DAY.format(todo.getDueDate()) : null,
+                        todo.getDueDate() != null ? DateText.day(todo.getDueDate()) : null,
                         todo.getDueDate() != null && todo.getDueDate().isBefore(today)))
                 .toList();
         return new TodoPeek(todos.size(), open.size(), next);
@@ -299,7 +293,7 @@ public class TripOverviewViewHelper {
         List<DayChip> chips = new ArrayList<>();
         for (int day = 1; day <= Math.min(days, DAYS_SHOWN); day++) {
             LocalDate date = start.plusDays(day - 1L);
-            chips.add(new DayChip(day, DAY.format(date), weekday(date),
+            chips.add(new DayChip(day, DateText.day(date), DateText.weekday(date),
                     stopsByDay.getOrDefault(day, 0L).intValue(), routeHref(input.tripBase(), day)));
         }
         return List.copyOf(chips);
@@ -390,7 +384,7 @@ public class TripOverviewViewHelper {
 
     private Stop nowStop(ActivityResponse stop, String tripBase) {
         LocalTime until = endOf(stop);
-        return stop("現在", stop, until != null ? "停留到 " + TIME.format(until) : null, tripBase);
+        return stop("現在", stop, until != null ? "停留到 " + DateText.time(until) : null, tripBase);
     }
 
     /** The first stop of a day that has a time; null when the day has none (or is past the trip's end). */
@@ -404,14 +398,14 @@ public class TripOverviewViewHelper {
     private Stop nextStop(String label, ActivityResponse stop, String tripBase) {
         String sub = RouteText.stay(stop.getDurationMinutes());
         if (sub == null && endOf(stop) != null) {
-            sub = "到 " + TIME.format(endOf(stop));
+            sub = "到 " + DateText.time(endOf(stop));
         }
         return stop(label, stop, sub, tripBase);
     }
 
     private Stop stop(String label, ActivityResponse stop, String sub, String tripBase) {
         CategoryLook look = CategoryLook.ofPlace(stop.getPlace() != null ? stop.getPlace().getCategory() : null);
-        return new Stop(label, TIME.format(stop.getStartTime()), RouteText.nameOf(stop), sub, look.icon(), look.line(),
+        return new Stop(label, DateText.time(stop.getStartTime()), RouteText.nameOf(stop), sub, look.icon(), look.line(),
                 tripBase + "/activities/" + stop.getId());
     }
 

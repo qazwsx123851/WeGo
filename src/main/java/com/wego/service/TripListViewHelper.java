@@ -1,17 +1,15 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.domain.trip.TripPhase;
 import com.wego.dto.response.TripResponse;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
 /**
@@ -24,7 +22,6 @@ import java.util.UUID;
 @Component
 public class TripListViewHelper {
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd");
     private static final String NO_DAY = "—";
 
     /**
@@ -127,10 +124,10 @@ public class TripListViewHelper {
     private Card card(TripResponse trip, TripPhase phase, LocalDate today) {
         LocalDate first = trip.getStartDate();
         LocalDate last = lastDay(trip);
-        String fromNote = first != null ? weekday(first) + "出發" : "還沒決定";
-        String toNote = last != null ? weekday(last) + "回程" : "還沒決定";
-        String fromCode = first != null ? DAY.format(first) : NO_DAY;
-        String toCode = last != null ? DAY.format(last) : NO_DAY;
+        String fromNote = first != null ? DateText.weekday(first) + "出發" : "還沒決定";
+        String toNote = last != null ? DateText.weekday(last) + "回程" : "還沒決定";
+        String fromCode = first != null ? DateText.day(first) : NO_DAY;
+        String toCode = last != null ? DateText.day(last) : NO_DAY;
         String spoken = first != null
                 ? fromCode + " " + fromNote + "，" + toCode + " " + toNote
                 : "日期還沒決定";
@@ -145,9 +142,6 @@ public class TripListViewHelper {
         return trip.getEndDate() != null ? trip.getEndDate() : trip.getStartDate();
     }
 
-    private static String weekday(LocalDate day) {
-        return day.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.TAIWAN);
-    }
 
     private static String length(LocalDate first, LocalDate last) {
         if (first == null || last == null) {

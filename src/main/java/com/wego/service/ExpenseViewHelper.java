@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.dto.request.ExpenseForm;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.ExpenseSplitResponse;
@@ -14,7 +15,6 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -41,9 +41,6 @@ import java.util.stream.Collectors;
 @Component
 public class ExpenseViewHelper {
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("MM/dd");
-    private static final DateTimeFormatter FULL_DAY = DateTimeFormatter.ofPattern("yyyy/MM/dd");
-    private static final String WEEKDAYS = "一二三四五六日";
 
     /** The currencies the form offers after the trip's own. */
     static final List<String> CURRENCIES = List.of("TWD", "JPY", "USD", "EUR", "KRW", "CNY", "HKD", "GBP", "THB");
@@ -280,7 +277,7 @@ public class ExpenseViewHelper {
                 payerName(expense), TodoViewHelper.toneOf(expense.getPaidBy(), members), expense.isPaidByIsGhost(),
                 sharingLine(expense, currency), shares,
                 expense.getExpenseDate() != null
-                        ? FULL_DAY.format(expense.getExpenseDate()) + " " + weekday(expense.getExpenseDate()) : null,
+                        ? DateText.fullDay(expense.getExpenseDate()) + " " + DateText.weekday(expense.getExpenseDate()) : null,
                 expense.getNote() != null && !expense.getNote().isBlank() ? expense.getNote() : null,
                 base != null && !base.equalsIgnoreCase(currency) ? "結算時會換算成 " + base + "。" : null,
                 stopName,
@@ -378,13 +375,10 @@ public class ExpenseViewHelper {
 
     /** 「04/10 週五」; with the year when it is not this year. */
     static String dated(LocalDate day, LocalDate today) {
-        DateTimeFormatter format = today != null && day.getYear() != today.getYear() ? FULL_DAY : DAY;
-        return format.format(day) + " " + weekday(day);
+        boolean anotherYear = today != null && day.getYear() != today.getYear();
+        return (anotherYear ? DateText.fullDay(day) : DateText.day(day)) + " " + DateText.weekday(day);
     }
 
-    private static String weekday(LocalDate date) {
-        return "週" + WEEKDAYS.charAt(date.getDayOfWeek().getValue() - 1);
-    }
 
     private static String currencyOf(ExpenseResponse expense, String base) {
         return expense.getCurrency() != null ? expense.getCurrency() : base;

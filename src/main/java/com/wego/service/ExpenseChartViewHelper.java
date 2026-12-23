@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.dto.response.CategoryBreakdownResponse;
 import com.wego.dto.response.ExpenseResponse;
 import com.wego.dto.response.MemberStatisticsResponse;
@@ -33,7 +34,6 @@ import java.util.UUID;
 @Component
 public class ExpenseChartViewHelper {
 
-    private static final String WEEKDAYS = "一二三四五六日";
 
     /** How wide one day is in the picture's own units, and how wide its bar. */
     static final double DAY_WIDTH = 10;
@@ -368,6 +368,6 @@ public class ExpenseChartViewHelper {
     /** 「4/11（六）」 */
     private static String named(LocalDate day) {
         return "%d/%d（%s）".formatted(day.getMonthValue(), day.getDayOfMonth(),
-                WEEKDAYS.charAt(day.getDayOfWeek().getValue() - 1));
+                DateText.weekdayCharacter(day));
     }
 }

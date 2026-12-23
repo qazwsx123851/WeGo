@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.util.DateText;
 import com.wego.dto.response.ActivityResponse;
 import com.wego.dto.response.DocumentResponse;
 import com.wego.dto.response.DocumentWithTripResponse;
@@ -12,7 +13,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,8 +51,6 @@ public class DocumentViewHelper {
     /** How many documents of a trip the page across trips shows before it links to the rest. */
     static final int SHELF_SIZE = 5;
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
-    private static final DateTimeFormatter UPLOADED = DateTimeFormatter.ofPattern("yyyy/MM/dd");
 
     /** The formats a browser can show inside the page. */
     private static final Set<String> SHOWN_AS_IMAGE = Set.of("image/jpeg", "image/png");
@@ -278,7 +276,7 @@ public class DocumentViewHelper {
         }
 
         String who = doc.getUploadedByName() != null && !doc.getUploadedByName().isBlank() ? doc.getUploadedByName() : null;
-        String day0 = doc.getCreatedAt() != null ? UPLOADED.format(doc.getCreatedAt().atZone(zone)) : null;
+        String day0 = doc.getCreatedAt() != null ? DateText.fullDay(doc.getCreatedAt().atZone(zone)) : null;
         String uploaded = who != null && day0 != null ? who + "，" + day0 : who != null ? who : day0;
 
         String mime = doc.getMimeType() != null ? doc.getMimeType().toLowerCase() : "";
@@ -310,7 +308,7 @@ public class DocumentViewHelper {
                     .filter(stop -> stop.getDay() == number)
                     .sorted(Comparator.comparingInt(ActivityResponse::getSortOrder))
                     .forEach(stop -> places.add(new Place("stop:" + stop.getId(),
-                            (stop.getStartTime() != null ? TIME.format(stop.getStartTime()) + "　" : "") + RouteText.nameOf(stop))));
+                            (stop.getStartTime() != null ? DateText.time(stop.getStartTime()) + "　" : "") + RouteText.nameOf(stop))));
             result.add(new PlaceDay("第 " + day + " 天　" + dateOf(trip, day, today), places));
         }
         return result;

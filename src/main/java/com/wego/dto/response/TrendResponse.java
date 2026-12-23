@@ -1,12 +1,12 @@
 package com.wego.dto.response;
 
+import com.wego.util.DateText;
 import com.wego.domain.statistics.TrendDataPoint;
 import lombok.Builder;
 import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -33,10 +33,9 @@ public class TrendResponse {
         private int count;
 
         public static TrendItem from(TrendDataPoint dataPoint) {
-            DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MM/dd");
             return TrendItem.builder()
                     .date(dataPoint.getDate())
-                    .dateLabel(dataPoint.getDate().format(formatter))
+                    .dateLabel(DateText.day(dataPoint.getDate()))
                     .amount(dataPoint.getAmount())
                     .count(dataPoint.getCount())
                     .build();
