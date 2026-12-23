@@ -10,8 +10,13 @@ import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpMethod;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.wego.exception.ListenerGoneException;
 import com.wego.config.GeminiProperties;
+import org.slf4j.LoggerFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -81,6 +86,27 @@ class GeminiClientImplTest {
         client = new GeminiClientImpl(properties, restTemplate);
     }
 
+    private static final String USAGE =
+            "\"usageMetadata\":{\"promptTokenCount\":812,\"candidatesTokenCount\":40,\"thoughtsTokenCount\":230,\"totalTokenCount\":1082}";
+    private static final String USAGE_LINE = "Gemini usage: prompt=812, reply=40, thoughts=230, total=1082";
+
+    /** Makes the call and returns every line the client logged at info or above. */
+    private static List<String> logOf(Runnable call) {
+        Logger logger = (Logger) LoggerFactory.getLogger(GeminiClientImpl.class);
+        Level before = logger.getLevel();
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.INFO);
+        try {
+            call.run();
+            return appender.list.stream().map(ILoggingEvent::getFormattedMessage).toList();
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(before);
+        }
+    }
+
     @Nested
     @DisplayName("chat")
     class Chat {
@@ -94,6 +120,28 @@ class GeminiClientImplTest {
             String reply = client.chat("You are a travel assistant", "推薦餐廳");
 
             assertThat(reply).isEqualTo("推薦你去鼎泰豐！");
+        }
+
+        @Test
+        @DisplayName("logs the token counts of the response, the model's thinking included")
+        void logsUsage() {
+            when(restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(ResponseEntity.ok("{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"好。\"}]}}]," + USAGE + "}"));
+
+            List<String> lines = logOf(() -> client.chat("system", "午餐吃什麼"));
+
+            assertThat(lines).contains(USAGE_LINE);
+        }
+
+        @Test
+        @DisplayName("logs no token counts when the response carries none")
+        void noUsageNoLine() {
+            when(restTemplate.postForEntity(anyString(), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(ResponseEntity.ok(SUCCESS_RESPONSE));
+
+            List<String> lines = logOf(() -> client.chat("system", "午餐吃什麼"));
+
+            assertThat(lines).noneMatch(line -> line.startsWith("Gemini usage"));
         }
 
         @Test
@@ -490,6 +538,19 @@ class GeminiClientImplTest {
 
             assertThat(pieces).containsExactly("天氣晴。", "記得防曬。");
             assertThat(result.sources()).containsExactly(new GeminiClient.GeminiChatResult.SearchSource("氣象局", "https://example.com/weather"));
+        }
+
+        @Test
+        @DisplayName("logs the token counts once, the last ones, also when they come after the text")
+        void logsUsage() {
+            modelStreams(
+                    "data: {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"好。\"}]}}],"
+                    + "\"usageMetadata\":{\"promptTokenCount\":812,\"totalTokenCount\":812}}\n\n"
+                    + "data: {\"candidates\":[{\"content\":{\"parts\":[]},\"finishReason\":\"STOP\"}]," + USAGE + "}\n\n");
+
+            List<String> lines = logOf(() -> client.streamChat("system", "午餐吃什麼", false, text -> { }));
+
+            assertThat(lines).filteredOn(line -> line.startsWith("Gemini usage")).containsExactly(USAGE_LINE);
         }
 
         @Test

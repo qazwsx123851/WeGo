@@ -191,6 +191,8 @@ public class GeminiClientImpl implements GeminiClient {
         StringBuilder reply = new StringBuilder();
         List<GeminiChatResult.SearchSource> sources = List.of();
         boolean truncated = false;
+        // The counts are cumulative and can come after the last text, so the last ones are logged.
+        JsonNode usage = null;
 
         BufferedReader reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8));
         for (String line = reader.readLine(); line != null; line = reader.readLine()) {
@@ -208,6 +210,9 @@ public class GeminiClientImpl implements GeminiClient {
                 throw GeminiException.apiError("Failed to parse a piece of the stream");
             }
             throwIfError(root);
+            if (hasCounts(root.path("usageMetadata"))) {
+                usage = root.path("usageMetadata");
+            }
 
             JsonNode candidate = root.path("candidates").path(0);
             List<GeminiChatResult.SearchSource> found = extractGroundingSources(candidate);
@@ -232,6 +237,7 @@ public class GeminiClientImpl implements GeminiClient {
             onText.accept(text);
         }
 
+        logUsage(usage);
         if (reply.isEmpty()) {
             throw GeminiException.apiError("No text in the streamed response");
         }
@@ -247,6 +253,25 @@ public class GeminiClientImpl implements GeminiClient {
             }
         }
         return text.toString();
+    }
+
+    /**
+     * Logs the token counts of a response, when it carries them. The reply and the model's
+     * thinking both count towards maxOutputTokens, so `thoughts` is what to look at when
+     * replies come back cut or empty.
+     */
+    private static void logUsage(JsonNode usage) {
+        if (!hasCounts(usage)) {
+            return;
+        }
+        log.info("Gemini usage: prompt={}, reply={}, thoughts={}, total={}",
+                usage.path("promptTokenCount").asInt(0), usage.path("candidatesTokenCount").asInt(0),
+                usage.path("thoughtsTokenCount").asInt(0), usage.path("totalTokenCount").asInt(0));
+    }
+
+    /** Whether this is a usageMetadata object with something in it. */
+    private static boolean hasCounts(JsonNode usage) {
+        return usage != null && usage.isObject() && !usage.isEmpty();
     }
 
     private static void throwIfError(JsonNode root) {
@@ -334,6 +359,7 @@ public class GeminiClientImpl implements GeminiClient {
             JsonNode root = objectMapper.readTree(responseBody);
 
             throwIfError(root);
+            logUsage(root.path("usageMetadata"));
 
             JsonNode candidates = root.path("candidates");
             if (candidates.isEmpty()) {
