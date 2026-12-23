@@ -12,6 +12,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -39,6 +40,17 @@ public class ExpenseAggregator {
      * @return List of CategoryBreakdown sorted by amount descending
      */
     public List<CategoryBreakdown> aggregateByCategory(List<Expense> expenses) {
+        return aggregateByCategory(expenses, Amounts.AS_RECORDED);
+    }
+
+    /**
+     * The same, with the amounts in the currency `amounts` gives them in.
+     *
+     * @contract
+     *   - pre: expenses != null, amounts != null
+     *   - post: as aggregateByCategory(expenses), every amount being amounts.of(expense)
+     */
+    public List<CategoryBreakdown> aggregateByCategory(List<Expense> expenses, Amounts amounts) {
         Objects.requireNonNull(expenses, "expenses must not be null");
 
         if (expenses.isEmpty()) {
@@ -46,9 +58,7 @@ public class ExpenseAggregator {
         }
 
         // Calculate total amount
-        BigDecimal totalAmount = expenses.stream()
-                .map(Expense::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal totalAmount = total(expenses, amounts);
 
         // Group by category
         Map<String, List<Expense>> byCategory = expenses.stream()
@@ -61,9 +71,7 @@ public class ExpenseAggregator {
                 .map(entry -> {
                     String category = entry.getKey();
                     List<Expense> categoryExpenses = entry.getValue();
-                    BigDecimal amount = categoryExpenses.stream()
-                            .map(Expense::getAmount)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    BigDecimal amount = total(categoryExpenses, amounts);
                     double percentage = totalAmount.compareTo(BigDecimal.ZERO) > 0
                             ? amount.divide(totalAmount, 4, RoundingMode.HALF_UP)
                                     .multiply(BigDecimal.valueOf(100))
@@ -88,6 +96,17 @@ public class ExpenseAggregator {
      * @return List of TrendDataPoint sorted by date ascending
      */
     public List<TrendDataPoint> aggregateByDate(List<Expense> expenses) {
+        return aggregateByDate(expenses, Amounts.AS_RECORDED);
+    }
+
+    /**
+     * The same, with the amounts in the currency `amounts` gives them in.
+     *
+     * @contract
+     *   - pre: expenses != null, amounts != null
+     *   - post: as aggregateByDate(expenses), every amount being amounts.of(expense)
+     */
+    public List<TrendDataPoint> aggregateByDate(List<Expense> expenses, Amounts amounts) {
         Objects.requireNonNull(expenses, "expenses must not be null");
 
         if (expenses.isEmpty()) {
@@ -103,9 +122,7 @@ public class ExpenseAggregator {
                 .map(entry -> {
                     LocalDate date = entry.getKey();
                     List<Expense> dateExpenses = entry.getValue();
-                    BigDecimal amount = dateExpenses.stream()
-                            .map(Expense::getAmount)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    BigDecimal amount = total(dateExpenses, amounts);
                     return new TrendDataPoint(date, amount, dateExpenses.size());
                 })
                 .sorted(Comparator.comparing(TrendDataPoint::getDate))
@@ -134,6 +151,23 @@ public class ExpenseAggregator {
             List<ExpenseSplit> splits,
             List<Payment> payments,
             Map<UUID, ParticipantInfo> participantMap) {
+        return aggregateByMember(expenses, splits, payments, participantMap, Amounts.AS_RECORDED);
+    }
+
+    /**
+     * The same, with the amounts in the currency `amounts` gives them in.
+     *
+     * @contract
+     *   - pre: as aggregateByMember(expenses, splits, payments, participantMap); amounts != null
+     *   - post: the same figures, every amount read through `amounts`; a share whose
+     *           expense is not among `expenses` counts as recorded
+     */
+    public List<MemberStatistics> aggregateByMember(
+            List<Expense> expenses,
+            List<ExpenseSplit> splits,
+            List<Payment> payments,
+            Map<UUID, ParticipantInfo> participantMap,
+            Amounts amounts) {
 
         Objects.requireNonNull(expenses, "expenses must not be null");
         Objects.requireNonNull(splits, "splits must not be null");
@@ -148,29 +182,35 @@ public class ExpenseAggregator {
         Map<UUID, BigDecimal> paidByUser = expenses.stream()
                 .collect(Collectors.groupingBy(
                         Expense::getPaidBy,
-                        Collectors.reducing(BigDecimal.ZERO, Expense::getAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, amounts::of, BigDecimal::add)
                 ));
 
         // Calculate expense count by user
         Map<UUID, Long> countByUser = expenses.stream()
                 .collect(Collectors.groupingBy(Expense::getPaidBy, Collectors.counting()));
 
+        Map<UUID, Expense> expenseOf = expenses.stream()
+                .collect(Collectors.toMap(Expense::getId, expense -> expense, (first, second) -> first));
+        Function<ExpenseSplit, BigDecimal> shareAmount = share -> {
+            Expense expense = expenseOf.get(share.getExpenseId());
+            return expense == null ? share.getAmount() : amounts.of(share, expense);
+        };
+
         // Calculate total owed by each user (from splits)
         Map<UUID, BigDecimal> owedByUser = splits.stream()
                 .collect(Collectors.groupingBy(
                         ExpenseSplit::getUserId,
-                        Collectors.reducing(BigDecimal.ZERO, ExpenseSplit::getAmount, BigDecimal::add)
+                        Collectors.reducing(BigDecimal.ZERO, shareAmount, BigDecimal::add)
                 ));
 
         // What is still open: every share that is not the payer's own, less the payments
-        Map<UUID, UUID> payerOf = expenses.stream()
-                .collect(Collectors.toMap(Expense::getId, Expense::getPaidBy, (first, second) -> first));
         List<Balances.Between> owed = splits.stream()
-                .filter(split -> payerOf.containsKey(split.getExpenseId()))
-                .map(split -> new Balances.Between(split.getUserId(), payerOf.get(split.getExpenseId()), split.getAmount()))
+                .filter(split -> expenseOf.containsKey(split.getExpenseId()))
+                .map(split -> new Balances.Between(split.getUserId(), expenseOf.get(split.getExpenseId()).getPaidBy(),
+                        shareAmount.apply(split)))
                 .toList();
         List<Balances.Between> paid = payments.stream()
-                .map(payment -> new Balances.Between(payment.getPayerId(), payment.getPayeeId(), payment.getAmount()))
+                .map(payment -> new Balances.Between(payment.getPayerId(), payment.getPayeeId(), amounts.of(payment)))
                 .toList();
         Map<UUID, BigDecimal> unsettledBalances = Balances.of(owed, paid);
 
@@ -207,6 +247,10 @@ public class ExpenseAggregator {
                 .collect(Collectors.toList());
 
         return statistics;
+    }
+
+    private static BigDecimal total(List<Expense> expenses, Amounts amounts) {
+        return expenses.stream().map(amounts::of).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**

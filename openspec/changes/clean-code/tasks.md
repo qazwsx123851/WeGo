@@ -63,7 +63,8 @@
 
 ## 3. 一條規則只寫一次
 
-- [ ] 3.1 換算成行程貨幣：`SettlementService:430–475`、`StatisticsCacheDelegate:185–205`、`PersonalExpenseService:561` 三份，失敗時都悄悄用原金額。收成一個物件，失敗是明確的結果；`StatisticsCacheDelegate:138–180` 為了帶換算後的金額而造出游離的 entity，改成值物件
+- [x] 3.1 換算成行程貨幣：`SettlementService:430–475`、`StatisticsCacheDelegate:185–205`、`PersonalExpenseService:561` 三份，失敗時都悄悄用原金額。收成一個物件，失敗是明確的結果；`StatisticsCacheDelegate:138–180` 為了帶換算後的金額而造出游離的 entity，改成值物件
+  - 結果：`service/TripCurrency`（一個答案用一個）：同幣別照原金額、有固定匯率用固定的、否則用今天的；拿不到匯率時照原金額算，並記下是哪一對幣別。結算、統計、個人花費都用它。統計原本為了帶換算後的金額而複製 entity，改成 `ExpenseAggregator` 透過 `domain/statistics/Amounts` 問金額（原本的方法簽章保留）。個人花費「存匯率」改用既有的 `ExchangeRateService#rateToFix`。**行為改變**：拿不到匯率時算出來的結算與統計不再放進快取（原本會把錯的數字留到快取過期）。`StatisticsCacheDelegate` 改名 `StatisticsCalculator`，快取由 `StatisticsService` 經 `TripMoneyCaches` 做（6.5 的一半）。個人花費用今天匯率換算時，原本是「匯率四捨五入到 6 位再乘」，現在和結算一樣（`CurrencyConverter.convert`），可能差到小數第二位
 - [ ] 3.2 `SplitCalculator`：四種分法各一個實作，尾數與驗證各一處（含 1.4、1.5）；`ExpenseForm` 的份數算術（:208、:325）也用它
 - [x] 3.3 交通：三個方法（:86、:299、:403）共用一個「算一段」的函式與一個計數物件；「清掉並標成不適用」的四行收成一個方法；速度放進 `TransportMode`（`TransportCalculationService:50` 與 `MockGoogleMapsClient:40` 的大眾運輸是 25 對 30）
   - 結果：`workOutLeg`（一條規則）＋`forEachLeg`＋`LimitedCalls`；8 個計數器換成 `EnumMap<Leg, Integer>`；`batchRecalculateWithRateLimit` 166 行 → 40 行、整個檔 700 → 480 行。速度在 `TransportMode#usualSpeedKmh`（mock 的大眾運輸 30 → 25，和估算一致）；`toGoogleMapsMode` 搬回 `GoogleMapsClientImpl`。過了上限改用估算時，警告也照距離與方式判斷（原本一律是「估算」）。**行為改變**：單筆重算遇到沒有地點的站點，原本原封不動、現在和整批一樣清掉

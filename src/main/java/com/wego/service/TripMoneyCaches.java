@@ -58,17 +58,38 @@ public class TripMoneyCaches {
      * @return the settlement kept for the trip, or null when none is
      */
     public <T> T settlement(UUID tripId, Class<T> type) {
-        Cache cache = cacheManager.getCache(CacheNames.SETTLEMENT);
-        return cache != null ? cache.get(tripId, type) : null;
+        return kept(CacheNames.SETTLEMENT, tripId, type);
     }
 
     /**
      * Keeps a trip's settlement until it is forgotten or grows old.
      */
     public void keepSettlement(UUID tripId, Object settlement) {
-        Cache cache = cacheManager.getCache(CacheNames.SETTLEMENT);
+        keep(CacheNames.SETTLEMENT, tripId, settlement);
+    }
+
+    /**
+     * @contract
+     *   - pre: cacheName is one of the four this class forgets together
+     *   - post: what was kept under that name for the trip, or null (also when there is no
+     *           such cache)
+     */
+    public <T> T kept(String cacheName, UUID tripId, Class<T> type) {
+        Cache cache = cacheManager.getCache(cacheName);
+        return cache != null ? cache.get(tripId, type) : null;
+    }
+
+    /**
+     * Keeps an answer about a trip's money until it is forgotten or grows old.
+     *
+     * @contract
+     *   - pre: cacheName is one of the four this class forgets together; the answer is
+     *          right (a figure with an unconverted amount in it is not kept)
+     */
+    public void keep(String cacheName, UUID tripId, Object answer) {
+        Cache cache = cacheManager.getCache(cacheName);
         if (cache != null) {
-            cache.put(tripId, settlement);
+            cache.put(tripId, answer);
         }
     }
 

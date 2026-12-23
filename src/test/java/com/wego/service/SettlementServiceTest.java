@@ -379,6 +379,25 @@ class SettlementServiceTest {
         }
 
         @Test
+        @DisplayName("an answer that says a rate was missing is not kept: once the rate is back, the next look is right")
+        void noRate_notKept() {
+            spent("100", "USD", ming, ming, "50", mika, "50");
+            when(exchangeRateService.convert(any(BigDecimal.class), anyString(), anyString()))
+                    .thenThrow(new ExchangeRateException("down"))
+                    .thenThrow(new ExchangeRateException("down"))
+                    .thenAnswer(asking -> ((BigDecimal) asking.getArgument(0)).multiply(new BigDecimal("32")));
+
+            SettlementResponse first = settlementService.calculateSettlement(tripId, ming);
+            assertThat(first.getConversionWarnings()).isNotEmpty();
+            assertThat(cacheManager.getCache(CacheNames.SETTLEMENT).get(tripId)).isNull();
+
+            SettlementResponse second = settlementService.calculateSettlement(tripId, ming);
+            assertThat(second.getConversionWarnings()).isEmpty();
+            assertThat(asked(second)).containsExactly(tuple(mika, ming, "1600"));
+            assertThat(cacheManager.getCache(CacheNames.SETTLEMENT).get(tripId)).isNotNull();
+        }
+
+        @Test
         @DisplayName("a payment recorded before the trip changed currency is converted")
         void paymentInAnotherCurrency() {
             spent("320", "TWD", ming, ming, "160", mika, "160");

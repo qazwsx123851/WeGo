@@ -52,7 +52,8 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - invariant: all public methods check isMember before processing
- *   - invariant: toBaseWithFallback fetches rate on-the-fly when stored rate is null for foreign currency
+ *   - invariant: amounts are brought into the trip's currency by TripCurrency: at the rate kept on the
+ *                record, else at today's
  */
 @Slf4j
 @Service
@@ -514,15 +515,14 @@ public class PersonalExpenseService {
     }
 
     /**
-     * Resolves the exchange rate for a personal expense.
-     * If currency equals baseCurrency, returns null (no conversion needed).
-     * If a manual rate is provided, uses it. Otherwise fetches from ExchangeRateService.
-     * On API failure, logs a warning and returns null (graceful degradation).
+     * The rate to keep on a personal expense.
      *
-     * @param currency     The expense currency code
-     * @param baseCurrency The trip's base currency code
-     * @param requestRate  Manual exchange rate from request (nullable)
-     * @return The resolved exchange rate, or null if same currency or API failure
+     * @contract
+     *   - post: null when the expense is in the trip's currency, or when no rate was given
+     *           and none can be had now (the expense is then converted at the rate of the
+     *           day it is read)
+     *   - post: the rate given in the request when it is above zero, else today's — to the
+     *           scale rates are kept at
      */
     private BigDecimal resolveExchangeRate(String currency, String baseCurrency, BigDecimal requestRate) {
         if (currency.equals(baseCurrency)) {
@@ -531,43 +531,18 @@ public class PersonalExpenseService {
         if (requestRate != null && requestRate.compareTo(BigDecimal.ZERO) > 0) {
             return CurrencyConverter.roundRate(requestRate);
         }
-        try {
-            var rateResponse = exchangeRateService.getRate(currency, baseCurrency);
-            return CurrencyConverter.roundRate(rateResponse.getRate());
-        } catch (Exception e) {
-            log.warn("Failed to fetch exchange rate {}->{}: {}", currency, baseCurrency, e.getMessage());
-            return null;
-        }
+        return exchangeRateService.rateToFix(currency, baseCurrency);
     }
 
     /**
-     * Converts an amount to baseCurrency using the given exchange rate.
-     * When exchangeRate is null and currency differs from baseCurrency, fetches rate on-the-fly
-     * (same defensive pattern as SettlementService.convertToBaseCurrency).
-     *
-     * @param amount       The original amount (never null)
-     * @param exchangeRate The stored exchange rate (nullable)
-     * @param currency     The original currency code (nullable)
-     * @param baseCurrency The trip's base currency code
-     * @return Amount in baseCurrency, rounded HALF_UP to 2 decimal places
+     * An amount of a personal record in the trip's currency, by the one rule (TripCurrency),
+     * to 2 decimal places.
      */
     private BigDecimal toBaseWithFallback(BigDecimal amount, BigDecimal exchangeRate,
                                            String currency, String baseCurrency) {
-        if (currency == null || currency.equals(baseCurrency)) {
-            return amount.setScale(2, RoundingMode.HALF_UP);
-        }
-        if (exchangeRate != null && exchangeRate.compareTo(BigDecimal.ZERO) > 0) {
-            return amount.multiply(exchangeRate).setScale(2, RoundingMode.HALF_UP);
-        }
-        try {
-            var rateResponse = exchangeRateService.getRate(currency, baseCurrency);
-            BigDecimal rate = CurrencyConverter.roundRate(rateResponse.getRate());
-            return amount.multiply(rate).setScale(2, RoundingMode.HALF_UP);
-        } catch (Exception e) {
-            log.warn("Failed to fetch rate {}->{}, using original amount: {}",
-                    currency, baseCurrency, e.getMessage());
-            return amount.setScale(2, RoundingMode.HALF_UP);
-        }
+        return TripCurrency.of(baseCurrency, exchangeRateService)
+                .of(amount, currency, exchangeRate)
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     /**

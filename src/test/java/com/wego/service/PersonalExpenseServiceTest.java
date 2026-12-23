@@ -16,7 +16,6 @@ import com.wego.entity.TripMember;
 import com.wego.entity.User;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ValidationException;
-import com.wego.dto.response.ExchangeRateResponse;
 import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.ExpenseSplitRepository.AutoSplitProjection;
 import com.wego.repository.GhostMemberRepository;
@@ -50,6 +49,7 @@ import static org.mockito.ArgumentMatchers.anyIterable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -218,9 +218,8 @@ class PersonalExpenseServiceTest {
         void getPersonalExpenses_foreignCurrencyNullRate_fetchesRateOnTheFly() {
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(mockTrip));
-            when(exchangeRateService.getRate("JPY", "TWD"))
-                    .thenReturn(ExchangeRateResponse.fresh("JPY", "TWD",
-                            new BigDecimal("0.2049"), java.time.Instant.now()));
+            when(exchangeRateService.convert(new BigDecimal("10000.00"), "JPY", "TWD"))
+                    .thenReturn(new BigDecimal("2049.00"));
 
             AutoSplitProjection jpySplit = mock(AutoSplitProjection.class);
             when(jpySplit.getAmount()).thenReturn(new BigDecimal("10000.00"));
@@ -246,7 +245,7 @@ class PersonalExpenseServiceTest {
             assertThat(result).hasSize(1);
             // 10000 * 0.2049 = 2049.00
             assertThat(result.get(0).getAmount()).isEqualByComparingTo(new BigDecimal("2049.00"));
-            verify(exchangeRateService).getRate("JPY", "TWD");
+            verify(exchangeRateService).convert(new BigDecimal("10000.00"), "JPY", "TWD");
         }
 
         @Test
@@ -254,7 +253,7 @@ class PersonalExpenseServiceTest {
         void getPersonalExpenses_foreignCurrencyApiFails_usesOriginalAmount() {
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(mockTrip));
-            when(exchangeRateService.getRate("JPY", "TWD"))
+            when(exchangeRateService.convert(new BigDecimal("5000.00"), "JPY", "TWD"))
                     .thenThrow(new RuntimeException("API unavailable"));
 
             PersonalExpense manual = PersonalExpense.builder()
@@ -300,7 +299,7 @@ class PersonalExpenseServiceTest {
 
             assertThat(result).hasSize(1);
             assertThat(result.get(0).getAmount()).isEqualByComparingTo(new BigDecimal("100.00"));
-            verify(exchangeRateService, never()).getRate(any(), any());
+            verifyNoInteractions(exchangeRateService);
         }
 
         @Test
@@ -735,7 +734,7 @@ class PersonalExpenseServiceTest {
 
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getExchangeRate()).isNull();
-            verify(exchangeRateService, never()).getRate(any(), any());
+            verifyNoInteractions(exchangeRateService);
         }
 
         @Test
@@ -743,9 +742,7 @@ class PersonalExpenseServiceTest {
         void createPersonalExpense_foreignCurrency_exchangeRateAutoFetched() {
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(mockTrip));
-            when(exchangeRateService.getRate("JPY", "TWD"))
-                    .thenReturn(ExchangeRateResponse.fresh("JPY", "TWD",
-                            new BigDecimal("0.2234"), java.time.Instant.now()));
+            when(exchangeRateService.rateToFix("JPY", "TWD")).thenReturn(new BigDecimal("0.223400"));
 
             CreatePersonalExpenseRequest request = CreatePersonalExpenseRequest.builder()
                     .description("Ramen")
@@ -798,7 +795,7 @@ class PersonalExpenseServiceTest {
             verify(personalExpenseRepository).save(captor.capture());
             assertThat(captor.getValue().getExchangeRate())
                     .isEqualByComparingTo(new BigDecimal("31.500000"));
-            verify(exchangeRateService, never()).getRate(any(), any());
+            verifyNoInteractions(exchangeRateService);
         }
 
         @Test
@@ -806,8 +803,9 @@ class PersonalExpenseServiceTest {
         void createPersonalExpense_apiFails_exchangeRateIsNull() {
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(mockTrip));
-            when(exchangeRateService.getRate("USD", "TWD"))
-                    .thenThrow(new RuntimeException("API unavailable"));
+            // rateToFix never throws: no rate to be had is null
+            when(exchangeRateService.rateToFix("USD", "TWD")).thenReturn(null);
+            when(exchangeRateService.convert(any(), any(), any())).thenThrow(new RuntimeException("API unavailable"));
 
             CreatePersonalExpenseRequest request = CreatePersonalExpenseRequest.builder()
                     .description("Coffee")
@@ -909,9 +907,7 @@ class PersonalExpenseServiceTest {
             when(personalExpenseRepository.findById(expenseId)).thenReturn(Optional.of(expense));
             when(permissionChecker.isMember(tripId, userId)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(mockTrip));
-            when(exchangeRateService.getRate("JPY", "TWD"))
-                    .thenReturn(ExchangeRateResponse.fresh("JPY", "TWD",
-                            new BigDecimal("0.2200"), java.time.Instant.now()));
+            when(exchangeRateService.rateToFix("JPY", "TWD")).thenReturn(new BigDecimal("0.220000"));
             when(personalExpenseRepository.save(any(PersonalExpense.class))).thenReturn(expense);
 
             UpdatePersonalExpenseRequest request = UpdatePersonalExpenseRequest.builder()
@@ -920,7 +916,7 @@ class PersonalExpenseServiceTest {
 
             personalExpenseService.updatePersonalExpense(expenseId, userId, request);
 
-            verify(exchangeRateService).getRate("JPY", "TWD");
+            verify(exchangeRateService).rateToFix("JPY", "TWD");
             verify(personalExpenseRepository).save(expense);
             assertThat(expense.getExchangeRate()).isEqualByComparingTo(new BigDecimal("0.220000"));
         }

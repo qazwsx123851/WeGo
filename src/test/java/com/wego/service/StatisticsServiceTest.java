@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,12 +26,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
  * Unit tests for StatisticsService.
- * Tests permission checking and delegation to StatisticsCacheDelegate.
+ * Tests permission checking and delegation to StatisticsCalculator.
  */
 @ExtendWith(MockitoExtension.class)
 class StatisticsServiceTest {
@@ -39,7 +41,7 @@ class StatisticsServiceTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private StatisticsCacheDelegate cacheDelegate;
+    private StatisticsCalculator calculator;
 
     private StatisticsService statisticsService;
 
@@ -48,7 +50,8 @@ class StatisticsServiceTest {
 
     @BeforeEach
     void setUp() {
-        statisticsService = new StatisticsService(permissionChecker, cacheDelegate);
+        statisticsService = new StatisticsService(permissionChecker, calculator,
+                new TripMoneyCaches(new ConcurrentMapCacheManager()));
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
     }
@@ -67,7 +70,7 @@ class StatisticsServiceTest {
                     new CategoryBreakdown("TRANSPORT", new BigDecimal("1000"), 50.0, 3)
             );
             CategoryBreakdownResponse expected = CategoryBreakdownResponse.from(breakdowns, "TWD");
-            when(cacheDelegate.getCategoryBreakdown(tripId)).thenReturn(expected);
+            when(calculator.getCategoryBreakdown(tripId)).thenReturn(StatisticsCalculator.Figures.complete(expected));
 
             CategoryBreakdownResponse response = statisticsService.getCategoryBreakdown(tripId, userId);
 
@@ -75,7 +78,7 @@ class StatisticsServiceTest {
             assertThat(response.getCategories()).hasSize(2);
             assertThat(response.getCurrency()).isEqualTo("TWD");
             verify(permissionChecker).canView(tripId, userId);
-            verify(cacheDelegate).getCategoryBreakdown(tripId);
+            verify(calculator).getCategoryBreakdown(tripId);
         }
 
         @Test
@@ -87,7 +90,7 @@ class StatisticsServiceTest {
                     .isInstanceOf(ForbiddenException.class)
                     .hasMessage("No permission to view this trip");
 
-            verify(cacheDelegate, never()).getCategoryBreakdown(any());
+            verify(calculator, never()).getCategoryBreakdown(any());
         }
 
         @Test
@@ -95,7 +98,7 @@ class StatisticsServiceTest {
         void shouldReturnEmptyCategoriesWhenNoExpenses() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             CategoryBreakdownResponse empty = CategoryBreakdownResponse.from(List.of(), "TWD");
-            when(cacheDelegate.getCategoryBreakdown(tripId)).thenReturn(empty);
+            when(calculator.getCategoryBreakdown(tripId)).thenReturn(StatisticsCalculator.Figures.complete(empty));
 
             CategoryBreakdownResponse response = statisticsService.getCategoryBreakdown(tripId, userId);
 
@@ -119,7 +122,7 @@ class StatisticsServiceTest {
                     new TrendDataPoint(LocalDate.of(2026, 1, 2), new BigDecimal("800"), 3)
             );
             TrendResponse expected = TrendResponse.from(dataPoints, "TWD");
-            when(cacheDelegate.getTrend(tripId)).thenReturn(expected);
+            when(calculator.getTrend(tripId)).thenReturn(StatisticsCalculator.Figures.complete(expected));
 
             TrendResponse response = statisticsService.getTrend(tripId, userId);
 
@@ -127,7 +130,7 @@ class StatisticsServiceTest {
             assertThat(response.getDataPoints()).hasSize(2);
             assertThat(response.getCurrency()).isEqualTo("TWD");
             verify(permissionChecker).canView(tripId, userId);
-            verify(cacheDelegate).getTrend(tripId);
+            verify(calculator).getTrend(tripId);
         }
 
         @Test
@@ -138,7 +141,7 @@ class StatisticsServiceTest {
             assertThatThrownBy(() -> statisticsService.getTrend(tripId, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(cacheDelegate, never()).getTrend(any());
+            verify(calculator, never()).getTrend(any());
         }
 
         @Test
@@ -146,7 +149,7 @@ class StatisticsServiceTest {
         void shouldReturnEmptyDataPointsWhenNoExpenses() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             TrendResponse empty = TrendResponse.from(List.of(), "TWD");
-            when(cacheDelegate.getTrend(tripId)).thenReturn(empty);
+            when(calculator.getTrend(tripId)).thenReturn(StatisticsCalculator.Figures.complete(empty));
 
             TrendResponse response = statisticsService.getTrend(tripId, userId);
 
@@ -171,7 +174,7 @@ class StatisticsServiceTest {
                             new BigDecimal("1000"), new BigDecimal("2000"), new BigDecimal("-1000"), 3, false)
             );
             MemberStatisticsResponse expected = MemberStatisticsResponse.from(stats, "TWD");
-            when(cacheDelegate.getMemberStatistics(tripId)).thenReturn(expected);
+            when(calculator.getMemberStatistics(tripId)).thenReturn(StatisticsCalculator.Figures.complete(expected));
 
             MemberStatisticsResponse response = statisticsService.getMemberStatistics(tripId, userId);
 
@@ -179,7 +182,7 @@ class StatisticsServiceTest {
             assertThat(response.getMembers()).hasSize(2);
             assertThat(response.getCurrency()).isEqualTo("TWD");
             verify(permissionChecker).canView(tripId, userId);
-            verify(cacheDelegate).getMemberStatistics(tripId);
+            verify(calculator).getMemberStatistics(tripId);
         }
 
         @Test
@@ -190,7 +193,7 @@ class StatisticsServiceTest {
             assertThatThrownBy(() -> statisticsService.getMemberStatistics(tripId, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(cacheDelegate, never()).getMemberStatistics(any());
+            verify(calculator, never()).getMemberStatistics(any());
         }
 
         @Test
@@ -198,7 +201,7 @@ class StatisticsServiceTest {
         void shouldReturnEmptyMembersWhenNoTripMembers() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             MemberStatisticsResponse empty = MemberStatisticsResponse.from(List.of(), "TWD");
-            when(cacheDelegate.getMemberStatistics(tripId)).thenReturn(empty);
+            when(calculator.getMemberStatistics(tripId)).thenReturn(StatisticsCalculator.Figures.complete(empty));
 
             MemberStatisticsResponse response = statisticsService.getMemberStatistics(tripId, userId);
 
@@ -218,7 +221,7 @@ class StatisticsServiceTest {
             assertThatThrownBy(() -> statisticsService.getCategoryBreakdown(tripId, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(cacheDelegate, never()).getCategoryBreakdown(any());
+            verify(calculator, never()).getCategoryBreakdown(any());
         }
 
         @Test
@@ -229,7 +232,7 @@ class StatisticsServiceTest {
             assertThatThrownBy(() -> statisticsService.getTrend(tripId, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(cacheDelegate, never()).getTrend(any());
+            verify(calculator, never()).getTrend(any());
         }
 
         @Test
@@ -240,7 +243,40 @@ class StatisticsServiceTest {
             assertThatThrownBy(() -> statisticsService.getMemberStatistics(tripId, userId))
                     .isInstanceOf(ForbiddenException.class);
 
-            verify(cacheDelegate, never()).getMemberStatistics(any());
+            verify(calculator, never()).getMemberStatistics(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("what is kept")
+    class Kept {
+
+        @Test
+        @DisplayName("complete figures are worked out once and then come from what was kept; the permission is asked every time")
+        void complete() {
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+            CategoryBreakdownResponse figures = CategoryBreakdownResponse.from(List.of(), "TWD");
+            when(calculator.getCategoryBreakdown(tripId)).thenReturn(StatisticsCalculator.Figures.complete(figures));
+
+            statisticsService.getCategoryBreakdown(tripId, userId);
+            assertThat(statisticsService.getCategoryBreakdown(tripId, userId)).isSameAs(figures);
+
+            verify(calculator, times(1)).getCategoryBreakdown(tripId);
+            verify(permissionChecker, times(2)).canView(tripId, userId);
+        }
+
+        @Test
+        @DisplayName("figures with an amount that could not be converted are shown but not kept: the next look works them out again")
+        void incomplete() {
+            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
+            CategoryBreakdownResponse wrongByTheRate = CategoryBreakdownResponse.from(List.of(), "TWD");
+            when(calculator.getCategoryBreakdown(tripId))
+                    .thenReturn(new StatisticsCalculator.Figures<>(wrongByTheRate, false));
+
+            assertThat(statisticsService.getCategoryBreakdown(tripId, userId)).isSameAs(wrongByTheRate);
+            statisticsService.getCategoryBreakdown(tripId, userId);
+
+            verify(calculator, times(2)).getCategoryBreakdown(tripId);
         }
     }
 }

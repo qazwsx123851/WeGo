@@ -25,7 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -140,7 +139,9 @@ public class SettlementService {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         SettlementResponse worked = workOut(trip);
-        caches.keepSettlement(tripId, worked);
+        if (worked.getConversionWarnings().isEmpty()) {
+            caches.keepSettlement(tripId, worked);
+        }
         return worked;
     }
 
@@ -285,14 +286,12 @@ public class SettlementService {
         List<Payment> payments = paymentRepository.findByTripIdOrderByCreatedAtDesc(tripId);
 
         Map<String, BigDecimal> currencyBreakdown = calculateCurrencyBreakdown(expenses);
-        Set<String> conversionWarnings = new HashSet<>();
+        TripCurrency money = TripCurrency.of(baseCurrency, exchangeRateService);
 
         // Positive balance = owed money (creditor); negative = owes money (debtor)
-        Map<UUID, BigDecimal> balances = Balances.of(
-                owed(expenses, splits, baseCurrency, conversionWarnings),
-                paid(payments, baseCurrency, conversionWarnings));
+        Map<UUID, BigDecimal> balances = Balances.of(owed(expenses, splits, money), paid(payments, money));
         List<Settlement> settlements = debtSimplifier.simplify(balances);
-        BigDecimal totalExpenses = calculateTotalInBaseCurrency(expenses, baseCurrency, conversionWarnings);
+        BigDecimal totalExpenses = expenses.stream().map(money::of).reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // Names for both real members and placeholders
         Set<UUID> participantIds = settlements.stream()
@@ -329,7 +328,7 @@ public class SettlementService {
                 .baseCurrency(baseCurrency)
                 .expenseCount(expenses.size())
                 .currencyBreakdown(currencyBreakdown)
-                .conversionWarnings(new ArrayList<>(conversionWarnings))
+                .conversionWarnings(new ArrayList<>(money.warnings()))
                 .userBalances(balances)
                 .build();
     }
@@ -339,8 +338,7 @@ public class SettlementService {
      * trip's currency. Whether a share was once marked as settled does not matter — what
      * was paid is in the payments.
      */
-    private List<Balances.Between> owed(List<Expense> expenses, List<ExpenseSplit> splits, String baseCurrency,
-                                        Set<String> conversionWarnings) {
+    private List<Balances.Between> owed(List<Expense> expenses, List<ExpenseSplit> splits, TripCurrency money) {
         Map<UUID, Expense> byId = expenses.stream()
                 .collect(Collectors.toMap(Expense::getId, expense -> expense, (first, second) -> first));
         List<Balances.Between> owed = new ArrayList<>();
@@ -349,79 +347,16 @@ public class SettlementService {
             if (expense == null || split.getUserId().equals(expense.getPaidBy())) {
                 continue;
             }
-            owed.add(new Balances.Between(split.getUserId(), expense.getPaidBy(),
-                    inBaseCurrency(split.getAmount(), expense, baseCurrency, conversionWarnings)));
+            owed.add(new Balances.Between(split.getUserId(), expense.getPaidBy(), money.of(split, expense)));
         }
         return owed;
     }
 
     /** The payments, in the trip's currency (one recorded before the trip changed currency is converted). */
-    private List<Balances.Between> paid(List<Payment> payments, String baseCurrency, Set<String> conversionWarnings) {
+    private List<Balances.Between> paid(List<Payment> payments, TripCurrency money) {
         return payments.stream()
-                .map(payment -> new Balances.Between(payment.getPayerId(), payment.getPayeeId(),
-                        convertToBaseCurrency(payment.getAmount(), payment.getCurrency(), baseCurrency, conversionWarnings)))
+                .map(payment -> new Balances.Between(payment.getPayerId(), payment.getPayeeId(), money.of(payment)))
                 .toList();
-    }
-
-    /**
-     * A part of an expense in the trip's currency: at the rate fixed on the expense, or,
-     * when it has none, at today's.
-     */
-    private BigDecimal inBaseCurrency(BigDecimal part, Expense expense, String baseCurrency,
-                                      Set<String> conversionWarnings) {
-        String currency = expense.getCurrency();
-        if (currency == null || currency.equals(baseCurrency)) {
-            return part;
-        }
-        BigDecimal fixed = expense.atFixedRate(part);
-        return fixed != null ? fixed : convertToBaseCurrency(part, currency, baseCurrency, conversionWarnings);
-    }
-
-    /**
-     * Converts an amount from one currency to base currency.
-     *
-     * @contract
-     *   - pre: amount != null, fromCurrency != null, baseCurrency != null
-     *   - post: returns amount in base currency
-     *
-     * @param amount The amount to convert
-     * @param fromCurrency The source currency
-     * @param baseCurrency The target base currency
-     * @return Amount in base currency
-     */
-    private BigDecimal convertToBaseCurrency(BigDecimal amount, String fromCurrency, String baseCurrency,
-                                               Set<String> conversionWarnings) {
-        if (fromCurrency == null || fromCurrency.equals(baseCurrency)) {
-            return amount;
-        }
-
-        if (exchangeRateService == null) {
-            log.warn("ExchangeRateService not available, using original amount for {} -> {}", fromCurrency, baseCurrency);
-            conversionWarnings.add(String.format("%s → %s 匯率服務不可用，使用原始金額", fromCurrency, baseCurrency));
-            return amount;
-        }
-
-        try {
-            return exchangeRateService.convert(amount, fromCurrency, baseCurrency);
-        } catch (Exception e) {
-            log.error("Failed to convert {} {} to {}: {}", amount, fromCurrency, baseCurrency, e.getMessage());
-            conversionWarnings.add(String.format("%s → %s 匯率取得失敗，使用原始金額", fromCurrency, baseCurrency));
-            return amount;
-        }
-    }
-
-    /**
-     * Calculates the total expenses converted to base currency.
-     *
-     * @param expenses List of expenses
-     * @param baseCurrency The base currency to convert to
-     * @return Total amount in base currency
-     */
-    private BigDecimal calculateTotalInBaseCurrency(List<Expense> expenses, String baseCurrency,
-                                                     Set<String> conversionWarnings) {
-        return expenses.stream()
-                .map(expense -> inBaseCurrency(expense.getAmount(), expense, baseCurrency, conversionWarnings))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
