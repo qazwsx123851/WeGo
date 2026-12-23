@@ -1,5 +1,6 @@
 package com.wego.config;
 
+import com.wego.exception.RateLimitedException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import io.github.bucket4j.Bandwidth;
@@ -157,8 +158,8 @@ public class RateLimitConfig {
                     httpResponse.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
                     httpResponse.setContentType("application/json");
                     httpResponse.getWriter().write(
-                        "{\"success\":false,\"errorCode\":\"RATE_LIMIT_EXCEEDED\"," +
-                        "\"message\":\"Too many requests. Please try again later.\"}"
+                        "{\"success\":false,\"errorCode\":\"" + RateLimitedException.CODE + "\","
+                        + "\"message\":\"請求太頻繁，請稍後再試。\"}"
                     );
                 }
             }

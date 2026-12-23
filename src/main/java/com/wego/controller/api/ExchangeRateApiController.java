@@ -9,7 +9,6 @@ import com.wego.service.ExchangeRateService;
 import com.wego.service.RateLimitService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -60,11 +59,7 @@ public class ExchangeRateApiController {
 
         log.debug("GET /api/exchange-rates?from={}&to={}", from, to);
 
-        if (!rateLimitService.isAllowed("exchange-rates:" + principal.getId(), RATE_LIMIT_EXCHANGE)) {
-            log.warn("Rate limit exceeded for exchange rates");
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("exchange-rates:" + principal.getId(), RATE_LIMIT_EXCHANGE);
 
         // Normalize to uppercase
         String fromNormalized = from != null ? from.toUpperCase().trim() : null;
@@ -89,15 +84,12 @@ public class ExchangeRateApiController {
      */
     @GetMapping("/latest")
     public ResponseEntity<ApiResponse<Map<String, BigDecimal>>> getAllRates(
-            @RequestParam String base) {
+            @RequestParam String base,
+            @CurrentUser UserPrincipal principal) {
 
         log.debug("GET /api/exchange-rates/latest?base={}", base);
 
-        if (!rateLimitService.isAllowed("exchange-rates", RATE_LIMIT_EXCHANGE)) {
-            log.warn("Rate limit exceeded for exchange rates");
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("exchange-rates:" + principal.getId(), RATE_LIMIT_EXCHANGE);
 
         // Normalize to uppercase
         String baseNormalized = base != null ? base.toUpperCase().trim() : null;
@@ -126,15 +118,12 @@ public class ExchangeRateApiController {
     public ResponseEntity<ApiResponse<ConversionResult>> convert(
             @RequestParam String from,
             @RequestParam String to,
-            @RequestParam BigDecimal amount) {
+            @RequestParam BigDecimal amount,
+            @CurrentUser UserPrincipal principal) {
 
         log.debug("GET /api/exchange-rates/convert?from={}&to={}&amount={}", from, to, amount);
 
-        if (!rateLimitService.isAllowed("exchange-rates", RATE_LIMIT_EXCHANGE)) {
-            log.warn("Rate limit exceeded for exchange rates");
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("exchange-rates:" + principal.getId(), RATE_LIMIT_EXCHANGE);
 
         // Normalize to uppercase
         String fromNormalized = from != null ? from.toUpperCase().trim() : null;
@@ -168,14 +157,10 @@ public class ExchangeRateApiController {
      * @return Set of supported currency codes
      */
     @GetMapping("/currencies")
-    public ResponseEntity<ApiResponse<Set<String>>> getSupportedCurrencies() {
+    public ResponseEntity<ApiResponse<Set<String>>> getSupportedCurrencies(@CurrentUser UserPrincipal principal) {
         log.debug("GET /api/exchange-rates/currencies");
 
-        if (!rateLimitService.isAllowed("exchange-rates", RATE_LIMIT_EXCHANGE)) {
-            log.warn("Rate limit exceeded for exchange rates");
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("exchange-rates:" + principal.getId(), RATE_LIMIT_EXCHANGE);
 
         Set<String> currencies = exchangeRateService.getSupportedCurrencies();
 

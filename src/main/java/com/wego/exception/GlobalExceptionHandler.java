@@ -2,8 +2,7 @@ package com.wego.exception;
 
 import jakarta.servlet.http.HttpServletResponse;
 import com.wego.dto.ApiResponse;
-import com.wego.service.external.ExchangeRateException;
-import com.wego.service.external.GoogleMapsException;
+import com.wego.service.external.ExternalServiceException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -202,57 +201,49 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handles Google Maps API exceptions.
+     * A service outside this application did not give what was asked of it.
      *
      * @contract
-     *   - PLACE_NOT_FOUND, NO_ROUTE_FOUND -> 404 NOT_FOUND
-     *   - Other errors -> 502 BAD_GATEWAY
+     *   - post: NOT_FOUND -> 404, REFUSED -> 400, BUSY -> 429, UNAVAILABLE -> 503, FAILED -> 502
+     *   - post: errorCode is the service's own code (PLACE_NOT_FOUND, INVALID_CURRENCY, …)
+     *   - post: the exception's own message is sent only for NOT_FOUND and REFUSED, where
+     *           it is about what the caller asked. For the rest it is logged and the
+     *           caller gets a sentence written for them: it may hold addresses and
+     *           upstream text
      */
-    @ExceptionHandler(GoogleMapsException.class)
-    public ResponseEntity<ApiResponse<Void>> handleGoogleMapsException(GoogleMapsException ex) {
-        String errorCode = ex.getErrorCode();
-        if (ex.isNotFound()) {
-            log.info("Google Maps found nothing: {} - {}", errorCode, ex.getMessage());
-        } else {
-            log.error("Google Maps API error: {} - {}", errorCode, ex.getMessage());
+    @ExceptionHandler(ExternalServiceException.class)
+    public ResponseEntity<ApiResponse<Void>> handleExternalService(ExternalServiceException ex) {
+        String service = ex.getClass().getSimpleName();
+        HttpStatus status;
+        String message;
+        switch (ex.reason()) {
+            case NOT_FOUND -> {
+                log.info("{} found nothing: {} - {}", service, ex.getErrorCode(), ex.getMessage());
+                status = HttpStatus.NOT_FOUND;
+                message = ex.getMessage();
+            }
+            case REFUSED -> {
+                log.info("{} refused: {} - {}", service, ex.getErrorCode(), ex.getMessage());
+                status = HttpStatus.BAD_REQUEST;
+                message = ex.getMessage();
+            }
+            case BUSY -> {
+                log.warn("{} is asked too often: {}", service, ex.getMessage());
+                status = HttpStatus.TOO_MANY_REQUESTS;
+                message = "這個服務現在太忙，請稍後再試。";
+            }
+            case UNAVAILABLE -> {
+                log.warn("{} cannot be asked now: {} - {}", service, ex.getErrorCode(), ex.getMessage());
+                status = HttpStatus.SERVICE_UNAVAILABLE;
+                message = "這個服務暫時無法使用，請稍後再試。";
+            }
+            default -> {
+                log.error("{} failed: {} - {}", service, ex.getErrorCode(), ex.getMessage());
+                status = HttpStatus.BAD_GATEWAY;
+                message = "外部服務沒有正常回應，請稍後再試。";
+            }
         }
-        HttpStatus status = ex.isNotFound() ? HttpStatus.NOT_FOUND : HttpStatus.BAD_GATEWAY;
-
-        return ResponseEntity
-            .status(status)
-            .body(ApiResponse.error(errorCode, ex.getMessage()));
-    }
-
-    /**
-     * Handles Exchange Rate API exceptions.
-     *
-     * @contract
-     *   - INVALID_CURRENCY, UNSUPPORTED_CURRENCY -> 400 BAD_REQUEST
-     *   - RATE_LIMIT_EXCEEDED -> 429 TOO_MANY_REQUESTS
-     *   - CACHE_EXPIRED, SERVICE_UNAVAILABLE -> 503 SERVICE_UNAVAILABLE
-     *   - Other errors -> 502 BAD_GATEWAY
-     */
-    @ExceptionHandler(ExchangeRateException.class)
-    public ResponseEntity<ApiResponse<Void>> handleExchangeRateException(ExchangeRateException ex) {
-        String errorCode = ex.getErrorCode();
-        log.error("ExchangeRate API error: {} - {}", errorCode, ex.getMessage());
-
-        HttpStatus status = switch (errorCode) {
-            case "INVALID_CURRENCY", "UNSUPPORTED_CURRENCY" -> HttpStatus.BAD_REQUEST;
-            case "RATE_LIMIT_EXCEEDED" -> HttpStatus.TOO_MANY_REQUESTS;
-            case "CACHE_EXPIRED", "SERVICE_UNAVAILABLE" -> HttpStatus.SERVICE_UNAVAILABLE;
-            default -> HttpStatus.BAD_GATEWAY;
-        };
-
-        String clientMessage = switch (errorCode) {
-            case "INVALID_CURRENCY", "UNSUPPORTED_CURRENCY" -> ex.getMessage();
-            case "RATE_LIMIT_EXCEEDED" -> "Exchange rate service is busy. Please try again later.";
-            default -> "Exchange rate service encountered an error. Please try again later.";
-        };
-
-        return ResponseEntity
-            .status(status)
-            .body(ApiResponse.error(errorCode, clientMessage));
+        return ResponseEntity.status(status).body(ApiResponse.error(ex.getErrorCode(), message));
     }
 
     /**

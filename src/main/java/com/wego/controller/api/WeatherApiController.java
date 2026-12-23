@@ -8,7 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -57,10 +56,7 @@ public class WeatherApiController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             HttpServletRequest httpRequest) {
 
-        if (!rateLimitService.isAllowed("weather:" + getClientIp(httpRequest), WEATHER_RATE_LIMIT_PER_MINUTE)) {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests"));
-        }
+        rateLimitService.require("weather:" + getClientIp(httpRequest), WEATHER_RATE_LIMIT_PER_MINUTE);
 
         log.debug("Weather request: lat={}, lng={}, date={}", lat, lng, date);
 
@@ -91,10 +87,7 @@ public class WeatherApiController {
             @RequestParam double lng,
             HttpServletRequest httpRequest) {
 
-        if (!rateLimitService.isAllowed("weather:" + getClientIp(httpRequest), WEATHER_RATE_LIMIT_PER_MINUTE)) {
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests"));
-        }
+        rateLimitService.require("weather:" + getClientIp(httpRequest), WEATHER_RATE_LIMIT_PER_MINUTE);
 
         log.debug("Full forecast request: lat={}, lng={}", lat, lng);
 

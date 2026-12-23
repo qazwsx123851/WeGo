@@ -9,12 +9,10 @@ import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.RateLimitService;
 import com.wego.service.external.GoogleMapsClient;
-import com.wego.service.external.GoogleMapsException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -90,14 +88,7 @@ public class DirectionApiController {
         // Parse and validate transport mode
         TransportMode transportMode = parseTransportMode(mode);
 
-        // Check rate limit
-        String rateLimitKey = "directions:" + principal.getId();
-        if (!rateLimitService.isAllowed(rateLimitKey, RATE_LIMIT_DIRECTIONS)) {
-            log.warn("Rate limit exceeded for directions");
-            return ResponseEntity
-                    .status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("directions:" + principal.getId(), RATE_LIMIT_DIRECTIONS);
 
         // Check cache (round coordinates to 4 decimal places for better cache hits)
         String cacheKey = String.format("%.4f:%.4f:%.4f:%.4f:%s",
@@ -111,22 +102,14 @@ public class DirectionApiController {
             }
         }
 
-        try {
-            DirectionResult result = googleMapsClient.getDirections(
-                    originLat, originLng,
-                    destLat, destLng,
-                    transportMode);
-
-            // Cache the result
-            if (cache != null) {
-                cache.put(cacheKey, result);
-            }
-
-            return ResponseEntity.ok(ApiResponse.success(result));
-        } catch (GoogleMapsException e) {
-            log.error("Google Maps API error getting directions: {}", e.getMessage());
-            return handleGoogleMapsException(e);
+        DirectionResult result = googleMapsClient.getDirections(
+                originLat, originLng,
+                destLat, destLng,
+                transportMode);
+        if (cache != null) {
+            cache.put(cacheKey, result);
         }
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
@@ -173,30 +156,5 @@ public class DirectionApiController {
             throw new ValidationException("VALIDATION_ERROR",
                     "Invalid transport mode: " + mode + ". Valid modes are: WALKING, TRANSIT, DRIVING, BICYCLING");
         }
-    }
-
-    /**
-     * Handles GoogleMapsException and returns appropriate HTTP response.
-     *
-     * @contract
-     *   - NO_ROUTE_FOUND -> 404
-     *   - Other errors -> 502
-     *
-     * @param e The GoogleMapsException to handle
-     * @return Appropriate ResponseEntity
-     */
-    private ResponseEntity<ApiResponse<DirectionResult>> handleGoogleMapsException(GoogleMapsException e) {
-        String errorCode = e.getErrorCode();
-
-        if (e.isNotFound()) {
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error(errorCode, e.getMessage()));
-        }
-
-        // All other Google Maps errors are treated as external service failures
-        return ResponseEntity
-                .status(HttpStatus.BAD_GATEWAY)
-                .body(ApiResponse.error(errorCode, e.getMessage()));
     }
 }

@@ -1,7 +1,9 @@
 package com.wego.service;
 
+import com.wego.exception.RateLimitedException;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -17,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *   - throws: None (fails open on errors)
  */
 @Service
+@Slf4j
 public class RateLimitService {
 
     private static final int DEFAULT_REQUESTS_PER_MINUTE = 60;
@@ -58,6 +61,21 @@ public class RateLimitService {
         RateLimitBucket bucket = buckets.get(key,
             k -> new RateLimitBucket(maxRequestsPerMinute));
         return bucket.tryAcquire();
+    }
+
+    /**
+     * Counts one request for the key, and refuses it when the minute is used up.
+     *
+     * @contract
+     *   - pre: key != null, maxRequestsPerMinute > 0
+     *   - post: the request counts against the key's minute
+     *   - throws: RateLimitedException when {@link #isAllowed(String, int)} says no
+     */
+    public void require(String key, int maxRequestsPerMinute) {
+        if (!isAllowed(key, maxRequestsPerMinute)) {
+            log.warn("Too many requests for {}", key);
+            throw new RateLimitedException();
+        }
     }
 
     /**

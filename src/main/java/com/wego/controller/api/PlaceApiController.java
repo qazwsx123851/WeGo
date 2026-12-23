@@ -9,12 +9,10 @@ import com.wego.security.CurrentUser;
 import com.wego.security.UserPrincipal;
 import com.wego.service.RateLimitService;
 import com.wego.service.external.GoogleMapsClient;
-import com.wego.service.external.GoogleMapsException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -96,14 +94,7 @@ public class PlaceApiController {
         // Validate radius
         validateRadius(radius);
 
-        // Check rate limit
-        String rateLimitKey = "places:search:" + principal.getId();
-        if (!rateLimitService.isAllowed(rateLimitKey, RATE_LIMIT_SEARCH)) {
-            log.warn("Rate limit exceeded for place search");
-            return ResponseEntity
-                    .status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("places:search:" + principal.getId(), RATE_LIMIT_SEARCH);
 
         // Check cache
         String cacheKey = String.format("search:%s:%.4f:%.4f:%d", sanitizedQuery, lat, lng, radius);
@@ -118,19 +109,11 @@ public class PlaceApiController {
             }
         }
 
-        try {
-            List<PlaceSearchResult> results = googleMapsClient.searchPlaces(sanitizedQuery, lat, lng, radius);
-
-            // Cache the results
-            if (cache != null) {
-                cache.put(cacheKey, results);
-            }
-
-            return ResponseEntity.ok(ApiResponse.success(results));
-        } catch (GoogleMapsException e) {
-            log.error("Google Maps API error during place search: {}", e.getMessage());
-            return handleGoogleMapsException(e);
+        List<PlaceSearchResult> results = googleMapsClient.searchPlaces(sanitizedQuery, lat, lng, radius);
+        if (cache != null) {
+            cache.put(cacheKey, results);
         }
+        return ResponseEntity.ok(ApiResponse.success(results));
     }
 
     /**
@@ -158,14 +141,7 @@ public class PlaceApiController {
         // Validate placeId
         String sanitizedPlaceId = validateAndSanitizePlaceId(placeId);
 
-        // Check rate limit
-        String rateLimitKey = "places:details:" + principal.getId();
-        if (!rateLimitService.isAllowed(rateLimitKey, RATE_LIMIT_DETAILS)) {
-            log.warn("Rate limit exceeded for place details");
-            return ResponseEntity
-                    .status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(ApiResponse.error("RATE_LIMIT_EXCEEDED", "Too many requests. Please try again later."));
-        }
+        rateLimitService.require("places:details:" + principal.getId(), RATE_LIMIT_DETAILS);
 
         // Check cache
         String cacheKey = "details:" + sanitizedPlaceId;
@@ -180,19 +156,11 @@ public class PlaceApiController {
             }
         }
 
-        try {
-            PlaceDetails details = googleMapsClient.getPlaceDetails(sanitizedPlaceId);
-
-            // Cache the results
-            if (cache != null) {
-                cache.put(cacheKey, details);
-            }
-
-            return ResponseEntity.ok(ApiResponse.success(details));
-        } catch (GoogleMapsException e) {
-            log.error("Google Maps API error getting place details for {}: {}", sanitizedPlaceId, e.getMessage());
-            return handleGoogleMapsException(e);
+        PlaceDetails details = googleMapsClient.getPlaceDetails(sanitizedPlaceId);
+        if (cache != null) {
+            cache.put(cacheKey, details);
         }
+        return ResponseEntity.ok(ApiResponse.success(details));
     }
 
     /**
@@ -296,30 +264,5 @@ public class PlaceApiController {
             throw new ValidationException("VALIDATION_ERROR",
                     "Radius must not exceed " + MAX_RADIUS_METERS + " meters");
         }
-    }
-
-    /**
-     * Handles GoogleMapsException and returns appropriate HTTP response.
-     *
-     * @contract
-     *   - PLACE_NOT_FOUND -> 404
-     *   - Other errors -> 502
-     *
-     * @param e The GoogleMapsException to handle
-     * @return Appropriate ResponseEntity
-     */
-    private <T> ResponseEntity<ApiResponse<T>> handleGoogleMapsException(GoogleMapsException e) {
-        String errorCode = e.getErrorCode();
-
-        if (e.isNotFound()) {
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error(errorCode, e.getMessage()));
-        }
-
-        // All other Google Maps errors are treated as external service failures
-        return ResponseEntity
-                .status(HttpStatus.BAD_GATEWAY)
-                .body(ApiResponse.error(errorCode, e.getMessage()));
     }
 }

@@ -163,10 +163,7 @@ public class ChatService {
     public PreparedChat prepare(UUID tripId, UUID userId, String message, String timezone, boolean searchGrounding) {
         permissionChecker.requireView(tripId, userId);
 
-        String rateLimitKey = "chat:" + userId;
-        if (!rateLimitService.isAllowed(rateLimitKey, chatProperties.getRateLimitPerMinute())) {
-            throw new RateLimitedException("請求太頻繁，請稍後再試");
-        }
+        rateLimitService.require("chat:" + userId, chatProperties.getRateLimitPerMinute());
 
         message = sanitizeUserMessage(message);
 

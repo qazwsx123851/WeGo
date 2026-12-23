@@ -18,4 +18,9 @@ public class RateLimitedException extends BusinessException {
     public RateLimitedException(String message) {
         super(CODE, message);
     }
+
+    /** Asked too often within a minute; the usual words for it. */
+    public RateLimitedException() {
+        this("請求太頻繁，請稍後再試。");
+    }
 }

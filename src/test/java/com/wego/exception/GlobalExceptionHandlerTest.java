@@ -1,7 +1,10 @@
 package com.wego.exception;
 
 import com.wego.dto.ApiResponse;
+import com.wego.service.external.ExchangeRateException;
 import com.wego.service.external.GoogleMapsException;
+import com.wego.service.external.StorageException;
+import com.wego.service.external.WeatherException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
@@ -171,15 +174,41 @@ class GlobalExceptionHandlerTest {
     @Test
     @DisplayName("Google Maps: \"no such place\" and \"no route\" are 404; a failure to get an answer is 502")
     void handleGoogleMaps() {
-        var noPlace = handler.handleGoogleMapsException(GoogleMapsException.placeNotFound("ChIJ-unknown"));
+        var noPlace = handler.handleExternalService(GoogleMapsException.placeNotFound("ChIJ-unknown"));
         assertThat(noPlace.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(noPlace.getBody().getErrorCode()).isEqualTo("PLACE_NOT_FOUND");
 
-        var noRoute = handler.handleGoogleMapsException(GoogleMapsException.noRoute("no route"));
+        var noRoute = handler.handleExternalService(GoogleMapsException.noRoute("no route"));
         assertThat(noRoute.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(noRoute.getBody().getErrorCode()).isEqualTo("NO_ROUTE_FOUND");
 
-        var failed = handler.handleGoogleMapsException(GoogleMapsException.apiError("HTTP error"));
+        var failed = handler.handleExternalService(GoogleMapsException.apiError("HTTP error at https://maps.example/?key=secret"));
         assertThat(failed.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        assertThat(failed.getBody().getErrorCode()).isEqualTo("API_ERROR");
+        assertThat(failed.getBody().getMessage()).as("what upstream said stays in the log").doesNotContain("secret", "http");
+    }
+
+    @Test
+    @DisplayName("every outside service is answered by its reason: refused 400, busy 429, unavailable 503, failed 502")
+    void handleExternalService_byReason() {
+        var refused = handler.handleExternalService(ExchangeRateException.invalidCurrency("XXX"));
+        assertThat(refused.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(refused.getBody().getErrorCode()).isEqualTo("INVALID_CURRENCY");
+        assertThat(refused.getBody().getMessage()).as("about what was asked: sent as it is").contains("XXX");
+
+        assertThat(handler.handleExternalService(ExchangeRateException.rateLimitExceeded()).getStatusCode())
+                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(handler.handleExternalService(GoogleMapsException.rateLimitExceeded()).getStatusCode())
+                .isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+        assertThat(handler.handleExternalService(ExchangeRateException.serviceUnavailable()).getStatusCode())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(handler.handleExternalService(ExchangeRateException.cacheExpired()).getStatusCode())
+                .isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(handler.handleExternalService(WeatherException.dateOutOfRange()).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(handler.handleExternalService(StorageException.fileNotFound("a.pdf")).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(handler.handleExternalService(StorageException.uploadFailed("bucket down")).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 }

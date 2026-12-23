@@ -131,7 +131,6 @@ class PlaceApiControllerTest {
                 .build();
 
         // Configure rate limit service to allow requests by default
-        when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
 
         // CacheManager mock returns null for getCache() by default = cache miss
     }

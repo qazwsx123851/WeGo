@@ -88,7 +88,7 @@ class RateLimitConfigTest {
         verify(filterChain, times(100)).doFilter(request, response);
         verify(response).setStatus(429);
         verify(response).setContentType("application/json");
-        assertThat(stringWriter.toString()).contains("RATE_LIMIT_EXCEEDED");
+        assertThat(stringWriter.toString()).contains("\"errorCode\":\"RATE_LIMITED\"");
     }
 
     @Test

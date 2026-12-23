@@ -45,6 +45,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -116,7 +117,7 @@ class ChatServiceTest {
         void shouldThrowWhenRateLimited() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(chatProperties.getRateLimitPerMinute()).thenReturn(5);
-            when(rateLimitService.isAllowed(eq("chat:" + userId), eq(5))).thenReturn(false);
+            doThrow(new RateLimitedException()).when(rateLimitService).require("chat:" + userId, 5);
 
             assertThatThrownBy(() -> chatService.chat(tripId, userId, "test", null, false))
                     .isInstanceOf(RateLimitedException.class)
@@ -134,7 +135,6 @@ class ChatServiceTest {
         void setUp() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(chatProperties.getRateLimitPerMinute()).thenReturn(5);
-            when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
         }
 
@@ -758,7 +758,6 @@ class ChatServiceTest {
         void setUp() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(chatProperties.getRateLimitPerMinute()).thenReturn(5);
-            when(rateLimitService.isAllowed(anyString(), anyInt())).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
             when(activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId))
                     .thenReturn(List.of());
@@ -887,7 +886,6 @@ class ChatServiceTest {
         void prepare() {
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(chatProperties.getRateLimitPerMinute()).thenReturn(5);
-            when(rateLimitService.isAllowed("chat:" + userId, 5)).thenReturn(true);
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
 
             PreparedChat prepared = chatService.prepare(tripId, userId, "午餐吃什麼", "Asia/Tokyo", true);
@@ -907,7 +905,7 @@ class ChatServiceTest {
 
             when(permissionChecker.canView(tripId, userId)).thenReturn(true);
             when(chatProperties.getRateLimitPerMinute()).thenReturn(5);
-            when(rateLimitService.isAllowed("chat:" + userId, 5)).thenReturn(false);
+            doThrow(new RateLimitedException()).when(rateLimitService).require("chat:" + userId, 5);
             assertThatThrownBy(() -> chatService.prepare(tripId, userId, "午餐", null, false))
                     .isInstanceOf(RateLimitedException.class);
         }
