@@ -435,7 +435,7 @@ class TripControllerTest {
                     .andExpect(content().string(containsString("href=\"/trips/" + tripId + "/expenses/create\"")))
                     .andExpect(content().string(containsString("¥4,500")));
 
-            verify(documentService).getDocumentsByTrip(tripId, userId, false);
+            verify(documentService).getDocumentsByTrip(tripId, userId);
             verify(todoService, never()).getTodosByTrip(any(), any());
             verify(settlementService, never()).calculateSettlement(any(), any());
         }

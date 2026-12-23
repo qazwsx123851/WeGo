@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
@@ -98,7 +97,6 @@ class DocumentServiceTest {
     @Mock
     private ApplicationEventPublisher events;
 
-    @InjectMocks
     private DocumentService documentService;
 
     private UUID tripId;
@@ -145,8 +143,9 @@ class DocumentServiceTest {
         when(supabaseProperties.getSignedUrlExpiry()).thenReturn(3600);
         when(tripRepository.existsById(tripId)).thenReturn(true);
 
-        // Manually invoke @PostConstruct since Mockito doesn't call it
-        documentService.initSignedUrlCache();
+        // Documents are put together by the real assembler, over the mocked repositories
+        documentService = new DocumentService(documentRepository, tripRepository, storageClient, permissionChecker,
+                supabaseProperties, events, new DocumentResponses(userRepository, activityRepository, placeRepository));
     }
 
     @Nested
@@ -465,143 +464,6 @@ class DocumentServiceTest {
 
             // Then
             assertThat(documents).isEmpty();
-        }
-    }
-
-    @Nested
-    @DisplayName("getDocumentsByTrip with signedUrls - Signed URL 測試")
-    class GetDocumentsByTripWithSignedUrlsTests {
-
-        @Test
-        @DisplayName("includeSignedUrls=true 時圖片和 PDF 應有 signedUrl")
-        void getDocumentsByTrip_withSignedUrls_shouldPopulateSignedUrl() {
-            // Given
-            Document imageDoc = Document.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .fileName("photo.jpg")
-                    .originalFileName("photo.jpg")
-                    .fileUrl("https://storage.example.com/photo.jpg")
-                    .fileSize(2048L)
-                    .mimeType("image/jpeg")
-                    .uploadedBy(userId)
-                    .build();
-            Document pdfDoc = Document.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .fileName("doc.pdf")
-                    .originalFileName("doc.pdf")
-                    .fileUrl("https://storage.example.com/doc.pdf")
-                    .fileSize(1024L)
-                    .mimeType("application/pdf")
-                    .uploadedBy(userId)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(List.of(imageDoc, pdfDoc));
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
-            when(storageClient.getSignedUrl(anyString(), anyString(), anyInt()))
-                    .thenReturn("https://storage.example.com/signed/url");
-
-            // When
-            List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, userId, true);
-
-            // Then
-            assertThat(documents).hasSize(2);
-            assertThat(documents.get(0).getSignedUrl()).isEqualTo("https://storage.example.com/signed/url");
-            assertThat(documents.get(1).getSignedUrl()).isEqualTo("https://storage.example.com/signed/url");
-        }
-
-        @Test
-        @DisplayName("includeSignedUrls=false 時不應有 signedUrl")
-        void getDocumentsByTrip_withoutSignedUrls_shouldNotPopulateSignedUrl() {
-            // Given
-            Document imageDoc = Document.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .fileName("photo.jpg")
-                    .originalFileName("photo.jpg")
-                    .fileUrl("https://storage.example.com/photo.jpg")
-                    .fileSize(2048L)
-                    .mimeType("image/jpeg")
-                    .uploadedBy(userId)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(List.of(imageDoc));
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
-
-            // When
-            List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, userId, false);
-
-            // Then
-            assertThat(documents).hasSize(1);
-            assertThat(documents.get(0).getSignedUrl()).isNull();
-            verify(storageClient, never()).getSignedUrl(anyString(), anyString(), anyInt());
-        }
-
-        @Test
-        @DisplayName("Signed URL 生成失敗時應優雅降級 (signedUrl = null)")
-        void getDocumentsByTrip_signedUrlFailure_shouldGracefullyDegrade() {
-            // Given
-            Document imageDoc = Document.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .fileName("photo.jpg")
-                    .originalFileName("photo.jpg")
-                    .fileUrl("https://storage.example.com/photo.jpg")
-                    .fileSize(2048L)
-                    .mimeType("image/jpeg")
-                    .uploadedBy(userId)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(List.of(imageDoc));
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
-            when(storageClient.getSignedUrl(anyString(), anyString(), anyInt()))
-                    .thenThrow(new RuntimeException("Supabase unavailable"));
-
-            // When
-            List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, userId, true);
-
-            // Then — response returned successfully, signedUrl is null
-            assertThat(documents).hasSize(1);
-            assertThat(documents.get(0).getSignedUrl()).isNull();
-            assertThat(documents.get(0).getOriginalFileName()).isEqualTo("photo.jpg");
-        }
-
-        @Test
-        @DisplayName("Signed URL 快取命中時不應重複呼叫 storageClient")
-        void getDocumentsByTrip_signedUrlCacheHit_shouldNotCallStorageClientAgain() {
-            // Given
-            Document imageDoc = Document.builder()
-                    .id(UUID.randomUUID())
-                    .tripId(tripId)
-                    .fileName("photo.jpg")
-                    .originalFileName("photo.jpg")
-                    .fileUrl("https://storage.example.com/photo.jpg")
-                    .fileSize(2048L)
-                    .mimeType("image/jpeg")
-                    .uploadedBy(userId)
-                    .build();
-
-            when(permissionChecker.canView(tripId, userId)).thenReturn(true);
-            when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
-                    .thenReturn(List.of(imageDoc));
-            when(userRepository.findAllById(any())).thenReturn(List.of(testUser));
-            when(storageClient.getSignedUrl(anyString(), anyString(), anyInt()))
-                    .thenReturn("https://storage.example.com/signed/url");
-
-            // When — call twice
-            documentService.getDocumentsByTrip(tripId, userId, true);
-            documentService.getDocumentsByTrip(tripId, userId, true);
-
-            // Then — storageClient.getSignedUrl called only once (second time hits cache)
-            verify(storageClient, org.mockito.Mockito.times(1))
-                    .getSignedUrl(anyString(), anyString(), anyInt());
         }
     }
 

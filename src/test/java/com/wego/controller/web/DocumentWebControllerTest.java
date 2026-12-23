@@ -166,7 +166,7 @@ class DocumentWebControllerTest {
     }
 
     private void has(DocumentResponse... documents) {
-        when(documentService.getDocumentsByTrip(tripId, userId, false)).thenReturn(List.of(documents));
+        when(documentService.getDocumentsByTrip(tripId, userId)).thenReturn(List.of(documents));
     }
 
     private MockMultipartFile pdf() {

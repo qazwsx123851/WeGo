@@ -1,6 +1,7 @@
 package com.wego.service;
 
 import com.wego.config.SupabaseProperties;
+import com.wego.entity.Document;
 import com.wego.entity.Trip;
 import com.wego.repository.ActivityRepository;
 import com.wego.repository.DocumentRepository;
@@ -67,7 +68,7 @@ class TripDeletion {
         personalExpenseRepository.deleteByTripId(tripId);
 
         List<String> files = documentRepository.findByTripIdOrderByCreatedAtDesc(tripId).stream()
-                .map(document -> tripId + "/" + document.getFileName())
+                .map(Document::storagePath)
                 .toList();
         documentRepository.deleteByTripId(tripId);
 

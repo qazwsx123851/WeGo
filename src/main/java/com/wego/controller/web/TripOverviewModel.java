@@ -84,7 +84,7 @@ public class TripOverviewModel {
                 after ? null : load("stops", id, () -> activityService.getActivitiesByTrip(id, userId)),
                 before ? load("todos", id, () -> todoService.getTodosByTrip(id, userId)) : null,
                 during ? load("expenses", id, () -> expenseService.getExpensesByTrip(id, userId)) : null,
-                during ? load("documents", id, () -> documentService.getDocumentsByTrip(id, userId, false)) : null,
+                during ? load("documents", id, () -> documentService.getDocumentsByTrip(id, userId)) : null,
                 after ? load("settlement", id, () -> settlementService.calculateSettlement(id, userId)) : null,
                 after ? load("categories", id, () -> statisticsService.getCategoryBreakdown(id, userId)) : null)));
     }

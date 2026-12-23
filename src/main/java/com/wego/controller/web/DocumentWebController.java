@@ -279,7 +279,7 @@ public class DocumentWebController extends BaseWebController {
     private void addBoard(TripResponse trip, User user, UUID fresh, HttpServletRequest request, Model model) {
         UUID tripId = trip.getId();
         String base = "/trips/" + tripId;
-        List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, user.getId(), false);
+        List<DocumentResponse> documents = documentService.getDocumentsByTrip(tripId, user.getId());
         List<ActivityResponse> stops = activityService.getActivitiesByTrip(tripId, user.getId());
         model.addAttribute("trip", trip);
         model.addAttribute("board", documentViewHelper.board(trip, documents, stops, base, fresh, viewerTime.today(request)));
