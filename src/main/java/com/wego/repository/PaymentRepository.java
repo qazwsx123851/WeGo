@@ -13,10 +13,6 @@ import java.util.UUID;
 
 /**
  * Payments between the people of a trip.
- *
- * @contract
- *   - calledBy: SettlementService, StatisticsCacheDelegate, GhostMemberService, TripService,
- *               PaymentBackfill
  */
 @Repository
 public interface PaymentRepository extends JpaRepository<Payment, UUID> {

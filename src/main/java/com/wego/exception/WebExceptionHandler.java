@@ -22,7 +22,6 @@ import org.springframework.web.servlet.ModelAndView;
  *
  * @contract
  *   - post: every exception is answered with the error page (error/error, ErrorPage) and its status
- *   - calledBy: Spring exception handling mechanism
  */
 @Slf4j
 @Order(1)

@@ -26,7 +26,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: none (no sign-in)
- *   - calls: DemoDataProvider, DocumentViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/documents")

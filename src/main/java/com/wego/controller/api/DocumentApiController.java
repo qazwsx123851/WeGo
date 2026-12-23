@@ -61,7 +61,6 @@ public class DocumentApiController {
      *   - pre: user is authenticated and has edit permission
      *   - pre: file is provided and valid (PDF, JPEG, PNG, max 10MB)
      *   - post: returns 201 with created document
-     *   - calls: DocumentService#uploadDocument
      *
      * POST /api/trips/{tripId}/documents
      */
@@ -92,7 +91,6 @@ public class DocumentApiController {
      * @contract
      *   - pre: user is authenticated and has view permission
      *   - post: returns 200 with list of documents
-     *   - calls: DocumentService#getDocumentsByTrip
      *
      * GET /api/trips/{tripId}/documents
      */
@@ -115,7 +113,6 @@ public class DocumentApiController {
      * @contract
      *   - pre: user is authenticated and has view permission
      *   - post: returns 200 with document details
-     *   - calls: DocumentService#getDocument
      *
      * GET /api/trips/{tripId}/documents/{documentId}
      */
@@ -139,7 +136,6 @@ public class DocumentApiController {
      * @contract
      *   - pre: user is authenticated and has view permission
      *   - post: returns 200 with signed download URL
-     *   - calls: DocumentService#getDownloadUrl
      *
      * GET /api/trips/{tripId}/documents/{documentId}/download
      */
@@ -168,7 +164,6 @@ public class DocumentApiController {
      *   - post: returns raw file bytes with correct Content-Type
      *   - post: sets security headers (nosniff, SAMEORIGIN, sandbox CSP)
      *   - post: sets cache headers (private, 1 hour, immutable)
-     *   - calls: DocumentService#getDocumentForPreview, StorageClient#downloadFile
      *
      * GET /api/trips/{tripId}/documents/{documentId}/preview
      */
@@ -217,7 +212,6 @@ public class DocumentApiController {
      *   - pre: user is authenticated
      *   - pre: user is uploader OR trip owner
      *   - post: returns 200 on success
-     *   - calls: DocumentService#deleteDocument
      *
      * DELETE /api/trips/{tripId}/documents/{documentId}
      */
@@ -241,7 +235,6 @@ public class DocumentApiController {
      * @contract
      *   - pre: user is authenticated and has view permission
      *   - post: returns 200 with storage usage info
-     *   - calls: DocumentService#getTripStorageUsage
      *
      * GET /api/trips/{tripId}/documents/storage
      */
@@ -271,7 +264,6 @@ public class DocumentApiController {
      * @contract
      *   - pre: user is authenticated and has view permission
      *   - post: returns 200 with list of documents
-     *   - calls: DocumentService#getDocumentsByActivity
      *
      * GET /api/trips/{tripId}/activities/{activityId}/documents
      */

@@ -11,9 +11,6 @@ import java.util.stream.Collectors;
 
 /**
  * Response DTO for member expense statistics.
- *
- * @contract
- *   - calledBy: StatisticsApiController#getMemberStatistics
  */
 @Data
 @Builder

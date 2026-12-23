@@ -31,7 +31,6 @@ import java.util.UUID;
  *   - invariant: pure — no repository, no clock; "today" is handed in
  *   - invariant: every amount is in the trip's currency (the service converts); a row
  *                recorded in another currency says what was typed as well
- *   - calledBy: PersonalExpenseWebController, DemoPersonalExpenseController
  */
 @Component
 @RequiredArgsConstructor

@@ -31,7 +31,6 @@ import java.util.UUID;
  * @contract
  *   - pre: none (no sign-in)
  *   - post: the order of the stops cannot be changed (no handles)
- *   - calls: DemoDataProvider, RouteViewHelper, WeatherService
  */
 @Controller
 @RequestMapping("/demo/trip/activities")
@@ -94,14 +93,13 @@ public class DemoActivityController extends DemoWebController {
     }
 
     /**
-     * The forecast for a day of the sample trip.
+     * The forecast for a day of the sample trip. The sample trip's positions are fixed, so
+     * the answers come from the cache.
      *
      * @contract
      *   - post: `weather` is null when there is no forecast to show; the fragment then
      *           says so
      *   - post: a request that is not from htmx is redirected to the day
-     *   - calls: WeatherService#getWeatherForDate (the sample trip's positions are fixed,
-     *            so the answers come from the cache)
      */
     @GetMapping("/weather")
     public String demoWeather(@RequestParam(required = false) String day,

@@ -42,8 +42,6 @@ import java.util.concurrent.atomic.AtomicLong;
  * @contract
  *   - invariant: a listener that throws ListenerGoneException is dropped and not called again
  *   - invariant: at most LISTENERS_PER_USER listeners per user at a time
- *   - calledBy: TripEventsController (subscribe), TripChangeRelay (publish),
- *               LiveUpdatesAdvice (position)
  */
 @Slf4j
 @Service

@@ -65,7 +65,6 @@ public class ExchangeRateService {
      *   - pre: toCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns ExchangeRateResponse with rate and cache info
      *   - throws: ExchangeRateException if rate cannot be obtained
-     *   - calledBy: ExchangeRateApiController#getRate
      */
     public ExchangeRateResponse getRate(String fromCurrency, String toCurrency) {
         validateCurrencyCode(fromCurrency);
@@ -121,7 +120,6 @@ public class ExchangeRateService {
      *   - pre: baseCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns map of currency codes to rates
      *   - throws: ExchangeRateException if rates cannot be obtained
-     *   - calledBy: ExchangeRateApiController#getAllRates
      */
     @SuppressWarnings("unchecked")
     public Map<String, BigDecimal> getAllRates(String baseCurrency) {
@@ -178,7 +176,6 @@ public class ExchangeRateService {
      *   - pre: toCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns converted amount with 2 decimal places
      *   - throws: ExchangeRateException if rate cannot be obtained
-     *   - calledBy: ExpenseService#convertToBaseCurrency, SettlementService#calculateSettlement
      */
     public BigDecimal convert(BigDecimal amount, String fromCurrency, String toCurrency) {
         if (amount == null) {
@@ -202,7 +199,6 @@ public class ExchangeRateService {
      *           when no usable rate can be had now — the record is then converted at the
      *           rate of the day it is read, until one is fixed (PaymentBackfill)
      *   - post: never throws
-     *   - calledBy: ExpenseService#createExpense, #updateExpense, PaymentBackfill
      *
      * @param fromCurrency the record's currency
      * @param toCurrency the trip's currency

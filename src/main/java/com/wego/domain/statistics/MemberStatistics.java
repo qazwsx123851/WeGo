@@ -11,7 +11,6 @@ import java.util.UUID;
  *   - immutable: All fields are final
  *   - pre: userId != null, amounts != null and >= 0
  *   - post: balance = totalPaid - totalOwed
- *   - calledBy: ExpenseAggregator#aggregateByMember
  */
 public final class MemberStatistics {
     private final UUID userId;

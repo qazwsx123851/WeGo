@@ -34,8 +34,6 @@ import java.util.UUID;
  * @contract
  *   - pre: User must be authenticated for all endpoints
  *   - post: Returns standardized ApiResponse format
- *   - calls: TripService, InviteLinkService
- *   - calledBy: Frontend API calls
  *
  * @see TripService
  * @see InviteLinkService
@@ -57,7 +55,6 @@ public class TripApiController {
      * @contract
      *   - pre: request is valid, user is authenticated
      *   - post: Trip is created, user becomes OWNER
-     *   - calls: TripService#createTrip
      *
      * @param request The trip creation request
      * @param principal The authenticated user
@@ -83,7 +80,6 @@ public class TripApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: Returns paginated trips where user is a member
-     *   - calls: TripService#getUserTrips
      *
      * @param page Page number (0-based)
      * @param size Page size (default 10, max 50)
@@ -111,7 +107,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user is a member
      *   - post: Returns trip with member details
-     *   - calls: TripService#getTrip
      *
      * @param tripId The trip ID
      * @param principal The authenticated user
@@ -133,7 +128,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user is OWNER, request is valid
      *   - post: Trip is updated
-     *   - calls: TripService#updateTrip
      *
      * @param tripId The trip ID
      * @param request The update request
@@ -159,7 +153,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user is OWNER
      *   - post: Trip and all related entities are deleted
-     *   - calls: TripService#deleteTrip
      *
      * @param tripId The trip ID
      * @param principal The authenticated user
@@ -185,7 +178,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user can view trip
      *   - post: Returns list of member summaries
-     *   - calls: TripService#getTripMembers
      *
      * @param tripId The trip ID
      * @param principal The authenticated user
@@ -207,7 +199,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user is a member but not OWNER
      *   - post: User is removed from trip
-     *   - calls: TripService#removeMember
      *
      * @param tripId The trip ID
      * @param principal The authenticated user
@@ -231,7 +222,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user is OWNER, target is not OWNER
      *   - post: Member is removed from trip
-     *   - calls: TripService#removeMember
      *
      * @param tripId The trip ID
      * @param targetUserId The user ID to remove
@@ -258,7 +248,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user is OWNER, newRole is not OWNER
      *   - post: Member's role is updated
-     *   - calls: TripService#changeMemberRole
      *
      * @param tripId The trip ID
      * @param targetUserId The user ID to change role
@@ -292,7 +281,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user can invite (OWNER or EDITOR), role is not OWNER
      *   - post: Invite link is created with specified role and expiry
-     *   - calls: InviteLinkService#createInviteLink
      *
      * @param tripId The trip ID
      * @param request The invite link creation request
@@ -322,7 +310,6 @@ public class TripApiController {
      * @contract
      *   - pre: tripId is valid, user can invite (owner or editor; the links carry their tokens)
      *   - post: Returns list of non-expired invite links
-     *   - calls: InviteLinkService#getActiveInviteLinks
      *
      * @param tripId The trip ID
      * @param principal The authenticated user
@@ -346,7 +333,6 @@ public class TripApiController {
      *   - pre: token is valid and not expired, user is not already a member
      *   - pre: trip has not reached member limit
      *   - post: User is added to trip with invite's role
-     *   - calls: InviteLinkService#acceptInvite
      *
      * @param token The invite link token
      * @param principal The authenticated user

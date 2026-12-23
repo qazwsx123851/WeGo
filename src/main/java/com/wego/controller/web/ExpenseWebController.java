@@ -57,9 +57,6 @@ import java.util.UUID;
  *   - invariant: a trip the user cannot see is answered like one that does not exist
  *   - invariant: an expense of another trip is answered like one that does not exist
  *   - invariant: every write needs the right to edit the trip (403 otherwise)
- *   - calls: ExpenseService, SettlementService, StatisticsService, ActivityService,
- *            ExpenseViewHelper, ExpenseChartViewHelper
- *   - calledBy: the browser
  */
 @Controller
 @RequestMapping("/trips/{tripId}/expenses")
@@ -92,7 +89,6 @@ public class ExpenseWebController extends BaseWebController {
      *           the trip) and the expenses day by day
      *   - invariant: …/expenses?tab=personal is the viewer's own spending:
      *                PersonalExpenseWebController
-     *   - calls: ExpenseService#getExpensesByTrip, SettlementService#calculateSettlement
      */
     @GetMapping
     public String showExpenses(@PathVariable UUID tripId,
@@ -158,7 +154,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: an expense without a name is called after its category
      *   - post: saved: the list and the summary (htmx) or a redirect to the list
-     *   - calls: ExpenseService#createExpense
      */
     @PostMapping
     public String createExpense(@PathVariable UUID tripId,
@@ -191,9 +186,6 @@ public class ExpenseWebController extends BaseWebController {
 
     /**
      * An expense's details, in the sheet.
-     *
-     * @contract
-     *   - calls: ExpenseService#getExpense
      */
     @GetMapping("/{expenseId}")
     public String showExpense(@PathVariable UUID tripId,
@@ -232,7 +224,6 @@ public class ExpenseWebController extends BaseWebController {
      *
      * @contract
      *   - pre: the user may edit the trip
-     *   - calls: ExpenseService#getExpense
      */
     @GetMapping("/{expenseId}/edit")
     public String editExpense(@PathVariable UUID tripId,
@@ -262,7 +253,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: the shares are worked out again only when the amount or the way of
      *           sharing changed (ExpenseForm#toUpdateRequest)
-     *   - calls: ExpenseService#updateExpense
      */
     @PostMapping("/{expenseId}")
     public String updateExpense(@PathVariable UUID tripId,
@@ -299,7 +289,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - pre: the user recorded the expense or owns the trip (checked by the service;
      *          403 otherwise)
      *   - post: the list and the summary (htmx) or a redirect to the list
-     *   - calls: ExpenseService#deleteExpense
      */
     @PostMapping("/{expenseId}/delete")
     public String deleteExpense(@PathVariable UUID tripId,
@@ -330,7 +319,6 @@ public class ExpenseWebController extends BaseWebController {
      *   - pre: the user is a member of the trip
      *   - post: htmx → the fragment; otherwise the expense page with the sheet open
      *   - post: a part whose figures could not be worked out is left out; the others show
-     *   - calls: StatisticsService#getCategoryBreakdown, #getTrend, #getMemberStatistics
      */
     @GetMapping("/statistics")
     public String showStatistics(@PathVariable UUID tripId,

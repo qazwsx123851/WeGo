@@ -24,8 +24,6 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * @contract
  *   - invariant: a change that was rolled back is not passed on
  *   - invariant: never throws: failing to tell the others does not fail a write
- *   - calledBy: Spring, after the commit of the transaction a TripChanged was published in
- *               (at once when there was no transaction)
  */
 @Component
 @RequiredArgsConstructor

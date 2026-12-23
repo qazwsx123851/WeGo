@@ -21,7 +21,6 @@ import java.time.LocalDate;
  * @contract
  *   - pre: No authentication required
  *   - post: Renders todo/list with the demo trip's todos
- *   - calls: DemoDataProvider, TodoViewHelper, ViewerTime
  */
 @Controller
 @RequestMapping("/demo/trip/todos")
@@ -35,7 +34,6 @@ public class DemoTodoController extends DemoWebController {
     /**
      * @contract
      *   - post: returns todo/list with trip, board, members, canEdit, tripBase, isDemo
-     *   - calledBy: GET /demo/trip/todos
      */
     @GetMapping
     public String listDemoTodos(HttpServletRequest request, Model model) {

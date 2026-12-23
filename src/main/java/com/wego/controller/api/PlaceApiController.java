@@ -67,8 +67,6 @@ public class PlaceApiController {
      *   - post: Returns 200 with list of PlaceSearchResult
      *   - post: Returns 400 if validation fails
      *   - post: Returns 502 if Google Maps API fails
-     *   - calls: GoogleMapsClient#searchPlaces
-     *   - calledBy: Frontend place search component
      *
      * GET /api/places/search?query={q}&lat={lat}&lng={lng}&radius={r}
      *
@@ -143,8 +141,6 @@ public class PlaceApiController {
      *   - post: Returns 400 if placeId is invalid
      *   - post: Returns 404 if place not found
      *   - post: Returns 502 if Google Maps API fails
-     *   - calls: GoogleMapsClient#getPlaceDetails
-     *   - calledBy: Frontend place detail page
      *
      * GET /api/places/{placeId}
      *

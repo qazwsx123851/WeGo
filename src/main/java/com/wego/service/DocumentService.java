@@ -104,7 +104,6 @@ public class DocumentService {
      *   - pre: trip storage <= 100 MB after upload
      *   - pre: file type is supported (PDF, JPEG, PNG)
      *   - post: Document is stored and metadata persisted
-     *   - calledBy: DocumentApiController#uploadDocument
      *
      * @param tripId The trip ID
      * @param userId The uploading user's ID
@@ -181,7 +180,6 @@ public class DocumentService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns list of documents ordered by creation date desc
-     *   - calledBy: DocumentApiController#getDocumentsByTrip
      *
      * @param tripId The trip ID
      * @param userId The requesting user's ID
@@ -201,8 +199,6 @@ public class DocumentService {
      *   - pre: user has view permission on trip
      *   - post: returns list of documents ordered by creation date desc
      *   - post: if includeSignedUrls, each image/PDF document has a signed URL for direct CDN access
-     *   - calledBy: DocumentWebController#showDocuments (with signedUrls=true),
-     *               DocumentApiController#getDocumentsByTrip (without signedUrls)
      *
      * @param tripId The trip ID
      * @param userId The requesting user's ID
@@ -231,7 +227,6 @@ public class DocumentService {
      *   - pre: document must belong to the specified trip
      *   - pre: user has view permission on the document's trip
      *   - post: returns document details
-     *   - calledBy: DocumentApiController#getDocument
      *
      * @param tripId The expected trip ID (for security validation)
      * @param documentId The document ID
@@ -266,7 +261,6 @@ public class DocumentService {
      *   - pre: document must belong to the specified trip
      *   - pre: user has view permission on the document's trip
      *   - post: returns signed URL valid for configured expiry time
-     *   - calledBy: DocumentApiController#getDownloadUrl
      *
      * @param tripId The expected trip ID (for security validation)
      * @param documentId The document ID
@@ -306,7 +300,6 @@ public class DocumentService {
      *   - pre: document must belong to the specified trip
      *   - pre: user is the uploader OR user is trip OWNER
      *   - post: document is deleted from storage and database
-     *   - calledBy: DocumentApiController#deleteDocument
      *
      * @param tripId The expected trip ID (for security validation)
      * @param documentId The document ID
@@ -357,7 +350,6 @@ public class DocumentService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns total file size in bytes
-     *   - calledBy: DocumentApiController#getTripStorageUsage
      *
      * @param tripId The trip ID
      * @param userId The requesting user's ID
@@ -411,7 +403,6 @@ public class DocumentService {
      *   - pre: document must belong to the specified trip
      *   - pre: user has view permission on the document's trip
      *   - post: returns raw file bytes
-     *   - calledBy: DocumentApiController#previewDocument
      *
      * @param tripId The expected trip ID (for security validation)
      * @param documentId The document ID
@@ -593,7 +584,6 @@ public class DocumentService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns count of documents in trip
-     *   - calledBy: TripController#showTripDetail
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting

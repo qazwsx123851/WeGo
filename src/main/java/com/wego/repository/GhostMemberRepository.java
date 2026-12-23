@@ -20,7 +20,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: GhostMemberService, ParticipantResolver, ExpenseService, TripService
  */
 @Repository
 public interface GhostMemberRepository extends JpaRepository<GhostMember, UUID> {
@@ -57,7 +56,6 @@ public interface GhostMemberRepository extends JpaRepository<GhostMember, UUID> 
      * @contract
      *   - pre: Must be called within a @Transactional context
      *   - post: Acquires row-level lock on the ghost member
-     *   - calledBy: GhostMemberService#mergeGhostToUser
      *
      * @param id The ghost member ID
      * @param tripId The trip ID

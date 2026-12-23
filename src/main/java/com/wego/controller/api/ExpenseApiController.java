@@ -53,7 +53,6 @@ public class ExpenseApiController {
      *   - pre: user is authenticated
      *   - pre: request is valid
      *   - post: returns 201 with created expense
-     *   - calls: ExpenseService#createExpense
      *
      * POST /api/trips/{tripId}/expenses
      */
@@ -79,7 +78,6 @@ public class ExpenseApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 with list of expenses
-     *   - calls: ExpenseService#getExpensesByTrip
      *
      * GET /api/trips/{tripId}/expenses
      */
@@ -103,7 +101,6 @@ public class ExpenseApiController {
      *   - pre: user is authenticated
      *   - pre: request is valid
      *   - post: returns 200 with updated expense
-     *   - calls: ExpenseService#updateExpense
      *
      * PUT /api/expenses/{expenseId}
      */
@@ -127,7 +124,6 @@ public class ExpenseApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 on success
-     *   - calls: ExpenseService#deleteExpense
      *
      * DELETE /api/expenses/{expenseId}
      */
@@ -150,7 +146,6 @@ public class ExpenseApiController {
      * @contract
      *   - pre: user is authenticated
      *   - post: returns 200 with settlement details
-     *   - calls: SettlementService#calculateSettlement
      *
      * GET /api/trips/{tripId}/settlement
      */

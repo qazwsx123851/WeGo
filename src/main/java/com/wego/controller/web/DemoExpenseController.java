@@ -28,7 +28,6 @@ import java.util.UUID;
  * @contract
  *   - pre: none (no sign-in)
  *   - post: the balance shown is the sample trip's first member's
- *   - calls: DemoDataProvider, ExpenseViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/expenses")
@@ -86,7 +85,6 @@ public class DemoExpenseController extends DemoWebController {
      *
      * @contract
      *   - post: htmx → the fragment; otherwise the expense page with the sheet open
-     *   - calls: ExpenseChartViewHelper#statsOf
      */
     @GetMapping("/statistics")
     public String showDemoStatistics(HttpServletRequest request, Model model) {

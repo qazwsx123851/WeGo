@@ -46,7 +46,6 @@ public class ExchangeRateApiController {
      *   - post: returns 200 with ExchangeRateResponse
      *   - throws: 400 if currency codes are invalid
      *   - throws: 502 if API is unavailable and no cache
-     *   - calledBy: Frontend currency converter, ExpenseService
      *
      * @param from Source currency code (e.g., "USD")
      * @param to Target currency code (e.g., "TWD")
@@ -83,7 +82,6 @@ public class ExchangeRateApiController {
      *   - post: returns 200 with map of currency codes to rates
      *   - throws: 400 if base currency is invalid
      *   - throws: 502 if API is unavailable and no cache
-     *   - calledBy: Frontend currency selector
      *
      * @param base Base currency code (e.g., "USD")
      * @return Map of currency codes to rates
@@ -117,7 +115,6 @@ public class ExchangeRateApiController {
      *   - pre: amount != null and amount >= 0
      *   - post: returns 200 with converted amount
      *   - throws: 400 if parameters are invalid
-     *   - calledBy: Frontend real-time conversion preview
      *
      * @param from Source currency code
      * @param to Target currency code
@@ -166,7 +163,6 @@ public class ExchangeRateApiController {
      *
      * @contract
      *   - post: returns 200 with set of currency codes
-     *   - calledBy: Frontend currency selector dropdown
      *
      * @return Set of supported currency codes
      */

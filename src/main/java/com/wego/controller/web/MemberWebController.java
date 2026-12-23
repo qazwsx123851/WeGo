@@ -47,9 +47,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: the user is signed in and a member of the trip
- *   - calledBy: Web browser requests
- *   - calls: TripService, GhostMemberService, InviteLinkService, ShareLinkService,
- *            MemberViewHelper, TripOverviewModel
  */
 @Controller
 @RequestMapping("/trips/{tripId}/members")
@@ -88,8 +85,6 @@ public class MemberWebController extends BaseWebController {
      * @contract
      *   - pre: the user is a member of the trip
      *   - post: htmx request: the sheet's content; otherwise the overview with the sheet open
-     *   - calls: TripService#getTrip, InviteLinkService#getActiveInviteLinks
-     *   - calledBy: GET /trips/{tripId}/members
      */
     @GetMapping
     public String list(@PathVariable UUID tripId,
@@ -114,7 +109,6 @@ public class MemberWebController extends BaseWebController {
      *   - pre: the user is a member of the trip
      *   - post: the owner gets the person; anyone else, or an id with nothing to manage (the
      *           owner themselves, someone no longer in the trip), is sent to everyone
-     *   - calledBy: GET /trips/{tripId}/members/{memberId}
      */
     @GetMapping("/{memberId}")
     public String person(@PathVariable UUID tripId,
@@ -144,8 +138,6 @@ public class MemberWebController extends BaseWebController {
      *   - post: a link that lets someone join as an editor for
      *           {@link MemberViewHelper#INVITE_DAYS} days
      *   - post: everyone again, with the link (htmx) or a redirect to it
-     *   - calls: InviteLinkService#createInviteLink
-     *   - calledBy: POST /trips/{tripId}/members/invite
      */
     @PostMapping("/invite")
     public String invite(@PathVariable UUID tripId,
@@ -177,8 +169,6 @@ public class MemberWebController extends BaseWebController {
      *   - post: the trip has a share link (the one it had is kept); everyone again with the
      *           link, and the overview's parts, which say that the trip is shared (htmx),
      *           or a redirect
-     *   - calls: ShareLinkService#start
-     *   - calledBy: POST /trips/{tripId}/members/share
      */
     @PostMapping("/share")
     public String share(@PathVariable UUID tripId,
@@ -205,8 +195,6 @@ public class MemberWebController extends BaseWebController {
      *   - pre: the user owns the trip or may edit it, otherwise 403
      *   - post: the trip has no share link; everyone again and the overview's parts (htmx),
      *           or a redirect
-     *   - calls: ShareLinkService#stop
-     *   - calledBy: POST /trips/{tripId}/members/share/stop
      */
     @PostMapping("/share/stop")
     public String stopSharing(@PathVariable UUID tripId,
@@ -235,8 +223,6 @@ public class MemberWebController extends BaseWebController {
      *           overview's parts (htmx), or a redirect
      *   - post: otherwise: everyone again with the form open, what was typed and what is
      *           wrong at the field, status 200
-     *   - calls: GhostMemberService#createGhostMember
-     *   - calledBy: POST /trips/{tripId}/members/waiting
      */
     @PostMapping("/waiting")
     public String addWaiting(@PathVariable UUID tripId,
@@ -282,8 +268,6 @@ public class MemberWebController extends BaseWebController {
      *          who is not the owner, otherwise 404 or 400
      *   - pre: role is EDITOR or VIEWER, otherwise 400
      *   - post: the member has the role; everyone again (htmx) or a redirect
-     *   - calls: TripService#changeMemberRole
-     *   - calledBy: POST /trips/{tripId}/members/{memberId}/role
      */
     @PostMapping("/{memberId}/role")
     public String changeRole(@PathVariable UUID tripId,
@@ -318,8 +302,6 @@ public class MemberWebController extends BaseWebController {
      *           parts (htmx), or a redirect
      *   - post: someone without an account who has expenses stays: the person again with
      *           why, status 200
-     *   - calls: TripService#removeMember, GhostMemberService#removeGhostMember
-     *   - calledBy: POST /trips/{tripId}/members/{memberId}/remove
      */
     @PostMapping("/{memberId}/remove")
     public String remove(@PathVariable UUID tripId,
@@ -371,8 +353,6 @@ public class MemberWebController extends BaseWebController {
      *           the member's, the person is gone; everyone again and the overview's parts
      *           (htmx), or a redirect
      *   - post: otherwise: the person again with what is wrong, status 200
-     *   - calls: GhostMemberService#mergeGhostToUser
-     *   - calledBy: POST /trips/{tripId}/members/{memberId}/merge
      */
     @PostMapping("/{memberId}/merge")
     public String merge(@PathVariable UUID tripId,
@@ -426,8 +406,6 @@ public class MemberWebController extends BaseWebController {
      * @contract
      *   - pre: the user is a member who does not own the trip, otherwise 403
      *   - post: the user is no longer a member; the trip list says so
-     *   - calls: TripService#removeMember
-     *   - calledBy: POST /trips/{tripId}/members/leave
      */
     @PostMapping("/leave")
     public String leave(@PathVariable UUID tripId, @CurrentUser UserPrincipal principal) {

@@ -8,7 +8,6 @@ package com.wego.exception;
  * producer and is never shown to anyone.
  *
  * @contract
- *   - calledBy: the sink of a stream (EmitterSink); caught by ChatStreamService
  *   - invariant: GeminiClient does not count it as a failed call
  */
 public class ListenerGoneException extends RuntimeException {

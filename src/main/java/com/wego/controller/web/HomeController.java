@@ -8,9 +8,6 @@ import java.security.Principal;
 
 /**
  * Controller for the public landing page and the old address of the trip list.
- *
- * @contract
- *   - calledBy: Browser requests
  */
 @Controller
 public class HomeController {

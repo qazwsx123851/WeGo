@@ -6,7 +6,6 @@ package com.wego.exception;
  * @contract
  *   - invariant: errorCode is "RATE_LIMITED"
  *   - post: GlobalExceptionHandler answers 429
- *   - calledBy: ChatService
  */
 public class RateLimitedException extends BusinessException {
 

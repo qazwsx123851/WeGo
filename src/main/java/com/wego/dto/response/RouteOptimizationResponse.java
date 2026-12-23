@@ -104,7 +104,6 @@ public class RouteOptimizationResponse {
      *   - pre: tripId != null
      *   - pre: day >= 1
      *   - post: returns fully populated response
-     *   - calledBy: ActivityService#getOptimizedRoute
      *
      * @param result The domain optimization result
      * @param tripId The trip ID

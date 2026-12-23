@@ -25,7 +25,6 @@ import java.util.Locale;
  * @contract
  *   - invariant: a message says what to do, in the page's language; it is shown under the
  *                field it belongs to
- *   - calledBy: PersonalExpenseWebController
  */
 @Data
 public class PersonalExpenseForm {

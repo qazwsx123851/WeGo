@@ -24,7 +24,6 @@ import java.util.UUID;
  * @contract
  *   - pre: User must be authenticated
  *   - post: All responses follow ApiResponse format
- *   - calls: ChatService
  */
 @Slf4j
 @RestController
@@ -43,7 +42,6 @@ public class ChatApiController {
      *   - post: Returns 200 with AI reply
      *   - post: 429 when the user asks too often; 503/504 when the assistant
      *           did not answer (GlobalExceptionHandler)
-     *   - calls: ChatService#chat
      */
     @PostMapping("/trips/{tripId}/chat")
     public ResponseEntity<ApiResponse<ChatResponse>> chat(

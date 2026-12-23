@@ -21,7 +21,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: TodoService
  *
  * @see Todo
  * @see TodoStatus
@@ -38,7 +37,6 @@ public interface TodoRepository extends JpaRepository<Todo, UUID> {
      *   - pre: tripId != null
      *   - post: returns list sorted with incomplete todos first by due date,
      *           completed todos last by completion date
-     *   - calledBy: TodoService#getTodosByTrip
      *
      * @param tripId The trip ID
      * @return Sorted list of todos

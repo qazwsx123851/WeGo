@@ -58,7 +58,6 @@ public class PersonalExpenseApiController {
      * @contract
      *   - pre: user is authenticated and is a trip member
      *   - post: returns 200 with merged list of personal expense items
-     *   - calls: PersonalExpenseService#getPersonalExpenses
      *
      * @param tripId    The trip ID
      * @param principal The current user
@@ -87,7 +86,6 @@ public class PersonalExpenseApiController {
      *   - pre: user is authenticated and is a trip member
      *   - pre: request body is valid
      *   - post: returns 201 with the created personal expense item
-     *   - calls: PersonalExpenseService#createPersonalExpense
      *
      * @param tripId    The trip ID
      * @param request   The create request
@@ -122,7 +120,6 @@ public class PersonalExpenseApiController {
      *   - pre: user is authenticated and is the owner of the expense
      *   - pre: request body is valid
      *   - post: returns 200 with the updated personal expense item
-     *   - calls: PersonalExpenseService#updatePersonalExpense
      *
      * @param tripId    The trip ID (used for route consistency; ownership verified in service)
      * @param id        The personal expense ID
@@ -154,7 +151,6 @@ public class PersonalExpenseApiController {
      * @contract
      *   - pre: user is authenticated and is the owner of the expense
      *   - post: returns 204 No Content on success
-     *   - calls: PersonalExpenseService#deletePersonalExpense
      *
      * @param tripId    The trip ID (used for route consistency; ownership verified in service)
      * @param id        The personal expense ID
@@ -187,7 +183,6 @@ public class PersonalExpenseApiController {
      *   - pre: user is authenticated and is a trip member
      *   - post: returns 200 with summary response
      *   - post: budgetStatus is NONE when no budget has been set
-     *   - calls: PersonalExpenseService#getPersonalSummary
      *
      * @param tripId    The trip ID
      * @param principal The current user
@@ -217,7 +212,6 @@ public class PersonalExpenseApiController {
      *   - pre: request body is valid (budget > 0)
      *   - post: returns 200 on success
      *   - post: TripMember.personalBudget is persisted
-     *   - calls: PersonalExpenseService#setPersonalBudget
      *
      * @param tripId    The trip ID
      * @param request   The budget request

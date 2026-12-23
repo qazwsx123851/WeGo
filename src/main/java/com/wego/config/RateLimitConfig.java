@@ -32,7 +32,6 @@ import java.util.concurrent.TimeUnit;
  * @contract
  *   - pre: Bucket4j dependency is available
  *   - post: API endpoints are rate-limited per client IP
- *   - calledBy: Spring Boot filter chain
  */
 @Configuration
 @Slf4j

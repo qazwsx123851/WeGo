@@ -10,7 +10,6 @@ import java.util.Objects;
  * @contract
  *   - immutable: All fields are final
  *   - pre: date != null, amount != null and >= 0
- *   - calledBy: ExpenseAggregator#aggregateByDate
  */
 public final class TrendDataPoint {
     private final LocalDate date;

@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RestController;
  * @contract
  *   - pre: No authentication required
  *   - post: All responses follow ApiResponse format
- *   - calls: ChatService#demoChat
  */
 @Slf4j
 @RestController
@@ -38,7 +37,6 @@ public class DemoChatApiController {
      *   - post: Returns 200 with AI reply
      *   - post: 429 once the session has used its questions; 503/504 when the
      *           assistant did not answer (GlobalExceptionHandler)
-     *   - calls: ChatService#demoChat
      */
     @PostMapping("/chat")
     public ResponseEntity<ApiResponse<ChatResponse>> demoChat(

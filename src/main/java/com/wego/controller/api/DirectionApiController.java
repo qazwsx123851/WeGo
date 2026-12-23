@@ -58,8 +58,6 @@ public class DirectionApiController {
      *   - post: Returns 400 if validation fails or mode is invalid
      *   - post: Returns 404 if no route can be found
      *   - post: Returns 502 if Google Maps API fails
-     *   - calls: GoogleMapsClient#getDirections
-     *   - calledBy: Frontend route calculation component
      *
      * GET /api/directions?originLat={}&originLng={}&destLat={}&destLng={}&mode={}
      *

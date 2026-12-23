@@ -28,7 +28,6 @@ public interface ExchangeRateClient {
      *   - post: returns positive BigDecimal rate
      *   - throws: ExchangeRateException if API call fails
      *   - throws: ExchangeRateException if currency is invalid
-     *   - calledBy: ExchangeRateService#getRate
      *
      * @param fromCurrency Source currency code (e.g., "USD")
      * @param toCurrency Target currency code (e.g., "TWD")
@@ -43,7 +42,6 @@ public interface ExchangeRateClient {
      *   - pre: baseCurrency != null and matches ^[A-Z]{3}$
      *   - post: returns non-empty map of currency code to rate
      *   - throws: ExchangeRateException on failure
-     *   - calledBy: ExchangeRateService#getAllRates
      *
      * @param baseCurrency Base currency code (e.g., "USD")
      * @return Map of target currency codes to rates
@@ -55,7 +53,6 @@ public interface ExchangeRateClient {
      *
      * @contract
      *   - post: returns timestamp of when rates were last updated
-     *   - calledBy: ExchangeRateService#getCacheInfo
      *
      * @return Last update timestamp from API
      */

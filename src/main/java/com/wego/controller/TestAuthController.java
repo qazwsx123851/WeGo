@@ -33,7 +33,6 @@ import java.util.UUID;
  * @contract
  *   - pre: Application is running with "test" or "e2e" profile
  *   - post: Creates or uses test user and establishes authenticated session
- *   - calledBy: E2E test fixtures
  */
 @RestController
 @RequestMapping("/api/test")

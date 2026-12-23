@@ -7,7 +7,6 @@ package com.wego.entity;
  *   - Basic modes (WALKING, TRANSIT, DRIVING, BICYCLING) support Google Maps API
  *   - Extended modes (FLIGHT, HIGH_SPEED_RAIL) require manual duration input
  *   - NOT_CALCULATED skips transport calculation entirely
- *   - calledBy: TransportCalculationService, ActivityService
  *
  * @see Activity
  */

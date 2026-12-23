@@ -30,7 +30,6 @@ import java.util.regex.Pattern;
  * @contract
  *   - pre: All endpoints require authentication (Spring Security handles redirect)
  *   - post: User is added to trip or told why not
- *   - calls: InviteLinkService, ViewerTime
  */
 @Controller
 @RequestMapping("/invite")
@@ -60,7 +59,6 @@ public class InviteController extends BaseWebController {
      *           tripEndDate, memberCount, inviteRoleText, inviteUntil, expiresWithin24h
      *   - post: an invite that cannot: model has inviteProblem, and nothing about a trip
      *   - post: someone already in the trip is sent to it
-     *   - calls: InviteLinkService#getInvitePageData
      */
     @GetMapping("/{token}")
     public String showInvitePage(@PathVariable String token,
@@ -114,7 +112,6 @@ public class InviteController extends BaseWebController {
      *           which says so
      *   - post: otherwise: back to the invite's page (or the trip list, for a token that is
      *           not one) with why, written for the reader
-     *   - calls: InviteLinkService#acceptInvite
      */
     @PostMapping("/{token}/accept")
     public String acceptInvite(@PathVariable String token, @CurrentUser UserPrincipal principal) {

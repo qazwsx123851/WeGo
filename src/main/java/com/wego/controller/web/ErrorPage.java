@@ -21,7 +21,6 @@ public record ErrorPage(int status, String title, String text, String retryHref,
      *   - post: retryHref != null only for a server-side failure (5xx) of a GET request
      *           whose path is a path on this site (starts with one "/", no "\")
      *   - post: signIn only for 401
-     *   - calledBy: ErrorController, WebExceptionHandler
      *
      * @param status the HTTP status
      * @param method the method of the request that failed, may be null
@@ -58,7 +57,6 @@ public record ErrorPage(int status, String title, String text, String retryHref,
      *
      * @contract
      *   - post: status 400, nothing to try again, the next step is the trips
-     *   - calledBy: WebExceptionHandler
      */
     public static ErrorPage refused() {
         return new ErrorPage(400, "這個動作沒有完成",

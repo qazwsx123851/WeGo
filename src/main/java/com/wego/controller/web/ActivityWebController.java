@@ -58,8 +58,6 @@ import java.util.UUID;
  *   - invariant: a trip the user cannot see is answered like one that does not exist
  *   - invariant: a stop of another trip is answered like one that does not exist
  *   - invariant: every write needs the right to edit the trip (403 otherwise)
- *   - calls: ActivityService, PlaceService, ExpenseService, WeatherService, RouteViewHelper
- *   - calledBy: the browser
  */
 @Controller
 @RequestMapping("/trips/{tripId}")
@@ -105,7 +103,6 @@ public class ActivityWebController extends BaseWebController {
      *           during the trip, else day 1. A day that is not a number counts as none.
      *   - post: an htmx request (the day tabs) gets the day alone
      *   - post: an open page asking again (X-WeGo-Refresh) gets the day and the tabs
-     *   - calls: ActivityService#getActivitiesByTrip
      */
     @GetMapping("/activities")
     public String listActivities(@PathVariable UUID tripId,
@@ -163,7 +160,6 @@ public class ActivityWebController extends BaseWebController {
      *   - pre: the user may edit the trip
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: saved: the stop's day (htmx) or a redirect to it
-     *   - calls: PlaceService#findOrCreate, ActivityService#createActivity
      */
     @PostMapping("/activities")
     public String createStop(@PathVariable UUID tripId,
@@ -202,7 +198,6 @@ public class ActivityWebController extends BaseWebController {
      *
      * @contract
      *   - post: the list underneath shows the stop's day
-     *   - calls: ActivityService#getActivity, ExpenseService#getExpensesByActivity
      */
     @GetMapping("/activities/{activityId}")
     public String showStop(@PathVariable UUID tripId,
@@ -239,7 +234,6 @@ public class ActivityWebController extends BaseWebController {
      *
      * @contract
      *   - pre: the user may edit the trip
-     *   - calls: ActivityService#getActivity
      */
     @GetMapping("/activities/{activityId}/edit")
     public String editStop(@PathVariable UUID tripId,
@@ -271,7 +265,6 @@ public class ActivityWebController extends BaseWebController {
      *   - post: a place left as it was stays the same place; a changed one is found or
      *           created
      *   - post: a time or a duration left empty is cleared
-     *   - calls: PlaceService#findOrCreate, ActivityService#updateActivity
      */
     @PostMapping("/activities/{activityId}")
     public String updateStop(@PathVariable UUID tripId,
@@ -313,7 +306,6 @@ public class ActivityWebController extends BaseWebController {
      * @contract
      *   - pre: the user may edit the trip (checked by the service)
      *   - post: the day the stop was on (htmx) or a redirect to it
-     *   - calls: ActivityService#deleteActivity
      */
     @PostMapping("/activities/{activityId}/delete")
     public String deleteStop(@PathVariable UUID tripId,
@@ -342,7 +334,6 @@ public class ActivityWebController extends BaseWebController {
      * @contract
      *   - pre: the user may edit the trip
      *   - post: nothing is saved until the form is sent; it is sent as a new stop
-     *   - calls: ActivityService#getActivity
      */
     @GetMapping("/activities/{activityId}/duplicate")
     public String duplicateStop(@PathVariable UUID tripId,
@@ -374,7 +365,6 @@ public class ActivityWebController extends BaseWebController {
      *          of the day (400 otherwise: the day changed meanwhile)
      *   - post: the day again, with the travel times of the new order (the page takes the
      *           travel times out of it and leaves the stops where the person put them)
-     *   - calls: ActivityService#reorderActivities
      */
     @PostMapping("/activities/reorder")
     public String reorder(@PathVariable UUID tripId,
@@ -406,7 +396,6 @@ public class ActivityWebController extends BaseWebController {
      *
      * @contract
      *   - pre: the user may edit the trip
-     *   - calls: ActivityService#getOptimizedRoute
      */
     @GetMapping("/activities/optimize")
     public String previewShorter(@PathVariable UUID tripId,
@@ -443,7 +432,6 @@ public class ActivityWebController extends BaseWebController {
      * @contract
      *   - pre: the user may edit the trip (checked by the service); ids are all the stops
      *          of the day (400 otherwise: the day changed since the preview)
-     *   - calls: ActivityService#applyOptimizedRoute
      */
     @PostMapping("/activities/optimize")
     public String applyShorter(@PathVariable UUID tripId,
@@ -473,7 +461,6 @@ public class ActivityWebController extends BaseWebController {
      *   - pre: the user may edit the trip (checked by the service)
      *   - post: the day the page was showing (htmx) or a redirect to it, with a message
      *           saying how many legs are still estimates
-     *   - calls: ActivityService#recalculateAllTransport
      */
     @PostMapping("/recalculate-transport")
     public String recalculateTransport(@PathVariable UUID tripId,
@@ -507,7 +494,6 @@ public class ActivityWebController extends BaseWebController {
      *           position, a date no forecast reaches, too many requests, the service did
      *           not answer); the fragment then says so
      *   - post: a request that is not from htmx is redirected to the day
-     *   - calls: WeatherService#getWeatherForDate
      */
     @GetMapping("/activities/weather")
     public String weather(@PathVariable UUID tripId,

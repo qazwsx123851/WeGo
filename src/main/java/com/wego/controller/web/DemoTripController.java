@@ -24,7 +24,6 @@ import java.time.LocalDateTime;
  * @contract
  *   - pre: No authentication required
  *   - post: Renders trip/view with the demo trip
- *   - calls: DemoDataProvider, TripOverviewViewHelper, MemberViewHelper, ViewerTime
  */
 @Controller
 @RequestMapping("/demo/trip")
@@ -40,7 +39,6 @@ public class DemoTripController extends DemoWebController {
      * @contract
      *   - post: returns trip/view with trip, members, overview, canEdit, tripBase, isDemo
      *   - post: the trip is on its second day for the reader, whatever day that is
-     *   - calledBy: GET /demo/trip
      */
     @GetMapping
     public String showDemoTrip(HttpServletRequest request, Model model) {
@@ -56,7 +54,6 @@ public class DemoTripController extends DemoWebController {
      * @contract
      *   - post: htmx request: the sheet's content; otherwise trip/view with the sheet open
      *   - post: memberSheet has no link to manage anyone and no invite link
-     *   - calledBy: GET /demo/trip/members
      */
     @GetMapping("/members")
     public String showDemoMembers(HttpServletRequest request, Model model) {

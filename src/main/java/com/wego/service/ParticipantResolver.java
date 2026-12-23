@@ -27,7 +27,6 @@ import java.util.UUID;
  *   - post: Returns a map with entries for all found participants
  *   - post: Unknown UUIDs get a fallback ParticipantInfo with UNKNOWN_USER_NAME
  *   - performance: Maximum 2 DB queries regardless of input size (batch User + batch Ghost)
- *   - calledBy: ExpenseService, SettlementService
  */
 @Component
 @RequiredArgsConstructor

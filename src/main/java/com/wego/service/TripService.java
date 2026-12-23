@@ -96,7 +96,6 @@ public class TripService {
      *   - pre: request != null, user != null
      *   - pre: request.endDate >= request.startDate
      *   - post: Trip is persisted, TripMember with OWNER role is created
-     *   - calledBy: TripApiController#createTrip
      *
      * @param request The trip creation request
      * @param user The creating user (will become owner)
@@ -143,7 +142,6 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: Returns trip if user is a member
-     *   - calledBy: TripApiController#getTrip
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -173,7 +171,6 @@ public class TripService {
      * @contract
      *   - pre: userId != null, pageable != null
      *   - post: Returns paginated list of trips
-     *   - calledBy: TripApiController#getUserTrips
      *
      * @param userId The user ID
      * @param pageable Pagination parameters
@@ -242,7 +239,6 @@ public class TripService {
      *   - pre: tripId != null, request != null, userId != null
      *   - pre: user must be OWNER
      *   - post: Trip is updated
-     *   - calledBy: TripApiController#updateTrip
      *
      * @param tripId The trip ID
      * @param request The update request
@@ -303,7 +299,6 @@ public class TripService {
      *   - pre: tripId != null, userId != null
      *   - pre: user must be OWNER
      *   - post: Trip and all related entities are deleted
-     *   - calledBy: TripApiController#deleteTrip
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -400,7 +395,6 @@ public class TripService {
      * @contract
      *   - pre: tripId != null, userId != null
      *   - post: Returns list of members if user can view
-     *   - calledBy: TripApiController#getTripMembers
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -424,7 +418,6 @@ public class TripService {
      *   - pre: requester must be OWNER
      *   - pre: newRole != OWNER (use transferOwnership instead)
      *   - post: Member's role is updated
-     *   - calledBy: TripApiController#changeMemberRole
      *
      * @param tripId The trip ID
      * @param targetUserId The target member's user ID
@@ -467,7 +460,6 @@ public class TripService {
      *   - pre: requester must be OWNER
      *   - pre: target cannot be OWNER
      *   - post: Member is removed
-     *   - calledBy: TripApiController#removeMember
      *
      * @param tripId The trip ID
      * @param targetUserId The target member's user ID
@@ -614,7 +606,6 @@ public class TripService {
      *   - pre: user has OWNER or EDITOR permission on the trip
      *   - post: Image uploaded to storage at covers/{tripId}/{uuid}.{ext}
      *   - post: Returns public URL of uploaded image
-     *   - calledBy: TripController#createTrip, TripController#updateTrip
      *
      * @param tripId The trip ID (required - trip must exist first)
      * @param userId The user performing the upload
@@ -672,7 +663,6 @@ public class TripService {
      * @contract
      *   - pre: coverImageUrl != null
      *   - post: File deleted from storage (silently ignores if not found)
-     *   - calledBy: TripController#updateTrip (when replacing cover)
      *
      * @param coverImageUrl The URL of the cover image to delete
      */
@@ -700,8 +690,6 @@ public class TripService {
      * @contract
      *   - post: returns normally only for a JPEG, PNG or WebP of at most 5 MB whose content
      *           is what its type says
-     *   - calledBy: TripService#uploadCoverImage, TripController (to say what is wrong at
-     *               the form's field before the trip is made or changed)
      *
      * @param file the chosen file
      * @throws ValidationException EMPTY_FILE, FILE_TOO_LARGE, UNSUPPORTED_FORMAT or

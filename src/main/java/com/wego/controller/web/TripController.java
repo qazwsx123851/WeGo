@@ -46,8 +46,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: user is authenticated
- *   - calls: TripService, TripListViewHelper, TripOverviewModel, ViewerTime
- *   - calledBy: Web browser requests
  */
 @Controller
 @RequestMapping("/trips")
@@ -114,7 +112,6 @@ public class TripController extends BaseWebController {
      *
      * @contract
      *   - post: model has tripList, greeting, viewerName and showIntro
-     *   - calls: TripService#getUserTrips, TripListViewHelper#build
      */
     @GetMapping
     public String listTrips(@CurrentUser UserPrincipal principal, HttpServletRequest request, Model model) {
@@ -175,8 +172,6 @@ public class TripController extends BaseWebController {
      *           at the field; nothing is made
      *   - post: made: the new trip's overview with a message. A cover that could not be
      *           stored does not undo the trip; the message says so
-     *   - calls: TripService#validateCoverImage, TripService#createTrip,
-     *            TripService#uploadCoverImage, TripService#updateTrip
      */
     @PostMapping("/create")
     public String createTrip(@RequestParam(required = false) String title,
@@ -225,7 +220,6 @@ public class TripController extends BaseWebController {
      * @contract
      *   - pre: id != null, the user is a member of the trip
      *   - post: model has trip, members, tripBase, canEdit, isOwner and overview
-     *   - calls: TripService#getTrip, TripOverviewModel#fill
      */
     @GetMapping("/{id}")
     public String showTripDetail(@PathVariable UUID id,
@@ -287,8 +281,6 @@ public class TripController extends BaseWebController {
      *   - post: saved, htmx request: the overview's content (the response retargets the
      *           swap to it and carries the page's new title) and the signal that closes
      *           the sheet; otherwise a redirect to the overview with a message
-     *   - calls: TripService#validateCoverImage, TripService#uploadCoverImage,
-     *            TripService#updateTrip, TripService#deleteCoverImage
      */
     @PostMapping("/{id}/edit")
     public String updateTrip(@PathVariable UUID id,
@@ -370,7 +362,6 @@ public class TripController extends BaseWebController {
      *           trip list says which trip it was
      *   - post: otherwise: 200 with the overview and the question in the open sheet; nothing
      *           is deleted
-     *   - calls: TripService#deleteTrip
      *
      * @param id the trip
      * @param confirmed "true" when the owner has answered the question

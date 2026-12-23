@@ -6,10 +6,6 @@ package com.wego.service;
  *
  * Every method except close throws {@link com.wego.exception.ListenerGoneException} when
  * the page is not there any more.
- *
- * @contract
- *   - calledBy: TripEventHub, from its own threads; implementations are safe to call from
- *               several threads
  */
 public interface TripListener {
 

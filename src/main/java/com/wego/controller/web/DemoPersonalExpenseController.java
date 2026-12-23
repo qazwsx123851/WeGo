@@ -21,7 +21,6 @@ import java.time.LocalDate;
  *
  * @contract
  *   - pre: none (no sign-in)
- *   - calls: DemoDataProvider, PersonalExpenseViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/personal-expenses")

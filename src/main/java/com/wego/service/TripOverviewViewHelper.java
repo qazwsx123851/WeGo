@@ -40,9 +40,6 @@ import java.util.stream.Collectors;
  *
  * No services here: the controller loads what the phase needs and this class shapes it,
  * so the product's trips and the demo trip are shown by the same code.
- *
- * @contract
- *   - calledBy: TripController#showTripDetail, DemoTripController#showDemoTrip
  */
 @Component
 public class TripOverviewViewHelper {
@@ -196,7 +193,6 @@ public class TripOverviewViewHelper {
      *   - post: phase is {@link TripPhase#of} for input.today; the first and the last day
      *           of the trip are both "during"
      *   - post: only the part for that phase is set
-     *   - calledBy: TripController#showTripDetail, DemoTripController#showDemoTrip
      *
      * @param input the trip and what was loaded for it
      * @return the overview

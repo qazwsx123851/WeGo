@@ -21,7 +21,6 @@ import java.util.stream.Collectors;
  * @contract
  *   - pre: Input lists must not be null
  *   - post: Results are sorted appropriately for each method
- *   - calledBy: StatisticsService
  */
 @Component
 public class ExpenseAggregator {
@@ -35,7 +34,6 @@ public class ExpenseAggregator {
      *   - pre: expenses != null
      *   - post: Returns list sorted by amount descending
      *   - post: Percentages sum to 100 (with rounding tolerance)
-     *   - calledBy: StatisticsService#getCategoryBreakdown
      *
      * @param expenses List of expenses to aggregate
      * @return List of CategoryBreakdown sorted by amount descending
@@ -85,7 +83,6 @@ public class ExpenseAggregator {
      * @contract
      *   - pre: expenses != null
      *   - post: Returns list sorted by date ascending
-     *   - calledBy: StatisticsService#getTrend
      *
      * @param expenses List of expenses to aggregate
      * @return List of TrendDataPoint sorted by date ascending
@@ -125,7 +122,6 @@ public class ExpenseAggregator {
      *   - post: Returns list sorted by balance descending
      *   - post: unsettledBalance is what the settling page works from: every share that is
      *           not the payer's own, less the payments (Balances)
-     *   - calledBy: StatisticsService#getMemberStatistics
      *
      * @param expenses List of expenses
      * @param splits List of expense splits

@@ -51,7 +51,6 @@ import java.util.stream.Collectors;
  * @contract
  *   - pre: User must be authenticated and a member of the trip
  *   - post: Returns AI-generated travel advice or friendly error
- *   - calls: GeminiClient, ActivityRepository, TripRepository, PlaceRepository
  */
 @Slf4j
 @Service
@@ -127,7 +126,6 @@ public class ChatService {
      *   - throws: ForbiddenException if user is not a trip member
      *   - throws: RateLimitedException if the user asks too often
      *   - throws: AssistantUnavailableException if the model failed or timed out
-     *   - calls: GeminiClient#chatWithMetadata
      */
     public ChatResponse chat(UUID tripId, UUID userId, String message, String timezone, boolean searchGrounding) {
         return answer(prepare(tripId, userId, message, timezone, searchGrounding));
@@ -146,7 +144,6 @@ public class ChatService {
      *   - post: Returns ChatResponse with AI reply
      *   - throws: RateLimitedException once the session has had DEMO_QUESTIONS answers
      *   - throws: AssistantUnavailableException if the model failed or timed out
-     *   - calls: GeminiClient#chatWithMetadata (searchGrounding=false)
      */
     public ChatResponse demoChat(String message, String sessionId) {
         return answer(prepareDemo(message, sessionId));
@@ -162,7 +159,6 @@ public class ChatService {
      *   - post: the user may see the trip and is within the rate limit (this question counted)
      *   - throws: ForbiddenException if user is not a trip member
      *   - throws: RateLimitedException if the user asks too often
-     *   - calledBy: #chat, ChatStreamApiController
      */
     public PreparedChat prepare(UUID tripId, UUID userId, String message, String timezone, boolean searchGrounding) {
         if (!permissionChecker.canView(tripId, userId)) {
@@ -196,7 +192,6 @@ public class ChatService {
      *   - post: one of the session's DEMO_QUESTIONS is reserved; #answer gives it back when
      *           the model fails, #abandon when the question is never put to the model
      *   - throws: RateLimitedException once the session has had DEMO_QUESTIONS answers
-     *   - calledBy: #demoChat, ChatStreamApiController
      */
     public PreparedChat prepareDemo(String message, String sessionId) {
         String rateLimitKey = "demo:chat:" + sessionId;
@@ -223,7 +218,6 @@ public class ChatService {
      *   - post: Returns ChatResponse with AI reply
      *   - throws: AssistantUnavailableException if the model failed or timed out; a
      *             reserved demo question is given back
-     *   - calls: GeminiClient#chatWithMetadata
      */
     public ChatResponse answer(PreparedChat chat) {
         return answer(chat, null);
@@ -242,8 +236,6 @@ public class ChatService {
      *             reserved demo question is then given back only if nothing was handed
      *             over yet: closing the page half-way through an answer does not make
      *             the answer free
-     *   - calls: GeminiClient#streamChat or #chatWithMetadata
-     *   - calledBy: ChatStreamService
      */
     public ChatResponse answer(PreparedChat chat, Consumer<String> onText) {
         boolean[] handedOver = {false};
@@ -280,7 +272,6 @@ public class ChatService {
      *
      * @contract
      *   - post: a reserved demo question is free again; nothing happens for a trip's question
-     *   - calledBy: #answer, ChatStreamService (the stream could not start)
      */
     public void abandon(PreparedChat chat) {
         if (chat.reservedKey() != null) {

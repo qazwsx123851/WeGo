@@ -55,7 +55,6 @@ public class ActivityResponse {
      * @contract
      *   - pre: activity != null
      *   - post: returns ActivityResponse with all fields mapped
-     *   - calledBy: ActivityService
      *
      * @param activity The activity entity
      * @param place The place entity (may be null)

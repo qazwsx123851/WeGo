@@ -11,7 +11,6 @@ import com.wego.dto.response.ChatResponse;
  *
  * @contract
  *   - invariant: text* then exactly one of done or failed; nothing after that
- *   - calledBy: ChatStreamService
  */
 public interface ChatStreamSink {
 

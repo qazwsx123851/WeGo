@@ -24,7 +24,6 @@ import java.util.UUID;
  * @contract
  *   - pre: none (no sign-in)
  *   - post: what the page says about "you" is about the sample trip's first member
- *   - calls: DemoDataProvider, SettlementViewHelper
  */
 @Controller
 @RequestMapping("/demo/trip/settlement")

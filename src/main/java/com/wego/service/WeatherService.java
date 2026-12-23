@@ -46,8 +46,6 @@ public class WeatherService {
      *   - pre: lng between -180 and 180
      *   - pre: date != null
      *   - post: Returns WeatherResponse (may indicate unavailability)
-     *   - calls: WeatherClient#get5DayForecast
-     *   - calledBy: WeatherApiController#getWeather
      */
     public WeatherResponse getWeatherForDate(double lat, double lng, LocalDate date) {
         log.debug("Getting weather for ({}, {}) on {}", lat, lng, date);
@@ -80,8 +78,6 @@ public class WeatherService {
      *   - pre: lat between -90 and 90
      *   - pre: lng between -180 and 180
      *   - post: Returns WeatherResponse with list of forecasts
-     *   - calls: WeatherClient#get5DayForecast
-     *   - calledBy: WeatherApiController#getWeatherForecast
      */
     public WeatherResponse getFullForecast(double lat, double lng) {
         log.debug("Getting full forecast for ({}, {})", lat, lng);

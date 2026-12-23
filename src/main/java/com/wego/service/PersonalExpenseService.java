@@ -82,8 +82,6 @@ public class PersonalExpenseService {
      *   - post: AUTO entries have paidByName set, id=null, tripExpenseId set
      *   - post: paidByName is the payer's nickname, or the display name of a placeholder member
      *   - post: MANUAL entries have id set, paidByName=null, tripExpenseId=null
-     *   - calls: ExpenseSplitRepository#findPersonalSplitsByUserIdAndTripId,
-     *            UserRepository#findAllById, PersonalExpenseRepository#findByUserIdAndTripId
      *
      * @param userId The user ID
      * @param tripId The trip ID
@@ -123,8 +121,6 @@ public class PersonalExpenseService {
      *   - post: dailyAmounts zero-fills all trip dates
      *   - post: budgetStatus = NONE when no budget set
      *   - post: budgetOverage is non-null only when budgetStatus = RED
-     *   - calls: TripRepository#findById, PersonalExpenseRepository, ExpenseSplitRepository,
-     *            TripMemberRepository#findByTripIdAndUserId
      *
      * @param userId The user ID
      * @param tripId The trip ID
@@ -200,7 +196,6 @@ public class PersonalExpenseService {
      *   - pre: request.expenseDate (if non-null) must be within trip date range
      *   - post: PersonalExpense persisted with source=MANUAL
      *   - post: currency defaults to trip.baseCurrency when request.currency is null/blank
-     *   - calls: TripRepository#findById, PersonalExpenseRepository#save
      *
      * @param userId  The user ID
      * @param tripId  The trip ID
@@ -271,8 +266,6 @@ public class PersonalExpenseService {
      *   - pre: request.expenseDate (if non-null) must be within the associated trip's date range
      *   - post: only non-null fields from request are applied
      *   - post: updatedAt is refreshed to Instant.now()
-     *   - calls: PersonalExpenseRepository#findById, TripRepository#findById,
-     *            PersonalExpenseRepository#save
      *
      * @param id      The personal expense ID
      * @param userId  The requesting user ID
@@ -345,7 +338,6 @@ public class PersonalExpenseService {
      *   - pre: id != null, userId != null
      *   - pre: caller must be the owner of the expense (userId check)
      *   - post: PersonalExpense removed from persistence
-     *   - calls: PersonalExpenseRepository#findById, PersonalExpenseRepository#delete
      *
      * @param id     The personal expense ID
      * @param userId The requesting user ID
@@ -377,7 +369,6 @@ public class PersonalExpenseService {
      *   - pre: user must be a trip member (isMember check)
      *   - pre: request.budget > 0 (else ValidationException)
      *   - post: TripMember.personalBudget updated and persisted
-     *   - calls: TripMemberRepository#findByTripIdAndUserId, TripMemberRepository#save
      *
      * @param tripId  The trip ID
      * @param userId  The user ID
@@ -430,7 +421,6 @@ public class PersonalExpenseService {
      *   - pre: tripId != null, userId != null
      *   - pre: user must be a trip member
      *   - post: returns non-null record with startDate and endDate
-     *   - calls: TripRepository#findById
      */
     public TripDateRange getTripDateRange(UUID tripId, UUID userId) {
         if (!permissionChecker.isMember(tripId, userId)) {

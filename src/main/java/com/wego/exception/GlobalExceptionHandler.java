@@ -28,7 +28,6 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - post: All exceptions return ApiResponse with appropriate HTTP status
- *   - calledBy: Spring exception handling mechanism
  */
 @Slf4j
 @RestControllerAdvice(basePackages = "com.wego.controller.api")

@@ -16,9 +16,6 @@ import java.util.UUID;
  *
  * The real page and the demo page both build their model here, so the same template works
  * for both; only where the todos come from differs.
- *
- * @contract
- *   - calledBy: TodoWebController, DemoTodoController
  */
 @Component
 public class TodoViewHelper {
@@ -115,7 +112,6 @@ public class TodoViewHelper {
      *
      * @contract
      *   - post: 0 … 4; 0 for someone who is not in the list
-     *   - calledBy: TodoViewHelper#board, TripOverviewViewHelper
      *
      * @param userId the member, may be null
      * @param members the trip's members, may be null

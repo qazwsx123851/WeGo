@@ -21,7 +21,6 @@ import java.util.UUID;
  * @contract
  *   - pre: User must have view permission on trip
  *   - post: Returns aggregated statistics
- *   - calledBy: StatisticsApiController
  */
 @Slf4j
 @Service

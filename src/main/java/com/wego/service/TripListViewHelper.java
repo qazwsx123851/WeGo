@@ -20,9 +20,6 @@ import java.util.UUID;
  *
  * A trip has no place of departure or arrival, so the two ends of the pass are its first
  * and last day.
- *
- * @contract
- *   - calledBy: TripController
  */
 @Component
 public class TripListViewHelper {
@@ -120,7 +117,6 @@ public class TripListViewHelper {
      * @contract
      *   - pre: trip != null, today != null, href != null
      *   - post: the same card the list would show for this trip, with href as given
-     *   - calledBy: HomeController
      */
     public Card card(TripResponse trip, LocalDate today, String href) {
         Card card = card(trip, TripPhase.of(trip.getStartDate(), trip.getEndDate(), today), today);

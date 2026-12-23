@@ -28,7 +28,6 @@ import java.util.concurrent.TimeUnit;
  * @contract
  *   - pre: none
  *   - post: CacheManager configured with Caffeine caches
- *   - calledBy: Spring auto-configuration
  */
 @Configuration
 @EnableCaching
@@ -40,7 +39,6 @@ public class CacheConfig {
      * @contract
      *   - pre: none
      *   - post: Returns CacheManager with all configured caches
-     *   - calledBy: Spring auto-configuration
      *
      * @return Configured CacheManager
      */

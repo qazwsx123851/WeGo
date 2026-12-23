@@ -47,8 +47,6 @@ import java.util.UUID;
  *   - Requires authentication for all endpoints
  *   - A trip the user cannot open: redirect to the trip list with a message
  *   - Changing anything needs edit permission (otherwise ForbiddenException, 403)
- *   - calledBy: Web browser requests
- *   - calls: TodoService, TripService, UserService, TodoViewHelper, ViewerTime
  */
 @Controller
 @RequestMapping("/trips/{tripId}/todos")
@@ -74,8 +72,6 @@ public class TodoWebController extends BaseWebController {
      *   - pre: user is authenticated and can view the trip
      *   - post: returns todo/list with trip, board, members, canEdit, tripBase
      *   - post: an open page asking again (X-WeGo-Refresh) gets the list and its counters
-     *   - calls: TodoService#getTodosByTrip, TripService#getTrip
-     *   - calledBy: GET /trips/{tripId}/todos
      */
     @GetMapping
     public String listTodos(@PathVariable UUID tripId,
@@ -102,7 +98,6 @@ public class TodoWebController extends BaseWebController {
      *   - pre: user can edit the trip (otherwise ForbiddenException, 403)
      *   - post: htmx request: the form fragment, for the sheet
      *   - post: any other request: the todo page with the form in the open sheet
-     *   - calledBy: GET /trips/{tripId}/todos/new
      */
     @GetMapping("/new")
     public String newTodo(@PathVariable UUID tripId,
@@ -133,8 +128,6 @@ public class TodoWebController extends BaseWebController {
      *   - post: saved, htmx request: the list and its counters, and the signal that closes
      *           the sheet
      *   - post: saved, any other request: redirect to the list with a message
-     *   - calls: TodoService#createTodo
-     *   - calledBy: POST /trips/{tripId}/todos
      */
     @PostMapping
     public String createTodo(@PathVariable UUID tripId,
@@ -172,8 +165,6 @@ public class TodoWebController extends BaseWebController {
      *   - pre: user can edit the trip (otherwise ForbiddenException, 403)
      *   - post: htmx request: the form fragment filled with the todo, for the sheet
      *   - post: any other request: the todo page with that form in the open sheet
-     *   - calls: TodoService#getTodo
-     *   - calledBy: GET /trips/{tripId}/todos/{todoId}/edit
      */
     @GetMapping("/{todoId}/edit")
     public String editTodo(@PathVariable UUID tripId,
@@ -203,8 +194,6 @@ public class TodoWebController extends BaseWebController {
      *   - pre: the todo belongs to the trip (otherwise ResourceNotFoundException, 404)
      *   - pre: user can edit the trip (otherwise ForbiddenException, 403)
      *   - post: same answers as {@link #createTodo}
-     *   - calls: TodoService#updateTodo
-     *   - calledBy: POST /trips/{tripId}/todos/{todoId}
      */
     @PostMapping("/{todoId}")
     public String updateTodo(@PathVariable UUID tripId,
@@ -244,8 +233,6 @@ public class TodoWebController extends BaseWebController {
      *   - post: the todo is gone
      *   - post: htmx request: the list and its counters, and the signal that closes the sheet
      *   - post: any other request: redirect to the list with a message
-     *   - calls: TodoService#deleteTodo
-     *   - calledBy: POST /trips/{tripId}/todos/{todoId}/delete
      */
     @PostMapping("/{todoId}/delete")
     public String deleteTodo(@PathVariable UUID tripId,
@@ -277,8 +264,6 @@ public class TodoWebController extends BaseWebController {
      *   - post: the todo has the given status
      *   - post: htmx request: the list and its counters (todo/fragments :: board-update)
      *   - post: any other request: redirects to the list, so the form works without JavaScript
-     *   - calls: TodoService#updateTodo, TodoService#getTodosByTrip
-     *   - calledBy: POST /trips/{tripId}/todos/{todoId}/status
      */
     @PostMapping("/{todoId}/status")
     public String changeStatus(@PathVariable UUID tripId,
@@ -328,7 +313,6 @@ public class TodoWebController extends BaseWebController {
      *
      * @contract
      *   - post: model has trip, board, members, canEdit, tripBase
-     *   - calls: TodoService#getTodosByTrip, TodoViewHelper#board, ViewerTime#today
      */
     private void addBoard(TripResponse trip, User user, HttpServletRequest request, Model model) {
         List<TodoResponse> todos = todoService.getTodosByTrip(trip.getId(), user.getId());

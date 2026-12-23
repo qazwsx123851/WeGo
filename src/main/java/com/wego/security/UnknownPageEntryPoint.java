@@ -30,7 +30,6 @@ import java.io.IOException;
  *   - post: anything else: 404 through the error page; the address is not kept
  *           as the place to return to after signing in, and no session is left
  *           behind that this request started
- *   - calledBy: Spring Security's ExceptionTranslationFilter
  */
 public class UnknownPageEntryPoint implements AuthenticationEntryPoint {
 

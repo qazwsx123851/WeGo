@@ -30,7 +30,6 @@ import java.time.Duration;
  * @contract
  *   - pre: Spring Security dependencies are available
  *   - post: SecurityFilterChain is configured with OAuth2, CSRF, headers, and session settings
- *   - calledBy: Spring Security auto-configuration
  */
 @Configuration
 @EnableWebSecurity
@@ -89,7 +88,6 @@ public class SecurityConfig {
      *   - post: a session is kept for wego.session.signed-in-timeout once signed in
      *   - post: CSRF protection enabled with cookie-based token repository
      *   - post: Security headers configured (CSP, X-Frame-Options, etc.)
-     *   - calls: HttpSecurity methods, CustomOAuth2UserService
      */
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {

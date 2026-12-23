@@ -28,7 +28,6 @@ import java.util.regex.Pattern;
  *
  * @contract
  *   - pre: application runs with the "dev" or "e2e" profile
- *   - calledBy: developers, and the accessibility and component E2E specs
  */
 @Controller
 @Profile({"dev", "e2e"})
@@ -51,7 +50,6 @@ public class DevUiController {
      *   - post: model has "icons", the name of every icon in the sprite, in file order
      *   - post: model has "devNav", one of "trip", "global", "none"
      *   - post: returns view "dev/ui"
-     *   - calls: {@link #readIconNames()}
      */
     @GetMapping("/dev/ui")
     public String show(@RequestParam(name = "nav", defaultValue = "trip") String nav, Model model) {

@@ -46,7 +46,6 @@ import java.util.stream.Collectors;
  *                expense without a rate, and none to be had) is left for the next start
  *   - invariant: a failure never stops the application from starting; it is logged
  *   - invariant: off with wego.payments.backfill=false
- *   - calls: ExchangeRateService#rateToFix
  */
 @Slf4j
 @Component

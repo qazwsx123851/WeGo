@@ -58,7 +58,6 @@ public class TodoService {
      *   - pre: user has edit permission on trip
      *   - pre: if assigneeId provided, assignee must be a trip member
      *   - post: Todo is persisted with status=PENDING
-     *   - calledBy: TodoApiController#createTodo
      *
      * @param tripId The trip ID
      * @param request The todo creation request
@@ -116,7 +115,6 @@ public class TodoService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns list of todos with user details populated
-     *   - calledBy: TodoApiController#getTodosByTrip
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -144,7 +142,6 @@ public class TodoService {
      *   - pre: tripId != null, todoId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns todo with user details populated
-     *   - calledBy: TodoApiController#getTodo
      *
      * @param tripId The trip ID
      * @param todoId The todo ID
@@ -181,7 +178,6 @@ public class TodoService {
      *   - post: Todo is updated with non-null fields from request
      *   - post: if status changes to COMPLETED, completedAt is set
      *   - post: if status changes from COMPLETED, completedAt is cleared
-     *   - calledBy: TodoApiController#updateTodo
      *
      * @param tripId The trip ID
      * @param todoId The todo ID
@@ -262,7 +258,6 @@ public class TodoService {
      *   - pre: tripId != null, todoId != null, userId != null
      *   - pre: user has edit permission on the trip
      *   - post: Todo is deleted
-     *   - calledBy: TodoApiController#deleteTodo
      *
      * @param tripId The trip ID
      * @param todoId The todo ID
@@ -298,7 +293,6 @@ public class TodoService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns counts for each status
-     *   - calledBy: TripApiController (summary endpoint)
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting

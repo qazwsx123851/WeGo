@@ -130,10 +130,10 @@ User ─┬─< TripMember >─── Trip ──< Activity, Expense, Document, 
  * @contract
  *   - pre: user != null
  *   - post: Trip 已持久化
- *   - calls: TripRepository#save
  */
 public TripResponse createTrip(CreateTripRequest request, User user) { }
 ```
+只寫 `pre`、`post`（需要時 `throws`、`invariant`）。不寫 `calls`、`calledBy`：呼叫關係會過期，IDE 查得到。
 
 ### 其他規範
 - Service 層不存取 `HttpServletRequest`

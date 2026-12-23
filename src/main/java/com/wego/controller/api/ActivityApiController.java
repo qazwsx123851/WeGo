@@ -37,8 +37,6 @@ import java.util.UUID;
  * @contract
  *   - pre: User must be authenticated
  *   - post: All responses follow ApiResponse format
- *   - calls: ActivityService
- *   - calledBy: Frontend, external API clients
  */
 @Slf4j
 @RestController
@@ -55,7 +53,6 @@ public class ActivityApiController {
      *   - pre: User authenticated, has edit permission on trip
      *   - pre: Request body validated
      *   - post: Returns 201 with created activity
-     *   - calls: ActivityService#createActivity
      *
      * @param tripId The trip ID
      * @param request The create activity request
@@ -85,7 +82,6 @@ public class ActivityApiController {
      *   - pre: User authenticated, has view permission on trip
      *   - post: Returns 200 with list of activities
      *   - post: If day param provided, returns activities for that day only
-     *   - calls: ActivityService#getActivitiesByTrip or ActivityService#getActivitiesByDay
      *
      * @param tripId The trip ID
      * @param day Optional day filter
@@ -119,7 +115,6 @@ public class ActivityApiController {
      *   - pre: User authenticated, has edit permission on activity's trip
      *   - pre: Request body validated
      *   - post: Returns 200 with updated activity
-     *   - calls: ActivityService#updateActivity
      *
      * @param activityId The activity ID
      * @param request The update activity request
@@ -146,7 +141,6 @@ public class ActivityApiController {
      * @contract
      *   - pre: User authenticated, has edit permission on activity's trip
      *   - post: Returns 204 No Content
-     *   - calls: ActivityService#deleteActivity
      *
      * @param activityId The activity ID
      * @param principal The current user
@@ -172,7 +166,6 @@ public class ActivityApiController {
      *   - pre: User authenticated, has edit permission on trip
      *   - pre: Request body validated
      *   - post: Returns 200 with reordered activities
-     *   - calls: ActivityService#reorderActivities
      *
      * @param tripId The trip ID
      * @param request The reorder request
@@ -204,7 +197,6 @@ public class ActivityApiController {
      *   - pre: User authenticated, has view permission on trip
      *   - pre: day parameter required and >= 1
      *   - post: Returns 200 with optimization result
-     *   - calls: ActivityService#getOptimizedRoute
      *
      * @param tripId The trip ID
      * @param day The day number to optimize
@@ -241,7 +233,6 @@ public class ActivityApiController {
      *   - pre: User authenticated, has edit permission on trip
      *   - pre: Request body validated
      *   - post: Returns 200 with reordered activities
-     *   - calls: ActivityService#applyOptimizedRoute
      *
      * @param tripId The trip ID
      * @param request The apply optimization request

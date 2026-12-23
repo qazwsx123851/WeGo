@@ -8,8 +8,6 @@ import java.util.Objects;
  * @contract
  *   - pre: resourceType and resourceId are not null
  *   - post: errorCode is set to "{RESOURCE_TYPE}_NOT_FOUND"
- *   - calls: BusinessException constructor
- *   - calledBy: Service layer when entity lookup fails
  */
 public class ResourceNotFoundException extends BusinessException {
 

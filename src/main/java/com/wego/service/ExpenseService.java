@@ -77,7 +77,6 @@ public class ExpenseService {
      *   - post: an expense in another currency than the trip's has today's rate fixed on it
      *           (exchangeRate), so what it comes to in the trip's currency does not move
      *           afterwards; when no rate can be had now it stays without one
-     *   - calledBy: ExpenseApiController#createExpense
      *
      * @param tripId The trip ID
      * @param request The expense creation request
@@ -149,7 +148,6 @@ public class ExpenseService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns list of expenses with splits
-     *   - calledBy: ExpenseApiController#getExpensesByTrip
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -176,7 +174,6 @@ public class ExpenseService {
      *   - pre: expenseId != null, userId != null
      *   - pre: user has view permission on the expense's trip
      *   - post: Returns expense response
-     *   - calledBy: ExpenseWebController#showExpenseDetail, ExpenseWebController#showEditForm
      *
      * @param expenseId The expense ID
      * @param userId The ID of the requesting user
@@ -208,7 +205,6 @@ public class ExpenseService {
      *           shares; otherwise they stay as they are
      *   - post: an equally shared expense is shared among the people the request names,
      *           or, when it names none, among the people who share it now
-     *   - calledBy: ExpenseApiController#updateExpense, ExpenseWebController#updateExpense
      *
      * @param expenseId The expense ID
      * @param request The update request
@@ -349,7 +345,6 @@ public class ExpenseService {
      *   - pre: expenseId != null, userId != null
      *   - pre: user is the creator of the expense OR trip owner
      *   - post: Expense and all splits are deleted
-     *   - calledBy: ExpenseApiController#deleteExpense
      *
      * @param expenseId The expense ID
      * @param userId The ID of the user deleting
@@ -718,7 +713,6 @@ public class ExpenseService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns count of expenses in trip
-     *   - calledBy: TripController#showTripDetail
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -740,7 +734,6 @@ public class ExpenseService {
      *   - pre: tripId != null, currency != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns sum of expenses in specified currency
-     *   - calledBy: TripController#showTripDetail
      *
      * @param tripId The trip ID
      * @param currency The currency code (e.g., "TWD")
@@ -763,8 +756,6 @@ public class ExpenseService {
      *   - pre: tripId != null, activityId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: returns list of expenses for the activity
-     *   - calls: ExpenseRepository#findByTripIdAndActivityId
-     *   - calledBy: TripController#showActivityDetail
      *
      * @param tripId The trip ID
      * @param activityId The activity ID

@@ -16,7 +16,6 @@ import java.util.UUID;
  * @contract
  *   - invariant: pure — no repository, no clock, no rounding
  *   - invariant: the balances add up to zero
- *   - calledBy: SettlementService, ExpenseAggregator
  */
 public final class Balances {
 

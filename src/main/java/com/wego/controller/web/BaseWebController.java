@@ -35,7 +35,6 @@ import java.util.UUID;
  * @contract
  *   - pre: UserService and TripService must be injected
  *   - post: Provides shared utility methods to subclasses
- *   - calledBy: All Web Controllers
  */
 @Slf4j
 public abstract class BaseWebController {
@@ -228,7 +227,6 @@ public abstract class BaseWebController {
      *
      * @contract
      *   - post: redirects to /trips with the flash error {@link #TRIP_NOT_FOUND}
-     *   - calls: {@link #redirectWithError(String, String)}
      *
      * @return The view name
      */

@@ -39,7 +39,6 @@ import java.util.UUID;
  * @contract
  *   - invariant: a message says what to do, in the page's language; it is shown under the
  *                field it belongs to
- *   - calledBy: ExpenseWebController
  */
 @Data
 public class ExpenseForm {

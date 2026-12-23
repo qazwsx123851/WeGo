@@ -22,8 +22,6 @@ import java.time.LocalDate;
  * @contract
  *   - pre: User may or may not be authenticated (public endpoint)
  *   - post: Returns standardized ApiResponse format
- *   - calls: WeatherService
- *   - calledBy: Frontend API calls
  *
  * @see WeatherService
  */
@@ -46,7 +44,6 @@ public class WeatherApiController {
      *   - pre: lng between -180 and 180
      *   - pre: date is valid ISO date format (YYYY-MM-DD)
      *   - post: Returns WeatherResponse (may indicate unavailability if date > 5 days)
-     *   - calls: WeatherService#getWeatherForDate
      *
      * @param lat Latitude of the location
      * @param lng Longitude of the location
@@ -83,7 +80,6 @@ public class WeatherApiController {
      *   - pre: lat between -90 and 90
      *   - pre: lng between -180 and 180
      *   - post: Returns list of forecasts for next 5 days
-     *   - calls: WeatherService#getFullForecast
      *
      * @param lat Latitude of the location
      * @param lng Longitude of the location

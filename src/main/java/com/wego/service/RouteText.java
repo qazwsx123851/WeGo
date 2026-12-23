@@ -10,9 +10,6 @@ import java.math.RoundingMode;
  * How the pages word a stop and the way to it: 「停留 90 分」「步行 6 分，450 m」.
  *
  * One place, so the overview and the route page say the same thing about the same stop.
- *
- * @contract
- *   - calledBy: TripOverviewViewHelper, RouteViewHelper
  */
 public final class RouteText {
 

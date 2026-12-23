@@ -1,0 +1,97 @@
+做法：每一項先有測試（缺陷是「先寫會失敗的測試」），改完跑相關測試，一項一個提交。每一節結束跑整套 Java 測試。行號是 2026-12-23 掃描時的位置，改動之後會移動。
+
+本機跑測試：`export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home PATH="/opt/homebrew/opt/openjdk@17/bin:$PATH"`，再 `./mvnw -B test -Dskip.frontend=true -Dspring.profiles.active=test`。
+
+## 0. 規則
+
+- [x] 0.1 `CLAUDE.md`「方法契約」：只寫 `pre`／`post`（需要時 `throws`、`invariant`），不寫 `calls`、`calledBy`；`docs/ai-coding-guidelines.md` 與 `docs/setup-guide.md` 的同一段也改了
+- [x] 0.2 刪掉現有的 `calledBy:` 與 `calls:`（158 個檔、587 行，含續行；只剩這兩項的 `@contract` 標頭一併拿掉）。三處寫著原因的改成說明文字留下：`KnownPages`、`ShareViewerFilter`（不是 bean 的原因）、`DemoActivityController#demoWeather`
+
+## 1. 先修的缺陷
+
+- [ ] 1.1 `BaseWebController#loadTrip`（:86）接住所有 `Exception` 回 `null`：資料庫錯誤也顯示成「找不到行程」。只接「找不到」與「沒權限」
+- [ ] 1.2 `TripService:362、369` 從類別裡呼叫自己的 `@Async deleteStorageFilesAsync`（:381）：不經過代理，實際在刪除的交易裡同步執行。搬到另一個 bean（和 5.1 的封面圖一起）
+- [ ] 1.3 Google Maps 的錯誤碼對不上：client 丟 `NO_ROUTE`、`NOT_FOUND`（`GoogleMapsClientImpl:303、319、533、601`），`DirectionApiController:192`、`PlaceApiController:317`、`GlobalExceptionHandler:218` 比對的是 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`；`DirectionApiControllerTest:355` mock 了一個 client 從來不丟的代碼
+- [ ] 1.4 分攤的尾數：只有均分處理（`ExpenseService:423–535`）；依比例與依份數各自四捨五入，總和可能不等於金額
+- [ ] 1.5 自訂分攤驗證兩次、標準不同（`ExpenseService:392` 要完全相等、丟 `BusinessException`；`:580` 容許 0.01、丟 `ValidationException`）
+- [ ] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
+- [ ] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
+- [ ] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
+- [ ] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）
+- [ ] 1.10 `ExchangeRateApiController:145` 負數金額丟 `IllegalArgumentException`，沒有 handler，變成 500（應該是 400）
+- [ ] 1.11 （先複核）`batchCalculateTransport`（:299，重新排序與最短順序會用到）蓋掉手動輸入的飛機與鐵路時間，只有 :403 會保留
+- [ ] 1.12 （先複核）`Thread.sleep(100)` 在 `@Transactional` 的請求裡（`ActivityService:661` 呼叫批次方法），期間佔著資料庫連線
+- [ ] 1.13 （先複核）Google client 把「沒有路線」「找不到地點」算成失敗（:345、:546），連續五次有效的否定回答會打開斷路器
+- [ ] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
+- [ ] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
+- [ ] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）
+
+## 2. 測試支援
+
+- [ ] 2.1 共用的測試資料：`User`、`UserPrincipal`、`TripResponse`（`User.builder()` 72 處、`new UserPrincipal(` 58 處、`"test@example.com"` 73 處）
+- [ ] 2.2 web 測試的輔助方法：`oidcLogin()`（10 個檔）、`body(...)`（15）、`htmx(...)`（6）、`sheetDoneMessage(...)`（5）、`base()`（4）、`asViewer()`（3）；舊腳本名稱的檢查收進 `LayoutAssertions`
+- [ ] 2.3 補沒有測試的分支：`TripService` 的封面圖三個方法與 `getUserTrips`、`FileValidationUtils`（副檔名與內容不符、WebP、太短的檔）、`ParticipantResolver`（暫時成員、不認識的人）
+- [ ] 2.4 `ShareLinkIntegrationTest:46`、`OfflineReadingIntegrationTest:80` 說「H2 建不出 activities」而略過三個頁面：這個限制在 Spring Boot 升級時修掉了，補上那三頁
+- [ ] 2.5 `TestSecurityConfig` 重寫了一份授權規則（而且對 `/api/weather/**` 忽略 CSRF，正式的沒有）：改成用正式的 `SecurityConfig`
+
+## 3. 一條規則只寫一次
+
+- [ ] 3.1 換算成行程貨幣：`SettlementService:430–475`、`StatisticsCacheDelegate:185–205`、`PersonalExpenseService:561` 三份，失敗時都悄悄用原金額。收成一個物件，失敗是明確的結果；`StatisticsCacheDelegate:138–180` 為了帶換算後的金額而造出游離的 entity，改成值物件
+- [ ] 3.2 `SplitCalculator`：四種分法各一個實作，尾數與驗證各一處（含 1.4、1.5）；`ExpenseForm` 的份數算術（:208、:325）也用它
+- [ ] 3.3 交通：三個方法（:86、:299、:403）共用一個「算一段」的函式與一個計數物件；「清掉並標成不適用」的四行收成一個方法；速度放進 `TransportMode`（`TransportCalculationService:50` 與 `MockGoogleMapsClient:40` 的大眾運輸是 25 對 30）
+- [ ] 3.4 `CircuitBreaker` 一個類別（`GoogleMapsClientImpl:814`、`GeminiClientImpl:287`、`ExchangeRateApiClient:234` 各一份）；client 重複的三段 catch 收成一個包裝
+- [ ] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
+- [ ] 3.6 權限：`PermissionChecker` 加 `requireView`／`requireEdit`／`requireOwner`，取代 service 裡 63 個 `if (!permissionChecker…)`；訊息統一；`BaseWebController#canEdit` 改用 `Role#canEdit` 與 `TripResponse.currentUserRole`
+- [ ] 3.7 外部服務的例外：共同的父類別加原因的 enum，controller 不再比對字串（1.3 的結構性修法）；controller 不直接接 `GoogleMapsException`、`StorageException`
+- [ ] 3.8 429：`PlaceApi`×2、`DirectionApi`×1、`ExchangeRateApi`×4、`WeatherApi`×2 手寫的回應改丟 `RateLimitedException`；代碼統一（現在有 `RATE_LIMIT_EXCEEDED` 與 `RATE_LIMITED` 兩個）
+- [ ] 3.9 日期文字：日期格式在約七個 ViewHelper 各定義一次、星期四個，收成一個類別
+- [ ] 3.10 小的重複：`blankToNull` 6 份、demo controller 重新宣告的 `isHtmx` 2 份、`InviteController:158` 與 `ShareController:100` 的 token 檢查、`PersonalExpenseService` 的回應組裝 3 份、`ExpenseService` 的回應組裝 2 份（:618、:663）、`ExpenseViewHelper` 與 `PersonalExpenseViewHelper` 的依日分組
+
+## 4. HTTP 層
+
+- [ ] 4.1 三份一樣的 `requireEdit`（`Activity:595`、`Expense:378`、`Todo:320`）與 `tripBase` 搬進基底類別
+- [ ] 4.2 `openTrip(tripId, principal)`：回傳帶著使用者、行程、角色的物件，開不了就丟專用的例外，`WebExceptionHandler` 用現有的轉向與訊息回答（htmx 的 `HX-Redirect` 要保留）。57 個 handler 改用它；分享連結的訪客與 demo controller 要照顧到
+- [ ] 4.3 「不能編輯」統一成一種回答（現在是 403 頁、帶訊息轉向、不帶訊息轉向三種）
+- [ ] 4.4 基底類別加「存好了」與「抽屜或整頁」；五個 controller 的 `saved`／`changed`／`form`（6–8 個參數）改用它們
+- [ ] 4.5 欄位錯誤轉成 `xxxError` 的迴圈（`Activity:641`、`Expense:436`、`Personal:387`、`Todo#addFieldErrors`）收成一個
+- [ ] 4.6 流程搬進 service：封面圖的上傳、更新、刪舊檔（`TripController:200–217、322–342`）；找或建地點再建站點（`Activity:192、300`）；`PlaceApi`／`DirectionApi` 裡的快取與直接呼叫 client；`DocumentApi:186–188` 自己組儲存路徑
+- [ ] 4.7 `getActivity`／`getExpense` 的簽章加 `tripId`（controller 的 `stopOf`／`expenseOf` 就不用了）；UUID 參數的順序統一成（行程、對象、使用者）
+- [ ] 4.8 刪掉和 advice 重複的 catch：`PlaceApi:131、195`、`DirectionApi:127` 與兩個 `handleGoogleMapsException`
+- [ ] 4.9 「這一區可以沒有」的 catch 三種做法收成一個輔助方法（要留 stack trace）：`Expense:366`、`Settlement:158`、`Personal:411`、`TripOverviewModel:105`、`Activity:550`、`DemoActivity:127`、`Member:485、491`
+- [ ] 4.10 `PersonalExpenseApi` 的更新與刪除（:145、:175）忽略路徑上的 `tripId`
+
+## 5. 拆類別、刪掉沒人用的程式
+
+- [ ] 5.1 `TripService`：`TripDeletion`（八個只給刪除用的 repository）、`CoverImageService`（:628–767，含 1.2）
+- [ ] 5.2 `ExpenseService`：拿掉沒用到的 `userRepository` 與沒人呼叫的 `validateSplitUserIds(List, UUID)`（:544）；`updateExpense` 三次「刪分攤、造一個假的建立請求、重建」收成一個方法
+- [ ] 5.3 `ChatService`：組行程資料的那一半（:312–608）搬到 `TripContextBuilder`
+- [ ] 5.4 `DocumentService`：回應的組裝與簽名網址（:80–97、:516）各自一個類別；`buildDocumentResponses(docs, includeSignedUrls)` 的旗標拿掉
+- [ ] 5.5 `GoogleMapsClientImpl`（840 行）依 API 家族分開
+- [ ] 5.6 沒人呼叫的：`TransportCalculationService#recalculateForActivityAndNext`（:581）、`ActivityService#recalculateAllTransportAsync`（:682）、`Place#distanceTo`、`Expense`／`PersonalExpense#getAmountInBaseCurrency`；`e2e` fixtures 13 個沒人用的 export
+- [ ] 5.7 （先確認沒有外部使用者）前端沒有用到的 API：directions、exchange-rates、weather、statistics、auth——只列出來，不刪
+
+## 6. 套件
+
+- [ ] 6.1 `service/` 的 `*ViewHelper`、`CategoryLook`、`RouteText` → `view/`
+- [ ] 6.2 `TripEventHub`、`TripListener`、`TripChanged`、`TripArea` → `events/`
+- [ ] 6.3 `DemoDataProvider` → `demo/`；`PaymentBackfill` → `migration/`
+- [ ] 6.4 `config/` 的 `RateLimitConfig` 裡的 filter 與 `DemoWriteFilter`、`exception/WebExceptionHandler` 與 `controller/web/ErrorPage` 放到 web 層同一處
+- [ ] 6.5 改名：`GlobalExceptionHandler` → `ApiExceptionHandler`；`StatisticsCacheDelegate` → `StatisticsCalculator`
+- [ ] 6.6 `ParticipantInfo` 搬到 `domain`（`ExpenseAggregator` 現在 import `service`）
+- [ ] 6.7 一個檢查套件依賴方向的測試
+- [ ] 6.8 文件：`docs/software-design-document.md` 2.3 節（列著不存在的 `dto/mapper/`、`enum/`、`AuthController`）、`CLAUDE.md` 與 `docs/CONTRIB.md` 裡提到的類別位置
+
+## 7. 前端、模板、E2E
+
+- [ ] 7.1 頁面自己送寫入的共用函式（`route.js:127–153`、`documents.js:94–136`：CSRF、`tabHeaders()`、`HX-Request`、`ownWrite()`、轉去登入、狀態訊息）
+- [ ] 7.2 `messageForStatus` 從 `htmx-setup.js` 搬到 `lib/`；網路錯誤的文字一份（`route.js:37`、`htmx-setup.js:35`）
+- [ ] 7.3 `pages/assistant.js`（`setupAssistant` 253 行）分成回覆解析、訊息的 DOM、傳輸、控制
+- [ ] 7.4 小的重複：送出鈕的尋找（3 份）、有按修飾鍵的點擊（3 份）、`FOCUSABLE`（`live.js:62` 與 `focus.js:23` 已經不同）、沒用到的 `/* global WeGo */`
+- [ ] 7.5 模板：抽屜表單的「取消＋儲存」（8 個表單）收進 `fragments/ui/sheet`；幣別選單（`expense/fragments.html:299`、`personal-fragments.html:147`）；暫時成員的頭像（5 處手寫）加進 `card :: avatar`
+- [ ] 7.6 E2E：`expectOpen`、`expectClosed`、`markDocument`、`isSameDocument`（各 6 個 spec）、`path()`（9 個、兩種意思）、等 `data-app-js` 的那一行（80 次）收進 fixtures；`apiPost`／`apiPut` 合一
+
+## 8. 收尾
+
+- [ ] 8.1 整套 Java 測試、JS 單元測試（`npm test`）、`npm run build` 後輸出一起提交
+- [ ] 8.2 E2E（Chromium）
+- [ ] 8.3 這份清單每一項寫上結果；沒做的寫明原因

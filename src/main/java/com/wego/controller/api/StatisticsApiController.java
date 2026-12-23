@@ -20,7 +20,6 @@ import java.util.UUID;
  * @contract
  *   - pre: User must be authenticated
  *   - pre: User must have view permission on trip
- *   - calledBy: API clients (the pages render their statistics on the server: ExpenseChartViewHelper)
  */
 @Slf4j
 @RestController
@@ -37,7 +36,6 @@ public class StatisticsApiController {
      *   - pre: tripId is valid UUID
      *   - pre: user has view permission on trip
      *   - post: Returns category breakdown with percentages
-     *   - calledBy: API clients
      *
      * @param tripId The trip ID
      * @param currentUser The authenticated user
@@ -63,7 +61,6 @@ public class StatisticsApiController {
      *   - pre: tripId is valid UUID
      *   - pre: user has view permission on trip
      *   - post: Returns daily expense trend
-     *   - calledBy: API clients
      *
      * @param tripId The trip ID
      * @param currentUser The authenticated user
@@ -89,7 +86,6 @@ public class StatisticsApiController {
      *   - pre: tripId is valid UUID
      *   - pre: user has view permission on trip
      *   - post: Returns member statistics with balances
-     *   - calledBy: API clients
      *
      * @param tripId The trip ID
      * @param currentUser The authenticated user

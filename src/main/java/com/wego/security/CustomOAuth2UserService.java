@@ -25,8 +25,6 @@ import java.util.Optional;
  * @contract
  *   - pre: OAuth2UserRequest contains valid provider info
  *   - post: Returns UserPrincipal wrapping persisted User entity
- *   - calls: UserRepository#findByProviderAndProviderId, UserRepository#save
- *   - calledBy: Spring Security OAuth2 login flow
  */
 @Service
 @RequiredArgsConstructor
@@ -45,7 +43,6 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
      *   - pre: userRequest != null, contains valid OAuth2 token
      *   - post: User is persisted/updated in database
      *   - post: Returns UserPrincipal with User entity and OAuth attributes
-     *   - calls: DefaultOAuth2UserService#loadUser, processOAuth2User
      *
      * @param userRequest The OAuth2 user request from Spring Security
      * @return UserPrincipal wrapping the persisted User
@@ -70,7 +67,6 @@ public class CustomOAuth2UserService extends DefaultOAuth2UserService {
      *   - pre: attributes contains required fields (sub, email, name)
      *   - post: User is created if new; a returning user keeps their nickname
      *           and gets the current avatar
-     *   - calls: UserRepository#findByProviderAndProviderId, UserRepository#save
      *
      * @param provider The OAuth2 provider (e.g., "google")
      * @param attributes The user attributes from the OAuth2 provider

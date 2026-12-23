@@ -38,8 +38,6 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - invariant: no method reads the clock, the request or a repository
- *   - calledBy: DocumentWebController, DemoDocumentController, GlobalDocumentController,
- *               TripOverviewViewHelper
  */
 @Component
 public class DocumentViewHelper {

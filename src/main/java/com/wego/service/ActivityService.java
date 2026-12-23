@@ -38,8 +38,6 @@ import java.util.stream.Collectors;
  *
  * @contract
  *   - invariant: All operations check user permissions before execution
- *   - calledBy: ActivityApiController
- *   - calls: ActivityRepository, PlaceRepository, PermissionChecker
  */
 @Slf4j
 @Service
@@ -60,8 +58,6 @@ public class ActivityService {
      *   - pre: activityId != null, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activity details with place information
-     *   - calls: PermissionChecker#canView, ActivityRepository#findById, PlaceRepository#findById
-     *   - calledBy: TripController#showActivityDetail
      *
      * @param activityId The activity ID
      * @param userId The user ID performing the operation
@@ -98,8 +94,6 @@ public class ActivityService {
      *   - pre: User must have edit permission on the trip
      *   - pre: Place with placeId must exist
      *   - post: Activity is persisted with auto-assigned sortOrder
-     *   - calls: PermissionChecker#canEdit, PlaceRepository#findById, ActivityRepository#save
-     *   - calledBy: ActivityApiController#createActivity
      *
      * @param tripId The trip ID
      * @param request The create activity request
@@ -165,8 +159,6 @@ public class ActivityService {
      *   - pre: tripId != null, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activities ordered by day and sortOrder
-     *   - calls: PermissionChecker#canView, ActivityRepository#findByTripIdOrderByDayAscSortOrderAsc
-     *   - calledBy: ActivityApiController#getActivities
      *
      * @param tripId The trip ID
      * @param userId The user ID performing the operation
@@ -193,8 +185,6 @@ public class ActivityService {
      *   - pre: tripId != null, day >= 1, userId != null
      *   - pre: User must have view permission on the trip
      *   - post: Returns activities for the day ordered by sortOrder
-     *   - calls: PermissionChecker#canView, ActivityRepository#findByTripIdAndDayOrderBySortOrderAsc
-     *   - calledBy: ActivityApiController#getActivities
      *
      * @param tripId The trip ID
      * @param day The day number
@@ -224,8 +214,6 @@ public class ActivityService {
      *   - pre: If placeId is provided, the place must exist
      *   - post: Activity is updated with provided fields only
      *   - post: updatedAt is set
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#findById, ActivityRepository#save
-     *   - calledBy: ActivityApiController#updateActivity
      *
      * @param activityId The activity ID
      * @param request The update activity request
@@ -318,8 +306,6 @@ public class ActivityService {
      *   - pre: activityId != null, userId != null
      *   - pre: User must have edit permission on the activity's trip
      *   - post: Activity is deleted
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#findById, ActivityRepository#delete
-     *   - calledBy: ActivityApiController#deleteActivity
      *
      * @param activityId The activity ID
      * @param userId The user ID performing the operation
@@ -352,8 +338,6 @@ public class ActivityService {
      *   - pre: User must have edit permission on the trip
      *   - pre: activityIds must contain all activities for the day
      *   - post: Activities are reordered according to activityIds order
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#findByTripIdAndDayOrderBySortOrderAsc
-     *   - calledBy: ActivityApiController#reorderActivities
      *
      * @param tripId The trip ID
      * @param request The reorder request
@@ -419,8 +403,6 @@ public class ActivityService {
      *   - pre: tripId != null, day >= 1, userId != null
      *   - pre: user has view permission on the trip
      *   - post: returns optimization result (does NOT modify database)
-     *   - calls: PermissionChecker#canView, RouteOptimizer#optimize
-     *   - calledBy: ActivityApiController#getOptimizedRoute
      *
      * @param tripId The trip ID
      * @param day The day number to optimize
@@ -484,8 +466,6 @@ public class ActivityService {
      *   - pre: user has edit permission on the trip
      *   - pre: optimizedOrder contains all activity IDs for the day
      *   - post: activities reordered according to optimizedOrder
-     *   - calls: PermissionChecker#canEdit, ActivityRepository#saveAll
-     *   - calledBy: ActivityApiController#applyOptimizedRoute
      *
      * @param tripId The trip ID
      * @param day The day number
@@ -607,8 +587,6 @@ public class ActivityService {
      * @contract
      *   - pre: saved != null and already persisted
      *   - post: Next activity's transport info updated if exists
-     *   - calls: TransportCalculationService#calculateTransportFromPrevious
-     *   - calledBy: createActivity
      *
      * @param saved The newly created/updated activity
      */
@@ -636,8 +614,6 @@ public class ActivityService {
      *   - pre: maxApiCalls > 0
      *   - post: All activities in trip have transport info recalculated
      *   - post: Returns RecalculationResult with statistics
-     *   - calls: PermissionChecker#canEdit, TransportCalculationService#batchRecalculateWithRateLimit
-     *   - calledBy: TripController#recalculateTransport
      *
      * @param tripId The trip ID
      * @param userId The user ID performing the operation
@@ -674,8 +650,6 @@ public class ActivityService {
      *   - pre: tripId != null, userId != null, maxApiCalls > 0
      *   - post: All activities have transport times recalculated asynchronously
      *   - post: Returns CompletableFuture with RecalculationResult
-     *   - calls: recalculateAllTransport (synchronous)
-     *   - calledBy: ActivityWebController#recalculateTransport (AJAX path)
      */
     @Async("transportExecutor")
     @Transactional

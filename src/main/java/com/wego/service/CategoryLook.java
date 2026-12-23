@@ -12,9 +12,6 @@ import java.util.Locale;
  * One place for the rebuilt pages, so a restaurant is the same orange fork on the route,
  * in the expense list and on the overview (docs/ui-design-guide.md, 「路線色」).
  *
- * @contract
- *   - calledBy: view helpers
- *
  * @param icon the icon's name
  * @param line the line colour's name
  * @param label what the category is called

@@ -64,7 +64,6 @@ public class InviteLinkService {
      *   - pre: user must be able to invite (OWNER or EDITOR)
      *   - pre: request.role != OWNER
      *   - post: InviteLink is created with secure random token
-     *   - calledBy: TripApiController#createInviteLink
      *
      * @param tripId The trip ID
      * @param request The invite link creation request
@@ -113,7 +112,6 @@ public class InviteLinkService {
      *   - pre: trip must not be at member limit
      *   - post: User is added to trip with link's role
      *   - post: Link's useCount is incremented
-     *   - calledBy: AuthController#acceptInvite
      *
      * @param token The invite token
      * @param userId The accepting user ID
@@ -165,7 +163,6 @@ public class InviteLinkService {
      *          whoever holds the token can join with the link's role. A viewer who could read
      *          the links could leave the trip and come back as an editor.
      *   - post: Returns list of non-expired invite links
-     *   - calledBy: TripApiController#getActiveInviteLinks, MemberWebController#addEveryone
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -191,7 +188,6 @@ public class InviteLinkService {
      *   - pre: linkId != null, userId != null
      *   - pre: user must be able to manage members (OWNER only)
      *   - post: Invite link is deleted
-     *   - calledBy: TripApiController#deleteInviteLink
      *
      * @param linkId The invite link ID
      * @param userId The requesting user ID
@@ -216,7 +212,6 @@ public class InviteLinkService {
      * @contract
      *   - pre: token != null
      *   - post: returns InvitePageData with error message if invalid, or full page data if valid
-     *   - calledBy: InviteController#showInvitePage
      *
      * @param token The invite token
      * @param userId The authenticated user's ID (nullable if user not found)
@@ -282,7 +277,6 @@ public class InviteLinkService {
      * @contract
      *   - pre: token != null
      *   - post: returns Optional containing trip ID if token exists
-     *   - calledBy: InviteController#acceptInvite (for redirect on duplicate member)
      *
      * @param token The invite token
      * @return Optional containing the trip ID

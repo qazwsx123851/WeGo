@@ -92,7 +92,6 @@ public class DemoDataProvider {
      *   - pre: today != null
      *   - post: every date in the returned provider's data is relative to today: the trip
      *           runs from the day before today to two days after it
-     *   - calledBy: the demo controllers that know the reader's day
      *
      * @param today the day it is for the reader
      * @return a provider whose data is dated around that day
@@ -186,7 +185,6 @@ public class DemoDataProvider {
      * @contract
      *   - post: each document's fileUrl is a sample file served by this application
      *           (static/images/demo); nothing is in the storage
-     *   - calledBy: DemoDocumentController, DemoTripController
      */
     public List<DocumentResponse> getDemoDocuments() {
         return List.of(

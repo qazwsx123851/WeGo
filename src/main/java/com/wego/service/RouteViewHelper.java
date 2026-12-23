@@ -30,9 +30,6 @@ import java.util.stream.Collectors;
  *
  * The real page and the demo page both build their model here, so the same template works
  * for both; only where the stops come from differs.
- *
- * @contract
- *   - calledBy: ActivityWebController, DemoActivityController
  */
 @Component
 public class RouteViewHelper {

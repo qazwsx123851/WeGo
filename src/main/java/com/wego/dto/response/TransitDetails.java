@@ -14,7 +14,6 @@ import lombok.NoArgsConstructor;
  * @contract
  *   - Only populated when travel mode is TRANSIT
  *   - All fields are optional (may be null)
- *   - calledBy: DirectionResult
  *
  * @see DirectionResult
  * @see <a href="https://developers.google.com/maps/documentation/routes/transit-route">Routes API Transit</a>

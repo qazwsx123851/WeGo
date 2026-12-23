@@ -133,7 +133,6 @@ public class Expense {
      *   - post: null when no rate was fixed (the expense is in the trip's currency, or the
      *           rate could not be had when it was recorded): the caller converts at today's
      *   - post: otherwise part × rate, to 2 decimal places
-     *   - calledBy: SettlementService, StatisticsCacheDelegate
      *
      * @param part an amount in this expense's currency
      * @return the amount in the trip's currency, or null

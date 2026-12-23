@@ -36,7 +36,7 @@ import java.util.regex.Pattern;
  * (their own spending, asking the assistant).
  *
  * Runs inside Spring Security's chain, after the session's context is loaded and CSRF is
- * checked, before access is decided.
+ * checked, before access is decided. Not a bean of its own: SecurityConfig creates it.
  *
  * @contract
  *   - post: no share link opened for the trip in this session: the request goes on unchanged
@@ -48,7 +48,6 @@ import java.util.regex.Pattern;
  *   - post: the link was taken back: the session forgets it; a page request from someone
  *           not signed in is sent to {@link #ENDED_URL}, anything else goes on unchanged
  *   - post: without a PermissionChecker (a test of one controller) the filter does nothing
- *   - calledBy: SecurityConfig (created there, not a bean of its own)
  */
 public class ShareViewerFilter extends OncePerRequestFilter {
 

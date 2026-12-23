@@ -16,7 +16,6 @@ import java.util.UUID;
  *
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
- *   - calledBy: ExpenseService, SettlementService
  */
 @Repository
 public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID> {
@@ -53,7 +52,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
      *
      * @contract
      *   - post: each trip once; empty once every trip has been converted
-     *   - calledBy: PaymentBackfill
      *
      * @return the ids of those trips
      */
@@ -96,7 +94,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
      * @contract
      *   - pre: userId != null, tripId != null
      *   - post: Returns all splits where the user is a split participant in the trip
-     *   - calls: JOIN ExpenseSplit es with Expense e
      */
     @Query("SELECT es.id AS splitId, es.amount AS amount, " +
            "e.id AS tripExpenseId, e.description AS description, " +
@@ -131,7 +128,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
      * @contract
      *   - pre: userId != null, tripId != null
      *   - post: Returns true if any split exists for this user in the trip
-     *   - calledBy: GhostMemberService#removeGhostMember
      *
      * @param userId The participant UUID (User.id or GhostMember.id)
      * @param tripId The trip ID
@@ -148,7 +144,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
      * @contract
      *   - pre: Must be called within a @Transactional context
      *   - post: All matching splits have userId updated
-     *   - calledBy: GhostMemberService#mergeGhostToUser
      *
      * @param tripId The trip ID
      * @param oldUserId The UUID to replace (ghost member)
@@ -170,7 +165,6 @@ public interface ExpenseSplitRepository extends JpaRepository<ExpenseSplit, UUID
      * @contract
      *   - pre: Must be called after updateUserIdForTrip within the same transaction
      *   - post: Returns splits grouped by expenseId where userId appears more than once
-     *   - calledBy: GhostMemberService#mergeGhostToUser
      *
      * @param userId The merged user's UUID
      * @param tripId The trip ID

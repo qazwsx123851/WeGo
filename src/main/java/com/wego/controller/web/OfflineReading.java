@@ -43,7 +43,6 @@ import java.util.regex.Pattern;
  *   - invariant: nothing is marked when the feature is off or nobody is signed in;
  *                a share link's reader counts as nobody
  *   - invariant: the header never contains the person's id itself
- *   - calledBy: Spring MVC, after a controller has chosen its view
  */
 @Component
 @RequiredArgsConstructor

@@ -19,10 +19,6 @@ import java.util.concurrent.Semaphore;
  * per destination. When the pool is full the question is refused at once, with the same
  * answer as when the model is down. The sample trip gets a part of the pool only, so
  * visitors cannot keep members from their assistant.
- *
- * @contract
- *   - calls: ChatService#answer, ChatService#abandon
- *   - calledBy: ChatStreamApiController
  */
 @Slf4j
 @Service

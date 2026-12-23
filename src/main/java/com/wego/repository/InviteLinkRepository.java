@@ -18,7 +18,6 @@ import java.util.UUID;
  * @contract
  *   - pre: All parameters must be non-null unless marked Optional
  *   - post: Returns Optional.empty() when no match found
- *   - calledBy: InviteLinkService
  */
 @Repository
 public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
@@ -29,7 +28,6 @@ public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
      * @contract
      *   - pre: token != null
      *   - post: Returns Optional containing link if found
-     *   - calledBy: InviteLinkService#acceptInvite
      *
      * @param token The invite token
      * @return Optional containing the invite link if found
@@ -42,7 +40,6 @@ public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: Returns list of invite links, may be empty
-     *   - calledBy: TripService#getInviteLinks
      *
      * @param tripId The trip ID
      * @return List of invite links
@@ -55,7 +52,6 @@ public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: Returns list of valid (non-expired) invite links
-     *   - calledBy: TripService#getActiveInviteLinks
      *
      * @param tripId The trip ID
      * @param now The current timestamp
@@ -70,7 +66,6 @@ public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
      * @contract
      *   - pre: token != null
      *   - post: Returns true if token exists
-     *   - calledBy: InviteLinkService (for uniqueness check)
      *
      * @param token The invite token
      * @return true if token exists
@@ -82,7 +77,6 @@ public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
      *
      * @contract
      *   - post: All links with expiresAt <= now are deleted
-     *   - calledBy: Scheduled cleanup task
      *
      * @param now The current timestamp
      * @return Number of deleted links
@@ -97,7 +91,6 @@ public interface InviteLinkRepository extends JpaRepository<InviteLink, UUID> {
      * @contract
      *   - pre: tripId != null
      *   - post: All invite links for trip are deleted
-     *   - calledBy: TripService#deleteTrip
      *
      * @param tripId The trip ID
      */

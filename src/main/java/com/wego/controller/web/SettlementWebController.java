@@ -35,7 +35,6 @@ import java.util.UUID;
  *   - invariant: every address needs a signed-in member of the trip; marking and taking
  *                back need the right to edit it (SettlementService checks)
  *   - invariant: an htmx request gets the fragment, any other request a redirect to the page
- *   - calls: SettlementService, SettlementViewHelper
  */
 @Controller
 @RequestMapping("/trips/{tripId}/settlement")
@@ -59,7 +58,6 @@ public class SettlementWebController extends BaseWebController {
      * @contract
      *   - pre: the user is a member of the trip
      *   - post: the payments still to be made and the ones that were recorded
-     *   - calls: SettlementService#calculateSettlement, #getPayments
      */
     @GetMapping
     public String showSettlement(@PathVariable UUID tripId,
@@ -88,7 +86,6 @@ public class SettlementWebController extends BaseWebController {
      *   - post: when the trip no longer asks for that payment (it was marked a moment ago,
      *           or an expense changed since the page was loaded), nothing is recorded and
      *           the board says so
-     *   - calls: SettlementService#recordPayment
      */
     @PostMapping("/settle")
     public String markPaid(@PathVariable UUID tripId,
@@ -117,7 +114,6 @@ public class SettlementWebController extends BaseWebController {
      *   - pre: the user may edit the trip
      *   - post: htmx → the board as it now is; otherwise a redirect to the page
      *   - post: a payment that is already gone changes nothing, and is no error
-     *   - calls: SettlementService#removePayment
      */
     @PostMapping("/unsettle")
     public String takeBack(@PathVariable UUID tripId,

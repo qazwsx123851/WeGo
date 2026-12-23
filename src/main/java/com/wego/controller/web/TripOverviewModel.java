@@ -27,11 +27,6 @@ import java.util.function.Supplier;
  * The overview is the page under more than one address: the trip itself, and the sheets
  * that open over it (the members, the trip's settings). Each of their controllers shows the
  * same page, so the model is built here once.
- *
- * @contract
- *   - calledBy: TripController, MemberWebController
- *   - calls: TripViewHelper#phaseOf, TripOverviewViewHelper#build and the services of what
- *            the trip's phase shows
  */
 @Component
 @RequiredArgsConstructor

@@ -29,8 +29,6 @@ import java.util.UUID;
  *
  * @contract
  *   - invariant: pure — no repository, no clock; "today" is handed in
- *   - calledBy: ExpenseWebController, PersonalExpenseWebController, the demo controllers,
- *               TripOverviewViewHelper
  */
 @Component
 public class ExpenseChartViewHelper {

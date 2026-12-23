@@ -52,7 +52,6 @@ import java.util.UUID;
  *   - invariant: a personal expense is seen and changed by the person who recorded it only
  *   - invariant: an htmx request gets a fragment, any other request the page or a redirect
  *   - invariant: no message of an exception is shown to the user
- *   - calls: PersonalExpenseService, PersonalExpenseViewHelper
  */
 @Slf4j
 @Controller
@@ -83,7 +82,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      *   - post: the total against the budget, the spending by category and by day, and
      *           the rows day by day
      *   - post: when the figures cannot be loaded the page still opens and says so
-     *   - calls: PersonalExpenseService#getPersonalExpenses, #getPersonalSummary
      */
     @GetMapping(value = "/expenses", params = "tab=personal")
     public String showPersonal(@PathVariable UUID tripId,
@@ -147,7 +145,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: an expense without a name is called after its category
      *   - post: saved: the page's content (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#createPersonalExpense
      */
     @PostMapping("/personal-expenses")
     public String createExpense(@PathVariable UUID tripId,
@@ -187,7 +184,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      * @contract
      *   - pre: the expense is the viewer's own, on this trip; otherwise 404
      *   - post: htmx → the fragment; otherwise the page with the sheet open
-     *   - calls: PersonalExpenseService#getPersonalExpenseById
      */
     @GetMapping("/personal-expenses/{expenseId}/edit")
     public String editExpense(@PathVariable UUID tripId,
@@ -216,7 +212,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      *   - pre: the expense is the viewer's own, on this trip; otherwise 404
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: saved: the page's content (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#updatePersonalExpense
      */
     @PostMapping("/personal-expenses/{expenseId}")
     public String updateExpense(@PathVariable UUID tripId,
@@ -257,7 +252,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      * @contract
      *   - pre: the expense is the viewer's own, on this trip; otherwise 404
      *   - post: the page's content without it (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#deletePersonalExpense
      */
     @PostMapping("/personal-expenses/{expenseId}/delete")
     public String deleteExpense(@PathVariable UUID tripId,
@@ -311,7 +305,6 @@ public class PersonalExpenseWebController extends BaseWebController {
      * @contract
      *   - post: with something wrong, 200 and the form again, holding what was typed
      *   - post: saved: the page's content (htmx) or a redirect to the page
-     *   - calls: PersonalExpenseService#setPersonalBudget
      */
     @PostMapping("/personal-expenses/budget")
     public String setBudget(@PathVariable UUID tripId,

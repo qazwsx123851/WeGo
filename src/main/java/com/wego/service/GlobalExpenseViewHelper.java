@@ -18,9 +18,6 @@ import java.util.UUID;
  *
  * Trips can keep their accounts in different currencies, and the page does not convert
  * between them: a total is one line per currency.
- *
- * @contract
- *   - calledBy: GlobalExpenseController
  */
 @Component
 public class GlobalExpenseViewHelper {

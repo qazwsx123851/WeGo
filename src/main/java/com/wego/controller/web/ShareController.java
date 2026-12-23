@@ -28,7 +28,6 @@ import java.util.regex.Pattern;
  *
  * @contract
  *   - pre: none: these addresses are open to everyone
- *   - calls: ShareLinkService#open
  */
 @Controller
 @RequiredArgsConstructor
@@ -56,8 +55,6 @@ public class ShareController extends BaseWebController {
      *           themselves; nothing is noted
      *   - post: anything else — not a token, a link that was taken back: the page that says
      *           the link no longer works; no session is started
-     *   - calls: ShareLinkService#open, ShareAccess#grant
-     *   - calledBy: GET /share/{token}
      */
     @GetMapping("/share/{token}")
     public String open(@PathVariable String token,
@@ -90,7 +87,6 @@ public class ShareController extends BaseWebController {
      *
      * @contract
      *   - post: the page; nothing about any trip
-     *   - calledBy: GET /share
      */
     @GetMapping("/share")
     public String ended() {

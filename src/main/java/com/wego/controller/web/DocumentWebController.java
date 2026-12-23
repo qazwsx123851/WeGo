@@ -46,7 +46,6 @@ import java.util.UUID;
  *                trip's owner (DocumentService checks)
  *   - invariant: an htmx request gets a fragment, any other request the page or a redirect
  *   - invariant: no message of an exception is shown to the user
- *   - calls: DocumentService, ActivityService, DocumentViewHelper
  */
 @Controller
 @RequestMapping("/trips/{tripId}/documents")
@@ -84,7 +83,6 @@ public class DocumentWebController extends BaseWebController {
      * @contract
      *   - post: the documents under the stop or the day they are needed at; how much of
      *           the trip's space is used
-     *   - calls: DocumentService#getDocumentsByTrip, ActivityService#getActivitiesByTrip
      */
     @GetMapping
     public String showDocuments(@PathVariable UUID tripId,
@@ -145,7 +143,6 @@ public class DocumentWebController extends BaseWebController {
      *           chosen again
      *   - post: uploaded: the page's content with the new document marked (htmx) or a
      *           redirect to the page
-     *   - calls: DocumentService#uploadDocument
      */
     @PostMapping
     public String upload(@PathVariable UUID tripId,
@@ -213,7 +210,6 @@ public class DocumentWebController extends BaseWebController {
      *           (shown in the sheet when it is an image or a PDF)
      *   - post: canDelete for whoever uploaded it and the trip's owner
      *   - post: htmx → the fragment; otherwise the page with the sheet open
-     *   - calls: DocumentService#getDocument, #getDownloadUrl
      */
     @GetMapping("/{documentId}")
     public String showDocument(@PathVariable UUID tripId,
@@ -255,7 +251,6 @@ public class DocumentWebController extends BaseWebController {
      *   - pre: the user uploaded it or owns the trip (DocumentService checks); the
      *          document is on this trip, otherwise 404
      *   - post: the page's content without it (htmx) or a redirect to the page
-     *   - calls: DocumentService#deleteDocument
      */
     @PostMapping("/{documentId}/delete")
     public String delete(@PathVariable UUID tripId,

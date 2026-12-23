@@ -111,7 +111,6 @@ public class Activity {
      * @contract
      *   - pre: startTime != null && durationMinutes != null
      *   - post: returns LocalTime after startTime by durationMinutes
-     *   - calledBy: UI templates, ActivityService
      *
      * @return The calculated end time, or null if inputs are missing
      */

@@ -130,8 +130,6 @@ public class SettlementService {
      *   - post: the payments that would clear what is still owed, and each person's balance
      *           (userBalances): expenses' shares less the payments recorded
      *   - post: the permission is checked on every call, also when the answer was kept
-     *   - calledBy: ExpenseApiController#getSettlement, SettlementWebController,
-     *               ExpenseWebController, TripOverviewModel, GlobalExpenseService
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -171,8 +169,6 @@ public class SettlementService {
      *           expense changed since the page was loaded)
      *   - post: two requests for the same payment at the same moment record it once (the
      *           trip is locked while the settlement is read and the payment written)
-     *   - calls: TripRepository#findByIdForUpdate, PaymentRepository#save
-     *   - calledBy: SettlementWebController#markPaid
      *
      * @param tripId The trip ID
      * @param fromUserId who pays
@@ -224,7 +220,6 @@ public class SettlementService {
      *   - pre: user has edit permission on trip
      *   - post: true → the payment is deleted
      *   - post: false → the trip has no such payment (it was taken back already)
-     *   - calledBy: SettlementWebController#takeBack
      *
      * @param tripId The trip ID
      * @param paymentId the payment
@@ -256,7 +251,6 @@ public class SettlementService {
      *   - pre: tripId != null, userId != null
      *   - pre: user has view permission on trip
      *   - post: every payment with the two people's names, the latest first
-     *   - calledBy: SettlementWebController
      *
      * @param tripId The trip ID
      * @param userId The ID of the user requesting
@@ -301,7 +295,6 @@ public class SettlementService {
      *   - post: forgotten now; inside a transaction, forgotten again when it has committed —
      *           an answer worked out by someone else in between, from what was there before
      *           the change, does not outlive it
-     *   - calledBy: ExpenseService, this service's own writes
      *
      * @param tripId the trip
      */
@@ -443,7 +436,6 @@ public class SettlementService {
      * @contract
      *   - pre: amount != null, fromCurrency != null, baseCurrency != null
      *   - post: returns amount in base currency
-     *   - calledBy: inBaseCurrency, paid
      *
      * @param amount The amount to convert
      * @param fromCurrency The source currency

@@ -16,7 +16,6 @@ import java.util.UUID;
  *
  * @contract
  *   - invariant: pure — no repository, no clock
- *   - calledBy: SettlementWebController, DemoSettlementController
  */
 @Component
 public class SettlementViewHelper {

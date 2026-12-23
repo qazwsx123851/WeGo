@@ -20,9 +20,6 @@ import java.time.ZoneId;
  * product's home time zone is used.
  *
  * Controllers read the time here and pass it on; services do not see the request.
- *
- * @contract
- *   - calledBy: web controllers that show something relative to today
  */
 @Component
 public class ViewerTime {
@@ -84,7 +81,6 @@ public class ViewerTime {
      *
      * @contract
      *   - pre: request != null
-     *   - calls: {@link #zone(HttpServletRequest)}
      *
      * @param request the current request
      * @return today in the reader's zone
@@ -98,7 +94,6 @@ public class ViewerTime {
      *
      * @contract
      *   - pre: request != null
-     *   - calls: {@link #zone(HttpServletRequest)}
      *
      * @param request the current request
      * @return now in the reader's zone

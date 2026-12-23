@@ -48,7 +48,6 @@ public class DebtSimplifier {
      * @contract
      *   - pre: balances != null
      *   - post: returns list of settlements, may be empty if no debts
-     *   - calledBy: SettlementService#calculateSettlement
      *
      * @param balances Map of userId to net balance (positive = owed money, negative = owes money)
      * @return List of settlements needed to clear all debts

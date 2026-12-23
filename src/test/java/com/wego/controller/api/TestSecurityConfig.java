@@ -19,7 +19,6 @@ import java.util.UUID;
  *
  * @contract
  *   - post: Security is configured for testing
- *   - calledBy: @WebMvcTest annotated test classes
  */
 @TestConfiguration
 @EnableWebSecurity

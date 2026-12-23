@@ -37,7 +37,6 @@ import java.util.stream.Collectors;
  * @contract
  *   - invariant: amounts are written by {@link MoneyFormat}, each in its own currency;
  *                amounts in different currencies are never added together here
- *   - calledBy: ExpenseWebController, DemoExpenseController
  */
 @Component
 public class ExpenseViewHelper {

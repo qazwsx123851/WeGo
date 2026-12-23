@@ -11,7 +11,6 @@ package com.wego.entity;
  *   - HAVERSINE: Fallback straight-line distance calculation (estimated)
  *   - MANUAL: User-provided values (e.g., for flights)
  *   - NOT_APPLICABLE: Transport calculation skipped
- *   - calledBy: TransportCalculationService, ActivityService
  *
  * @see Activity
  * @see TransportWarning

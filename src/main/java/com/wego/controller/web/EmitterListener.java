@@ -24,7 +24,6 @@ import java.util.Map;
  * @contract
  *   - invariant: once the browser is gone or the connection is over, every method but
  *                close throws ListenerGoneException and nothing is written
- *   - calledBy: TripEventsController (creates it), TripEventHub (writes to it)
  */
 final class EmitterListener implements TripListener {
 

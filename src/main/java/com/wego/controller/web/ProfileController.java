@@ -20,8 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
  *
  * @contract
  *   - Requires authentication
- *   - calledBy: the global navigation
- *   - calls: UserService
  */
 @Controller
 @RequestMapping("/profile")
@@ -44,7 +42,6 @@ public class ProfileController extends BaseWebController {
      * @contract
      *   - pre: user is authenticated; otherwise redirects to /login
      *   - post: model has profile (UserProfileResponse)
-     *   - calls: UserService#getUserProfile
      *
      * @param principal The signed-in user
      * @param model The view model
@@ -95,7 +92,6 @@ public class ProfileController extends BaseWebController {
      *   - post: saved, htmx: the page's content with the new name replaces #main-content,
      *           the sheet closes and 「已更新暱稱」 is shown. Otherwise redirects to /profile
      *           with the same message
-     *   - calls: UserService#updateNickname
      *
      * @param nickname The new name
      * @param principal The signed-in user

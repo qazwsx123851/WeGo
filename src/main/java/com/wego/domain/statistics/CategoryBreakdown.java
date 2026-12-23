@@ -9,7 +9,6 @@ import java.util.Objects;
  * @contract
  *   - immutable: All fields are final
  *   - pre: category != null, amount != null and >= 0, percentage >= 0 and <= 100
- *   - calledBy: ExpenseAggregator#aggregateByCategory
  */
 public final class CategoryBreakdown {
     private final String category;

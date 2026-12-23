@@ -26,8 +26,6 @@ import java.util.UUID;
  *
  * @contract
  *   - All methods cover only the trips the user is a member of
- *   - calledBy: GlobalExpenseController
- *   - calls: TripMemberRepository, TripRepository, SettlementService
  */
 @Slf4j
 @Service
@@ -47,9 +45,6 @@ public class GlobalExpenseService {
      *   - post: one entry per trip the user is a member of that has at least one shared
      *           expense; the trip that starts latest first
      *   - post: userBalance is never null
-     *   - calls: TripMemberRepository#findByUserId, TripRepository#findAllById,
-     *            SettlementService#calculateSettlement (cached per trip)
-     *   - calledBy: GlobalExpenseController#showExpenseOverview
      *
      * @param userId The user
      * @return The trips with shared expenses

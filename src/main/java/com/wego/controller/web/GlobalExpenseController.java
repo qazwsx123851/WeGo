@@ -17,8 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
  *
  * @contract
  *   - Requires authentication
- *   - calledBy: the global navigation
- *   - calls: GlobalExpenseService, GlobalExpenseViewHelper
  */
 @Controller
 @RequestMapping("/expenses")
@@ -34,7 +32,6 @@ public class GlobalExpenseController extends BaseWebController {
      * @contract
      *   - pre: user is authenticated; otherwise redirects to /login
      *   - post: model has ledger (GlobalExpenseViewHelper.Ledger)
-     *   - calls: GlobalExpenseService#getTripSummaries, GlobalExpenseViewHelper#ledger
      *
      * @param principal The signed-in user
      * @param model The view model

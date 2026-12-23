@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
  * @contract
  *   - post: view error/error with errorPage (ErrorPage); nothing from the exception or its
  *           message is put in the model
- *   - calledBy: Spring error handling mechanism
  */
 @Controller
 @Slf4j

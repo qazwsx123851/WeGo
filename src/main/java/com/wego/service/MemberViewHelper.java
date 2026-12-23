@@ -20,9 +20,6 @@ import java.util.UUID;
  *
  * People who have a place in the trip without an account of their own (the entity calls
  * them ghost members) are shown as 「還沒加入」.
- *
- * @contract
- *   - calledBy: MemberWebController, DemoTripController
  */
 @Component
 public class MemberViewHelper {
@@ -242,7 +239,6 @@ public class MemberViewHelper {
      * @contract
      *   - pre: end != null, zone != null
      *   - post: 「11/29 週日 22:30 前有效」
-     *   - calledBy: MemberViewHelper#sheet, InviteController
      *
      * @param end the invite's last moment
      * @param zone the reader's time zone

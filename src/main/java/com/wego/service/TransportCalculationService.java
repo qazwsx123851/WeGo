@@ -38,8 +38,6 @@ import java.util.stream.Collectors;
  *   - First activity of each day has null transport info (no previous activity)
  *   - Tracks source (GOOGLE_API, HAVERSINE, MANUAL, NOT_APPLICABLE)
  *   - Determines warnings based on distance and mode thresholds
- *   - calledBy: ActivityService
- *   - calls: GoogleMapsClient, PlaceRepository, ActivityRepository
  */
 @Slf4j
 @Service
@@ -77,8 +75,6 @@ public class TransportCalculationService {
      *   - post: Updates activity.transportDurationMinutes, transportDistanceMeters,
      *           transportSource, and transportWarning
      *   - post: If no previous activity or no coordinates, fields are set to null/NOT_APPLICABLE
-     *   - calls: GoogleMapsClient#getDirections with fallback to calculateHaversineFallback
-     *   - calledBy: ActivityService#createActivity
      *
      * @param activity The activity to calculate transport for
      * @return Activity with updated transport fields (same instance, mutated)
@@ -173,8 +169,6 @@ public class TransportCalculationService {
      * @contract
      *   - pre: valid coordinates
      *   - post: returns TransportCalculationResult with source and warning set
-     *   - calls: GoogleMapsClient#getDirections with fallback to Haversine
-     *   - calledBy: calculateTransportFromPrevious, batchCalculateTransport
      *
      * @param originLat Origin latitude
      * @param originLng Origin longitude
@@ -252,7 +246,6 @@ public class TransportCalculationService {
      * @contract
      *   - pre: distanceMeters >= 0
      *   - post: returns appropriate TransportWarning
-     *   - calledBy: calculateTransportWithWarnings
      *
      * @param distanceMeters Distance in meters
      * @param mode Transport mode
@@ -291,7 +284,6 @@ public class TransportCalculationService {
      * @contract
      *   - pre: activities ordered by day and sortOrder ascending
      *   - post: All activities (except first of each day) have transport info calculated
-     *   - calledBy: ActivityService#reorderActivities, ActivityService#applyOptimizedRoute
      *
      * @param activities List of activities to calculate transport for
      * @return Same list with updated transport fields
@@ -394,7 +386,6 @@ public class TransportCalculationService {
      *   - pre: maxApiCalls >= 0
      *   - post: All activities have transport info recalculated
      *   - post: Returns RecalculationResult with statistics
-     *   - calledBy: ActivityService#recalculateAllTransport
      *
      * @param activities List of activities to recalculate
      * @param maxApiCalls Maximum number of API calls allowed (0 = unlimited)
@@ -574,7 +565,6 @@ public class TransportCalculationService {
      *   - pre: activity != null and already saved to database
      *   - post: Current activity's transport info updated based on previous
      *   - post: Next activity's transport info updated based on current
-     *   - calledBy: ActivityService after activity update
      *
      * @param activity The activity that was updated
      */
@@ -611,7 +601,6 @@ public class TransportCalculationService {
      *   - pre: durationMinutes >= 0
      *   - post: activity.transportDurationMinutes = durationMinutes
      *   - post: activity.transportSource = MANUAL
-     *   - calledBy: ActivityService#updateActivity
      *
      * @param activity The activity to update
      * @param durationMinutes Manual duration in minutes

@@ -35,7 +35,6 @@ import java.util.UUID;
  * @contract
  *   - pre: trip endpoint: signed in and a member of the trip; demo endpoint: anyone
  *   - post: 404 when `wego.features.assistant-streaming` is off
- *   - calls: ChatService#prepare, ChatService#prepareDemo, ChatStreamService#start
  */
 @Slf4j
 @RestController

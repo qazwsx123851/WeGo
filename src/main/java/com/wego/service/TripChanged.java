@@ -14,9 +14,6 @@ import java.util.UUID;
  *   - pre: tripId != null, area != null
  *   - actorId: who made the change, or null when nobody in particular did (a background
  *              recalculation)
- *   - calledBy: the write methods of ActivityService, ExpenseService, TodoService,
- *               DocumentService, SettlementService, TripService, InviteLinkService,
- *               GhostMemberService, ShareLinkService
  */
 public record TripChanged(UUID tripId, TripArea area, UUID actorId) {
 

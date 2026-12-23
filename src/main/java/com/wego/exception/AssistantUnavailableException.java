@@ -8,7 +8,6 @@ package com.wego.exception;
  *
  * @contract
  *   - post: GlobalExceptionHandler answers 504 when timedOut, 503 otherwise
- *   - calledBy: ChatService
  */
 public class AssistantUnavailableException extends RuntimeException {
 

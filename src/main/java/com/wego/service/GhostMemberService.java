@@ -41,7 +41,6 @@ import java.util.UUID;
  *   - invariant: Only OWNER can create, remove, or merge ghost members
  *   - invariant: Ghost members count toward MAX_MEMBERS_PER_TRIP
  *   - invariant: Ghost members with expenses cannot be removed (must merge or delete expenses first)
- *   - calledBy: GhostMemberApiController
  */
 @Slf4j
 @Service
@@ -125,7 +124,6 @@ public class GhostMemberService {
      *   - pre: userId is a member of the trip (any role)
      *   - post: returns the trip's ghosts that have not been merged into a member
      *   - throws: ForbiddenException if userId is not a member, a share link's reader included
-     *   - calls: PermissionChecker#isMember, GhostMemberRepository#findByTripIdAndMergedToUserIdIsNull
      *
      * @param tripId The trip ID
      * @param userId Who is asking

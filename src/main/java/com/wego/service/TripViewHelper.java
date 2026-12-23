@@ -18,7 +18,6 @@ import java.util.List;
  *
  * @contract
  *   - post: Provides view-preparation methods; no services, no state
- *   - calledBy: TripController
  */
 @Service
 @Slf4j
@@ -30,7 +29,6 @@ public class TripViewHelper {
      * @contract
      *   - pre: time != null
      *   - post: "早安" before 12:00, "午安" before 18:00, otherwise "晚安"
-     *   - calledBy: TripController#listTrips
      *
      * @param time The current local time
      * @return The greeting
@@ -54,7 +52,6 @@ public class TripViewHelper {
      * @contract
      *   - pre: trip != null, today != null
      *   - post: DURING on the first day and on the last day; BEFORE without a first day
-     *   - calls: TripPhase#of
      *
      * @param trip the trip
      * @param today the day it is for the reader

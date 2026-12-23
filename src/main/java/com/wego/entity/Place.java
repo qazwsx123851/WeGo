@@ -91,7 +91,6 @@ public class Place {
      * @contract
      *   - pre: other != null
      *   - post: returns distance in meters >= 0
-     *   - calledBy: RouteOptimizer, ActivityService
      *
      * @param other The other place
      * @return Distance in meters

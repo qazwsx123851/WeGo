@@ -80,7 +80,6 @@ public class ExpenseSplit {
      *
      * @contract
      *   - post: isSettled == false, settledAt is cleared
-     *   - calledBy: PaymentBackfill
      */
     public void markAsUnsettled() {
         this.isSettled = false;

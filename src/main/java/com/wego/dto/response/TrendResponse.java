@@ -12,9 +12,6 @@ import java.util.stream.Collectors;
 
 /**
  * Response DTO for expense trend statistics.
- *
- * @contract
- *   - calledBy: StatisticsApiController#getTrend
  */
 @Data
 @Builder
