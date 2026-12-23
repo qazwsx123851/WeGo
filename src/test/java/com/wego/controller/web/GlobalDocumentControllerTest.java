@@ -10,6 +10,7 @@ import com.wego.service.DocumentViewHelper;
 import com.wego.service.GlobalDocumentService;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.NAV_GLOBAL;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -68,21 +70,11 @@ class GlobalDocumentControllerTest {
     void setUp() {
         userId = UUID.randomUUID();
         tokyo = UUID.randomUUID();
-        testPrincipal = new UserPrincipal(User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-id")
-                .build());
+        testPrincipal = new UserPrincipal(TestUsers.user(userId, "Test User"));
     }
 
     private RequestPostProcessor oauth2Login() {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private DocumentWithTripResponse doc(UUID id, String name) {

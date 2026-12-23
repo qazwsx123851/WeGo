@@ -24,6 +24,7 @@ import com.wego.service.TripOverviewViewHelper;
 import com.wego.service.TripService;
 import com.wego.service.TripViewHelper;
 import com.wego.service.UserService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -49,6 +50,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -122,13 +124,7 @@ class MemberWebControllerTest {
         dahuiId = UUID.randomUUID();
         ghostId = UUID.randomUUID();
         tripId = UUID.randomUUID();
-        testPrincipal = new UserPrincipal(User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("小明")
-                .provider("google")
-                .providerId("google-id")
-                .build());
+        testPrincipal = new UserPrincipal(TestUsers.user(userId, "小明"));
         as(Role.OWNER);
     }
 
@@ -156,10 +152,6 @@ class MemberWebControllerTest {
 
     private SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor oidcLogin() {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private String page() {
@@ -536,7 +528,7 @@ class MemberWebControllerTest {
                     .andReturn();
 
             verify(shareLinkService).start(tripId, userId);
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).contains(ADDRESS);
             assertOverviewParts(html);
             assertThat(html).contains("data-testid=\"trip-shared\"").contains("連結分享中");
@@ -552,7 +544,7 @@ class MemberWebControllerTest {
                     .andReturn();
 
             verify(shareLinkService).stop(tripId, userId);
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).contains("data-testid=\"member-share-start\"").doesNotContain("trip-shared");
             assertOverviewParts(html);
             assertThat(noticeMessage(result)).isEqualTo("已停止分享，原本的連結不能用了。");
@@ -599,7 +591,7 @@ class MemberWebControllerTest {
                     .andExpect(view().name(MemberWebController.CHANGED_FRAGMENT))
                     .andReturn();
 
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).contains("data-testid=\"member-sheet\"").doesNotContain("<details open");
             assertOverviewParts(html);
             assertThat(noticeMessage(result)).isEqualTo("已加入：阿明");
@@ -738,7 +730,7 @@ class MemberWebControllerTest {
 
             verify(tripService).removeMember(tripId, meikaId, userId);
             verifyNoInteractions(ghostMemberService);
-            assertOverviewParts(result.getResponse().getContentAsString().replaceAll("\\s+", " "));
+            assertOverviewParts(body(result));
             assertThat(noticeMessage(result)).isEqualTo("已移出行程：美香");
         }
 
@@ -819,7 +811,7 @@ class MemberWebControllerTest {
                     .andReturn();
 
             verify(ghostMemberService).mergeGhostToUser(tripId, ghostId, meikaId, userId);
-            assertOverviewParts(result.getResponse().getContentAsString().replaceAll("\\s+", " "));
+            assertOverviewParts(body(result));
             assertThat(noticeMessage(result)).isEqualTo("已把阿哲的紀錄併給美香");
         }
 

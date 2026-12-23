@@ -13,6 +13,7 @@ import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.ActivityService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -64,13 +65,7 @@ class ActivityApiControllerTest {
         activityId = UUID.randomUUID();
         placeId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         userPrincipal = new UserPrincipal(testUser);
     }

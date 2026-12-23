@@ -60,6 +60,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
 import static com.wego.controller.web.LayoutAssertions.showsServerMessages;
@@ -174,10 +175,6 @@ class TripControllerTest {
 
     private SecurityMockMvcRequestPostProcessors.OAuth2LoginRequestPostProcessor oidcLogin() {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
-    }
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
     }
 
     private <B extends AbstractMockHttpServletRequestBuilder<B>> B htmx(B request) {
@@ -872,7 +869,7 @@ class TripControllerTest {
                     .andExpect(header().string("HX-Trigger", containsString(BaseWebController.SHEET_DONE_EVENT)))
                     .andReturn();
 
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ");
+            String html = body(result);
             assertThat(html).doesNotContain("<html").doesNotContain("hx-swap-oob");
             assertThat(html).contains("<title>Tokyo Trip - Plan Pin</title>");
             assertThat(html).containsPattern("<main id=\"main-content\"[^>]*data-testid=\"trip-overview-page\"");

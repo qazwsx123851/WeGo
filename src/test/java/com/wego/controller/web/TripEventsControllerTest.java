@@ -6,6 +6,7 @@ import com.wego.security.UserPrincipal;
 import com.wego.service.TripEventHub;
 import com.wego.service.TripListener;
 import com.wego.service.UserService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,9 +73,7 @@ class TripEventsControllerTest {
     void setUp() {
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
-        principal = new UserPrincipal(User.builder()
-                .id(userId).email("test@example.com").nickname("小明").provider("google").providerId("google-id")
-                .build());
+        principal = new UserPrincipal(TestUsers.user(userId, "小明"));
         when(hub.position(tripId)).thenReturn("k3f9-12");
     }
 

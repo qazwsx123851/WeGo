@@ -51,6 +51,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_ERROR;
 import static com.wego.controller.web.LayoutAssertions.SAMPLE_SUCCESS;
@@ -158,11 +160,6 @@ class ExpenseWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String base() {
         return "/trips/" + tripId;
     }
@@ -238,13 +235,6 @@ class ExpenseWebControllerTest {
                 .build();
     }
 
-    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String header = result.getResponse().getHeader("HX-Trigger");
-        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
-    }
-
     private ExpenseViewHelper.Board boardOf(MvcResult result) {
         return (ExpenseViewHelper.Board) result.getModelAndView().getModel().get("board");
     }
@@ -308,7 +298,7 @@ class ExpenseWebControllerTest {
                     .contains("id=\"route-sheet\"")
                     .doesNotContain("open=\"open\"", "hx-swap-oob", "還沒有花費")
                     // a rebuilt page loads none of the old scripts and libraries
-                    .doesNotContain("animejs", "flatpickr", "chart.js", "expense-list.js", "expense.js", "onclick=")
+                    .doesNotContain("expense-list.js", "expense.js")
                     // and says 花費, not 分帳
                     .doesNotContain("分帳");
             assertThat(page).containsPattern("href=\"" + base() + "/expenses/" + ramen.getId() + "\"[^>]*data-sheet-link");

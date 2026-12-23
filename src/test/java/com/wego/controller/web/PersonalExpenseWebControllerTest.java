@@ -46,6 +46,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -135,10 +137,6 @@ class PersonalExpenseWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String base() {
         return "/trips/" + tripId;
     }
@@ -153,13 +151,6 @@ class PersonalExpenseWebControllerTest {
 
     private MockHttpServletRequestBuilder plain(MockHttpServletRequestBuilder request) {
         return request.with(oidcLogin()).with(csrf());
-    }
-
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String trigger = result.getResponse().getHeader("HX-Trigger");
-        assertThat(trigger).isNotNull().contains(BaseWebController.SHEET_DONE_EVENT).isASCII();
-        return new tools.jackson.databind.ObjectMapper().readTree(trigger)
-                .get(BaseWebController.SHEET_DONE_EVENT).get("message").asString();
     }
 
     private PersonalExpenseItemResponse mine(UUID id, String name, String amount) {
@@ -386,7 +377,7 @@ class PersonalExpenseWebControllerTest {
             assertThat(sent.getValue().getNote()).isEqualTo("加麵");
             assertThat(sent.getValue().getExchangeRate()).isNull();
             assertThat(sheetDoneMessage(result)).isEqualTo("已記一筆：一蘭拉麵 ¥1,500");
-            String html = result.getResponse().getContentAsString().replaceAll("\\s+", " ").trim();
+            String html = body(result).trim();
             assertThat(html).startsWith("<section id=\"personal-list\"")
                     .contains("id=\"personal-summary\"", "hx-swap-oob=\"true\"", "一蘭拉麵", "data-fresh=\"true\"")
                     .doesNotContain("<html");

@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,10 +51,6 @@ class DemoExpenseControllerTest {
 
     @MockitoBean
     private CustomOAuth2UserService customOAuth2UserService;
-
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
 
     private DemoDataProvider today() {
         return demoDataProvider.on(LocalDate.now(ZoneId.of("Asia/Taipei")));

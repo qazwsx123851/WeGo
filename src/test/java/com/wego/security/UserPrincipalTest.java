@@ -1,6 +1,7 @@
 package com.wego.security;
 
 import com.wego.entity.User;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -93,13 +94,7 @@ class UserPrincipalTest {
     @Test
     @DisplayName("Should return null avatar URL when not set")
     void getAvatarUrl_whenNotSet_shouldReturnNull() {
-        User userWithoutAvatar = User.builder()
-                .id(UUID.randomUUID())
-                .email("test@example.com")
-                .nickname("Test")
-                .provider("google")
-                .providerId("123")
-                .build();
+        User userWithoutAvatar = TestUsers.user(UUID.randomUUID(), "Test");
 
         UserPrincipal principal = new UserPrincipal(userWithoutAvatar);
 

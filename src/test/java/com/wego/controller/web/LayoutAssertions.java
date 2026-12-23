@@ -49,7 +49,8 @@ final class LayoutAssertions {
                 containsString("<script src=\"/js/dist/first-paint"),
                 containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\""),
                 not(containsString("<wego-nav")),
-                obeysContentSecurityPolicy()));
+                obeysContentSecurityPolicy(),
+                usesNoRetiredLibrary()));
     }
 
     /**
@@ -68,6 +69,23 @@ final class LayoutAssertions {
                 not(containsString("<style")),
                 not(containsString("cdn.jsdelivr.net")),
                 not(containsString("unpkg.com")));
+    }
+
+    /**
+     * The libraries the pages no longer use (CLAUDE.md, "一定要守的"): animations, date
+     * pickers and charts are the project's own CSS, elements and server-made SVG.
+     *
+     * @contract
+     *   - post: matcher passes when the page names none of anime.js, flatpickr, Lottie and
+     *           Chart.js, and draws on no canvas
+     */
+    static org.hamcrest.Matcher<String> usesNoRetiredLibrary() {
+        return allOf(
+                not(containsString("animejs")),
+                not(containsString("flatpickr")),
+                not(containsString("lottie")),
+                not(containsString("chart.js")),
+                not(containsString("<canvas")));
     }
 
     /**
@@ -116,7 +134,8 @@ final class LayoutAssertions {
                     containsString("data-nav-item=\"" + item + "\""),
                     containsString("<script src=\"/js/dist/first-paint"),
                     containsString("<wego-toast-region data-testid=\"toast-region\" id=\"toast-container\""),
-                    obeysContentSecurityPolicy()))
+                    obeysContentSecurityPolicy(),
+                    usesNoRetiredLibrary()))
                     .match(result);
             showsNav(nav, item).match(result);
         };

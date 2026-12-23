@@ -13,6 +13,7 @@ import com.wego.repository.TodoRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
+import com.wego.testsupport.TestUsers;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -91,13 +92,7 @@ class TodoServiceTest {
         todoId = UUID.randomUUID();
         assigneeId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("123456")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         assigneeUser = User.builder()
                 .id(assigneeId)

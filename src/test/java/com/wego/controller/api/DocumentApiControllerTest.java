@@ -12,6 +12,7 @@ import com.wego.security.UserPrincipal;
 import com.wego.config.SupabaseProperties;
 import com.wego.service.DocumentService;
 import com.wego.service.external.StorageClient;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -88,13 +89,7 @@ class DocumentApiControllerTest {
         userId = UUID.randomUUID();
         activityId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         // Create UserPrincipal with attributes containing "sub" for authentication
         Map<String, Object> attributes = Map.of("sub", userId.toString());

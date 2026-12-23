@@ -9,6 +9,7 @@ import com.wego.dto.response.PersonalExpenseSummaryResponse;
 import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.PersonalExpenseService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -75,13 +76,7 @@ class PersonalExpenseApiControllerTest {
         expenseId = UUID.randomUUID();
         userId = UUID.randomUUID();
 
-        User testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        User testUser = TestUsers.user(userId, "Test User");
 
         // Create UserPrincipal with attributes containing "sub" for authentication
         Map<String, Object> attributes = Map.of("sub", userId.toString());

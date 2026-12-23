@@ -27,6 +27,7 @@ import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
 import com.wego.service.external.StorageClient;
+import com.wego.testsupport.TestUsers;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -121,13 +122,7 @@ class TripServiceTest {
 
     @BeforeEach
     void setUp() {
-        testUser = User.builder()
-                .id(UUID.randomUUID())
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("test-id")
-                .build();
+        testUser = TestUsers.user(UUID.randomUUID(), "Test User");
 
         tripId = UUID.randomUUID();
     }

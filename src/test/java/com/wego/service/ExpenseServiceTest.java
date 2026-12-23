@@ -20,6 +20,7 @@ import com.wego.repository.GhostMemberRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import com.wego.repository.UserRepository;
+import com.wego.testsupport.TestUsers;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -116,21 +117,9 @@ class ExpenseServiceTest {
         expenseId = UUID.randomUUID();
         splitId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("123456")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
-        testUser2 = User.builder()
-                .id(UUID.randomUUID())
-                .email("test2@example.com")
-                .nickname("Test User 2")
-                .provider("google")
-                .providerId("654321")
-                .build();
+        testUser2 = TestUsers.user(UUID.randomUUID(), "Test User 2");
 
         testTrip = Trip.builder()
                 .id(tripId)

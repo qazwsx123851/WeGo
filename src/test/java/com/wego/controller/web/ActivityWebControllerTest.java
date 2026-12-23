@@ -53,6 +53,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -163,11 +165,6 @@ class ActivityWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private String base() {
         return "/trips/" + tripId;
     }
@@ -214,13 +211,6 @@ class ActivityWebControllerTest {
         for (ActivityResponse stop : stops) {
             when(activityService.getActivity(stop.getId(), userId)).thenReturn(stop);
         }
-    }
-
-    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String header = result.getResponse().getHeader("HX-Trigger");
-        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
     }
 
     private RouteViewHelper.Route routeOf(MvcResult result) {
@@ -286,7 +276,7 @@ class ActivityWebControllerTest {
                     .contains("id=\"route-sheet\"")
                     .doesNotContain("open=\"open\"", "hx-swap-oob")
                     // a rebuilt page loads none of the old scripts and libraries
-                    .doesNotContain("animejs", "flatpickr", "lottie", "sortable-reorder", "route-optimizer",
+                    .doesNotContain("sortable-reorder", "route-optimizer",
                             "activity-list.js", "activity-form.js", "onclick=");
         }
 

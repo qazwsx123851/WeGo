@@ -35,6 +35,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import static com.wego.controller.web.WebTestSupport.body;
+import static com.wego.controller.web.WebTestSupport.sheetDoneMessage;
 import static com.wego.controller.web.LayoutAssertions.NAV_TRIP;
 import static com.wego.controller.web.LayoutAssertions.usesPageLayout;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -118,11 +120,6 @@ class TodoWebControllerTest {
         return SecurityMockMvcRequestPostProcessors.oauth2Login().oauth2User(testPrincipal);
     }
 
-    /** The response body with runs of whitespace collapsed, so attribute line breaks do not matter. */
-    private String body(ResultActions result) throws Exception {
-        return result.andReturn().getResponse().getContentAsString().replaceAll("\\s+", " ");
-    }
-
     private TodoResponse todo(UUID id, String title, TodoStatus status) {
         return TodoResponse.builder()
                 .id(id)
@@ -149,13 +146,6 @@ class TodoWebControllerTest {
     private void tripWithTodos(TodoResponse... todos) {
         when(tripService.getTrip(tripId, userId)).thenReturn(testTrip);
         when(todoService.getTodosByTrip(tripId, userId)).thenReturn(List.of(todos));
-    }
-
-    /** The message the page shows when the sheet closes, read from the HX-Trigger header. */
-    private String sheetDoneMessage(MvcResult result) throws Exception {
-        String header = result.getResponse().getHeader("HX-Trigger");
-        assertThat(header).as("HX-Trigger").isNotNull().matches("[\\x20-\\x7e]+");
-        return new ObjectMapper().readTree(header).path(BaseWebController.SHEET_DONE_EVENT).path("message").asString();
     }
 
     // ---- the list ----
@@ -218,7 +208,7 @@ class TodoWebControllerTest {
                 .contains("id=\"route-sheet\"")
                 .doesNotContain("open=\"open\"")
                 // a rebuilt page loads neither of the two libraries
-                .doesNotContain("animejs", "flatpickr", "/js/todo.js");
+                .doesNotContain("/js/todo.js");
     }
 
     @Test

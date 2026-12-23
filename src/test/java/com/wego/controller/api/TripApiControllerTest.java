@@ -15,6 +15,7 @@ import com.wego.exception.ValidationException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.InviteLinkService;
 import com.wego.service.TripService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -82,13 +83,7 @@ class TripApiControllerTest {
         userId = UUID.randomUUID();
         tripId = UUID.randomUUID();
 
-        testUser = User.builder()
-                .id(userId)
-                .email("test@example.com")
-                .nickname("Test User")
-                .provider("google")
-                .providerId("google-123")
-                .build();
+        testUser = TestUsers.user(userId, "Test User");
 
         userPrincipal = new UserPrincipal(testUser);
     }

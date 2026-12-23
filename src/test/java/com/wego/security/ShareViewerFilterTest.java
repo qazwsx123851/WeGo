@@ -2,6 +2,7 @@ package com.wego.security;
 
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.entity.User;
+import com.wego.testsupport.TestUsers;
 import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -75,9 +76,7 @@ class ShareViewerFilterTest {
     }
 
     private UserPrincipal signIn() {
-        UserPrincipal principal = new UserPrincipal(User.builder()
-                .id(UUID.randomUUID()).email("ming@example.com").nickname("小明")
-                .provider("google").providerId("g-1").build());
+        UserPrincipal principal = new UserPrincipal(TestUsers.user(UUID.randomUUID(), "小明"));
         TestingAuthenticationToken token = new TestingAuthenticationToken(principal, null, "ROLE_USER");
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(token);

@@ -5,6 +5,7 @@ import com.wego.entity.User;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TripEventHub;
 import com.wego.service.UserService;
+import com.wego.testsupport.TestUsers;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,9 +58,7 @@ class TripEventsControllerDisabledTest {
     void notFound() throws Exception {
         UUID tripId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
-        UserPrincipal principal = new UserPrincipal(User.builder()
-                .id(userId).email("test@example.com").nickname("小明").provider("google").providerId("google-id")
-                .build());
+        UserPrincipal principal = new UserPrincipal(TestUsers.user(userId, "小明"));
         when(permissionChecker.canView(tripId, userId)).thenReturn(true);
 
         mockMvc.perform(get("/trips/" + tripId + "/events?tab=0123456789abcdef")
