@@ -3,6 +3,8 @@ package com.wego.controller.web;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
 import com.wego.entity.User;
+import com.wego.exception.ForbiddenException;
+import com.wego.exception.ResourceNotFoundException;
 import com.wego.security.UserPrincipal;
 import com.wego.service.TripService;
 import com.wego.service.UserService;
@@ -68,8 +70,13 @@ public abstract class BaseWebController {
     }
 
     /**
-     * Loads a trip by ID with error handling.
-     * Returns null if the trip is not found or access is denied.
+     * Loads a trip the person may see.
+     *
+     * @contract
+     *   - post: null when there is no such trip or the person may not see it (the two are
+     *           answered alike, so the answer does not tell which trips exist)
+     *   - throws: anything else that went wrong goes on to the error page; a failure to
+     *             read is not "no such trip"
      *
      * @param tripId The trip UUID
      * @param userId The requesting user's UUID
@@ -77,13 +84,9 @@ public abstract class BaseWebController {
      */
     protected TripResponse loadTrip(UUID tripId, UUID userId) {
         try {
-            TripResponse trip = tripService.getTrip(tripId, userId);
-            if (trip == null) {
-                log.warn("Trip {} returned null for user {}", tripId, userId);
-            }
-            return trip;
-        } catch (Exception e) {
-            log.warn("Failed to get trip {}: {}", tripId, e.getMessage());
+            return tripService.getTrip(tripId, userId);
+        } catch (ResourceNotFoundException | ForbiddenException e) {
+            log.warn("Trip {} cannot be opened by {}: {}", tripId, userId, e.getMessage());
             return null;
         }
     }

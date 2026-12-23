@@ -186,6 +186,18 @@ class TodoWebControllerTest {
     }
 
     @Test
+    @DisplayName("GET /todos when the trip cannot be read (the database is down) - the error page with 500, not \"no such trip\"")
+    void listTodos_tripCannotBeRead() throws Exception {
+        when(tripService.getTrip(tripId, userId))
+                .thenThrow(new org.springframework.dao.DataAccessResourceFailureException("connection refused"));
+
+        mockMvc.perform(get(base()).with(oidcLogin()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(view().name("error/error"))
+                .andExpect(flash().attributeCount(0));
+    }
+
+    @Test
     @DisplayName("GET /todos - the todo page, rebuilt: board, tabs, and the sheet closed")
     void listTodos_authenticated_shouldReturnListView() throws Exception {
         tripWithTodos();
