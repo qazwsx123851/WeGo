@@ -13,7 +13,8 @@
   - 結果：只接 `ResourceNotFoundException` 與 `ForbiddenException`；其他例外走錯誤頁（500）。測試 `TodoWebControllerTest#listTodos_tripCannotBeRead`
 - [x] 1.2 `TripService:362、369` 從類別裡呼叫自己的 `@Async deleteStorageFilesAsync`（:381）：不經過代理，實際在刪除的交易裡同步執行。搬到另一個 bean（和 5.1 的封面圖一起）
   - 結果：新的 bean `StorageCleanup#removeAfterCommit`：交易提交後才交給 executor 刪檔，回滾就不刪。`TripService#deleteStorageFilesAsync` 拿掉。測試 `StorageCleanupTest`（5 個）、`TripServiceTest#deleteTrip_filesAreRemovedAfterTheCommit`
-- [ ] 1.3 Google Maps 的錯誤碼對不上：client 丟 `NO_ROUTE`、`NOT_FOUND`（`GoogleMapsClientImpl:303、319、533、601`），`DirectionApiController:192`、`PlaceApiController:317`、`GlobalExceptionHandler:218` 比對的是 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`；`DirectionApiControllerTest:355` mock 了一個 client 從來不丟的代碼
+- [x] 1.3 Google Maps 的錯誤碼對不上：client 丟 `NO_ROUTE`、`NOT_FOUND`（`GoogleMapsClientImpl:303、319、533、601`），`DirectionApiController:192`、`PlaceApiController:317`、`GlobalExceptionHandler:218` 比對的是 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`；`DirectionApiControllerTest:355` mock 了一個 client 從來不丟的代碼
+  - 結果：client 改丟 `GoogleMapsException.noRoute(…)`／`placeNotFound(…)`（代碼 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`，就是 API 文件寫的那兩個）；三個回答的地方改問 `isNotFound()`，不再比對字串。controller 的測試改用同一個 factory，不會再 mock 出 client 不丟的代碼
 - [ ] 1.4 分攤的尾數：只有均分處理（`ExpenseService:423–535`）；依比例與依份數各自四捨五入，總和可能不等於金額
 - [ ] 1.5 自訂分攤驗證兩次、標準不同（`ExpenseService:392` 要完全相等、丟 `BusinessException`；`:580` 容許 0.01、丟 `ValidationException`）
 - [ ] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
@@ -24,7 +25,8 @@
 - [ ] 1.10 `ExchangeRateApiController:145` 負數金額丟 `IllegalArgumentException`，沒有 handler，變成 500（應該是 400）
 - [ ] 1.11 （先複核）`batchCalculateTransport`（:299，重新排序與最短順序會用到）蓋掉手動輸入的飛機與鐵路時間，只有 :403 會保留
 - [ ] 1.12 （先複核）`Thread.sleep(100)` 在 `@Transactional` 的請求裡（`ActivityService:661` 呼叫批次方法），期間佔著資料庫連線
-- [ ] 1.13 （先複核）Google client 把「沒有路線」「找不到地點」算成失敗（:345、:546），連續五次有效的否定回答會打開斷路器
+- [x] 1.13 （先複核）Google client 把「沒有路線」「找不到地點」算成失敗（:345、:546），連續五次有效的否定回答會打開斷路器
+  - 結果：複核屬實（四個 `catch (GoogleMapsException) { recordFailure(); }`）。改成 `recordAnswer(e)`：「沒有路線」「沒有這個地點」算服務正常。測試 `GoogleMapsClientImplTest#notFoundDoesNotOpenTheBreaker`
 - [ ] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
 - [ ] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
 - [ ] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）

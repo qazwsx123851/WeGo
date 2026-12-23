@@ -351,7 +351,7 @@ class PlaceApiControllerTest {
         void getPlaceDetails_placeNotFound_shouldReturn404() throws Exception {
             // Given
             when(googleMapsClient.getPlaceDetails("invalid-place-id"))
-                    .thenThrow(new GoogleMapsException("PLACE_NOT_FOUND", "Place not found"));
+                    .thenThrow(GoogleMapsException.placeNotFound("ChIJ-unknown"));
 
             // When & Then
             mockMvc.perform(get("/api/places/{placeId}", "invalid-place-id")

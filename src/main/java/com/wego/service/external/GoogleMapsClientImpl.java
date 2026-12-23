@@ -188,7 +188,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             // Check if we should fallback to DRIVING for TRANSIT failures
             if (mode == TransportMode.TRANSIT &&
                     properties.getRoutesApi().isFallbackToDriving() &&
-                    "NO_ROUTE".equals(e.getErrorCode())) {
+                    e.isNoRoute()) {
 
                 log.warn("[Routes API] TRANSIT failed ({}), falling back to DRIVING", e.getMessage());
                 try {
@@ -300,7 +300,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             if (root.isArray() && root.size() > 0) {
                 firstElement = root.get(0);
             } else {
-                throw new GoogleMapsException("NO_ROUTE", "No route elements returned");
+                throw GoogleMapsException.noRoute("No route elements returned");
             }
 
             // Check status
@@ -316,8 +316,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             // Check condition
             String condition = firstElement.path("condition").asString("");
             if ("ROUTE_NOT_FOUND".equals(condition)) {
-                throw new GoogleMapsException("NO_ROUTE",
-                        "No route found between the specified locations");
+                throw GoogleMapsException.noRoute("No route found between the specified locations");
             }
 
             // Extract distance and duration
@@ -341,7 +340,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             return result;
 
         } catch (GoogleMapsException e) {
-            recordFailure();
+            recordAnswer(e);
             throw e;
         } catch (RestClientException e) {
             recordFailure();
@@ -480,7 +479,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             return results;
 
         } catch (GoogleMapsException e) {
-            recordFailure();
+            recordAnswer(e);
             throw e;
         } catch (RestClientException e) {
             recordFailure();
@@ -530,7 +529,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
                 String errorMessage = root.path("error").path("message").asString("Unknown error");
                 String errorStatus = root.path("error").path("status").asString("");
                 if ("NOT_FOUND".equals(errorStatus)) {
-                    throw new GoogleMapsException("NOT_FOUND", "Place not found: " + placeId);
+                    throw GoogleMapsException.placeNotFound(placeId);
                 }
                 log.error("Places API error: {} - {}", errorStatus, errorMessage);
                 throw GoogleMapsException.apiError(errorMessage);
@@ -543,7 +542,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             return details;
 
         } catch (GoogleMapsException e) {
-            recordFailure();
+            recordAnswer(e);
             throw e;
         } catch (RestClientException e) {
             recordFailure();
@@ -598,8 +597,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             String elementStatus = elementNode.path("status").asString("");
 
             if ("ZERO_RESULTS".equals(elementStatus) || "NOT_FOUND".equals(elementStatus)) {
-                throw new GoogleMapsException("NO_ROUTE",
-                        "No route found between the specified locations");
+                throw GoogleMapsException.noRoute("No route found between the specified locations");
             }
 
             if (!"OK".equals(elementStatus)) {
@@ -630,7 +628,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             return result;
 
         } catch (GoogleMapsException e) {
-            recordFailure();
+            recordAnswer(e);
             throw e;
         } catch (RestClientException e) {
             recordFailure();
@@ -826,6 +824,19 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
     private void recordSuccess() {
         consecutiveFailures.set(0);
         circuitOpenedAt.set(0);
+    }
+
+    /**
+     * @contract
+     *   - post: "no route" and "no such place" count as the service working; anything
+     *           else counts toward opening the circuit breaker
+     */
+    private void recordAnswer(GoogleMapsException e) {
+        if (e.isNotFound()) {
+            recordSuccess();
+        } else {
+            recordFailure();
+        }
     }
 
     private void recordFailure() {

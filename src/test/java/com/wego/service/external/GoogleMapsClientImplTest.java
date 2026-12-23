@@ -274,7 +274,10 @@ class GoogleMapsClientImplTest {
                     0.0, 0.0,
                     TransportMode.DRIVING
             ))
-                    .isInstanceOf(GoogleMapsException.class)
+                    .isInstanceOfSatisfying(GoogleMapsException.class, e -> {
+                        assertThat(e.getErrorCode()).isEqualTo(GoogleMapsException.NO_ROUTE_FOUND);
+                        assertThat(e.isNotFound()).isTrue();
+                    })
                     .hasMessageContaining("No route found");
         }
     }
@@ -534,7 +537,29 @@ class GoogleMapsClientImplTest {
             )).thenReturn(new ResponseEntity<>(notFoundResponse, HttpStatus.OK));
 
             assertThatThrownBy(() -> client.getPlaceDetails("invalid-place-id"))
-                    .isInstanceOf(GoogleMapsException.class);
+                    .isInstanceOfSatisfying(GoogleMapsException.class, e -> {
+                        assertThat(e.getErrorCode()).isEqualTo(GoogleMapsException.PLACE_NOT_FOUND);
+                        assertThat(e.isNotFound()).isTrue();
+                    });
+        }
+
+        @Test
+        @DisplayName("\"no such place\" is an answer, not a failure: it does not open the circuit breaker")
+        void notFoundDoesNotOpenTheBreaker() {
+            String notFoundResponse = """
+                    {"error": {"status": "NOT_FOUND", "message": "Place not found"}}
+                    """;
+            when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>(notFoundResponse, HttpStatus.OK));
+            for (int i = 0; i < 6; i++) {
+                assertThatThrownBy(() -> client.getPlaceDetails("invalid-place-id"))
+                        .isInstanceOfSatisfying(GoogleMapsException.class, e -> assertThat(e.isNotFound()).isTrue());
+            }
+
+            when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>(PLACE_DETAILS_SUCCESS_RESPONSE, HttpStatus.OK));
+
+            assertThat(client.getPlaceDetails("test-place-id")).isNotNull();
         }
 
         @Test

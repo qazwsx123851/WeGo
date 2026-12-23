@@ -187,7 +187,7 @@ public class DirectionApiController {
     private ResponseEntity<ApiResponse<DirectionResult>> handleGoogleMapsException(GoogleMapsException e) {
         String errorCode = e.getErrorCode();
 
-        if ("NO_ROUTE_FOUND".equals(errorCode)) {
+        if (e.isNotFound()) {
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(ApiResponse.error(errorCode, e.getMessage()));

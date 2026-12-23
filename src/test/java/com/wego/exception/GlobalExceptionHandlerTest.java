@@ -1,6 +1,7 @@
 package com.wego.exception;
 
 import com.wego.dto.ApiResponse;
+import com.wego.service.external.GoogleMapsException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
@@ -165,5 +166,20 @@ class GlobalExceptionHandlerTest {
         MockHttpServletResponse started = new MockHttpServletResponse();
         started.setCommitted(true);
         assertThat(handler.handleAsyncTimeout(timeout, started)).isNull();
+    }
+
+    @Test
+    @DisplayName("Google Maps: \"no such place\" and \"no route\" are 404; a failure to get an answer is 502")
+    void handleGoogleMaps() {
+        var noPlace = handler.handleGoogleMapsException(GoogleMapsException.placeNotFound("ChIJ-unknown"));
+        assertThat(noPlace.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(noPlace.getBody().getErrorCode()).isEqualTo("PLACE_NOT_FOUND");
+
+        var noRoute = handler.handleGoogleMapsException(GoogleMapsException.noRoute("no route"));
+        assertThat(noRoute.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(noRoute.getBody().getErrorCode()).isEqualTo("NO_ROUTE_FOUND");
+
+        var failed = handler.handleGoogleMapsException(GoogleMapsException.apiError("HTTP error"));
+        assertThat(failed.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
     }
 }

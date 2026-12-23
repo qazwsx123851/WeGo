@@ -310,7 +310,7 @@ public class PlaceApiController {
     private <T> ResponseEntity<ApiResponse<T>> handleGoogleMapsException(GoogleMapsException e) {
         String errorCode = e.getErrorCode();
 
-        if ("PLACE_NOT_FOUND".equals(errorCode)) {
+        if (e.isNotFound()) {
             return ResponseEntity
                     .status(HttpStatus.NOT_FOUND)
                     .body(ApiResponse.error(errorCode, e.getMessage()));

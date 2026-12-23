@@ -8,15 +8,19 @@ package com.wego.service.external;
  *   - message: Human-readable error description
  *   - cause: Optional underlying exception
  *
- * Factory methods:
- *   - apiError(reason): General API error
- *   - rateLimitExceeded(): API rate limit exceeded
- *   - invalidApiKey(): Invalid or missing API key
- *   - noResults(query): No results found for query
- *
- * @see com.wego.service.external.GoogleMapsService
+ * Two of the codes are answers rather than failures: the service was reached and said
+ * there is nothing ({@link #NO_ROUTE_FOUND}, {@link #PLACE_NOT_FOUND}). Ask
+ * {@link #isNotFound()} instead of comparing the code: the client and the three places
+ * that answer a request once spelled these codes differently, and "not found" was
+ * reported as a failed gateway.
  */
 public class GoogleMapsException extends RuntimeException {
+
+    /** No route between the two points for the chosen way of travelling. */
+    public static final String NO_ROUTE_FOUND = "NO_ROUTE_FOUND";
+
+    /** No place with this id. */
+    public static final String PLACE_NOT_FOUND = "PLACE_NOT_FOUND";
 
     private final String errorCode;
 
@@ -71,6 +75,39 @@ public class GoogleMapsException extends RuntimeException {
      */
     public String getErrorCode() {
         return errorCode;
+    }
+
+    /**
+     * @contract
+     *   - post: true when the service answered that there is no such route or place;
+     *           false for every failure to get an answer
+     */
+    public boolean isNotFound() {
+        return isNoRoute() || PLACE_NOT_FOUND.equals(errorCode);
+    }
+
+    /**
+     * @contract
+     *   - post: true when the service answered that there is no route
+     */
+    public boolean isNoRoute() {
+        return NO_ROUTE_FOUND.equals(errorCode);
+    }
+
+    /**
+     * The service found no route.
+     *
+     * @param message What was asked for, for the log
+     */
+    public static GoogleMapsException noRoute(String message) {
+        return new GoogleMapsException(NO_ROUTE_FOUND, message);
+    }
+
+    /**
+     * The service knows no place with this id.
+     */
+    public static GoogleMapsException placeNotFound(String placeId) {
+        return new GoogleMapsException(PLACE_NOT_FOUND, "Place not found: " + placeId);
     }
 
     /**

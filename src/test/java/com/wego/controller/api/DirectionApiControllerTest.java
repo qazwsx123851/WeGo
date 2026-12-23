@@ -352,7 +352,7 @@ class DirectionApiControllerTest {
             // Given
             when(googleMapsClient.getDirections(
                     anyDouble(), anyDouble(), anyDouble(), anyDouble(), any(TransportMode.class)))
-                    .thenThrow(new GoogleMapsException("NO_ROUTE_FOUND", "No route could be found"));
+                    .thenThrow(GoogleMapsException.noRoute("No route could be found"));
 
             // When & Then
             mockMvc.perform(get("/api/directions")

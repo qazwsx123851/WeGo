@@ -211,14 +211,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(GoogleMapsException.class)
     public ResponseEntity<ApiResponse<Void>> handleGoogleMapsException(GoogleMapsException ex) {
         String errorCode = ex.getErrorCode();
-        log.error("Google Maps API error: {} - {}", errorCode, ex.getMessage());
-
-        HttpStatus status;
-        if ("PLACE_NOT_FOUND".equals(errorCode) || "NO_ROUTE_FOUND".equals(errorCode)) {
-            status = HttpStatus.NOT_FOUND;
+        if (ex.isNotFound()) {
+            log.info("Google Maps found nothing: {} - {}", errorCode, ex.getMessage());
         } else {
-            status = HttpStatus.BAD_GATEWAY;
+            log.error("Google Maps API error: {} - {}", errorCode, ex.getMessage());
         }
+        HttpStatus status = ex.isNotFound() ? HttpStatus.NOT_FOUND : HttpStatus.BAD_GATEWAY;
 
         return ResponseEntity
             .status(status)
