@@ -98,7 +98,7 @@
         <div th:replace="~{fragments/ui/form :: text(id='todo-title', name='title', label='要做什麼', value=${todoForm.title},
                 maxlength=200, required=true, autocomplete='off', invalid=${titleError}, focus=true, testid='todo-title')}"></div>
         <div th:replace="~{fragments/ui/form :: dropdown(id='todo-assignee', name='assigneeId', label='誰負責',
-                options=~{todo/fragments :: assignee-options}, invalid=${assigneeError}, testid='todo-assignee')}"></div>
+                options=~{todo/fragments :: assignee-options}, invalid=${assigneeIdError}, testid='todo-assignee')}"></div>
         <div th:replace="~{fragments/ui/form :: text(id='todo-due', name='dueDate', label='什麼時候要完成', type='date',
                 value=${todoForm.dueDate},
                 invalid=${dueDateError}, testid='todo-due')}"></div>

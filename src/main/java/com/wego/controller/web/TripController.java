@@ -309,10 +309,7 @@ public class TripController extends BaseWebController {
         }
         TripResponse saved = loadTrip(id, user.getId());
         addOverview(saved, user, request, model);
-        response.setHeader("HX-Retarget", "#main-content");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, SAVED);
-        return SAVED_FRAGMENT;
+        return closeSheet(response, SAVED, "#main-content", SAVED_FRAGMENT);
     }
 
     /**
@@ -386,12 +383,8 @@ public class TripController extends BaseWebController {
         model.addAttribute("formAction", "/trips/create");
         model.addAttribute("editing", false);
         model.addAttribute("formToday", viewerTime.today(request));
-        openSheet(model, FORM_FRAGMENT, NEW_TITLE, "/trips");
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addList(user, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, NEW_TITLE, "/trips")
+                .over(LIST_VIEW, request, () -> addList(user, request, model));
     }
 
     /** The settings of a trip: the fragment for htmx, otherwise its overview with the sheet open. */
@@ -403,12 +396,8 @@ public class TripController extends BaseWebController {
         model.addAttribute("editingTitle", trip.getTitle());
         model.addAttribute("coverUrl", trip.getCoverImageUrl());
         model.addAttribute("formToday", viewerTime.today(request));
-        openSheet(model, FORM_FRAGMENT, EDIT_TITLE, overview);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addOverview(trip, user, request, model);
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, EDIT_TITLE, overview)
+                .over(VIEW, request, () -> addOverview(trip, user, request, model));
     }
 
     /**

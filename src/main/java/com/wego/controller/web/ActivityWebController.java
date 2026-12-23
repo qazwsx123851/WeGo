@@ -28,7 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -199,12 +198,8 @@ public class ActivityWebController extends BaseWebController {
         model.addAttribute("stop", detail);
         model.addAttribute("tripBase", base);
         model.addAttribute("canEdit", canEdit(findCurrentMember(trip, user.getId())));
-        openSheet(model, DETAIL_FRAGMENT, detail.name(), detail.listHref());
-        if (isHtmx(request)) {
-            return DETAIL_FRAGMENT;
-        }
-        addRoute(trip, user, activities, stop.getDay(), request, model);
-        return LIST_VIEW;
+        return openSheet(model, DETAIL_FRAGMENT, detail.name(), detail.listHref())
+                .over(LIST_VIEW, request, () -> addRoute(trip, user, activities, stop.getDay(), request, model));
     }
 
     /**
@@ -362,12 +357,8 @@ public class ActivityWebController extends BaseWebController {
         String base = tripBase(tripId);
         model.addAttribute("shorter", routeViewHelper.shorter(result, activities, shown));
         model.addAttribute("tripBase", base);
-        openSheet(model, SHORTER_FRAGMENT, SHORTER_TITLE, routeViewHelper.listHref(base, shown));
-        if (isHtmx(request)) {
-            return SHORTER_FRAGMENT;
-        }
-        addRoute(trip, user, activities, shown, request, model);
-        return LIST_VIEW;
+        return openSheet(model, SHORTER_FRAGMENT, SHORTER_TITLE, routeViewHelper.listHref(base, shown))
+                .over(LIST_VIEW, request, () -> addRoute(trip, user, activities, shown, request, model));
     }
 
     /**
@@ -539,20 +530,13 @@ public class ActivityWebController extends BaseWebController {
         if (!binding.hasErrors()) {
             return day;
         }
-        for (FieldError error : binding.getFieldErrors()) {
-            String key = error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            String message = switch (error.getField()) {
-                case "activityDate" -> error.isBindingFailure() ? "請重新選一天。" : error.getDefaultMessage();
-                case "startTime" -> "時間請用 24 小時制填寫，例如 09:30。";
-                case "transportMode" -> "請從清單裡重新選一種交通方式。";
-                case "latitude", "longitude", "placeId" -> "這個地點的位置無法辨識，請重新搜尋或直接輸入名稱。";
-                default -> error.isBindingFailure() ? "這一欄請填數字。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        FieldErrors.put(binding, model, error -> switch (error.getField()) {
+            case "activityDate" -> FieldErrors.say(error, "請重新選一天。");
+            case "startTime" -> "時間請用 24 小時制填寫，例如 09:30。";
+            case "transportMode" -> "請從清單裡重新選一種交通方式。";
+            case "latitude", "longitude", "placeId" -> "這個地點的位置無法辨識，請重新搜尋或直接輸入名稱。";
+            default -> FieldErrors.say(error, "這一欄請填數字。");
+        });
         if (model.containsAttribute("latitudeError") || model.containsAttribute("longitudeError")
                 || model.containsAttribute("placeIdError")) {
             model.addAttribute("placeNameError", "這個地點的位置無法辨識，請重新搜尋或直接輸入名稱。");
@@ -595,12 +579,8 @@ public class ActivityWebController extends BaseWebController {
         model.addAttribute("searchLng", near != null ? near.longitude() : DEFAULT_SEARCH_LNG);
         model.addAttribute("listHref", list);
         model.addAttribute("tripBase", base);
-        openSheet(model, FORM_FRAGMENT, title, list);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addRoute(trip, user, activities, day, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, list)
+                .over(LIST_VIEW, request, () -> addRoute(trip, user, activities, day, request, model));
     }
 
     private String saved(TripResponse trip, User user, int day, String message,
@@ -609,9 +589,6 @@ public class ActivityWebController extends BaseWebController {
             return redirectWithSuccess(routeViewHelper.listHref(tripBase(trip.getId()), day), message);
         }
         addRoute(trip, user, day, request, model);
-        response.setHeader("HX-Retarget", "#route-day");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return DAY_UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#route-day", DAY_UPDATE_FRAGMENT);
     }
 }

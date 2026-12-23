@@ -216,12 +216,8 @@ public class DocumentWebController extends BaseWebController {
         model.addAttribute("doc", detail);
         model.addAttribute("canDelete", mine || isOwner(findCurrentMember(trip, user.getId())));
         model.addAttribute("deleteHref", base + "/" + documentId + "/delete");
-        openSheet(model, DETAIL_FRAGMENT, detail.title(), page(tripId));
-        if (isHtmx(request)) {
-            return DETAIL_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, DETAIL_FRAGMENT, detail.title(), page(tripId))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     /**
@@ -302,12 +298,8 @@ public class DocumentWebController extends BaseWebController {
         model.addAttribute("uploadWords", Map.of("none", NO_FILE, "large", TOO_LARGE, "format", WRONG_FORMAT, "failed", NOT_STORED));
         model.addAttribute("formAction", page(trip.getId()));
         model.addAttribute("pageHref", page(trip.getId()));
-        openSheet(model, FORM_FRAGMENT, UPLOAD_TITLE, page(trip.getId()));
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, UPLOAD_TITLE, page(trip.getId()))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String changed(TripResponse trip, User user, UUID fresh, String message,
@@ -316,9 +308,6 @@ public class DocumentWebController extends BaseWebController {
             return redirectWithSuccess(page(trip.getId()), message);
         }
         addBoard(trip, user, fresh, request, model);
-        response.setHeader("HX-Retarget", "#document-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#document-list", UPDATE_FRAGMENT);
     }
 }

@@ -24,7 +24,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -351,18 +350,11 @@ public class PersonalExpenseWebController extends BaseWebController {
         if (!binding.hasFieldErrors("expenseDate") && !PersonalExpenseViewHelper.inTrip(trip, form.getExpenseDate())) {
             binding.rejectValue("expenseDate", "outside", outsideTheTrip(trip));
         }
-        for (FieldError error : binding.getFieldErrors()) {
-            String key = error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            String message = switch (error.getField()) {
-                case "amount" -> error.isBindingFailure() ? "金額請只填數字，例如 4500。" : error.getDefaultMessage();
-                case "expenseDate" -> error.isBindingFailure() ? "日期請重新選一次。" : error.getDefaultMessage();
-                default -> error.isBindingFailure() ? "這一欄的內容無法辨識，請重新填。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        FieldErrors.put(binding, model, error -> switch (error.getField()) {
+            case "amount" -> FieldErrors.say(error, "金額請只填數字，例如 4500。");
+            case "expenseDate" -> FieldErrors.say(error, "日期請重新選一次。");
+            default -> FieldErrors.say(error, FieldErrors.UNREADABLE);
+        });
         return !binding.hasErrors();
     }
 
@@ -397,12 +389,8 @@ public class PersonalExpenseWebController extends BaseWebController {
         model.addAttribute("formAction", expenseId == null ? base : base + "/" + expenseId);
         model.addAttribute("deleteHref", expenseId == null ? null : base + "/" + expenseId + "/delete");
         model.addAttribute("pageHref", page(trip.getId()));
-        openSheet(model, FORM_FRAGMENT, title, page(trip.getId()));
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, page(trip.getId()))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String budgetForm(TripResponse trip, User user, String budget, String problem,
@@ -412,12 +400,8 @@ public class PersonalExpenseWebController extends BaseWebController {
         model.addAttribute("budgetError", problem);
         model.addAttribute("formAction", "/trips/" + trip.getId() + "/personal-expenses/budget");
         model.addAttribute("pageHref", page(trip.getId()));
-        openSheet(model, BUDGET_FRAGMENT, BUDGET_TITLE, page(trip.getId()));
-        if (isHtmx(request)) {
-            return BUDGET_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return VIEW;
+        return openSheet(model, BUDGET_FRAGMENT, BUDGET_TITLE, page(trip.getId()))
+                .over(VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String saved(TripResponse trip, User user, UUID fresh, String message,
@@ -426,9 +410,6 @@ public class PersonalExpenseWebController extends BaseWebController {
             return redirectWithSuccess(page(trip.getId()), message);
         }
         addBoard(trip, user, fresh, request, model);
-        response.setHeader("HX-Retarget", "#personal-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#personal-list", UPDATE_FRAGMENT);
     }
 }

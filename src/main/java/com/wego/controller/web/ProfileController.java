@@ -121,19 +121,12 @@ public class ProfileController extends BaseWebController {
             return redirectWithSuccess(HOME, SAVED);
         }
         model.addAttribute("profile", userService.getUserProfile(user));
-        response.setHeader("HX-Retarget", "#main-content");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, SAVED);
-        return SAVED_FRAGMENT;
+        return closeSheet(response, SAVED, "#main-content", SAVED_FRAGMENT);
     }
 
     /** The form: alone for htmx, otherwise in the open sheet of the page. */
     private String form(User user, HttpServletRequest request, Model model) {
-        openSheet(model, FORM_FRAGMENT, EDIT_TITLE, HOME);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        model.addAttribute("profile", userService.getUserProfile(user));
-        return VIEW;
+        return openSheet(model, FORM_FRAGMENT, EDIT_TITLE, HOME)
+                .over(VIEW, request, () -> model.addAttribute("profile", userService.getUserProfile(user)));
     }
 }

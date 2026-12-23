@@ -19,7 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -286,13 +285,8 @@ public class TodoWebController extends BaseWebController {
         model.addAttribute("editingId", todoId);
         model.addAttribute("members", trip.getMembers());
         model.addAttribute("tripBase", base);
-        openSheet(model, FORM_FRAGMENT, title, base + "/todos");
-
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, base + "/todos")
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, request, model));
     }
 
     /**
@@ -309,33 +303,22 @@ public class TodoWebController extends BaseWebController {
             return redirectWithSuccess(tripBase(trip.getId()) + "/todos", message);
         }
         addBoard(trip, user, request, model);
-        response.setHeader("HX-Retarget", "#todo-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return BOARD_FRAGMENT;
+        return closeSheet(response, message, "#todo-list", BOARD_FRAGMENT);
     }
 
     /**
      * Puts each field's problem where the form shows it: titleError, descriptionError,
-     * dueDateError, assigneeError.
+     * dueDateError, assigneeIdError.
      *
      * @contract
      *   - post: one message per field, written for the person; a value of the wrong type
      *           (a date that is not a date) gets a fixed message, never the exception's text
      */
     private void addFieldErrors(BindingResult binding, Model model) {
-        for (FieldError error : binding.getFieldErrors()) {
-            String key = "assigneeId".equals(error.getField()) ? "assigneeError" : error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            boolean wrongType = error.isBindingFailure();
-            String message = switch (error.getField()) {
-                case "dueDate" -> "請重新選一個日期。";
-                case "assigneeId" -> "請從名單裡重新選一位成員。";
-                default -> wrongType ? "這一欄的內容無法辨識，請重新輸入。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        FieldErrors.put(binding, model, error -> switch (error.getField()) {
+            case "dueDate" -> "請重新選一個日期。";
+            case "assigneeId" -> "請從名單裡重新選一位成員。";
+            default -> FieldErrors.say(error, FieldErrors.UNREADABLE);
+        });
     }
 }

@@ -31,7 +31,7 @@ import java.util.UUID;
  * - openTrip/openTripToEdit: the person and the trip of the request, or the refusal
  * - redirectWithError/redirectWithSuccess: a redirect that carries a message
  *   the next page shows
- * - openSheet/sheetDone: a form or a detail shown in the page's sheet, and closing it
+ * - openSheet/closeSheet: a form or a detail shown in the page's sheet, and closing it
  *   (docs/CONTRIB.md, 「抽屜有網址」)
  *
  * @contract
@@ -320,9 +320,38 @@ public abstract class BaseWebController {
     }
 
     /**
-     * Shows a fragment in the page's sheet when the page is rendered whole: the address of
-     * a form or of a detail was opened directly, or a form came back with errors without
-     * JavaScript. The layout renders the sheet already open.
+     * What is shown in the page's sheet: a form, a detail, a question.
+     *
+     * @param view the fragment in the sheet
+     */
+    protected record Sheet(String view) {
+
+        /**
+         * The answer to a request for what is in the sheet.
+         *
+         * @contract
+         *   - post: htmx request (the page is there already and the sheet asks for its
+         *           content): the fragment alone; page is not run
+         *   - post: any other request (the address was opened directly, or a form came
+         *           back with errors without JavaScript): page has filled the model for
+         *           the page underneath, and the answer is pageView, which the layout
+         *           renders with the sheet already open
+         *
+         * @param pageView the page the sheet lies over
+         * @param request the current request
+         * @param page fills the model with what the page underneath shows
+         */
+        public String over(String pageView, HttpServletRequest request, Runnable page) {
+            if (isHtmx(request)) {
+                return view;
+            }
+            page.run();
+            return pageView;
+        }
+    }
+
+    /**
+     * Puts a fragment in the page's sheet.
      *
      * @contract
      *   - pre: view is a fragment selector written in code ("todo/fragments :: editor"),
@@ -333,27 +362,37 @@ public abstract class BaseWebController {
      * @param view The fragment to show in the sheet
      * @param title The sheet's title: 「新增待辦」
      * @param closeHref Where closing the sheet leads: the page underneath
+     * @return the sheet, to answer with: {@code openSheet(…).over(LIST_VIEW, request, …)}
      */
-    protected void openSheet(Model model, String view, String title, String closeHref) {
+    protected Sheet openSheet(Model model, String view, String title, String closeHref) {
         model.addAttribute("sheetView", view);
         model.addAttribute("sheetTitle", title);
         model.addAttribute("sheetCloseHref", closeHref);
+        return new Sheet(view);
     }
 
     /**
-     * Tells the page that what was open in the sheet has been saved: the sheet closes and
-     * the message is shown as a notification. For the answer to an htmx request only.
+     * The answer to an htmx request whose form in the sheet was saved: the part of the page
+     * that changed takes the place of the old one, the sheet closes and the message is
+     * shown as a notification.
      *
      * @contract
-     *   - pre: the response is not committed
-     *   - post: the response has the HX-Trigger header naming {@link #SHEET_DONE_EVENT}
-     *           with the message; the header value is plain ASCII
+     *   - pre: the response is not committed; the model has what fragment shows
+     *   - post: the response retargets the swap to target (HX-Retarget, HX-Reswap outerHTML)
+     *           and has the HX-Trigger header naming {@link #SHEET_DONE_EVENT} with the
+     *           message; the header value is plain ASCII
      *
      * @param response The current response
      * @param message What was done: 「已新增待辦」
+     * @param target The CSS selector of the part of the page to replace: "#todo-list"
+     * @param fragment The fragment that replaces it
+     * @return fragment
      */
-    protected void sheetDone(HttpServletResponse response, String message) {
+    protected String closeSheet(HttpServletResponse response, String message, String target, String fragment) {
+        response.setHeader("HX-Retarget", target);
+        response.setHeader("HX-Reswap", "outerHTML");
         response.setHeader("HX-Trigger", "{\"" + SHEET_DONE_EVENT + "\":{\"message\":\"" + jsonAscii(message) + "\"}}");
+        return fragment;
     }
 
     /**

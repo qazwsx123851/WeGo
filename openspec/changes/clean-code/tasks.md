@@ -92,8 +92,10 @@
   - 結果：`BaseWebController#openTrip(tripId, principal)` 回 `OpenTrip(user, trip)`（`base()`、`me()`、`canEdit()`、`isOwner()`）；`signedIn(principal)` 給只要使用者的 handler。沒登入丟 `SignInNeededException`、開不了行程丟 `TripUnavailableException`，`WebExceptionHandler` 回答（轉登入頁；回行程列表並顯示 `TRIP_NOT_FOUND`，htmx 請求用 `HX-Redirect`）。53 個 handler 的 8～9 行開頭換成 3 行，另外 14 個換成 1 行；`loadTrip` 不再回 null，`tripNotFound()` 刪掉；轉向的寫法搬到 `Redirects.withFlash`，controller 與 handler 共用。分享連結的訪客走同一條路（`ShareViewerPrincipal` 是 `UserPrincipal`）；demo controller 有自己的基底類別，沒有動。原本 24 個用 `getTrip → null` 的測試不用改，對外的回答一樣。`InviteController` 那一處沒登入要顯示「沒有帳號」，留著
 - [x] 4.3 「不能編輯」統一成一種回答（現在是 403 頁、帶訊息轉向、不帶訊息轉向三種）
   - 結果：統一成「轉回那一區的頁面並說明原因」（`SentBackException(page, reason)`，`WebExceptionHandler` 回答）——E2E 驗的就是這種（行程設定、文件上傳）。**行為改變**：路線、花費、待辦的新增／編輯表單，檢視者原本看到 403 頁，現在回到清單並顯示「你在這個行程只能檢視，不能修改。」；成員頁看別人的細節原本不帶訊息轉回，現在帶「只有行程的建立者可以調整成員。」。service 自己拒絕的（檢視者直接送出寫入請求——畫面上沒有這個入口）仍是 403 頁。用詞：成員頁上這個角色叫「建立者」，訊息一律用它（3.6 時一度寫成「擁有者」，已改回）
-- [ ] 4.4 基底類別加「存好了」與「抽屜或整頁」；五個 controller 的 `saved`／`changed`／`form`（6–8 個參數）改用它們
-- [ ] 4.5 欄位錯誤轉成 `xxxError` 的迴圈（`Activity:641`、`Expense:436`、`Personal:387`、`Todo#addFieldErrors`）收成一個
+- [x] 4.4 基底類別加「存好了」與「抽屜或整頁」；五個 controller 的 `saved`／`changed`／`form`（6–8 個參數）改用它們
+  - 結果：基底類別兩個方法：`openSheet(…).over(頁面, request, 填頁面)`（htmx 回片段、其餘回抽屜開著的整頁；16 處的 4 行變 1 行）、`closeSheet(response, 訊息, 目標, 片段)`（三個標頭只寫在這裡；7 處）。`sheetDone` 併進 `closeSheet`。各 controller 的 `saved`／`form` 留著但變短；參數仍是 5～8 個——`request`、`response`、`model` 是 Spring 交給 handler 的，再包一層型別並沒有少知道什麼，所以沒包
+- [x] 4.5 欄位錯誤轉成 `xxxError` 的迴圈（`Activity:641`、`Expense:436`、`Personal:387`、`Todo#addFieldErrors`）收成一個
+  - 結果：`controller/web/FieldErrors`：`put(binding, model, 這個錯誤要說什麼)` 與 `say(error, 讀不懂時的固定句)`；四個 controller 只剩「哪一欄說哪一句」。待辦的負責人訊息的 model 名稱從 `assigneeError` 改成跟其他欄位一樣的 `assigneeIdError`（模板一處）；待辦的預設句子「請重新輸入」統一成「請重新填」
 - [ ] 4.6 流程搬進 service：封面圖的上傳、更新、刪舊檔（`TripController:200–217、322–342`）；找或建地點再建站點（`Activity:192、300`）；`PlaceApi`／`DirectionApi` 裡的快取與直接呼叫 client；`DocumentApi:186–188` 自己組儲存路徑
 - [ ] 4.7 `getActivity`／`getExpense` 的簽章加 `tripId`（controller 的 `stopOf`／`expenseOf` 就不用了）；UUID 參數的順序統一成（行程、對象、使用者）
 - [x] 4.8 刪掉和 advice 重複的 catch：`PlaceApi:131、195`、`DirectionApi:127` 與兩個 `handleGoogleMapsException`

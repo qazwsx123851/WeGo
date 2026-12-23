@@ -26,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -189,12 +188,8 @@ public class ExpenseWebController extends BaseWebController {
         model.addAttribute("expense", detail);
         model.addAttribute("tripBase", base);
         model.addAttribute("canEdit", canEdit(member));
-        openSheet(model, DETAIL_FRAGMENT, detail.title(), detail.listHref());
-        if (isHtmx(request)) {
-            return DETAIL_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
+        return openSheet(model, DETAIL_FRAGMENT, detail.title(), detail.listHref())
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     /**
@@ -295,12 +290,8 @@ public class ExpenseWebController extends BaseWebController {
                 figures("trend", tripId, () -> statisticsService.getTrend(tripId, userId)),
                 figures("members", tripId, () -> statisticsService.getMemberStatistics(tripId, userId)),
                 trip, viewerTime.today(request)));
-        openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses");
-        if (isHtmx(request)) {
-            return STATS_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
+        return openSheet(model, STATS_FRAGMENT, "統計", tripBase(tripId) + "/expenses")
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     /** One set of figures; null (and a line in the log) when it cannot be worked out. */
@@ -367,22 +358,13 @@ public class ExpenseWebController extends BaseWebController {
         if (problem != null) {
             model.addAttribute("splitError", problem);
         }
-        for (FieldError error : binding.getFieldErrors()) {
-            if (isShareField(error.getField())) {
-                continue;
-            }
-            String key = error.getField() + "Error";
-            if (model.containsAttribute(key)) {
-                continue;
-            }
-            String message = switch (error.getField()) {
-                case "amount" -> error.isBindingFailure() ? "金額請只填數字，例如 4500。" : error.getDefaultMessage();
-                case "payerId" -> error.isBindingFailure() ? "請重新選這筆是誰先付的。" : error.getDefaultMessage();
-                case "expenseDate" -> "日期請重新選一次。";
-                default -> error.isBindingFailure() ? "這一欄的內容無法辨識，請重新填。" : error.getDefaultMessage();
-            };
-            model.addAttribute(key, message);
-        }
+        // The shares' problems are said once, as splitError
+        FieldErrors.put(binding, model, error -> isShareField(error.getField()) ? null : switch (error.getField()) {
+            case "amount" -> FieldErrors.say(error, "金額請只填數字，例如 4500。");
+            case "payerId" -> FieldErrors.say(error, "請重新選這筆是誰先付的。");
+            case "expenseDate" -> "日期請重新選一次。";
+            default -> FieldErrors.say(error, FieldErrors.UNREADABLE);
+        });
         return !binding.hasErrors() && problem == null;
     }
 
@@ -418,12 +400,8 @@ public class ExpenseWebController extends BaseWebController {
         model.addAttribute("stopName", stop != null && stop.getPlace() != null ? stop.getPlace().getName() : null);
         model.addAttribute("listHref", list);
         model.addAttribute("tripBase", base);
-        openSheet(model, FORM_FRAGMENT, title, list);
-        if (isHtmx(request)) {
-            return FORM_FRAGMENT;
-        }
-        addBoard(trip, user, null, request, model);
-        return LIST_VIEW;
+        return openSheet(model, FORM_FRAGMENT, title, list)
+                .over(LIST_VIEW, request, () -> addBoard(trip, user, null, request, model));
     }
 
     private String saved(TripResponse trip, User user, UUID fresh, String message,
@@ -432,9 +410,6 @@ public class ExpenseWebController extends BaseWebController {
             return redirectWithSuccess(tripBase(trip.getId()) + "/expenses", message);
         }
         addBoard(trip, user, fresh, request, model);
-        response.setHeader("HX-Retarget", "#expense-list");
-        response.setHeader("HX-Reswap", "outerHTML");
-        sheetDone(response, message);
-        return LIST_UPDATE_FRAGMENT;
+        return closeSheet(response, message, "#expense-list", LIST_UPDATE_FRAGMENT);
     }
 }

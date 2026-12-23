@@ -440,11 +440,11 @@ Controller（`BaseWebController` 的方法）：
 | 情況 | 回什麼 |
 |------|--------|
 | `GET …/new`，htmx 請求（`isHtmx(request)`） | 表單片段 |
-| `GET …/new`，直接開啟或重新整理 | 清單頁，先呼叫 `openSheet(model, 片段, 標題, 關閉後的網址)`：抽屜已經開著 |
-| `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出） |
-| `POST`，成功，htmx | 更新用的片段，加上 `HX-Retarget`／`HX-Reswap` 指向清單、`sheetDone(response, "已新增待辦")` 關閉抽屜並顯示訊息 |
+| `GET …/new`，直接開啟或重新整理 | 清單頁，抽屜已經開著。兩種一起寫：`return openSheet(model, 片段, 標題, 關閉後的網址).over(清單頁, request, () -> addBoard(…));`——htmx 回片段，其餘先填清單頁要的資料再回整頁 |
+| `POST`，驗證沒過 | 200 與表單片段（htmx），或抽屜開著的清單頁（一般送出）。每一欄的訊息用 `FieldErrors.put(binding, model, error -> …)` 放進 `{欄位}Error`；型別不對的值用 `FieldErrors.say(error, "固定的一句")`，不接例外的文字 |
+| `POST`，成功，htmx | `return closeSheet(response, "已新增待辦", "#todo-list", 更新用的片段);`：把清單換掉（`HX-Retarget`／`HX-Reswap`）、關閉抽屜並顯示訊息 |
 | `POST`，成功，htmx，抽屜要留著 | 抽屜的新內容，加上 `notice(response, "邀請連結好了")`：只顯示訊息，不關抽屜（成員抽屜） |
-| `POST`，成功，htmx，抽屜底下整頁的內容都要跟著變 | 回頁面的主要內容，`HX-Retarget: #main-content`、`HX-Reswap: outerHTML`、`sheetDone(…)`；分頁標題也要變時，片段裡放一個 `<title>`（行程設定：`trip/fragments :: saved`） |
+| `POST`，成功，htmx，抽屜底下整頁的內容都要跟著變 | 回頁面的主要內容：`closeSheet(response, 訊息, "#main-content", 片段)`；分頁標題也要變時，片段裡放一個 `<title>`（行程設定：`trip/fragments :: saved`） |
 | `POST`，成功，一般送出 | `redirectWithSuccess(清單網址, 訊息)` |
 | 做完要離開這一頁（離開行程、行程不見了） | 一樣是 `redirectWithSuccess`／`redirectWithError`。htmx 請求時它回 200 與 `HX-Redirect`，訊息照樣帶到下一頁（回 302 的話 htmx 會在背景跟著轉向，訊息在那裡就被用掉、使用者看不到） |
 

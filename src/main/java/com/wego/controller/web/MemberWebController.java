@@ -448,12 +448,8 @@ public class MemberWebController extends BaseWebController {
 
     private String everyone(TripResponse trip, User user, HttpServletRequest request, Model model) {
         addEveryone(trip, user, request, model);
-        openSheet(model, LIST_FRAGMENT, LIST_TITLE, "/trips/" + trip.getId());
-        if (isHtmx(request)) {
-            return LIST_FRAGMENT;
-        }
-        addOverview(trip, user, request, model);
-        return VIEW;
+        return openSheet(model, LIST_FRAGMENT, LIST_TITLE, "/trips/" + trip.getId())
+                .over(VIEW, request, () -> addOverview(trip, user, request, model));
     }
 
     private String onePerson(TripResponse trip, User user, UUID memberId, String wrong,
@@ -467,12 +463,8 @@ public class MemberWebController extends BaseWebController {
         model.addAttribute("memberError", wrong);
         model.addAttribute("tripBase", base);
         model.addAttribute("sheetAddress", detail.person().href());
-        openSheet(model, PERSON_FRAGMENT, detail.person().name(), "/trips/" + trip.getId());
-        if (isHtmx(request)) {
-            return PERSON_FRAGMENT;
-        }
-        addOverview(trip, user, request, model);
-        return VIEW;
+        return openSheet(model, PERSON_FRAGMENT, detail.person().name(), "/trips/" + trip.getId())
+                .over(VIEW, request, () -> addOverview(trip, user, request, model));
     }
 
     /**
