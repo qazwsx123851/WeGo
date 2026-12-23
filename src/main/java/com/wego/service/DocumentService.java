@@ -119,9 +119,7 @@ public class DocumentService {
         log.debug("Uploading document to trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限上傳檔案到此行程");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Verify trip exists
         if (!tripRepository.existsById(tripId)) {
@@ -210,9 +208,7 @@ public class DocumentService {
     public List<DocumentResponse> getDocumentsByTrip(UUID tripId, UUID userId, boolean includeSignedUrls) {
         log.debug("Getting documents for trip {} by user {} (signedUrls={})", tripId, userId, includeSignedUrls);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程的檔案");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Document> documents = documentRepository.findByTripIdOrderByCreatedAtDesc(tripId);
 
@@ -246,9 +242,7 @@ public class DocumentService {
             throw ResourceNotFoundException.withCode("DOCUMENT_NOT_FOUND", "檔案不存在");
         }
 
-        if (!permissionChecker.canView(document.getTripId(), userId)) {
-            throw new ForbiddenException("您沒有權限查看此檔案");
-        }
+        permissionChecker.requireView(document.getTripId(), userId);
 
         return buildDocumentResponses(List.of(document), false).get(0);
     }
@@ -280,9 +274,7 @@ public class DocumentService {
             throw ResourceNotFoundException.withCode("DOCUMENT_NOT_FOUND", "檔案不存在");
         }
 
-        if (!permissionChecker.canView(document.getTripId(), userId)) {
-            throw new ForbiddenException("您沒有權限下載此檔案");
-        }
+        permissionChecker.requireView(document.getTripId(), userId);
 
         String storagePath = document.getTripId() + "/" + document.getFileName();
         return storageClient.getSignedUrl(
@@ -319,15 +311,13 @@ public class DocumentService {
         }
 
         // Check permission: uploader can delete their own, owner can delete any
-        if (!permissionChecker.canView(document.getTripId(), userId)) {
-            throw new ForbiddenException("您沒有權限存取此檔案");
-        }
+        permissionChecker.requireView(document.getTripId(), userId);
 
         boolean isUploader = document.getUploadedBy().equals(userId);
         boolean isOwner = permissionChecker.canDelete(document.getTripId(), userId);
 
         if (!isUploader && !isOwner) {
-            throw new ForbiddenException("您沒有權限刪除此檔案");
+            throw new ForbiddenException("你沒有權限刪除這個檔案：只有上傳的人和行程擁有者可以。");
         }
 
         // Delete from storage
@@ -360,9 +350,7 @@ public class DocumentService {
     public long getTripStorageUsage(UUID tripId, UUID userId) {
         log.debug("Getting storage usage for trip {} by user {}", tripId, userId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         return documentRepository.sumFileSizeByTripId(tripId);
     }
@@ -385,9 +373,7 @@ public class DocumentService {
     public List<DocumentResponse> getDocumentsByActivity(UUID activityId, UUID tripId, UUID userId) {
         log.debug("Getting documents for activity {} in trip {} by user {}", activityId, tripId, userId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程的檔案");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         // Use tripId AND activityId to prevent IDOR - ensures activity belongs to the authorized trip
         List<Document> documents = documentRepository.findByTripIdAndRelatedActivityId(tripId, activityId);
@@ -421,9 +407,7 @@ public class DocumentService {
             throw ResourceNotFoundException.withCode("DOCUMENT_NOT_FOUND", "檔案不存在");
         }
 
-        if (!permissionChecker.canView(document.getTripId(), userId)) {
-            throw new ForbiddenException("您沒有權限查看此檔案");
-        }
+        permissionChecker.requireView(document.getTripId(), userId);
 
         return new DocumentPreviewInfo(
                 document.getTripId(),
@@ -592,9 +576,7 @@ public class DocumentService {
      */
     @Transactional(readOnly = true)
     public long getDocumentCount(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
         return documentRepository.countByTripId(tripId);
     }
 }

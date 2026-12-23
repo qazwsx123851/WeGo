@@ -92,9 +92,7 @@ public class ExpenseService {
         log.debug("Creating expense for trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to edit this trip");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Verify trip exists
         var trip = tripRepository.findById(tripId)
@@ -155,9 +153,7 @@ public class ExpenseService {
     public List<ExpenseResponse> getExpensesByTrip(UUID tripId, UUID userId) {
         log.debug("Getting expenses for trip {} by user {}", tripId, userId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Expense> expenses = expenseRepository.findByTripIdOrderByCreatedAtDesc(tripId);
 
@@ -183,9 +179,7 @@ public class ExpenseService {
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", expenseId.toString()));
 
-        if (!permissionChecker.canView(expense.getTripId(), userId)) {
-            throw new ForbiddenException("No permission to view this expense");
-        }
+        permissionChecker.requireView(expense.getTripId(), userId);
 
         return buildExpenseResponse(expense);
     }
@@ -217,9 +211,7 @@ public class ExpenseService {
         Expense expense = expenseRepository.findById(expenseId)
                 .orElseThrow(() -> new ResourceNotFoundException("Expense", expenseId.toString()));
 
-        if (!permissionChecker.canEdit(expense.getTripId(), userId)) {
-            throw new ForbiddenException("No permission to edit this expense");
-        }
+        permissionChecker.requireEdit(expense.getTripId(), userId);
 
         // Update non-null fields
         if (request.getDescription() != null) {
@@ -309,10 +301,8 @@ public class ExpenseService {
         boolean canDeleteAsOwner = permissionChecker.canDelete(expense.getTripId(), userId);
 
         if (!isCreator && !canDeleteAsOwner) {
-            if (!permissionChecker.canEdit(expense.getTripId(), userId)) {
-                throw new ForbiddenException("No permission to delete this expense");
-            }
-            throw new ForbiddenException("Only the creator or trip owner can delete this expense");
+            permissionChecker.requireEdit(expense.getTripId(), userId);
+            throw new ForbiddenException("只有記這筆花費的人和行程擁有者可以刪除它。");
         }
 
         UUID tripId = expense.getTripId();
@@ -581,9 +571,7 @@ public class ExpenseService {
      */
     @Transactional(readOnly = true)
     public long getExpenseCount(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
         return expenseRepository.countByTripId(tripId);
     }
 
@@ -603,9 +591,7 @@ public class ExpenseService {
      */
     @Transactional(readOnly = true)
     public BigDecimal getTotalExpense(UUID tripId, String currency, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
         return expenseRepository.sumAmountByTripIdAndCurrency(tripId, currency);
     }
 
@@ -624,9 +610,7 @@ public class ExpenseService {
      */
     @Transactional(readOnly = true)
     public List<ExpenseResponse> getExpensesByActivity(UUID tripId, UUID activityId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
         List<Expense> expenses = expenseRepository.findByTripIdAndActivityIdOrderByCreatedAtDesc(tripId, activityId);
         return buildExpenseResponsesBatch(expenses, tripId);
     }

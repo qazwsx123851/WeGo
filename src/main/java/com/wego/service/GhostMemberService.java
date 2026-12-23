@@ -75,9 +75,7 @@ public class GhostMemberService {
      */
     @Transactional
     public GhostMember createGhostMember(UUID tripId, String displayName, String note, UUID ownerId) {
-        if (!permissionChecker.canManageMembers(tripId, ownerId)) {
-            throw new ForbiddenException("只有行程擁有者可以新增虛擬成員");
-        }
+        permissionChecker.requireOwner(tripId, ownerId, "新增虛擬成員");
 
         tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
@@ -130,9 +128,7 @@ public class GhostMemberService {
      */
     @Transactional(readOnly = true)
     public List<GhostMember> getActiveGhosts(UUID tripId, UUID userId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireMember(tripId, userId);
         return ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId);
     }
 
@@ -152,9 +148,7 @@ public class GhostMemberService {
      */
     @Transactional
     public void removeGhostMember(UUID tripId, UUID ghostId, UUID ownerId) {
-        if (!permissionChecker.canManageMembers(tripId, ownerId)) {
-            throw new ForbiddenException("只有行程擁有者可以移除虛擬成員");
-        }
+        permissionChecker.requireOwner(tripId, ownerId, "移除虛擬成員");
 
         GhostMember ghost = ghostMemberRepository.findByIdAndTripId(ghostId, tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("GhostMember", ghostId.toString()));
@@ -204,9 +198,7 @@ public class GhostMemberService {
      */
     @Transactional
     public void mergeGhostToUser(UUID tripId, UUID ghostId, UUID targetUserId, UUID ownerId) {
-        if (!permissionChecker.canManageMembers(tripId, ownerId)) {
-            throw new ForbiddenException("只有行程擁有者可以合併成員");
-        }
+        permissionChecker.requireOwner(tripId, ownerId, "合併成員");
 
         // Pessimistic lock to prevent concurrent operations on this ghost
         GhostMember ghost = ghostMemberRepository.findByIdAndTripIdForUpdate(ghostId, tripId)

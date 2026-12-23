@@ -1,6 +1,7 @@
 package com.wego.service;
 
 import java.util.function.Consumer;
+import com.wego.testsupport.TestPermissions;
 import com.wego.exception.ListenerGoneException;
 import com.wego.config.ChatProperties;
 import com.wego.domain.permission.PermissionChecker;
@@ -76,6 +77,7 @@ class ChatServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
 

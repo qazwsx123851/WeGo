@@ -176,9 +176,7 @@ public class ShareLinkService {
     }
 
     private void mayShare(UUID tripId, UUID userId) {
-        if (!permissionChecker.canInvite(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限分享這個行程");
-        }
+        permissionChecker.requireInvite(tripId, userId);
     }
 
     private String addressOf(ShareLink link) {

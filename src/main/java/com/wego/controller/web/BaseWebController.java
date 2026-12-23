@@ -115,8 +115,7 @@ public abstract class BaseWebController {
      * @return true if the member can edit
      */
     protected boolean canEdit(TripResponse.MemberSummary member) {
-        return member != null &&
-                (member.getRole() == Role.OWNER || member.getRole() == Role.EDITOR);
+        return member != null && member.getRole() != null && member.getRole().canEdit();
     }
 
     /**

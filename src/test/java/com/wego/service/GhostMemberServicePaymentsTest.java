@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.entity.GhostMember;
 import com.wego.entity.Role;
@@ -84,6 +85,7 @@ class GhostMemberServicePaymentsTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         ghost = GhostMember.builder().id(ghostId).tripId(tripId).displayName("阿嬤").build();
         when(permissionChecker.canManageMembers(tripId, ownerId)).thenReturn(true);
         when(ghostMemberRepository.findByIdAndTripIdForUpdate(ghostId, tripId)).thenReturn(Optional.of(ghost));

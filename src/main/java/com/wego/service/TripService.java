@@ -144,9 +144,7 @@ public class TripService {
     public TripResponse getTrip(UUID tripId, UUID userId) {
         Trip trip = findTripById(tripId);
 
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         TripResponse response = TripResponse.fromEntity(trip);
         response.setMemberCount((int) tripMemberRepository.countByTripId(tripId));
@@ -237,9 +235,7 @@ public class TripService {
     public TripResponse updateTrip(UUID tripId, UpdateTripRequest request, UUID userId) {
         Trip trip = findTripById(tripId);
 
-        if (!permissionChecker.canDelete(tripId, userId)) { // Only owner can update basic info
-            throw new ForbiddenException("只有行程建立者可以修改基本資訊");
-        }
+        permissionChecker.requireOwner(tripId, userId, "修改基本資訊");
 
         // Validate dates if either is being updated
         LocalDate newStartDate = request.getStartDate() != null ? request.getStartDate() : trip.getStartDate();
@@ -298,9 +294,7 @@ public class TripService {
     public void deleteTrip(UUID tripId, UUID userId) {
         Trip trip = findTripById(tripId);
 
-        if (!permissionChecker.canDelete(tripId, userId)) {
-            throw new ForbiddenException("只有行程建立者可以刪除行程");
-        }
+        permissionChecker.requireOwner(tripId, userId, "刪除行程");
 
         // Delete related entities (in proper order for FK constraints)
         // 1. ExpenseSplits first (depends on Expenses)
@@ -366,9 +360,7 @@ public class TripService {
      */
     @Transactional(readOnly = true)
     public List<TripResponse.MemberSummary> getTripMembers(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看此行程");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         return getMemberSummaries(tripId);
     }
@@ -391,9 +383,7 @@ public class TripService {
      */
     @Transactional
     public void changeMemberRole(UUID tripId, UUID targetUserId, Role newRole, UUID requesterId) {
-        if (!permissionChecker.canManageMembers(tripId, requesterId)) {
-            throw new ForbiddenException("只有行程建立者可以變更成員角色");
-        }
+        permissionChecker.requireOwner(tripId, requesterId, "變更成員角色");
 
         if (newRole == Role.OWNER) {
             throw new ValidationException("INVALID_ROLE_CHANGE", "無法將角色變更為 OWNER，請使用轉移所有權功能");
@@ -435,7 +425,7 @@ public class TripService {
                 .orElseThrow(() -> ResourceNotFoundException.withCode("MEMBER_NOT_FOUND", "找不到此成員"));
 
         if (member.getRole() == Role.OWNER) {
-            throw new ForbiddenException("無法移除行程建立者");
+            throw new ForbiddenException("不能移除行程擁有者。");
         }
 
         if (targetUserId.equals(requesterId)) {
@@ -444,9 +434,7 @@ public class TripService {
             log.info("User {} left trip {}", targetUserId, tripId);
         } else {
             // Removing another member - requires manage permission
-            if (!permissionChecker.canManageMembers(tripId, requesterId)) {
-                throw new ForbiddenException("只有行程建立者可以移除成員");
-            }
+            permissionChecker.requireOwner(tripId, requesterId, "移除成員");
             tripMemberRepository.delete(member);
             log.info("Removed user: {} from trip: {} by: {}", targetUserId, tripId, requesterId);
         }

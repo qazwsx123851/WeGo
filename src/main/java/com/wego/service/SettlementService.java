@@ -128,9 +128,7 @@ public class SettlementService {
      */
     @Transactional(readOnly = true)
     public SettlementResponse calculateSettlement(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
         SettlementResponse kept = caches.settlement(tripId, SettlementResponse.class);
         if (kept != null) {
             return kept;
@@ -169,9 +167,7 @@ public class SettlementService {
      */
     @Transactional
     public boolean recordPayment(UUID tripId, UUID fromUserId, UUID toUserId, BigDecimal amount, UUID userId) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to settle");
-        }
+        permissionChecker.requireEdit(tripId, userId);
         Trip trip = tripRepository.findByIdForUpdate(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
 
@@ -217,9 +213,7 @@ public class SettlementService {
      */
     @Transactional
     public boolean removePayment(UUID tripId, UUID paymentId, UUID userId) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("No permission to unsettle");
-        }
+        permissionChecker.requireEdit(tripId, userId);
         Optional<Payment> payment = paymentRepository.findByIdAndTripId(paymentId, tripId);
         if (payment.isEmpty()) {
             return false;
@@ -247,9 +241,7 @@ public class SettlementService {
      */
     @Transactional(readOnly = true)
     public List<PaymentResponse> getPayments(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
         List<Payment> payments = paymentRepository.findByTripIdOrderByCreatedAtDesc(tripId);
         Set<UUID> people = payments.stream()
                 .flatMap(payment -> java.util.stream.Stream.of(payment.getPayerId(), payment.getPayeeId()))

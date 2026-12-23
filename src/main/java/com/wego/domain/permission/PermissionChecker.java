@@ -1,5 +1,6 @@
 package com.wego.domain.permission;
 
+import com.wego.exception.ForbiddenException;
 import com.wego.entity.Role;
 import com.wego.entity.TripMember;
 import com.wego.repository.ShareLinkRepository;
@@ -48,6 +49,72 @@ public class PermissionChecker {
     private final TripMemberRepository tripMemberRepository;
     private final ShareLinkRepository shareLinkRepository;
     private final CacheManager cacheManager;
+
+    /**
+     * Refuses whoever may not see the trip.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - throws: ForbiddenException unless {@link #canView}
+     */
+    public void requireView(UUID tripId, UUID userId) {
+        if (!canView(tripId, userId)) {
+            throw new ForbiddenException("你沒有權限查看這個行程。");
+        }
+    }
+
+    /**
+     * Refuses whoever may not change what is in the trip.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - throws: ForbiddenException unless {@link #canEdit}
+     */
+    public void requireEdit(UUID tripId, UUID userId) {
+        if (!canEdit(tripId, userId)) {
+            throw new ForbiddenException("你沒有權限修改這個行程。");
+        }
+    }
+
+    /**
+     * Refuses whoever is not on the trip. Someone reading through a share link is not.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - throws: ForbiddenException unless {@link #isMember}
+     */
+    public void requireMember(UUID tripId, UUID userId) {
+        if (!isMember(tripId, userId)) {
+            throw new ForbiddenException("你不是這個行程的成員。");
+        }
+    }
+
+    /**
+     * Refuses whoever may not invite people to the trip or share it.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - throws: ForbiddenException unless {@link #canInvite}
+     */
+    public void requireInvite(UUID tripId, UUID userId) {
+        if (!canInvite(tripId, userId)) {
+            throw new ForbiddenException("你沒有權限邀請別人或分享這個行程。");
+        }
+    }
+
+    /**
+     * Refuses everyone but the trip's owner.
+     *
+     * @contract
+     *   - pre: tripId != null, userId != null
+     *   - pre: toDoWhat ends the sentence "只有行程擁有者可以…", e.g. "刪除行程"
+     *   - throws: ForbiddenException unless {@link #canManageMembers} (the owner)
+     */
+    public void requireOwner(UUID tripId, UUID userId, String toDoWhat) {
+        if (!canManageMembers(tripId, userId)) {
+            throw new ForbiddenException("只有行程擁有者可以" + toDoWhat + "。");
+        }
+    }
 
     /**
      * Checks if a user can edit trip content (activities, expenses, etc.).

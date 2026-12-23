@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.domain.statistics.CategoryBreakdown;
 import com.wego.domain.statistics.MemberStatistics;
@@ -50,6 +51,7 @@ class StatisticsServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         statisticsService = new StatisticsService(permissionChecker, calculator,
                 new TripMoneyCaches(new ConcurrentMapCacheManager()));
         tripId = UUID.randomUUID();
@@ -88,7 +90,7 @@ class StatisticsServiceTest {
 
             assertThatThrownBy(() -> statisticsService.getCategoryBreakdown(tripId, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessage("No permission to view this trip");
+                    .hasMessage("你沒有權限查看這個行程。");
 
             verify(calculator, never()).getCategoryBreakdown(any());
         }

@@ -93,9 +93,7 @@ public class PersonalExpenseService {
      * @throws ForbiddenException if user is not a trip member
      */
     public List<PersonalExpenseItemResponse> getPersonalExpenses(UUID userId, UUID tripId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         return getPersonalExpensesInternal(userId, tripId, trip.getBaseCurrency());
@@ -133,9 +131,7 @@ public class PersonalExpenseService {
      * @throws ResourceNotFoundException if trip not found
      */
     public PersonalExpenseSummaryResponse getPersonalSummary(UUID userId, UUID tripId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
 
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
@@ -212,9 +208,7 @@ public class PersonalExpenseService {
     @Transactional
     public PersonalExpenseItemResponse createPersonalExpense(UUID userId, UUID tripId,
             CreatePersonalExpenseRequest request) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
 
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
@@ -285,12 +279,10 @@ public class PersonalExpenseService {
         var expense = personalExpenseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
 
-        if (!permissionChecker.isMember(expense.getTripId(), userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(expense.getTripId(), userId);
 
         if (!expense.getUserId().equals(userId)) {
-            throw new ForbiddenException("Not your expense");
+            throw new ForbiddenException("這筆個人花費不是你的。");
         }
 
         var trip = tripRepository.findById(expense.getTripId())
@@ -353,12 +345,10 @@ public class PersonalExpenseService {
         var expense = personalExpenseRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("PersonalExpense", id.toString()));
 
-        if (!permissionChecker.isMember(expense.getTripId(), userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(expense.getTripId(), userId);
 
         if (!expense.getUserId().equals(userId)) {
-            throw new ForbiddenException("Not your expense");
+            throw new ForbiddenException("這筆個人花費不是你的。");
         }
 
         personalExpenseRepository.delete(expense);
@@ -383,9 +373,7 @@ public class PersonalExpenseService {
      */
     @Transactional
     public void setPersonalBudget(UUID tripId, UUID userId, SetPersonalBudgetRequest request) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
 
         if (request.getBudget().compareTo(BigDecimal.ZERO) <= 0) {
             throw new ValidationException("INVALID_BUDGET", "預算必須大於 0");
@@ -410,9 +398,7 @@ public class PersonalExpenseService {
      * @throws ResourceNotFoundException if trip not found
      */
     public String getBaseCurrency(UUID tripId, UUID userId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
         return tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()))
                 .getBaseCurrency();
@@ -427,9 +413,7 @@ public class PersonalExpenseService {
      *   - post: returns non-null record with startDate and endDate
      */
     public TripDateRange getTripDateRange(UUID tripId, UUID userId) {
-        if (!permissionChecker.isMember(tripId, userId)) {
-            throw new ForbiddenException("Not a member of this trip");
-        }
+        permissionChecker.requireMember(tripId, userId);
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         return new TripDateRange(trip.getStartDate(), trip.getEndDate());

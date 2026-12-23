@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.domain.route.OptimizationResult;
 import com.wego.domain.route.RouteOptimizer;
@@ -85,6 +86,7 @@ class ActivityServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         activityId = UUID.randomUUID();

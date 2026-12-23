@@ -73,7 +73,8 @@
   - 結果：`service/external/CircuitBreaker`（`allows`／`succeeded`／`failed`，時鐘可以換，5 個測試）取代三份 `AtomicInteger`＋`AtomicLong`；每個 client 的「三個 catch」收成一個 `asked(what, call)`（Google ×4、匯率 ×2、Gemini ×2）。**行為改變**：冷卻過後的試探請求如果又失敗，斷路器會重新開一整段冷卻——原本 `compareAndSet(0, now)` 不會更新開啟時間，冷卻過後每個請求都放行，等於斷路器只擋第一段。log 訊息的字樣跟著統一（`HTTP error (get directions)`、`Failed to …`），丟出去的例外種類與訊息不變
 - [x] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
   - 結果：`service/TripMoneyCaches`（清、讀、存結算）取代三份；`SettlementService` 不再依賴 `StatisticsService` 與 `CacheManager`，`ExpenseService` 不再依賴 `SettlementService`；`StatisticsService#evictCaches` 沒人用了、刪掉。快取名稱收進 `config/CacheNames`（`PermissionChecker` 在 domain，留著自己的常數）
-- [ ] 3.6 權限：`PermissionChecker` 加 `requireView`／`requireEdit`／`requireOwner`，取代 service 裡 63 個 `if (!permissionChecker…)`；訊息統一；`BaseWebController#canEdit` 改用 `Role#canEdit` 與 `TripResponse.currentUserRole`
+- [x] 3.6 權限：`PermissionChecker` 加 `requireView`／`requireEdit`／`requireOwner`，取代 service 裡 63 個 `if (!permissionChecker…)`；訊息統一；`BaseWebController#canEdit` 改用 `Role#canEdit` 與 `TripResponse.currentUserRole`
+  - 結果：`PermissionChecker#requireView／requireEdit／requireMember／requireInvite／requireOwner(tripId, userId, 做什麼)` 取代 service 裡 62 處 `if (!permissionChecker…) throw`；`TripEventsController` 那一處回 404、不是拒絕，照舊。訊息從 30 多種（中英夾雜、「您／你」「建立者／擁有者」混用）收成五句，用「你」「擁有者」；另外五句不是這個模式的拒絕訊息也改成同一個口吻。**行為改變**：API 的 403 回應裡的 `message` 字樣變了（`errorCode` 仍是 `ACCESS_DENIED`）；網頁的 403 頁不顯示這個訊息，不受影響。測試：mock 的 `PermissionChecker` 用 `TestPermissions.enforce(…)` 讓 `require…` 照樣問 `canView` 等（14 個測試類別各一行）。`BaseWebController#canEdit` 改問 `Role#canEdit`
 - [ ] 3.7 外部服務的例外：共同的父類別加原因的 enum，controller 不再比對字串（1.3 的結構性修法）；controller 不直接接 `GoogleMapsException`、`StorageException`
 - [ ] 3.8 429：`PlaceApi`×2、`DirectionApi`×1、`ExchangeRateApi`×4、`WeatherApi`×2 手寫的回應改丟 `RateLimitedException`；代碼統一（現在有 `RATE_LIMIT_EXCEEDED` 與 `RATE_LIMITED` 兩個）
 - [ ] 3.9 日期文字：日期格式在約七個 ViewHelper 各定義一次、星期四個，收成一個類別

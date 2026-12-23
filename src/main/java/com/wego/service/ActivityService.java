@@ -80,9 +80,7 @@ public class ActivityService {
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
         // Check permission
-        if (!permissionChecker.canView(activity.getTripId(), userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(activity.getTripId(), userId);
 
         // Get place info
         Place place = activity.getPlaceId() != null
@@ -113,9 +111,7 @@ public class ActivityService {
         log.debug("Creating activity for trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "create");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         requireDayOfTrip(tripId, request.getDay());
 
@@ -176,9 +172,7 @@ public class ActivityService {
         log.debug("Getting all activities for trip {} by user {}", tripId, userId);
 
         // Check permission
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Activity> activities = activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId);
         return mapActivitiesToResponses(activities);
@@ -203,9 +197,7 @@ public class ActivityService {
         log.debug("Getting activities for trip {} day {} by user {}", tripId, day, userId);
 
         // Check permission
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         List<Activity> activities = activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, day);
         return mapActivitiesToResponses(activities);
@@ -237,9 +229,7 @@ public class ActivityService {
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
         // Check permission
-        if (!permissionChecker.canEdit(activity.getTripId(), userId)) {
-            throw new ForbiddenException("activity", "update");
-        }
+        permissionChecker.requireEdit(activity.getTripId(), userId);
 
         boolean moved = request.getDay() != null && request.getDay() != activity.getDay();
         int dayBefore = activity.getDay();
@@ -338,9 +328,7 @@ public class ActivityService {
                 .orElseThrow(() -> new ResourceNotFoundException("Activity", activityId.toString()));
 
         // Check permission
-        if (!permissionChecker.canEdit(activity.getTripId(), userId)) {
-            throw new ForbiddenException("activity", "delete");
-        }
+        permissionChecker.requireEdit(activity.getTripId(), userId);
 
         activityRepository.delete(activity);
         log.info("Deleted activity {}", activityId);
@@ -369,9 +357,7 @@ public class ActivityService {
         log.debug("Reordering activities for trip {} day {} by user {}", tripId, request.getDay(), userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "reorder");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Get existing activities for the day
         List<Activity> existingActivities = activityRepository
@@ -433,9 +419,7 @@ public class ActivityService {
         log.debug("Getting optimized route for trip {} day {} by user {}", tripId, day, userId);
 
         // Check permission
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("activity", "view");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         // Get activities for the day
         List<Activity> activities = activityRepository.findByTripIdAndDayOrderBySortOrderAsc(tripId, day);
@@ -498,9 +482,7 @@ public class ActivityService {
         log.debug("Applying optimized route for trip {} day {} by user {}", tripId, day, userId);
 
         // Check permission
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "reorder");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         // Get existing activities for the day
         List<Activity> existingActivities = activityRepository
@@ -649,9 +631,7 @@ public class ActivityService {
      * @throws ForbiddenException if user lacks edit permission
      */
     public RecalculationResult recalculateAllTransport(UUID tripId, UUID userId, int maxApiCalls) {
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("activity", "recalculate transport");
-        }
+        permissionChecker.requireEdit(tripId, userId);
         log.info("Recalculating all transport for trip {} by user {}, max API calls: {}", tripId, userId, maxApiCalls);
 
         List<Activity> activities = activityRepository.findByTripIdOrderByDayAscSortOrderAsc(tripId);

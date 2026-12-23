@@ -5,7 +5,6 @@ import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.response.CategoryBreakdownResponse;
 import com.wego.dto.response.MemberStatisticsResponse;
 import com.wego.dto.response.TrendResponse;
-import com.wego.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -73,8 +72,6 @@ public class StatisticsService {
     }
 
     private void validateViewPermission(UUID tripId, UUID userId) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("No permission to view this trip");
-        }
+        permissionChecker.requireView(tripId, userId);
     }
 }

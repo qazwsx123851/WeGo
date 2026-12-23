@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTodoRequest;
 import com.wego.dto.request.UpdateTodoRequest;
@@ -87,6 +88,7 @@ class TodoServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         todoId = UUID.randomUUID();
@@ -193,7 +195,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.createTodo(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("permission");
+                    .hasMessage("你沒有權限修改這個行程。");
             Announced.nothing(events);
         }
 
@@ -230,7 +232,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.createTodo(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("member");
+                    .hasMessageContaining("成員");
         }
     }
 
@@ -560,7 +562,7 @@ class TodoServiceTest {
             // When & Then
             assertThatThrownBy(() -> todoService.updateTodo(tripId, todoId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("member");
+                    .hasMessageContaining("成員");
         }
     }
 

@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.config.SupabaseProperties;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.exception.ForbiddenException;
@@ -61,6 +62,7 @@ class CoverImageServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         lenient().when(supabaseProperties.getCoverImageBucket()).thenReturn("covers");
     }
 

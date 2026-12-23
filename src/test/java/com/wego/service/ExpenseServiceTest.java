@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
@@ -112,6 +113,7 @@ class ExpenseServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         expenseId = UUID.randomUUID();
@@ -229,7 +231,7 @@ class ExpenseServiceTest {
             // When & Then
             assertThatThrownBy(() -> expenseService.createExpense(tripId, request, userId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("permission");
+                    .hasMessage("你沒有權限修改這個行程。");
             Announced.nothing(events);
         }
 
@@ -842,7 +844,7 @@ class ExpenseServiceTest {
             // When & Then
             assertThatThrownBy(() -> expenseService.deleteExpense(expenseId, otherUserId))
                     .isInstanceOf(ForbiddenException.class)
-                    .hasMessageContaining("delete");
+                    .hasMessageContaining("可以刪除");
         }
 
         @Test

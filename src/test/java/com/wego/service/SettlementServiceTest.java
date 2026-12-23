@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.config.CacheNames;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.domain.settlement.DebtSimplifier;
@@ -110,6 +111,7 @@ class SettlementServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         ming = UUID.randomUUID();
         mika = UUID.randomUUID();

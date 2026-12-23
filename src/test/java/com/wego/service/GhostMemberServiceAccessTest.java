@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.entity.GhostMember;
 import com.wego.exception.ForbiddenException;
@@ -10,6 +11,7 @@ import com.wego.repository.PaymentRepository;
 import com.wego.repository.TripMemberRepository;
 import com.wego.repository.TripRepository;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -60,6 +62,11 @@ class GhostMemberServiceAccessTest {
 
     @Mock
     private PermissionChecker permissionChecker;
+
+    @BeforeEach
+    void enforcePermissions() {
+        TestPermissions.enforce(permissionChecker);
+    }
 
     @Mock
     private TripMoneyCaches tripMoneyCaches;

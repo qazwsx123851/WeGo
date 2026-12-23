@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.entity.ShareLink;
 import com.wego.exception.ForbiddenException;
@@ -58,6 +59,7 @@ class ShareLinkServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         ReflectionTestUtils.setField(service, "baseUrl", BASE);

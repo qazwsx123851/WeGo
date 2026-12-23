@@ -80,9 +80,7 @@ public class InviteLinkService {
         }
 
         // Check permission
-        if (!permissionChecker.canInvite(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限建立邀請連結");
-        }
+        permissionChecker.requireInvite(tripId, userId);
 
         // Cannot invite as OWNER
         if (request.getRole() == Role.OWNER) {
@@ -171,9 +169,7 @@ public class InviteLinkService {
      */
     @Transactional(readOnly = true)
     public List<InviteLinkResponse> getActiveInviteLinks(UUID tripId, UUID userId) {
-        if (!permissionChecker.canInvite(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限查看邀請連結");
-        }
+        permissionChecker.requireInvite(tripId, userId);
 
         return inviteLinkRepository.findActiveByTripId(tripId, Instant.now())
                 .stream()
@@ -198,9 +194,7 @@ public class InviteLinkService {
         InviteLink link = inviteLinkRepository.findById(linkId)
                 .orElseThrow(() -> ResourceNotFoundException.withCode("INVITE_LINK_NOT_FOUND", "找不到邀請連結"));
 
-        if (!permissionChecker.canManageMembers(link.getTripId(), userId)) {
-            throw new ForbiddenException("只有行程建立者可以刪除邀請連結");
-        }
+        permissionChecker.requireOwner(link.getTripId(), userId, "刪除邀請連結");
 
         inviteLinkRepository.delete(link);
         log.info("Deleted invite link: {} by user: {}", linkId, userId);

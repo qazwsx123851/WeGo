@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.config.SupabaseProperties;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateTripRequest;
@@ -126,6 +127,7 @@ class TripServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         testUser = TestUsers.user(UUID.randomUUID(), "Test User");
 
         tripId = UUID.randomUUID();
@@ -289,7 +291,7 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
             when(tripRepository.save(any(Trip.class))).thenReturn(trip);
             when(tripMemberRepository.countByTripId(tripId)).thenReturn(1L);
 
@@ -315,7 +317,7 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(false);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(false);
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.updateTrip(tripId, request, testUser.getId()));
@@ -384,7 +386,7 @@ class TripServiceTest {
             Trip trip = Trip.builder().id(tripId).title("Test").startDate(LocalDate.now().plusDays(1))
                     .endDate(LocalDate.now().plusDays(5)).ownerId(testUser.getId()).coverImageUrl(cover).build();
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
             when(tripRepository.save(any(Trip.class))).thenAnswer(invocation -> invocation.getArgument(0));
             return trip;
         }
@@ -431,7 +433,7 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
 
             tripService.deleteTrip(tripId, testUser.getId());
 
@@ -454,7 +456,7 @@ class TripServiceTest {
                     .coverImageUrl("https://x.supabase.co/storage/v1/object/public/covers/covers/" + tripId + "/cover.jpg")
                     .build();
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(true);
             when(supabaseProperties.getStorageBucket()).thenReturn("documents");
             when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
                     .thenReturn(List.of(Document.builder().tripId(tripId).fileName("ticket.pdf").build()));
@@ -477,7 +479,7 @@ class TripServiceTest {
                     .build();
 
             when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
-            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(false);
+            when(permissionChecker.canManageMembers(tripId, testUser.getId())).thenReturn(false);
 
             assertThrows(ForbiddenException.class,
                     () -> tripService.deleteTrip(tripId, testUser.getId()));

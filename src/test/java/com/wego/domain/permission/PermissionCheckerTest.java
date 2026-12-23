@@ -1,6 +1,7 @@
 package com.wego.domain.permission;
 
 import com.wego.entity.Role;
+import com.wego.exception.ForbiddenException;
 import com.wego.entity.TripMember;
 import com.wego.repository.ShareLinkRepository;
 import com.wego.repository.TripMemberRepository;
@@ -395,6 +396,72 @@ class PermissionCheckerTest {
         @DisplayName("forgetting what was never asked, or with no cache at all, does nothing")
         void forget_withoutAnything() {
             permissionChecker.forget(tripId, UUID.randomUUID());
+        }
+    }
+
+    @Nested
+    @DisplayName("require…: the question, and a refusal on a no")
+    class Require {
+
+        private void isOnTheTrip(UUID userId, Role role) {
+            when(tripMemberRepository.findByTripIdAndUserId(tripId, userId))
+                    .thenReturn(Optional.of(createMember(userId, role)));
+        }
+
+        private void refused(org.junit.jupiter.api.function.Executable asking, String saying) {
+            ForbiddenException refusal = org.junit.jupiter.api.Assertions.assertThrows(ForbiddenException.class, asking);
+            org.junit.jupiter.api.Assertions.assertEquals(saying, refusal.getMessage());
+        }
+
+        @Test
+        @DisplayName("a viewer may see, and is told what they may not do")
+        void viewer() {
+            isOnTheTrip(viewerId, Role.VIEWER);
+
+            permissionChecker.requireView(tripId, viewerId);
+            permissionChecker.requireMember(tripId, viewerId);
+            refused(() -> permissionChecker.requireEdit(tripId, viewerId), "你沒有權限修改這個行程。");
+            refused(() -> permissionChecker.requireInvite(tripId, viewerId), "你沒有權限邀請別人或分享這個行程。");
+            refused(() -> permissionChecker.requireOwner(tripId, viewerId, "刪除行程"), "只有行程擁有者可以刪除行程。");
+        }
+
+        @Test
+        @DisplayName("an editor may change and invite, but is not the owner")
+        void editor() {
+            isOnTheTrip(editorId, Role.EDITOR);
+
+            permissionChecker.requireEdit(tripId, editorId);
+            permissionChecker.requireInvite(tripId, editorId);
+            refused(() -> permissionChecker.requireOwner(tripId, editorId, "移除成員"), "只有行程擁有者可以移除成員。");
+        }
+
+        @Test
+        @DisplayName("the owner passes every one")
+        void owner() {
+            isOnTheTrip(ownerId, Role.OWNER);
+
+            permissionChecker.requireView(tripId, ownerId);
+            permissionChecker.requireEdit(tripId, ownerId);
+            permissionChecker.requireMember(tripId, ownerId);
+            permissionChecker.requireInvite(tripId, ownerId);
+            permissionChecker.requireOwner(tripId, ownerId, "刪除行程");
+        }
+
+        @Test
+        @DisplayName("someone not on the trip is refused even a look")
+        void stranger() {
+            refused(() -> permissionChecker.requireView(tripId, nonMemberId), "你沒有權限查看這個行程。");
+            refused(() -> permissionChecker.requireMember(tripId, nonMemberId), "你不是這個行程的成員。");
+        }
+
+        @Test
+        @DisplayName("whoever reads through the share link may see, and is not a member")
+        void shareLinkReader() {
+            UUID linkId = UUID.randomUUID();
+            when(shareLinkRepository.existsByIdAndTripId(linkId, tripId)).thenReturn(true);
+
+            permissionChecker.requireView(tripId, linkId);
+            refused(() -> permissionChecker.requireMember(tripId, linkId), "你不是這個行程的成員。");
         }
     }
 }

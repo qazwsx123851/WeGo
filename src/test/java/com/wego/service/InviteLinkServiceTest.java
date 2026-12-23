@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateInviteLinkRequest;
 import com.wego.dto.response.InviteLinkResponse;
@@ -67,6 +68,7 @@ class InviteLinkServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         ReflectionTestUtils.setField(inviteLinkService, "baseUrl", "http://localhost:8080");

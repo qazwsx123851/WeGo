@@ -161,9 +161,7 @@ public class ChatService {
      *   - throws: RateLimitedException if the user asks too often
      */
     public PreparedChat prepare(UUID tripId, UUID userId, String message, String timezone, boolean searchGrounding) {
-        if (!permissionChecker.canView(tripId, userId)) {
-            throw new ForbiddenException("你沒有權限存取此行程的聊天功能");
-        }
+        permissionChecker.requireView(tripId, userId);
 
         String rateLimitKey = "chat:" + userId;
         if (!rateLimitService.isAllowed(rateLimitKey, chatProperties.getRateLimitPerMinute())) {

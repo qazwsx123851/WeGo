@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.testsupport.TestPermissions;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreatePersonalExpenseRequest;
 import com.wego.dto.request.SetPersonalBudgetRequest;
@@ -89,6 +90,7 @@ class PersonalExpenseServiceTest {
 
     @BeforeEach
     void setUp() {
+        TestPermissions.enforce(permissionChecker);
         tripId = UUID.randomUUID();
         userId = UUID.randomUUID();
         payerUserId = UUID.randomUUID();

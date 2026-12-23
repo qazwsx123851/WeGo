@@ -82,9 +82,7 @@ public class CoverImageService {
             throw new IllegalArgumentException("A cover belongs to a trip and is stored by someone");
         }
         check(file);
-        if (!permissionChecker.canEdit(tripId, userId)) {
-            throw new ForbiddenException("您沒有權限修改此行程");
-        }
+        permissionChecker.requireEdit(tripId, userId);
 
         String path = FOLDER + tripId + "/" + UUID.randomUUID() + "." + extensionOf(file.getOriginalFilename());
         try {
