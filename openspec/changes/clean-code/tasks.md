@@ -69,7 +69,8 @@
   - 結果：`domain/expense/SplitCalculator`（1.4、1.5、1.17 時建立）。表單與 service 問同一條規則：`SplitCalculator.addUpTo`、`makeUpTheWhole`；`ExpenseForm` 自己的容許誤差常數刪掉。四種分法沒有拆成四個類別：它們共用 `inProportion`，各自只差「權重怎麼來」一行，拆開反而要多四個檔
 - [x] 3.3 交通：三個方法（:86、:299、:403）共用一個「算一段」的函式與一個計數物件；「清掉並標成不適用」的四行收成一個方法；速度放進 `TransportMode`（`TransportCalculationService:50` 與 `MockGoogleMapsClient:40` 的大眾運輸是 25 對 30）
   - 結果：`workOutLeg`（一條規則）＋`forEachLeg`＋`LimitedCalls`；8 個計數器換成 `EnumMap<Leg, Integer>`；`batchRecalculateWithRateLimit` 166 行 → 40 行、整個檔 700 → 480 行。速度在 `TransportMode#usualSpeedKmh`（mock 的大眾運輸 30 → 25，和估算一致）；`toGoogleMapsMode` 搬回 `GoogleMapsClientImpl`。過了上限改用估算時，警告也照距離與方式判斷（原本一律是「估算」）。**行為改變**：單筆重算遇到沒有地點的站點，原本原封不動、現在和整批一樣清掉
-- [ ] 3.4 `CircuitBreaker` 一個類別（`GoogleMapsClientImpl:814`、`GeminiClientImpl:287`、`ExchangeRateApiClient:234` 各一份）；client 重複的三段 catch 收成一個包裝
+- [x] 3.4 `CircuitBreaker` 一個類別（`GoogleMapsClientImpl:814`、`GeminiClientImpl:287`、`ExchangeRateApiClient:234` 各一份）；client 重複的三段 catch 收成一個包裝
+  - 結果：`service/external/CircuitBreaker`（`allows`／`succeeded`／`failed`，時鐘可以換，5 個測試）取代三份 `AtomicInteger`＋`AtomicLong`；每個 client 的「三個 catch」收成一個 `asked(what, call)`（Google ×4、匯率 ×2、Gemini ×2）。**行為改變**：冷卻過後的試探請求如果又失敗，斷路器會重新開一整段冷卻——原本 `compareAndSet(0, now)` 不會更新開啟時間，冷卻過後每個請求都放行，等於斷路器只擋第一段。log 訊息的字樣跟著統一（`HTTP error (get directions)`、`Failed to …`），丟出去的例外種類與訊息不變
 - [x] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
   - 結果：`service/TripMoneyCaches`（清、讀、存結算）取代三份；`SettlementService` 不再依賴 `StatisticsService` 與 `CacheManager`，`ExpenseService` 不再依賴 `SettlementService`；`StatisticsService#evictCaches` 沒人用了、刪掉。快取名稱收進 `config/CacheNames`（`PermissionChecker` 在 domain，留著自己的常數）
 - [ ] 3.6 權限：`PermissionChecker` 加 `requireView`／`requireEdit`／`requireOwner`，取代 service 裡 63 個 `if (!permissionChecker…)`；訊息統一；`BaseWebController#canEdit` 改用 `Role#canEdit` 與 `TripResponse.currentUserRole`

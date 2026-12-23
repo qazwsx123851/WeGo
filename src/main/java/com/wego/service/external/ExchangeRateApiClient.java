@@ -10,13 +10,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Duration;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Pattern;
+import java.util.concurrent.Callable;
 
 /**
  * Real implementation of ExchangeRateClient that calls ExchangeRate-API.
@@ -53,9 +53,7 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
-    // Circuit breaker state
-    private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
-    private final AtomicLong circuitOpenedAt = new AtomicLong(0);
+    private final CircuitBreaker breaker;
 
     // Last successful update time
     private volatile Instant lastUpdateTime = Instant.now();
@@ -79,6 +77,9 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
         this.properties = properties;
         this.restTemplate = restTemplate;
         this.objectMapper = new ObjectMapper();
+        this.breaker = new CircuitBreaker("ExchangeRate-API",
+                properties::getCircuitBreakerFailureThreshold,
+                () -> Duration.ofMinutes(properties.getCircuitBreakerCooldownMinutes()));
         log.info("ExchangeRateApiClient initialized (API key configured: {})", properties.hasApiKey());
     }
 
@@ -103,7 +104,7 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
         String url = String.format("%s/%s/pair/%s/%s",
                 BASE_URL, properties.getApiKey(), fromCurrency, toCurrency);
 
-        try {
+        return asked("get exchange rate", () -> {
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
 
@@ -115,24 +116,9 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
             BigDecimal rate = new BigDecimal(root.path("conversion_rate").asString(""));
             lastUpdateTime = Instant.ofEpochSecond(root.path("time_last_update_unix").asLong(0));
 
-            recordSuccess();
             log.info("Rate {} -> {}: {}", fromCurrency, toCurrency, rate);
             return rate;
-
-        } catch (ExchangeRateException e) {
-            recordFailure();
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            String sanitizedMsg = sanitizeError(e.getMessage());
-            log.error("HTTP error getting exchange rate: {}", sanitizedMsg);
-            throw ExchangeRateException.networkError(sanitizedMsg);
-        } catch (Exception e) {
-            recordFailure();
-            String sanitizedMsg = sanitizeError(e.getMessage());
-            log.error("Error getting exchange rate: {}", sanitizedMsg);
-            throw ExchangeRateException.apiError("Failed to get exchange rate: " + sanitizedMsg);
-        }
+        });
     }
 
     /**
@@ -149,7 +135,7 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
         String url = String.format("%s/%s/latest/%s",
                 BASE_URL, properties.getApiKey(), baseCurrency);
 
-        try {
+        return asked("get exchange rates", () -> {
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
 
@@ -167,24 +153,9 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
 
             lastUpdateTime = Instant.ofEpochSecond(root.path("time_last_update_unix").asLong(0));
 
-            recordSuccess();
             log.info("Retrieved {} rates for base currency {}", rates.size(), baseCurrency);
             return rates;
-
-        } catch (ExchangeRateException e) {
-            recordFailure();
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            String sanitizedMsg = sanitizeError(e.getMessage());
-            log.error("HTTP error getting all exchange rates: {}", sanitizedMsg);
-            throw ExchangeRateException.networkError(sanitizedMsg);
-        } catch (Exception e) {
-            recordFailure();
-            String sanitizedMsg = sanitizeError(e.getMessage());
-            log.error("Error getting all exchange rates: {}", sanitizedMsg);
-            throw ExchangeRateException.apiError("Failed to get exchange rates: " + sanitizedMsg);
-        }
+        });
     }
 
     /**
@@ -228,43 +199,42 @@ public class ExchangeRateApiClient implements ExchangeRateClient {
     }
 
     /**
-     * Checks if the circuit breaker is open.
-     * Throws an exception if too many recent failures.
+     * Asks the rate service something: tells the circuit breaker how it went, and turns
+     * whatever went wrong into an ExchangeRateException whose message carries no API key.
+     *
+     * @contract
+     *   - pre: what completes the sentence "Failed to …"
+     *   - post: the call's answer; the breaker has counted a success
+     *   - throws: ExchangeRateException; every one counts as a failure
      */
-    private void checkCircuitBreaker() {
-        long openedAt = circuitOpenedAt.get();
-        if (openedAt > 0) {
-            long cooldownMs = properties.getCircuitBreakerCooldownMinutes() * 60 * 1000L;
-            if (System.currentTimeMillis() - openedAt < cooldownMs) {
-                log.warn("Circuit breaker is open, rejecting request");
-                throw ExchangeRateException.serviceUnavailable();
-            } else {
-                // Cooldown period passed, allow one request (half-open state)
-                log.info("Circuit breaker cooldown passed, attempting request");
-            }
+    private <T> T asked(String what, Callable<T> call) {
+        try {
+            T answer = call.call();
+            breaker.succeeded();
+            return answer;
+        } catch (ExchangeRateException e) {
+            breaker.failed();
+            throw e;
+        } catch (RestClientException e) {
+            breaker.failed();
+            String sanitizedMsg = sanitizeError(e.getMessage());
+            log.error("HTTP error ({}): {}", what, sanitizedMsg);
+            throw ExchangeRateException.networkError(sanitizedMsg);
+        } catch (Exception e) {
+            breaker.failed();
+            String sanitizedMsg = sanitizeError(e.getMessage());
+            log.error("Failed to {}: {}", what, sanitizedMsg);
+            throw ExchangeRateException.apiError("Failed to " + what + ": " + sanitizedMsg);
         }
     }
 
     /**
-     * Records a successful API call.
-     * Resets failure counter and closes circuit breaker.
+     * Checks if the circuit breaker is open.
+     * Throws an exception if too many recent failures.
      */
-    private void recordSuccess() {
-        consecutiveFailures.set(0);
-        circuitOpenedAt.set(0);
-    }
-
-    /**
-     * Records a failed API call.
-     * Opens circuit breaker if threshold is reached.
-     */
-    private void recordFailure() {
-        int failures = consecutiveFailures.incrementAndGet();
-        if (failures >= properties.getCircuitBreakerFailureThreshold()) {
-            long now = System.currentTimeMillis();
-            if (circuitOpenedAt.compareAndSet(0, now)) {
-                log.warn("Circuit breaker opened after {} consecutive failures", failures);
-            }
+    private void checkCircuitBreaker() {
+        if (!breaker.allows()) {
+            throw ExchangeRateException.serviceUnavailable();
         }
     }
 

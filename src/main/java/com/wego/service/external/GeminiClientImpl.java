@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Duration;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,9 +24,8 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
+import java.util.concurrent.Callable;
 
 /**
  * Real implementation of GeminiClient that calls Gemini REST API.
@@ -57,9 +57,7 @@ public class GeminiClientImpl implements GeminiClient {
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
-    // Circuit breaker state
-    private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
-    private final AtomicLong circuitOpenedAt = new AtomicLong(0);
+    private final CircuitBreaker breaker;
 
     @org.springframework.beans.factory.annotation.Autowired
     public GeminiClientImpl(GeminiProperties properties,
@@ -67,6 +65,9 @@ public class GeminiClientImpl implements GeminiClient {
         this.properties = properties;
         this.restTemplate = restTemplate;
         this.objectMapper = new ObjectMapper();
+        this.breaker = new CircuitBreaker("Gemini",
+                properties::getCircuitBreakerFailureThreshold,
+                () -> Duration.ofMinutes(properties.getCircuitBreakerCooldownMinutes()));
     }
 
     @Override
@@ -87,7 +88,7 @@ public class GeminiClientImpl implements GeminiClient {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("x-goog-api-key", properties.getApiKey());
 
-        try {
+        return asked("call Gemini API", () -> {
             ResponseEntity<String> response = restTemplate.postForEntity(
                     url,
                     new HttpEntity<>(requestBody, headers),
@@ -96,28 +97,11 @@ public class GeminiClientImpl implements GeminiClient {
 
             String responseBody = response.getBody();
             GeminiChatResult result = extractResult(responseBody);
-            recordSuccess();
             boolean hasGrounding = responseBody != null && responseBody.contains("groundingMetadata");
             log.info("Gemini response: {} chars, {} sources, hasGroundingMetadata={}",
                     result.reply().length(), result.sources().size(), hasGrounding);
             return result;
-
-        } catch (GeminiException e) {
-            recordFailure();
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            log.error("HTTP error calling Gemini API: {}", e.getMessage());
-            Throwable cause = e.getMostSpecificCause();
-            if (cause instanceof java.net.SocketTimeoutException) {
-                throw GeminiException.timeout();
-            }
-            throw GeminiException.networkError(e);
-        } catch (Exception e) {
-            recordFailure();
-            log.error("Error calling Gemini API: {}", e.getMessage(), e);
-            throw GeminiException.apiError("Failed to get response: " + e.getMessage());
-        }
+        });
     }
 
     /**
@@ -145,7 +129,7 @@ public class GeminiClientImpl implements GeminiClient {
         log.info("Gemini stream request: model={}, searchGrounding={}, bodyLength={}",
                 properties.getModel(), effectiveGrounding, requestBody.length);
 
-        try {
+        return asked("call Gemini API (stream)", () -> {
             GeminiChatResult result = restTemplate.execute(url, HttpMethod.POST,
                     request -> {
                         request.getHeaders().setContentType(MediaType.APPLICATION_JSON);
@@ -154,28 +138,9 @@ public class GeminiClientImpl implements GeminiClient {
                         request.getBody().write(requestBody);
                     },
                     response -> readStream(response.getBody(), onText));
-            recordSuccess();
             log.info("Gemini stream response: {} chars, {} sources", result.reply().length(), result.sources().size());
             return result;
-
-        } catch (ListenerGoneException e) {
-            throw e;
-        } catch (GeminiException e) {
-            recordFailure();
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            log.error("HTTP error calling Gemini API (stream): {}", e.getMessage());
-            Throwable cause = e.getMostSpecificCause();
-            if (cause instanceof java.net.SocketTimeoutException) {
-                throw GeminiException.timeout();
-            }
-            throw GeminiException.networkError(e);
-        } catch (Exception e) {
-            recordFailure();
-            log.error("Error calling Gemini API (stream): {}", e.getMessage(), e);
-            throw GeminiException.apiError("Failed to get response: " + e.getMessage());
-        }
+        });
     }
 
     /**
@@ -284,30 +249,44 @@ public class GeminiClientImpl implements GeminiClient {
         }
     }
 
-    private void checkCircuitBreaker() {
-        long openedAt = circuitOpenedAt.get();
-        if (openedAt > 0) {
-            long cooldownMs = properties.getCircuitBreakerCooldownMinutes() * 60 * 1000L;
-            if (System.currentTimeMillis() - openedAt < cooldownMs) {
-                throw GeminiException.circuitBreakerOpen();
+    /**
+     * Asks the model something: tells the circuit breaker how it went, and turns whatever
+     * went wrong into a GeminiException.
+     *
+     * @contract
+     *   - post: the call's answer; the breaker has counted a success
+     *   - throws: GeminiException (a timeout is told apart from other network errors);
+     *             every one counts as a failure
+     *   - throws: ListenerGoneException as it is, counted as nothing: whoever was
+     *             listening left, the model did nothing wrong
+     */
+    private <T> T asked(String what, Callable<T> call) {
+        try {
+            T answer = call.call();
+            breaker.succeeded();
+            return answer;
+        } catch (ListenerGoneException e) {
+            throw e;
+        } catch (GeminiException e) {
+            breaker.failed();
+            throw e;
+        } catch (RestClientException e) {
+            breaker.failed();
+            log.error("HTTP error ({}): {}", what, e.getMessage());
+            if (e.getMostSpecificCause() instanceof java.net.SocketTimeoutException) {
+                throw GeminiException.timeout();
             }
-            // Cooldown elapsed — allow retry (half-open)
-            log.info("Gemini circuit breaker half-open, allowing retry");
+            throw GeminiException.networkError(e);
+        } catch (Exception e) {
+            breaker.failed();
+            log.error("Failed to {}: {}", what, e.getMessage(), e);
+            throw GeminiException.apiError("Failed to get response: " + e.getMessage());
         }
     }
 
-    private void recordSuccess() {
-        consecutiveFailures.set(0);
-        circuitOpenedAt.set(0);
-    }
-
-    private void recordFailure() {
-        int failures = consecutiveFailures.incrementAndGet();
-        if (failures >= properties.getCircuitBreakerFailureThreshold()) {
-            long now = System.currentTimeMillis();
-            if (circuitOpenedAt.compareAndSet(0, now)) {
-                log.warn("Gemini circuit breaker OPENED after {} consecutive failures", failures);
-            }
+    private void checkCircuitBreaker() {
+        if (!breaker.allows()) {
+            throw GeminiException.circuitBreakerOpen();
         }
     }
 

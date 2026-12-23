@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.time.Duration;
 import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -29,8 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.Callable;
 
 /**
  * Real implementation of GoogleMapsClient that calls Google Maps APIs.
@@ -82,15 +82,14 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             "https://places.googleapis.com/v1/places/";
 
     private static final int CIRCUIT_BREAKER_THRESHOLD = 5;
-    private static final long CIRCUIT_BREAKER_COOLDOWN_MS = 5 * 60 * 1000L; // 5 minutes
+    private static final Duration CIRCUIT_BREAKER_COOLDOWN = Duration.ofMinutes(5);
 
     private final GoogleMapsProperties properties;
     private final RestTemplate restTemplate;
     private final ObjectMapper objectMapper;
 
-    // Circuit breaker state
-    private final AtomicInteger consecutiveFailures = new AtomicInteger(0);
-    private final AtomicLong circuitOpenedAt = new AtomicLong(0);
+    private final CircuitBreaker breaker = new CircuitBreaker("Google Maps",
+            () -> CIRCUIT_BREAKER_THRESHOLD, () -> CIRCUIT_BREAKER_COOLDOWN);
 
     /**
      * Creates a GoogleMapsClientImpl with the specified properties.
@@ -229,7 +228,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             double destLat, double destLng,
             TransportMode mode
     ) {
-        try {
+        return asked("get directions", () -> {
             // Build request body
             ObjectNode requestBody = objectMapper.createObjectNode();
 
@@ -345,21 +344,8 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
                     .transportMode(mode)
                     .apiSource(DirectionResult.ApiSource.ROUTES_API)
                     .build();
-            recordSuccess();
             return result;
-
-        } catch (GoogleMapsException e) {
-            recordAnswer(e);
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            log.error("[Routes API] HTTP error: {}", e.getMessage());
-            throw GoogleMapsException.apiError("HTTP error: " + e.getMessage());
-        } catch (Exception e) {
-            recordFailure();
-            log.error("[Routes API] Error: {}", e.getMessage(), e);
-            throw GoogleMapsException.apiError("Failed to get directions: " + e.getMessage());
-        }
+        });
     }
 
     /** The mode as the Distance Matrix API names it. Only modes that can be calculated get here. */
@@ -434,7 +420,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
         log.debug("Searching places for '{}' near ({}, {}) within {}m", query, lat, lng, radiusMeters);
 
-        try {
+        return asked("search places", () -> {
             // Build request body for Places API (New)
             ObjectNode requestBody = objectMapper.createObjectNode();
             requestBody.put("textQuery", query);
@@ -489,21 +475,8 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             }
 
             log.info("Found {} places for query '{}'", results.size(), query);
-            recordSuccess();
             return results;
-
-        } catch (GoogleMapsException e) {
-            recordAnswer(e);
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            log.error("HTTP error searching places: {}", e.getMessage());
-            throw GoogleMapsException.apiError("HTTP error: " + e.getMessage());
-        } catch (Exception e) {
-            recordFailure();
-            log.error("Error searching places: {}", e.getMessage(), e);
-            throw GoogleMapsException.apiError("Failed to search places: " + e.getMessage());
-        }
+        });
     }
 
     /**
@@ -519,7 +492,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
 
         log.debug("Getting details for place: {}", placeId);
 
-        try {
+        return asked("get place details", () -> {
             // Create headers for Places API (New)
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
@@ -552,21 +525,8 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
             PlaceDetails details = parsePlaceDetailsNew(root);
 
             log.info("Retrieved details for place: {}", placeId);
-            recordSuccess();
             return details;
-
-        } catch (GoogleMapsException e) {
-            recordAnswer(e);
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            log.error("HTTP error getting place details: {}", e.getMessage());
-            throw GoogleMapsException.apiError("HTTP error: " + e.getMessage());
-        } catch (Exception e) {
-            recordFailure();
-            log.error("Error getting place details: {}", e.getMessage(), e);
-            throw GoogleMapsException.apiError("Failed to get place details: " + e.getMessage());
-        }
+        });
     }
 
     /**
@@ -594,7 +554,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
      * @param baseUrl URL without API key (safe to log)
      */
     private DirectionResult executeDirectionsRequest(String baseUrl, TransportMode mode) {
-        try {
+        return asked("get directions", () -> {
             String url = appendApiKey(baseUrl);
             ResponseEntity<String> response = restTemplate.getForEntity(url, String.class);
             JsonNode root = objectMapper.readTree(response.getBody());
@@ -638,21 +598,8 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
                     .transportMode(mode)
                     .apiSource(DirectionResult.ApiSource.DISTANCE_MATRIX)
                     .build();
-            recordSuccess();
             return result;
-
-        } catch (GoogleMapsException e) {
-            recordAnswer(e);
-            throw e;
-        } catch (RestClientException e) {
-            recordFailure();
-            log.error("HTTP error getting directions: {}", e.getMessage());
-            throw GoogleMapsException.apiError("HTTP error: " + e.getMessage());
-        } catch (Exception e) {
-            recordFailure();
-            log.error("Error getting directions: {}", e.getMessage(), e);
-            throw GoogleMapsException.apiError("Failed to get directions: " + e.getMessage());
-        }
+        });
     }
 
     /**
@@ -818,20 +765,38 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
      * Rejects requests if too many consecutive failures.
      */
     private void checkCircuitBreaker() {
-        long openedAt = circuitOpenedAt.get();
-        if (openedAt > 0) {
-            if (System.currentTimeMillis() - openedAt < CIRCUIT_BREAKER_COOLDOWN_MS) {
-                log.warn("Google Maps circuit breaker is open, rejecting request");
-                throw GoogleMapsException.apiError("Service temporarily unavailable (circuit breaker open)");
-            } else {
-                log.info("Google Maps circuit breaker cooldown passed, attempting request");
-            }
+        if (!breaker.allows()) {
+            throw GoogleMapsException.apiError("Service temporarily unavailable (circuit breaker open)");
         }
     }
 
-    private void recordSuccess() {
-        consecutiveFailures.set(0);
-        circuitOpenedAt.set(0);
+    /**
+     * Asks Google something: tells the circuit breaker how it went, and turns whatever
+     * went wrong into a GoogleMapsException.
+     *
+     * @contract
+     *   - pre: what completes the sentence "Failed to …"
+     *   - post: the call's answer; the breaker has counted a success
+     *   - throws: GoogleMapsException — the call's own (counted by recordAnswer), or
+     *             API_ERROR for anything else (counted as a failure)
+     */
+    private <T> T asked(String what, Callable<T> call) {
+        try {
+            T answer = call.call();
+            breaker.succeeded();
+            return answer;
+        } catch (GoogleMapsException e) {
+            recordAnswer(e);
+            throw e;
+        } catch (RestClientException e) {
+            breaker.failed();
+            log.error("HTTP error ({}): {}", what, e.getMessage());
+            throw GoogleMapsException.apiError("HTTP error: " + e.getMessage());
+        } catch (Exception e) {
+            breaker.failed();
+            log.error("Failed to {}: {}", what, e.getMessage(), e);
+            throw GoogleMapsException.apiError("Failed to " + what + ": " + e.getMessage());
+        }
     }
 
     /**
@@ -841,19 +806,10 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
      */
     private void recordAnswer(GoogleMapsException e) {
         if (e.isNotFound()) {
-            recordSuccess();
+            breaker.succeeded();
         } else {
-            recordFailure();
+            breaker.failed();
         }
     }
 
-    private void recordFailure() {
-        int failures = consecutiveFailures.incrementAndGet();
-        if (failures >= CIRCUIT_BREAKER_THRESHOLD) {
-            long now = System.currentTimeMillis();
-            if (circuitOpenedAt.compareAndSet(0, now)) {
-                log.warn("Google Maps circuit breaker opened after {} consecutive failures", failures);
-            }
-        }
-    }
 }
