@@ -36,7 +36,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 ## UI 開發規則
 
-介面重構（設計語言「航廈」）在 2026-11-28 完成：每一頁都是新介面，舊的樣式、舊的腳本、`templates/demo/` 都已移除。下面是常態規則，不是過渡期的規則。
+每一頁都是同一套介面（設計語言「旅誌航廈」）；repo 裡沒有舊樣式、舊腳本，也沒有 `templates/demo/`。
 
 | 要找什麼 | 看哪裡 |
 |----------|--------|
@@ -44,7 +44,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | 每個元件的每種狀態（實作以它為準） | `/dev/ui`（`dev`、`e2e` profile） |
 | 頁面、元件、抽屜怎麼寫 | `docs/CONTRIB.md` |
 | 為什麼這樣做 | `docs/software-design-document.md` 的 ADR-004～011；`openspec/changes/ui-refactor/design.md`、`baseline.md` |
-| 設計提案頁（形狀、字體、動效數值的來源；2026-12-09 換成 v4.0 的版本，帶色票的對比驗證；色值仍以 `tokens.css` 為準） | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
+| 設計提案頁（v4.0；形狀、字體、動效數值的來源，帶色票的對比驗證；色值以 `tokens.css` 為準） | `docs/design-system/wego-ui-kit.html`（用瀏覽器開啟） |
 
 **做任何 UI 工作前**：先 invoke `/ui-ux-pro-max`，再讀 `docs/ui-design-guide.md`。
 
@@ -62,7 +62,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 
 **已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
-**已經上線**：介面重構（含付款紀錄、Spring Boot 4.1）在 2026-12-02 上線，分享連結與首頁短片的航線在 2026-12-08 上線。正式站在 Railway，連著 GitHub 的 `main`：push 到 `main` 之後，CI（build、E2E 五份、docker）全過 Railway 才會建置部署，失敗就不部署；`.github/workflows/deploy.yml` 是停用的，不是它在部署。所以 **push 到 `main` 就是上線**，只有使用者開口才做。正式資料庫的 `payments` 表（2026-12-02）、`share_links` 表（2026-12-08）已建好，全部的資料表都開了 RLS（2026-12-08）；之後加資料表一樣先在正式資料庫建好、打開 RLS，再部署。
+**部署**：正式站在 Railway，連著 GitHub 的 `main`：push 到 `main` 之後，CI（build、E2E 五份、docker）全過 Railway 才會建置部署，失敗就不部署；`.github/workflows/deploy.yml` 是停用的，不是它在部署。所以 **push 到 `main` 就是上線**，只有使用者開口才做。正式資料庫的每一張表都開著 RLS；加資料表時先在正式資料庫建好、打開 RLS，再部署。
 
 **上線後還沒做的**（要使用者本人）：實機與螢幕閱讀器的驗收（iOS Safari、桌機 Safari 與 Firefox、VoiceOver）、上線後用瀏覽器確認的項目（登入與登入逾時、助手串流、兩個裝置的即時更新、離線可讀、地圖的圖磚、結算的舊資料、用分享連結看行程；啟動 log 與腳本檔的壓縮已在 2026-12-08 看過）、觀察一週。清單在 `openspec/changes/ui-refactor/tasks.md` 的 5.4 與第 6 節、`docs/RUNBOOK.md`「這一次上線」。
 
@@ -279,7 +279,7 @@ GEMINI_API_KEY=
 | `docs/setup-guide.md` | 外部 API 設定、編碼標準 |
 | `docs/quality-review-report.md` | 品質審查報告（架構/安全/前端/效能/測試）|
 | `docs/ui-design-guide.md` | UI 設計指南 v4.0（現行規格） |
-| `docs/design-system/wego-ui-kit.html` | 設計提案頁（可操作的原型；形狀、字體、動效數值的來源；2026-12-09 換成 v4.0「旅誌航廈」的版本） |
+| `docs/design-system/wego-ui-kit.html` | 設計提案頁（v4.0「旅誌航廈」；可操作的原型；形狀、字體、動效數值的來源） |
 | `openspec/changes/ui-refactor/tasks.md` | 介面重構的 checklist（含上線前要使用者做的事） |
 | `docs/RUNBOOK.md` | 部署、功能開關、上線要看什麼、常見問題 |
 | `~/.claude/skills/thymeleaf-spel.md` | Thymeleaf 完整參考 |
