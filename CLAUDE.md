@@ -8,7 +8,7 @@
 **永遠使用繁體中文回覆使用者。** 程式碼、檔名、技術術語可保留英文,但所有對話、說明、註解、commit message 描述等面向使用者的文字皆須使用繁體中文。
 
 ## Context7 MCP 使用規則
-Always use Context7 MCP when I need library/API documentation, code generation, setup or configuration steps without me having to explicitly ask.
+需要函式庫／API 的文件、安裝或設定步驟，或要寫用到這個 repo 還沒用過的函式庫 API 的程式時，用 Context7 MCP 查最新文件，不用等我開口。只動到 repo 裡已經在用的 API 時不必查。
 
 ---
 
