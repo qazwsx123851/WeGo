@@ -22,9 +22,9 @@
 
 ### 自動部署
 
-> **注意**: 自動部署目前已暫停 (2026-02-02)。`.github/workflows/deploy.yml` 中設定了 `if: false`，需手動移除此行以恢復自動部署。
+> **注意**: 部署不是 GitHub Actions 做的。`.github/workflows/deploy.yml` 是停用的（`if: false`）；正式站由 Railway 連著 GitHub 的 `main` 建置部署。
 
-推送到 `main` 分支會觸發 CI 測試，部署需手動啟用。GitHub Actions 工作流程依序執行以下步驟：
+推送到 `main` 之後，CI（build、E2E、docker）全過 Railway 才會建置部署，失敗就不部署，所以 push 到 `main` 就是上線。下面是停用的 `deploy.yml` 裡的步驟，留作參考：
 
 1. Checkout code
 2. Setup JDK 17 + Node.js 20

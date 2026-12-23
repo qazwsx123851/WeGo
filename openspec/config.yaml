@@ -1,7 +1,10 @@
 schema: spec-driven
 
 context: |
-  # WeGo - Travel Planning Collaboration Platform
+  # Plan Pin - Travel Planning Collaboration Platform
+
+  The product is called Plan Pin; identifiers in code stay `wego` (package com.wego, <wego-*>
+  elements, WeGo.ui, X-WeGo-* headers, wego.* settings, WEGO_* env vars).
 
   ## Tech Stack
   - Backend: Spring Boot 4.1 (Java 17+): Spring Framework 7, Spring Security 7.1, Hibernate 7.4,
@@ -43,9 +46,9 @@ context: |
     invoke the /ui-ux-pro-max skill for guidance on styles, palettes, font pairings, and patterns
   - This applies to: new pages, component redesigns, color/theme changes, responsive layouts,
     animations, accessibility improvements, and any Thymeleaf template with visual impact
-  - The UI refactor (change: ui-refactor) was finished on 2026-11-28. The spec in force is
-    docs/ui-design-guide.md (v3.1, design language "航廈"); the implemented components are on
-    /dev/ui (dev and e2e profiles); how to write a page or a component is in docs/CONTRIB.md
+  - The spec in force is docs/ui-design-guide.md (v4.0, design language "旅誌航廈"); the
+    implemented components are on /dev/ui (dev and e2e profiles); how to write a page or a
+    component is in docs/CONTRIB.md
   - Standing rules: no location.reload() (htmx swaps the part that changed), no external
     sources (CDN) - the CSP only allows this origin and may only get stricter, no <script>,
     <style> or onclick= in templates, no colour codes in templates or components (tokens only),
@@ -63,8 +66,8 @@ context: |
   - Service layer must not access HttpServletRequest
 
   ## Testing
-  - About 2030 Java tests (143 files), 155 JS unit tests (npm test), 32 E2E spec files
-    (1437 tests over five browser projects)
+  - Java tests: ./mvnw test; JS unit tests: npm test in src/main/frontend; E2E specs in
+    e2e/tests, run over five browser projects
   - @WebMvcTest + oauth2Login().oauth2User(testPrincipal) for web controller tests
   - TDD workflow: RED -> GREEN -> REFACTOR, 80%+ coverage target
   - E2E auth bypass via TestAuthController (@Profile("e2e"))
@@ -87,7 +90,7 @@ rules:
     - Each task should be independently testable
     - Include test tasks (unit + integration) alongside implementation
     - Note if migration or schema change is required (then: the SQL file and a RUNBOOK entry)
-    - A UI change builds the frontend (npm run build) and commits the output
+    - A UI change builds the frontend (npm run build in src/main/frontend) and commits the output
   verification:
     - Verify no Thymeleaf SpEL anti-patterns (EL1059E, EL1007E)
     - Confirm CSRF handling for any new endpoints

@@ -19,6 +19,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | `./mvnw spring-boot:run` | 啟動開發伺服器 |
 | `./mvnw test` | 執行測試 |
 | `./mvnw jacoco:report` | 測試覆蓋率報告 |
+| `cd src/main/frontend && npm run build` | 建置 CSS 與 JS（`package.json` 在這個資料夾，不在根目錄） |
 
 ---
 
@@ -29,7 +30,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 | 後端 | Spring Boot 4.1 (Java 17+)；JSON 是 Jackson 3（`tools.jackson.*`），測試標註的套件見 `docs/CONTRIB.md`「Spring Boot 4 的寫法」 |
 | 前端 | Thymeleaf + Tailwind CSS 4 + htmx 4；JS 由 esbuild 打包（`src/main/frontend/`） |
 | 資料庫 | Supabase (PostgreSQL 15+) |
-| 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API |
+| 外部 API | Google Maps, OpenWeatherMap, ExchangeRate-API, Gemini（助手）；地圖圖磚是 OpenStreetMap |
 
 ---
 
@@ -57,7 +58,7 @@ Always use Context7 MCP when I need library/API documentation, code generation, 
 - ❌ CSP 只能收緊、不能放寬（`SecurityConfig.CONTENT_SECURITY_POLICY`）
 - ✅ 新增的互動元素加 `data-testid`
 - ✅ 顯示文字用「路線、花費、待辦」（不用「分帳、代辦」）；URL 與類別命名不改
-- ✅ 改了模板、JS 或 `src/main/frontend/src/` 之後執行 `npm run build`，輸出一起提交
+- ✅ 改了模板、JS 或 `src/main/frontend/src/` 之後在 `src/main/frontend/` 執行 `npm run build`，輸出一起提交
 
 **已定案、不需要再問使用者的事**：設計方向、用詞、瀏覽器下限（Safari 16.4／Chrome 111／Firefox 128）、助手入口放頁首、「今天」用看的人的時區、離線只存開過的行程頁（不存文件的檔案）、地圖用開放街圖（Leaflet）。
 
