@@ -170,8 +170,7 @@ public class PersonalExpenseWebController extends BaseWebController {
             saved = personalExpenseService.createPersonalExpense(user.getId(), tripId,
                     personalForm.toCreateRequest(nameless(personalForm)));
         } catch (ValidationException e) {
-            // The one thing the service checks that the form could get wrong: the day
-            model.addAttribute("expenseDateError", outsideTheTrip(trip));
+            showDayOutsideTheTrip(e, trip, model);
             return form(trip, user, personalForm, null, NEW_TITLE, request, model);
         }
         log.info("Personal expense {} recorded for trip {} by user {}", saved.getId(), tripId, user.getId());
@@ -239,7 +238,7 @@ public class PersonalExpenseWebController extends BaseWebController {
             saved = personalExpenseService.updatePersonalExpense(expenseId, user.getId(),
                     personalForm.toUpdateRequest(nameless(personalForm), before));
         } catch (ValidationException e) {
-            model.addAttribute("expenseDateError", outsideTheTrip(trip));
+            showDayOutsideTheTrip(e, trip, model);
             return form(trip, user, personalForm, expenseId, EDIT_TITLE, request, model);
         }
         log.info("Personal expense {} of trip {} updated by user {}", expenseId, tripId, user.getId());
@@ -357,6 +356,21 @@ public class PersonalExpenseWebController extends BaseWebController {
 
     private static String named(PersonalExpenseItemResponse expense) {
         return expense.getDescription() + " " + MoneyFormat.format(expense.getOriginalAmount(), expense.getOriginalCurrency());
+    }
+
+    /**
+     * The one thing the service checks that the form could get wrong is the day; that is
+     * shown at the date. Anything else it refuses is not the form's to explain.
+     *
+     * @contract
+     *   - post: a day outside the trip: the model has expenseDateError
+     *   - throws: the exception itself when it is about something else
+     */
+    private void showDayOutsideTheTrip(ValidationException refused, TripResponse trip, Model model) {
+        if (!PersonalExpenseService.DATE_OUTSIDE_TRIP.equals(refused.getErrorCode())) {
+            throw refused;
+        }
+        model.addAttribute("expenseDateError", outsideTheTrip(trip));
     }
 
     private static String outsideTheTrip(TripResponse trip) {

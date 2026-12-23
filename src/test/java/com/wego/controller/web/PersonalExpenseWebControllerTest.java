@@ -470,6 +470,18 @@ class PersonalExpenseWebControllerTest {
         }
 
         @Test
+        @DisplayName("the service refuses something else - not shown as a wrong date: the page that says it was not done")
+        void create_serviceRefusesSomethingElse() throws Exception {
+            when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any()))
+                    .thenThrow(new ValidationException("INVALID_AMOUNT", "金額不對"));
+
+            assertThat(body(mockMvc.perform(valid(htmx(post(base() + "/personal-expenses"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(view().name("error/error"))))
+                    .doesNotContain("日期要在行程期間內");
+        }
+
+        @Test
         @DisplayName("not a member - 403; no CSRF token - 403; a trip that cannot be opened - back to the trip list")
         void create_refused() throws Exception {
             when(personalExpenseService.createPersonalExpense(eq(userId), eq(tripId), any()))

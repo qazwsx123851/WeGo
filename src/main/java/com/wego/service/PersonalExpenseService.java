@@ -63,6 +63,9 @@ public class PersonalExpenseService {
     private static final BigDecimal BUDGET_THRESHOLD_YELLOW = new BigDecimal("0.80");
     private static final BigDecimal BUDGET_THRESHOLD_RED = new BigDecimal("1.00");
 
+    /** The code of the ValidationException for a day that is not one of the trip's. */
+    public static final String DATE_OUTSIDE_TRIP = "INVALID_DATE";
+
     private final ExchangeRateService exchangeRateService;
     private final ExpenseSplitRepository expenseSplitRepository;
     private final PersonalExpenseRepository personalExpenseRepository;
@@ -594,10 +597,10 @@ public class PersonalExpenseService {
      */
     private void validateExpenseDate(LocalDate expenseDate, LocalDate startDate, LocalDate endDate) {
         if (startDate != null && expenseDate.isBefore(startDate)) {
-            throw new ValidationException("INVALID_DATE", "日期超出行程期間");
+            throw new ValidationException(DATE_OUTSIDE_TRIP, "日期超出行程期間");
         }
         if (endDate != null && expenseDate.isAfter(endDate)) {
-            throw new ValidationException("INVALID_DATE", "日期超出行程期間");
+            throw new ValidationException(DATE_OUTSIDE_TRIP, "日期超出行程期間");
         }
     }
 }

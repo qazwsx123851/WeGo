@@ -37,7 +37,8 @@
   - 結果：複核屬實（四個 `catch (GoogleMapsException) { recordFailure(); }`）。改成 `recordAnswer(e)`：「沒有路線」「沒有這個地點」算服務正常。測試 `GoogleMapsClientImplTest#notFoundDoesNotOpenTheBreaker`
 - [x] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
   - 結果：`ActivityService#requireDayOfTrip`：建立與移動時檢查 1 ≤ day ≤ 行程天數，不合丟 `ValidationException("INVALID_DAY")`（API 回 400）。web 表單自己的檢查保留（它給的是欄位旁的訊息）
-- [ ] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
+- [x] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
+  - 結果：只有代碼是 `PersonalExpenseService.DATE_OUTSIDE_TRIP` 的才顯示在日期欄；其他的照常往外丟（400 的「沒有做成」頁）。目前 service 在這兩個方法只會丟日期這一種，所以使用者看到的不變；改的是之後加檢查時不會被顯示成日期錯誤
 - [ ] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）
 - [x] 1.17 （做 1.4 時發現）不是均分的花費只改金額、沒給分攤時，原本的分攤不動，加起來不等於新金額
   - 結果：`SplitCalculator#rescale`：每個人照原本的比例分新的金額。測試 `ExpenseServiceTest#update_custom_newAmountOnly`、`SplitCalculatorTest.Rescaled`
