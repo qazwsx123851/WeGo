@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.config.CacheNames;
 import com.wego.domain.statistics.CategoryBreakdown;
 import com.wego.domain.statistics.ExpenseAggregator;
 import com.wego.domain.statistics.MemberStatistics;
@@ -54,7 +55,7 @@ class StatisticsCacheDelegate {
     private final ExpenseAggregator expenseAggregator;
     private final ExchangeRateService exchangeRateService;
 
-    @Cacheable(value = "statistics-category", key = "#tripId")
+    @Cacheable(value = CacheNames.STATISTICS_CATEGORY, key = "#tripId")
     @Transactional(readOnly = true)
     public CategoryBreakdownResponse getCategoryBreakdown(UUID tripId) {
         log.debug("Getting category breakdown for trip {}", tripId);
@@ -69,7 +70,7 @@ class StatisticsCacheDelegate {
         return CategoryBreakdownResponse.from(breakdowns, baseCurrency);
     }
 
-    @Cacheable(value = "statistics-trend", key = "#tripId")
+    @Cacheable(value = CacheNames.STATISTICS_TREND, key = "#tripId")
     @Transactional(readOnly = true)
     public TrendResponse getTrend(UUID tripId) {
         log.debug("Getting expense trend for trip {}", tripId);
@@ -84,7 +85,7 @@ class StatisticsCacheDelegate {
         return TrendResponse.from(dataPoints, baseCurrency);
     }
 
-    @Cacheable(value = "statistics-members", key = "#tripId")
+    @Cacheable(value = CacheNames.STATISTICS_MEMBERS, key = "#tripId")
     @Transactional(readOnly = true)
     public MemberStatisticsResponse getMemberStatistics(UUID tripId) {
         log.debug("Getting member statistics for trip {}", tripId);

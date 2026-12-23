@@ -21,7 +21,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
@@ -69,7 +68,7 @@ class GhostMemberServicePaymentsTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private CacheManager cacheManager;
+    private TripMoneyCaches tripMoneyCaches;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -104,6 +103,14 @@ class GhostMemberServicePaymentsTest {
         order.verify(paymentRepository).updatePayeeForTrip(tripId, ghostId, memberId);
         order.verify(paymentRepository).deleteSelfPaymentsByTripId(tripId);
         Announced.changed(events, tripId, TripArea.MEMBERS, TripArea.EXPENSES);
+    }
+
+    @Test
+    @DisplayName("merged into a member: what was kept about the trip's money is forgotten, the statistics too")
+    void merge_forgetsWhatWasKept() {
+        service.mergeGhostToUser(tripId, ghostId, memberId, ownerId);
+
+        verify(tripMoneyCaches).evict(tripId);
     }
 
     @Test

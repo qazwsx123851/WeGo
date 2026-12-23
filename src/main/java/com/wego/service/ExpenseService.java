@@ -61,7 +61,7 @@ public class ExpenseService {
     private final GhostMemberRepository ghostMemberRepository;
     private final ParticipantResolver participantResolver;
     private final PermissionChecker permissionChecker;
-    private final SettlementService settlementService;
+    private final TripMoneyCaches tripMoneyCaches;
     private final ApplicationEventPublisher events;
     /** May be absent in a test of this class alone; an expense then has no rate fixed. */
     private final ExchangeRateService exchangeRateService;
@@ -133,7 +133,7 @@ public class ExpenseService {
         log.info("Created expense {} for trip {}", expense.getId(), tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
 
-        settlementService.evictExpenseCaches(tripId);
+        tripMoneyCaches.evict(tripId);
 
         return buildExpenseResponse(expense);
     }
@@ -270,7 +270,7 @@ public class ExpenseService {
         log.info("Updated expense {}", expenseId);
         events.publishEvent(new TripChanged(expense.getTripId(), TripArea.EXPENSES, userId));
 
-        settlementService.evictExpenseCaches(expense.getTripId());
+        tripMoneyCaches.evict(expense.getTripId());
 
         return buildExpenseResponse(expense);
     }
@@ -321,7 +321,7 @@ public class ExpenseService {
         expenseSplitRepository.deleteByExpenseId(expenseId);
         expenseRepository.delete(expense);
 
-        settlementService.evictExpenseCaches(tripId);
+        tripMoneyCaches.evict(tripId);
 
         log.info("Deleted expense {}", expenseId);
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));

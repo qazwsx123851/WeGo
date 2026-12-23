@@ -1,5 +1,6 @@
 package com.wego.controller.api;
 
+import com.wego.config.CacheNames;
 import com.wego.dto.ApiResponse;
 import com.wego.dto.response.PlaceDetails;
 import com.wego.dto.response.PlaceSearchResult;
@@ -106,7 +107,7 @@ public class PlaceApiController {
 
         // Check cache
         String cacheKey = String.format("search:%s:%.4f:%.4f:%d", sanitizedQuery, lat, lng, radius);
-        Cache cache = cacheManager.getCache("places");
+        Cache cache = cacheManager.getCache(CacheNames.PLACES);
         if (cache != null) {
             Cache.ValueWrapper wrapper = cache.get(cacheKey);
             if (wrapper != null) {
@@ -168,7 +169,7 @@ public class PlaceApiController {
 
         // Check cache
         String cacheKey = "details:" + sanitizedPlaceId;
-        Cache cache = cacheManager.getCache("places");
+        Cache cache = cacheManager.getCache(CacheNames.PLACES);
         if (cache != null) {
             Cache.ValueWrapper wrapper = cache.get(cacheKey);
             if (wrapper != null) {

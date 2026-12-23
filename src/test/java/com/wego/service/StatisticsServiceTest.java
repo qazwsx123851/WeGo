@@ -207,18 +207,6 @@ class StatisticsServiceTest {
     }
 
     @Nested
-    @DisplayName("evictCaches")
-    class EvictCaches {
-
-        @Test
-        @DisplayName("should evict caches without errors")
-        void shouldEvictCachesWithoutErrors() {
-            statisticsService.evictCaches(tripId);
-            // No assertions needed - just verify no exception
-        }
-    }
-
-    @Nested
     @DisplayName("Authorization First Principle")
     class AuthorizationFirstPrinciple {
 

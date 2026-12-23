@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.config.CacheNames;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.domain.settlement.DebtSimplifier;
 import com.wego.dto.response.PaymentResponse;
@@ -28,9 +29,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.cache.CacheManager;
 import org.springframework.cache.concurrent.ConcurrentMapCacheManager;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
@@ -91,9 +92,6 @@ class SettlementServiceTest {
     private ExchangeRateService exchangeRateService;
 
     @Mock
-    private StatisticsService statisticsService;
-
-    @Mock
     private ApplicationEventPublisher events;
 
     private SettlementService settlementService;
@@ -104,6 +102,8 @@ class SettlementServiceTest {
     private UUID daiki;
     private Trip trip;
 
+    private final CacheManager cacheManager = new ConcurrentMapCacheManager(
+            CacheNames.SETTLEMENT, CacheNames.STATISTICS_CATEGORY, CacheNames.STATISTICS_TREND, CacheNames.STATISTICS_MEMBERS);
     private final List<Expense> expenses = new ArrayList<>();
     private final List<ExpenseSplit> splits = new ArrayList<>();
     private final List<Payment> payments = new ArrayList<>();
@@ -133,8 +133,7 @@ class SettlementServiceTest {
                 permissionChecker,
                 new DebtSimplifier(),
                 exchangeRateService,
-                statisticsService,
-                new ConcurrentMapCacheManager("settlement"),
+                new TripMoneyCaches(cacheManager),
                 events
         );
 
@@ -207,7 +206,7 @@ class SettlementServiceTest {
     }
 
     private SettlementResponse now() {
-        settlementService.evictSettlementCache(tripId);
+        cacheManager.getCache(CacheNames.SETTLEMENT).evict(tripId);
         return settlementService.calculateSettlement(tripId, ming);
     }
 
@@ -465,12 +464,13 @@ class SettlementServiceTest {
         @DisplayName("afterwards the trip asks for one payment less, and exactly that one")
         void afterwards() {
             settlementService.calculateSettlement(tripId, ming);
+            cacheManager.getCache(CacheNames.STATISTICS_MEMBERS).put(tripId, "from before the payment");
 
             settlementService.recordPayment(tripId, mika, ming, new BigDecimal("100"), ming);
 
             // not the kept answer from before the payment
             assertThat(asked(settlementService.calculateSettlement(tripId, ming))).containsExactly(tuple(daiki, ming, "100"));
-            verify(statisticsService).evictCaches(tripId);
+            assertThat(cacheManager.getCache(CacheNames.STATISTICS_MEMBERS).get(tripId)).isNull();
         }
 
         @Test
@@ -638,42 +638,6 @@ class SettlementServiceTest {
             assertThat(settlementService.getPayments(tripId, ming)).isEmpty();
             assertThatThrownBy(() -> settlementService.getPayments(tripId, UUID.randomUUID()))
                     .isInstanceOf(ForbiddenException.class);
-        }
-    }
-
-    @Nested
-    @DisplayName("evictExpenseCaches")
-    class EvictExpenseCaches {
-
-        @Test
-        @DisplayName("what was kept is forgotten at once")
-        void atOnce() {
-            spent("200", "TWD", ming, ming, "100", mika, "100");
-            settlementService.calculateSettlement(tripId, ming);
-
-            settlementService.evictExpenseCaches(tripId);
-            settlementService.calculateSettlement(tripId, ming);
-
-            verify(expenseRepository, times(2)).findByTripIdOrderByCreatedAtDesc(tripId);
-            verify(statisticsService).evictCaches(tripId);
-        }
-
-        @Test
-        @DisplayName("inside a transaction it is forgotten again after the commit: an answer worked out in between does not stay")
-        void againAfterCommit() {
-            spent("200", "TWD", ming, ming, "100", mika, "100");
-            TransactionSynchronizationManager.initSynchronization();
-
-            settlementService.evictExpenseCaches(tripId);
-            // someone else asks before the change is committed, and that answer is kept
-            settlementService.calculateSettlement(tripId, ming);
-            List<TransactionSynchronization> registered = TransactionSynchronizationManager.getSynchronizations();
-            assertThat(registered).hasSize(1);
-            registered.forEach(TransactionSynchronization::afterCommit);
-            settlementService.calculateSettlement(tripId, ming);
-
-            verify(expenseRepository, times(2)).findByTripIdOrderByCreatedAtDesc(tripId);
-            verify(statisticsService, times(2)).evictCaches(tripId);
         }
     }
 }

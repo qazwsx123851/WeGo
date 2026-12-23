@@ -7,7 +7,6 @@ import com.wego.dto.response.TrendResponse;
 import com.wego.exception.ForbiddenException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,15 +45,6 @@ public class StatisticsService {
     public MemberStatisticsResponse getMemberStatistics(UUID tripId, UUID userId) {
         validateViewPermission(tripId, userId);
         return cacheDelegate.getMemberStatistics(tripId);
-    }
-
-    /**
-     * Evicts all statistics caches for a trip.
-     * Call this when expenses are created, updated, or deleted.
-     */
-    @CacheEvict(value = {"statistics-category", "statistics-trend", "statistics-members"}, key = "#tripId")
-    public void evictCaches(UUID tripId) {
-        log.debug("Evicting statistics caches for trip {}", tripId);
     }
 
     private void validateViewPermission(UUID tripId, UUID userId) {

@@ -84,7 +84,7 @@ class PaymentBackfillTest {
 
     private PaymentBackfill backfill(boolean enabled) {
         return new PaymentBackfill(expenseRepository, expenseSplitRepository, paymentRepository, tripRepository,
-                rates, caches, transactionManager, enabled);
+                rates, new TripMoneyCaches(caches), transactionManager, enabled);
     }
 
     private Trip aTrip(String currency) {
@@ -280,12 +280,12 @@ class PaymentBackfillTest {
         ExpenseSplitRepository broken = mock(ExpenseSplitRepository.class);
         when(broken.findTripIdsWithSettledSplits()).thenThrow(new IllegalStateException("db is down"));
         PaymentBackfill failing = new PaymentBackfill(expenseRepository, broken, paymentRepository, tripRepository,
-                rates, caches, transactionManager, true);
+                rates, new TripMoneyCaches(caches), transactionManager, true);
         assertThatCode(() -> failing.run(new DefaultApplicationArguments())).doesNotThrowAnyException();
 
         ExpenseSplitRepository untouched = mock(ExpenseSplitRepository.class);
         new PaymentBackfill(expenseRepository, untouched, paymentRepository, tripRepository,
-                rates, caches, transactionManager, false).run(new DefaultApplicationArguments());
+                rates, new TripMoneyCaches(caches), transactionManager, false).run(new DefaultApplicationArguments());
         verify(untouched, never()).findTripIdsWithSettledSplits();
         Mockito.verifyNoMoreInteractions(untouched);
     }
@@ -296,7 +296,7 @@ class PaymentBackfillTest {
         spent(trip, "200", "TWD", null, ming, mika, "100", true);
         spent(trip, "9000", "JPY", null, ming, mika, "3000", false);
         PaymentBackfill plain = new PaymentBackfill(expenseRepository, expenseSplitRepository, paymentRepository,
-                tripRepository, null, caches, transactionManager, true);
+                tripRepository, null, new TripMoneyCaches(caches), transactionManager, true);
 
         PaymentBackfill.Result result = plain.backfill();
 

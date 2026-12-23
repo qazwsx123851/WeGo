@@ -1,5 +1,6 @@
 package com.wego.controller.api;
 
+import com.wego.config.CacheNames;
 import com.wego.dto.ApiResponse;
 import com.wego.dto.response.DirectionResult;
 import com.wego.entity.TransportMode;
@@ -101,7 +102,7 @@ public class DirectionApiController {
         // Check cache (round coordinates to 4 decimal places for better cache hits)
         String cacheKey = String.format("%.4f:%.4f:%.4f:%.4f:%s",
                 originLat, originLng, destLat, destLng, transportMode);
-        Cache cache = cacheManager.getCache("directions");
+        Cache cache = cacheManager.getCache(CacheNames.DIRECTIONS);
         if (cache != null) {
             Cache.ValueWrapper wrapper = cache.get(cacheKey);
             if (wrapper != null) {

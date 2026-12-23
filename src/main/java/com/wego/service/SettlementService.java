@@ -18,14 +18,10 @@ import com.wego.repository.ExpenseSplitRepository;
 import com.wego.repository.PaymentRepository;
 import com.wego.repository.TripRepository;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -63,8 +59,6 @@ import java.util.stream.Collectors;
 @Service
 public class SettlementService {
 
-    private static final String CACHE = "settlement";
-
     private final ExpenseRepository expenseRepository;
     private final ExpenseSplitRepository expenseSplitRepository;
     private final PaymentRepository paymentRepository;
@@ -73,8 +67,7 @@ public class SettlementService {
     private final PermissionChecker permissionChecker;
     private final DebtSimplifier debtSimplifier;
     private final ExchangeRateService exchangeRateService;
-    private final StatisticsService statisticsService;
-    private final CacheManager cacheManager;
+    private final TripMoneyCaches caches;
     private final ApplicationEventPublisher events;
 
     /**
@@ -92,8 +85,7 @@ public class SettlementService {
      * @param permissionChecker Permission checker
      * @param debtSimplifier Debt simplifier algorithm
      * @param exchangeRateService Exchange rate service (optional, can be null)
-     * @param statisticsService Statistics service for cache eviction
-     * @param cacheManager Cache manager for the settlement cache
+     * @param caches What is kept about the trip's money (the settlement, the statistics)
      * @param events Where a change of the trip is announced (TripChanged)
      */
     public SettlementService(
@@ -105,8 +97,7 @@ public class SettlementService {
             PermissionChecker permissionChecker,
             DebtSimplifier debtSimplifier,
             @Nullable ExchangeRateService exchangeRateService,
-            @Nullable StatisticsService statisticsService,
-            CacheManager cacheManager,
+            TripMoneyCaches caches,
             ApplicationEventPublisher events) {
         this.expenseRepository = expenseRepository;
         this.expenseSplitRepository = expenseSplitRepository;
@@ -116,8 +107,7 @@ public class SettlementService {
         this.permissionChecker = permissionChecker;
         this.debtSimplifier = debtSimplifier;
         this.exchangeRateService = exchangeRateService;
-        this.statisticsService = statisticsService;
-        this.cacheManager = cacheManager;
+        this.caches = caches;
         this.events = events;
     }
 
@@ -142,8 +132,7 @@ public class SettlementService {
         if (!permissionChecker.canView(tripId, userId)) {
             throw new ForbiddenException("No permission to view this trip");
         }
-        Cache cache = cacheManager.getCache(CACHE);
-        SettlementResponse kept = cache != null ? cache.get(tripId, SettlementResponse.class) : null;
+        SettlementResponse kept = caches.settlement(tripId, SettlementResponse.class);
         if (kept != null) {
             return kept;
         }
@@ -151,9 +140,7 @@ public class SettlementService {
         Trip trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResourceNotFoundException("Trip", tripId.toString()));
         SettlementResponse worked = workOut(trip);
-        if (cache != null) {
-            cache.put(tripId, worked);
-        }
+        caches.keepSettlement(tripId, worked);
         return worked;
     }
 
@@ -205,7 +192,7 @@ public class SettlementService {
                 .currency(trip.getBaseCurrency())
                 .recordedBy(userId)
                 .build());
-        evictExpenseCaches(tripId);
+        caches.evict(tripId);
 
         log.info("Recorded payment {} in trip {}: {} -> {} {}", payment.getId(), tripId, fromUserId, toUserId, amount);
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
@@ -237,7 +224,7 @@ public class SettlementService {
             return false;
         }
         paymentRepository.delete(payment.get());
-        evictExpenseCaches(tripId);
+        caches.evict(tripId);
 
         log.info("Removed payment {} from trip {}", paymentId, tripId);
         events.publishEvent(new TripChanged(tripId, TripArea.EXPENSES, userId));
@@ -286,46 +273,6 @@ public class SettlementService {
                             .build();
                 })
                 .toList();
-    }
-
-    /**
-     * Forgets what was kept about a trip's money: the settlement and the statistics.
-     *
-     * @contract
-     *   - post: forgotten now; inside a transaction, forgotten again when it has committed —
-     *           an answer worked out by someone else in between, from what was there before
-     *           the change, does not outlive it
-     *
-     * @param tripId the trip
-     */
-    public void evictExpenseCaches(UUID tripId) {
-        evictNow(tripId);
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    evictNow(tripId);
-                }
-            });
-        }
-    }
-
-    private void evictNow(UUID tripId) {
-        if (statisticsService != null) {
-            statisticsService.evictCaches(tripId);
-        }
-        evictSettlementCache(tripId);
-    }
-
-    /**
-     * Evicts settlement cache for a trip.
-     * Called when expenses or settlements change.
-     */
-    public void evictSettlementCache(UUID tripId) {
-        var cache = cacheManager.getCache(CACHE);
-        if (cache != null) {
-            cache.evict(tripId);
-        }
     }
 
     /** The settlement of a trip as the records now are; nothing kept, nothing checked. */

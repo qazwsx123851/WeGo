@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.config.CacheNames;
 import com.wego.dto.response.WeatherForecast;
 import com.wego.dto.response.WeatherResponse;
 import com.wego.service.external.WeatherClient;
@@ -100,7 +101,7 @@ public class WeatherService {
     @SuppressWarnings("unchecked")
     private List<WeatherForecast> getCachedOrFetch(double lat, double lng) {
         String cacheKey = buildCacheKey(lat, lng);
-        Cache cache = cacheManager.getCache("weather");
+        Cache cache = cacheManager.getCache(CacheNames.WEATHER);
 
         if (cache != null) {
             Cache.ValueWrapper wrapper = cache.get(cacheKey);
@@ -149,7 +150,7 @@ public class WeatherService {
      */
     public void evictCache(double lat, double lng) {
         String cacheKey = buildCacheKey(lat, lng);
-        Cache cache = cacheManager.getCache("weather");
+        Cache cache = cacheManager.getCache(CacheNames.WEATHER);
         if (cache != null) {
             cache.evict(cacheKey);
         }
@@ -160,7 +161,7 @@ public class WeatherService {
      * Evicts all cached weather data.
      */
     public void evictAllCache() {
-        Cache cache = cacheManager.getCache("weather");
+        Cache cache = cacheManager.getCache(CacheNames.WEATHER);
         if (cache != null) {
             cache.clear();
         }

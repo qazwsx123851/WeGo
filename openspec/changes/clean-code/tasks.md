@@ -21,7 +21,8 @@
   - 結果：兩個驗證都拿掉，規則只在 `SplitCalculator`：金額要完全相等（不再容許差 0.01）、百分比容許差 0.01（三個人各 33.33）、不能是負數、份數不能全是 0（原本會除以零變 500）。一律丟 `ValidationException`；分攤在存花費之前就算好，不合的話什麼都不會存。**行為改變**：不是均分卻沒給分攤（改分法時），原本會存成沒有人分攤，現在回 400（`SPLITS_REQUIRED`）
 - [x] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
   - 結果：改成對照表（完整的名稱對數字），不再用 `contains` 依序比。測試 `GoogleMapsClientImplTest#priceLevels`（六種）
-- [ ] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
+- [x] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
+  - 結果：改用 `TripMoneyCaches#evict`：結算與三個統計一起清，現在清一次、提交後再清一次。測試 `GhostMemberServicePaymentsTest#merge_forgetsWhatWasKept`、`TripMoneyCachesTest`
 - [ ] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
 - [x] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）
   - 結果：`personal_expenses.trip_id` 在程式裡只是欄位、沒有關聯，刪行程時原本不會動到。加 `PersonalExpenseRepository#deleteByTripId`，`deleteTrip` 呼叫它。正式資料庫有沒有外鍵 cascade 沒有查（不連正式資料庫）；有的話這一行是多做一次、沒有害處。測試 `PersonalExpenseRepositoryTest`、`TripServiceTest`
@@ -50,7 +51,8 @@
 - [ ] 3.2 `SplitCalculator`：四種分法各一個實作，尾數與驗證各一處（含 1.4、1.5）；`ExpenseForm` 的份數算術（:208、:325）也用它
 - [ ] 3.3 交通：三個方法（:86、:299、:403）共用一個「算一段」的函式與一個計數物件；「清掉並標成不適用」的四行收成一個方法；速度放進 `TransportMode`（`TransportCalculationService:50` 與 `MockGoogleMapsClient:40` 的大眾運輸是 25 對 30）
 - [ ] 3.4 `CircuitBreaker` 一個類別（`GoogleMapsClientImpl:814`、`GeminiClientImpl:287`、`ExchangeRateApiClient:234` 各一份）；client 重複的三段 catch 收成一個包裝
-- [ ] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
+- [x] 3.5 清快取一個類別（`SettlementService`、`GhostMemberService`、`PaymentBackfill` 各寫一次，快取名稱是字串）
+  - 結果：`service/TripMoneyCaches`（清、讀、存結算）取代三份；`SettlementService` 不再依賴 `StatisticsService` 與 `CacheManager`，`ExpenseService` 不再依賴 `SettlementService`；`StatisticsService#evictCaches` 沒人用了、刪掉。快取名稱收進 `config/CacheNames`（`PermissionChecker` 在 domain，留著自己的常數）
 - [ ] 3.6 權限：`PermissionChecker` 加 `requireView`／`requireEdit`／`requireOwner`，取代 service 裡 63 個 `if (!permissionChecker…)`；訊息統一；`BaseWebController#canEdit` 改用 `Role#canEdit` 與 `TripResponse.currentUserRole`
 - [ ] 3.7 外部服務的例外：共同的父類別加原因的 enum，controller 不再比對字串（1.3 的結構性修法）；controller 不直接接 `GoogleMapsException`、`StorageException`
 - [ ] 3.8 429：`PlaceApi`×2、`DirectionApi`×1、`ExchangeRateApi`×4、`WeatherApi`×2 手寫的回應改丟 `RateLimitedException`；代碼統一（現在有 `RATE_LIMIT_EXCEEDED` 與 `RATE_LIMITED` 兩個）

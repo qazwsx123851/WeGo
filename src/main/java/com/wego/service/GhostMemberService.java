@@ -19,7 +19,6 @@ import com.wego.repository.TripRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.cache.CacheManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +53,7 @@ public class GhostMemberService {
     private final ExpenseSplitRepository expenseSplitRepository;
     private final PaymentRepository paymentRepository;
     private final PermissionChecker permissionChecker;
-    private final CacheManager cacheManager;
+    private final TripMoneyCaches tripMoneyCaches;
     private final ApplicationEventPublisher events;
 
     /**
@@ -245,7 +244,7 @@ public class GhostMemberService {
         ghostMemberRepository.save(ghost);
 
         // 5. Evict settlement cache
-        evictSettlementCache(tripId);
+        tripMoneyCaches.evict(tripId);
 
         log.info("Merged ghost {} to user {} in trip {}. Updated {} expenses, {} splits.",
                 ghostId, targetUserId, tripId, updatedExpenses, updatedSplits);
@@ -297,13 +296,6 @@ public class GhostMemberService {
             expenseSplitRepository.deleteAll(toDelete);
             log.info("Consolidated {} duplicate splits for user {} in trip {}",
                     toDelete.size(), userId, tripId);
-        }
-    }
-
-    private void evictSettlementCache(UUID tripId) {
-        var cache = cacheManager.getCache("settlement");
-        if (cache != null) {
-            cache.evict(tripId);
         }
     }
 

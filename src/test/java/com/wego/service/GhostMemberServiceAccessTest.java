@@ -17,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
-import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
@@ -63,7 +62,7 @@ class GhostMemberServiceAccessTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private CacheManager cacheManager;
+    private TripMoneyCaches tripMoneyCaches;
 
     @Mock
     private ApplicationEventPublisher events;

@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.config.CacheNames;
 import com.wego.config.ExchangeRateProperties;
 import com.wego.dto.response.ExchangeRateResponse;
 import com.wego.service.external.ExchangeRateClient;
@@ -73,7 +74,7 @@ public class ExchangeRateService {
         String cacheKey = fromCurrency + "-" + toCurrency;
 
         // Check primary cache
-        Cache primaryCache = cacheManager.getCache("exchange-rate");
+        Cache primaryCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE);
         CachedRate cached = getCachedRate(primaryCache, cacheKey);
 
         if (cached != null) {
@@ -90,7 +91,7 @@ public class ExchangeRateService {
 
             // Update both primary and fallback caches
             putCachedRate(primaryCache, cacheKey, newEntry);
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_FALLBACK);
             putCachedRate(fallbackCache, cacheKey, newEntry);
 
             log.debug("Fresh rate for {}: {}", cacheKey, rate);
@@ -98,7 +99,7 @@ public class ExchangeRateService {
 
         } catch (ExchangeRateException e) {
             // Try fallback cache
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_FALLBACK);
             CachedRate fallback = getCachedRate(fallbackCache, cacheKey);
 
             if (fallback != null) {
@@ -126,7 +127,7 @@ public class ExchangeRateService {
         validateCurrencyCode(baseCurrency);
 
         // Check primary cache
-        Cache primaryCache = cacheManager.getCache("exchange-rate-all");
+        Cache primaryCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_ALL);
         if (primaryCache != null) {
             Cache.ValueWrapper wrapper = primaryCache.get(baseCurrency);
             if (wrapper != null) {
@@ -143,7 +144,7 @@ public class ExchangeRateService {
             if (primaryCache != null) {
                 primaryCache.put(baseCurrency, rates);
             }
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-all-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_ALL_FALLBACK);
             if (fallbackCache != null) {
                 fallbackCache.put(baseCurrency, rates);
             }
@@ -153,7 +154,7 @@ public class ExchangeRateService {
 
         } catch (ExchangeRateException e) {
             // Try fallback cache
-            Cache fallbackCache = cacheManager.getCache("exchange-rate-all-fallback");
+            Cache fallbackCache = cacheManager.getCache(CacheNames.EXCHANGE_RATE_ALL_FALLBACK);
             if (fallbackCache != null) {
                 Cache.ValueWrapper wrapper = fallbackCache.get(baseCurrency);
                 if (wrapper != null) {
@@ -228,10 +229,10 @@ public class ExchangeRateService {
      * Clears all cached rates.
      */
     public void clearCache() {
-        clearCacheByName("exchange-rate");
-        clearCacheByName("exchange-rate-fallback");
-        clearCacheByName("exchange-rate-all");
-        clearCacheByName("exchange-rate-all-fallback");
+        clearCacheByName(CacheNames.EXCHANGE_RATE);
+        clearCacheByName(CacheNames.EXCHANGE_RATE_FALLBACK);
+        clearCacheByName(CacheNames.EXCHANGE_RATE_ALL);
+        clearCacheByName(CacheNames.EXCHANGE_RATE_ALL_FALLBACK);
         log.info("Exchange rate cache cleared");
     }
 

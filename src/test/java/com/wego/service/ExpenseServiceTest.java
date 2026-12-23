@@ -92,7 +92,7 @@ class ExpenseServiceTest {
     private PermissionChecker permissionChecker;
 
     @Mock
-    private SettlementService settlementService;
+    private TripMoneyCaches tripMoneyCaches;
 
     @Mock
     private ApplicationEventPublisher events;
@@ -220,7 +220,7 @@ class ExpenseServiceTest {
 
             verify(expenseRepository).save(any(Expense.class));
             verify(expenseSplitRepository).saveAll(any());
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
             Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
@@ -570,7 +570,7 @@ class ExpenseServiceTest {
             assertThat(response).isNotNull();
             assertThat(response.getDescription()).isEqualTo("Updated Dinner");
             assertThat(response.getAmount()).isEqualByComparingTo(new BigDecimal("1500"));
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
             Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
@@ -809,7 +809,7 @@ class ExpenseServiceTest {
             // Then
             verify(expenseSplitRepository).deleteByExpenseId(expenseId);
             verify(expenseRepository).delete(testExpense);
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
             Announced.changed(events, tripId, TripArea.EXPENSES);
         }
 
@@ -838,7 +838,7 @@ class ExpenseServiceTest {
             // Then
             verify(expenseSplitRepository).deleteByExpenseId(expenseId);
             verify(expenseRepository).delete(otherUserExpense);
-            verify(settlementService).evictExpenseCaches(tripId);
+            verify(tripMoneyCaches).evict(tripId);
         }
 
         @Test

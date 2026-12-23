@@ -12,8 +12,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.cache.Cache;
-import org.springframework.cache.CacheManager;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -56,7 +54,7 @@ public class PaymentBackfill implements ApplicationRunner {
     private final PaymentRepository paymentRepository;
     private final TripRepository tripRepository;
     private final ExchangeRateService exchangeRateService;
-    private final CacheManager cacheManager;
+    private final TripMoneyCaches caches;
     private final TransactionTemplate inTransaction;
     private final boolean enabled;
 
@@ -72,7 +70,7 @@ public class PaymentBackfill implements ApplicationRunner {
                            PaymentRepository paymentRepository,
                            TripRepository tripRepository,
                            @Nullable ExchangeRateService exchangeRateService,
-                           CacheManager cacheManager,
+                           TripMoneyCaches caches,
                            PlatformTransactionManager transactionManager,
                            @Value("${wego.payments.backfill:true}") boolean enabled) {
         this.expenseRepository = expenseRepository;
@@ -80,7 +78,7 @@ public class PaymentBackfill implements ApplicationRunner {
         this.paymentRepository = paymentRepository;
         this.tripRepository = tripRepository;
         this.exchangeRateService = exchangeRateService;
-        this.cacheManager = cacheManager;
+        this.caches = caches;
         this.inTransaction = new TransactionTemplate(transactionManager);
         this.enabled = enabled;
     }
@@ -141,7 +139,7 @@ public class PaymentBackfill implements ApplicationRunner {
                 left++;
                 log.error("Payment backfill: trip {} could not be converted", tripId, e);
             }
-            evict(tripId);
+            caches.evict(tripId);
         }
         return new Result(rates, converted, made, left);
     }
@@ -235,14 +233,5 @@ public class PaymentBackfill implements ApplicationRunner {
         settled.forEach(ExpenseSplit::markAsUnsettled);
         expenseSplitRepository.saveAll(settled);
         return payments.size();
-    }
-
-    private void evict(UUID tripId) {
-        for (String name : List.of("settlement", "statistics-category", "statistics-trend", "statistics-members")) {
-            Cache cache = cacheManager.getCache(name);
-            if (cache != null) {
-                cache.evict(tripId);
-            }
-        }
     }
 }
