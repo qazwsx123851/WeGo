@@ -19,7 +19,8 @@
   - 結果：新的 `domain/expense/SplitCalculator`：四種分法共用一個「依比重分、四捨五入到分、剩下的給第一個比重大於 0 的人」。100 分三份是 33.34／33.33／33.33。測試 `SplitCalculatorTest`（23 個）、`ExpenseServiceTest#createExpense_byShares_addsUp`
 - [x] 1.5 自訂分攤驗證兩次、標準不同（`ExpenseService:392` 要完全相等、丟 `BusinessException`；`:580` 容許 0.01、丟 `ValidationException`）
   - 結果：兩個驗證都拿掉，規則只在 `SplitCalculator`：金額要完全相等（不再容許差 0.01）、百分比容許差 0.01（三個人各 33.33）、不能是負數、份數不能全是 0（原本會除以零變 500）。一律丟 `ValidationException`；分攤在存花費之前就算好，不合的話什麼都不會存。**行為改變**：不是均分卻沒給分攤（改分法時），原本會存成沒有人分攤，現在回 400（`SPLITS_REQUIRED`）
-- [ ] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
+- [x] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
+  - 結果：改成對照表（完整的名稱對數字），不再用 `contains` 依序比。測試 `GoogleMapsClientImplTest#priceLevels`（六種）
 - [ ] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
 - [ ] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
 - [x] 1.9 `TripService#deleteTrip` 沒有刪個人花費（先確認資料表有沒有 cascade、個人花費和行程的關係）

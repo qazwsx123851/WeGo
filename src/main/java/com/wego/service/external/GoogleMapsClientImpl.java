@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -59,6 +60,13 @@ import java.util.concurrent.atomic.AtomicLong;
 public class GoogleMapsClientImpl implements GoogleMapsClient {
 
     // Legacy Distance Matrix API
+    /** The price levels Places API (New) names; one it does not name, or "free", is 0. */
+    private static final Map<String, Integer> PRICE_LEVELS = Map.of(
+            "PRICE_LEVEL_INEXPENSIVE", 1,
+            "PRICE_LEVEL_MODERATE", 2,
+            "PRICE_LEVEL_EXPENSIVE", 3,
+            "PRICE_LEVEL_VERY_EXPENSIVE", 4);
+
     private static final String DISTANCE_MATRIX_URL =
             "https://maps.googleapis.com/maps/api/distancematrix/json";
 
@@ -731,13 +739,7 @@ public class GoogleMapsClientImpl implements GoogleMapsClient {
                     .build();
         }
 
-        // Parse price level (enum in new API: PRICE_LEVEL_FREE, PRICE_LEVEL_INEXPENSIVE, etc.)
-        int priceLevel = 0;
-        String priceLevelStr = node.path("priceLevel").asString("");
-        if (priceLevelStr.contains("INEXPENSIVE")) priceLevel = 1;
-        else if (priceLevelStr.contains("MODERATE")) priceLevel = 2;
-        else if (priceLevelStr.contains("EXPENSIVE")) priceLevel = 3;
-        else if (priceLevelStr.contains("VERY_EXPENSIVE")) priceLevel = 4;
+        int priceLevel = PRICE_LEVELS.getOrDefault(node.path("priceLevel").asString(""), 0);
 
         return PlaceDetails.builder()
                 .placeId(node.path("id").asString(""))

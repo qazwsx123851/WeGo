@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -560,6 +562,19 @@ class GoogleMapsClientImplTest {
                     .thenReturn(new ResponseEntity<>(PLACE_DETAILS_SUCCESS_RESPONSE, HttpStatus.OK));
 
             assertThat(client.getPlaceDetails("test-place-id")).isNotNull();
+        }
+
+        @ParameterizedTest(name = "{0} is {1}")
+        @CsvSource({
+                "PRICE_LEVEL_FREE, 0", "PRICE_LEVEL_INEXPENSIVE, 1", "PRICE_LEVEL_MODERATE, 2",
+                "PRICE_LEVEL_EXPENSIVE, 3", "PRICE_LEVEL_VERY_EXPENSIVE, 4", "PRICE_LEVEL_UNSPECIFIED, 0"})
+        @DisplayName("each price level the service names has its own number")
+        void priceLevels(String named, int expected) {
+            when(restTemplate.exchange(anyString(), eq(HttpMethod.GET), any(HttpEntity.class), eq(String.class)))
+                    .thenReturn(new ResponseEntity<>(
+                            PLACE_DETAILS_SUCCESS_RESPONSE.replace("PRICE_LEVEL_MODERATE", named), HttpStatus.OK));
+
+            assertThat(client.getPlaceDetails("test-place-id").getPriceLevel()).isEqualTo(expected);
         }
 
         @Test
