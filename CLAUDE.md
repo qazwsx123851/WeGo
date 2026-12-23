@@ -177,7 +177,7 @@ GEMINI_API_KEY=
 | **Link** | `@{...}` | URL 建構 | `@{/users/{id}(id=${user.id})}` |
 | Fragment | `~{...}` | 引用片段 | `~{fragments/header :: nav}` |
 
-### ⚠️ CRITICAL: 表達式不可混用
+### 表達式不可混用（`${}` 裡不寫 `@{}`，會丟 EL1059E）
 
 ```html
 <!-- ❌ 錯誤: 在 ${} 內使用 @{} 會導致 EL1059E -->

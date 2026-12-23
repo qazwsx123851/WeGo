@@ -42,10 +42,9 @@ context: |
     lib/csrf.js for CSRF headers on requests a module sends itself
 
   ## UI/UX
-  - All UI/UX work (design, layout, styling, component creation, visual changes) MUST first
-    invoke the /ui-ux-pro-max skill for guidance on styles, palettes, font pairings, and patterns
-  - This applies to: new pages, component redesigns, color/theme changes, responsive layouts,
-    animations, accessibility improvements, and any Thymeleaf template with visual impact
+  - Before UI/UX work, invoke the /ui-ux-pro-max skill, then read docs/ui-design-guide.md.
+    Colours, type and motion are already decided there and in tokens.css; use the skill for
+    layout, interaction and accessibility patterns, not to pick a new palette or fonts
   - The spec in force is docs/ui-design-guide.md (v4.0, design language "旅誌航廈"); the
     implemented components are on /dev/ui (dev and e2e profiles); how to write a page or a
     component is in docs/CONTRIB.md
