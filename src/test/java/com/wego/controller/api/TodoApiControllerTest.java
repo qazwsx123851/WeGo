@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -146,7 +147,7 @@ class TodoApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void createTodo_notAuthenticated_shouldReturn403() throws Exception {
             CreateTodoRequest request = CreateTodoRequest.builder()
                     .title("Buy plane tickets")
@@ -156,7 +157,8 @@ class TodoApiControllerTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request))
                             .with(csrf()))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
 
         @Test
@@ -221,10 +223,11 @@ class TodoApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getTodosByTrip_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/trips/{tripId}/todos", tripId))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -371,11 +374,12 @@ class TodoApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void deleteTodo_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(delete("/api/trips/{tripId}/todos/{todoId}", tripId, todoId)
                             .with(csrf()))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -404,10 +408,11 @@ class TodoApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getTodoStats_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/trips/{tripId}/todos/stats", tripId))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

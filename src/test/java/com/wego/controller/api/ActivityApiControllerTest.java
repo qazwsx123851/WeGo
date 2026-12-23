@@ -149,7 +149,7 @@ class ActivityApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void createActivity_unauthenticated_shouldReturn403() throws Exception {
             CreateActivityRequest request = CreateActivityRequest.builder()
                     .placeId(placeId)
@@ -160,7 +160,8 @@ class ActivityApiControllerTest {
                             .with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
 
         @Test
@@ -223,10 +224,11 @@ class ActivityApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getActivities_unauthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/trips/{tripId}/activities", tripId))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 

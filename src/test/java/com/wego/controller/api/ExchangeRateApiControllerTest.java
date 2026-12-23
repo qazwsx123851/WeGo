@@ -31,6 +31,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -172,12 +173,13 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getRate_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates")
                             .param("from", "USD")
                             .param("to", "TWD"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -226,11 +228,12 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getAllRates_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/latest")
                             .param("base", "USD"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -287,13 +290,14 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void convert_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/convert")
                             .param("from", "USD")
                             .param("to", "TWD")
                             .param("amount", "100"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -325,10 +329,11 @@ class ExchangeRateApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getSupportedCurrencies_notAuthenticated_shouldReturn403() throws Exception {
             mockMvc.perform(get("/api/exchange-rates/currencies"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

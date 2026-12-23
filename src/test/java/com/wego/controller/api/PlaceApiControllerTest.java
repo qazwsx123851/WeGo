@@ -33,6 +33,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oauth2Login;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -310,14 +311,15 @@ class PlaceApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void searchPlaces_notAuthenticated_shouldReturn403() throws Exception {
             // When & Then
             mockMvc.perform(get("/api/places/search")
                             .param("query", "restaurant")
                             .param("lat", "-33.8568")
                             .param("lng", "151.2153"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -386,11 +388,12 @@ class PlaceApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return 403 when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void getPlaceDetails_notAuthenticated_shouldReturn403() throws Exception {
             // When & Then
             mockMvc.perform(get("/api/places/{placeId}", "ChIJN1t_tDeuEmsRUsoyG83frY4"))
-                    .andExpect(status().isForbidden());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

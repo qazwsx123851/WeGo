@@ -44,6 +44,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -486,7 +487,7 @@ class DocumentApiControllerTest {
     class AuthenticationTests {
 
         @Test
-        @DisplayName("should return 4xx when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void uploadDocument_notAuthenticated_shouldReturn4xx() throws Exception {
             MockMultipartFile file = new MockMultipartFile(
                     "file",
@@ -499,15 +500,17 @@ class DocumentApiControllerTest {
             mockMvc.perform(multipart("/api/trips/{tripId}/documents", tripId)
                             .file(file)
                             .with(csrf()))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
 
         @Test
-        @DisplayName("should return 4xx for GET when not authenticated")
+        @DisplayName("is sent to sign in for GET when not authenticated")
         void getDocuments_notAuthenticated_shouldReturn4xx() throws Exception {
             // Spring Security returns 4xx for unauthenticated requests
             mockMvc.perform(get("/api/trips/{tripId}/documents", tripId))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }

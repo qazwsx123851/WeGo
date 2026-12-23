@@ -200,7 +200,7 @@ class TripApiControllerTest {
         }
 
         @Test
-        @DisplayName("should return error when not authenticated")
+        @DisplayName("is sent to sign in when not authenticated")
         void createTrip_withoutAuthentication_shouldReturnError() throws Exception {
             CreateTripRequest request = CreateTripRequest.builder()
                     .title("Tokyo Trip")
@@ -213,7 +213,8 @@ class TripApiControllerTest {
                             .with(csrf())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(request)))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 
@@ -907,7 +908,8 @@ class TripApiControllerTest {
         void protectedEndpoint_withoutAuth_shouldReturnError() throws Exception {
             // Spring Security returns either 401 or 403 for unauthenticated requests
             mockMvc.perform(get("/api/trips"))
-                    .andExpect(status().is4xxClientError());
+                    .andExpect(status().is3xxRedirection())
+                        .andExpect(redirectedUrl("/login"));
         }
     }
 }
