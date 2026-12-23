@@ -15,8 +15,10 @@
   - 結果：新的 bean `StorageCleanup#removeAfterCommit`：交易提交後才交給 executor 刪檔，回滾就不刪。`TripService#deleteStorageFilesAsync` 拿掉。測試 `StorageCleanupTest`（5 個）、`TripServiceTest#deleteTrip_filesAreRemovedAfterTheCommit`
 - [x] 1.3 Google Maps 的錯誤碼對不上：client 丟 `NO_ROUTE`、`NOT_FOUND`（`GoogleMapsClientImpl:303、319、533、601`），`DirectionApiController:192`、`PlaceApiController:317`、`GlobalExceptionHandler:218` 比對的是 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`；`DirectionApiControllerTest:355` mock 了一個 client 從來不丟的代碼
   - 結果：client 改丟 `GoogleMapsException.noRoute(…)`／`placeNotFound(…)`（代碼 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`，就是 API 文件寫的那兩個）；三個回答的地方改問 `isNotFound()`，不再比對字串。controller 的測試改用同一個 factory，不會再 mock 出 client 不丟的代碼
-- [ ] 1.4 分攤的尾數：只有均分處理（`ExpenseService:423–535`）；依比例與依份數各自四捨五入，總和可能不等於金額
-- [ ] 1.5 自訂分攤驗證兩次、標準不同（`ExpenseService:392` 要完全相等、丟 `BusinessException`；`:580` 容許 0.01、丟 `ValidationException`）
+- [x] 1.4 分攤的尾數：只有均分處理（`ExpenseService:423–535`）；依比例與依份數各自四捨五入，總和可能不等於金額
+  - 結果：新的 `domain/expense/SplitCalculator`：四種分法共用一個「依比重分、四捨五入到分、剩下的給第一個比重大於 0 的人」。100 分三份是 33.34／33.33／33.33。測試 `SplitCalculatorTest`（23 個）、`ExpenseServiceTest#createExpense_byShares_addsUp`
+- [x] 1.5 自訂分攤驗證兩次、標準不同（`ExpenseService:392` 要完全相等、丟 `BusinessException`；`:580` 容許 0.01、丟 `ValidationException`）
+  - 結果：兩個驗證都拿掉，規則只在 `SplitCalculator`：金額要完全相等（不再容許差 0.01）、百分比容許差 0.01（三個人各 33.33）、不能是負數、份數不能全是 0（原本會除以零變 500）。一律丟 `ValidationException`；分攤在存花費之前就算好，不合的話什麼都不會存。**行為改變**：不是均分卻沒給分攤（改分法時），原本會存成沒有人分攤，現在回 400（`SPLITS_REQUIRED`）
 - [ ] 1.6 `GoogleMapsClientImpl:741` 先比 `EXPENSIVE` 才比 `VERY_EXPENSIVE`，價位 4 不會出現
 - [ ] 1.7 `GhostMemberService:305` 合併後只清結算的快取、而且在提交之前；統計的快取沒清（`SettlementService#evictExpenseCaches` 才完整）
 - [ ] 1.8 `TransportCalculationService#batchRecalculateWithRateLimit`（:403）的呼叫上限只在成功時計數（:540）
@@ -30,6 +32,8 @@
 - [ ] 1.14 行程天數的上限只有 web 檢查（`ActivityWebController:631`），API 的請求只有 `@Min(1)`，`createActivity` 不檢查
 - [ ] 1.15 `PersonalExpenseWebController:175、246` 把任何 `ValidationException` 都當成日期錯誤
 - [ ] 1.16 `TripService` 的成員摘要有兩份（:205、:569），清單那一份沒有算暫時成員（先複核兩份是否該相同）
+- [x] 1.17 （做 1.4 時發現）不是均分的花費只改金額、沒給分攤時，原本的分攤不動，加起來不等於新金額
+  - 結果：`SplitCalculator#rescale`：每個人照原本的比例分新的金額。測試 `ExpenseServiceTest#update_custom_newAmountOnly`、`SplitCalculatorTest.Rescaled`
 
 ## 2. 測試支援
 

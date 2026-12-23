@@ -11,7 +11,6 @@ import com.wego.entity.SplitType;
 import com.wego.entity.Trip;
 import com.wego.entity.TripMember;
 import com.wego.entity.User;
-import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
@@ -326,8 +325,8 @@ class ExpenseServiceTest {
         }
 
         @Test
-        @DisplayName("should throw BusinessException when custom split amounts do not match total")
-        void createExpense_withInvalidCustomSplits_shouldThrowBusinessException() {
+        @DisplayName("amounts that do not add up to the expense - refused, and nothing is saved")
+        void createExpense_withInvalidCustomSplits_isRefusedBeforeAnythingIsSaved() {
             // Given
             CreateExpenseRequest.SplitRequest split1 = CreateExpenseRequest.SplitRequest.builder()
                     .userId(userId)
@@ -357,8 +356,41 @@ class ExpenseServiceTest {
 
             // When & Then
             assertThatThrownBy(() -> expenseService.createExpense(tripId, request, userId))
-                    .isInstanceOf(BusinessException.class)
-                    .hasMessageContainingAll("Split", "amount");
+                    .isInstanceOfSatisfying(ValidationException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo("SPLIT_AMOUNT_MISMATCH"));
+            verify(expenseRepository, never()).save(any());
+            verify(expenseSplitRepository, never()).saveAll(any());
+        }
+
+        @Test
+        @DisplayName("by shares, 100 in three - 33.34, 33.33, 33.33: the shares add up to the expense")
+        void createExpense_byShares_addsUp() {
+            UUID third = UUID.randomUUID();
+            CreateExpenseRequest request = CreateExpenseRequest.builder()
+                    .description("Taxi")
+                    .amount(new BigDecimal("100"))
+                    .paidBy(userId)
+                    .splitType(SplitType.SHARES)
+                    .splits(List.of(
+                            CreateExpenseRequest.SplitRequest.builder().userId(userId).shares(1).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(testUser2.getId()).shares(1).build(),
+                            CreateExpenseRequest.SplitRequest.builder().userId(third).shares(1).build()))
+                    .build();
+            when(permissionChecker.canEdit(tripId, userId)).thenReturn(true);
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(testTrip));
+            when(tripMemberRepository.findByTripId(tripId)).thenReturn(List.of(
+                    TripMember.builder().tripId(tripId).userId(userId).role(Role.OWNER).build(),
+                    TripMember.builder().tripId(tripId).userId(testUser2.getId()).role(Role.EDITOR).build(),
+                    TripMember.builder().tripId(tripId).userId(third).role(Role.EDITOR).build()));
+            when(expenseRepository.save(any(Expense.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            expenseService.createExpense(tripId, request, userId);
+
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<List<ExpenseSplit>> saved = ArgumentCaptor.forClass(List.class);
+            verify(expenseSplitRepository).saveAll(saved.capture());
+            assertThat(saved.getValue()).extracting(split -> split.getAmount().toPlainString())
+                    .containsExactly("33.34", "33.33", "33.33");
         }
     }
 
@@ -713,6 +745,24 @@ class ExpenseServiceTest {
                     .build();
             assertThatThrownBy(() -> expenseService.updateExpense(expenseId, short200, userId))
                     .isInstanceOf(ValidationException.class);
+        }
+
+        @Test
+        @DisplayName("not shared equally, an amount without shares - the shares keep their proportions and add up to the new amount")
+        void update_custom_newAmountOnly() {
+            testExpense.setSplitType(SplitType.CUSTOM);
+            when(expenseSplitRepository.findByExpenseId(expenseId)).thenReturn(List.of(
+                    ExpenseSplit.builder().expenseId(expenseId).userId(userId).amount(new BigDecimal("700")).build(),
+                    ExpenseSplit.builder().expenseId(expenseId).userId(otherId).amount(new BigDecimal("300")).build()));
+
+            expenseService.updateExpense(expenseId, UpdateExpenseRequest.builder().amount(new BigDecimal("2000")).build(), userId);
+
+            verify(expenseSplitRepository).deleteByExpenseId(expenseId);
+            List<ExpenseSplit> splits = savedSplits();
+            assertThat(splits).extracting(ExpenseSplit::getUserId).containsExactly(userId, otherId);
+            assertThat(splits).extracting(ExpenseSplit::getAmount).satisfiesExactly(
+                    first -> assertThat((BigDecimal) first).isEqualByComparingTo("1400"),
+                    second -> assertThat((BigDecimal) second).isEqualByComparingTo("600"));
         }
 
         @Test

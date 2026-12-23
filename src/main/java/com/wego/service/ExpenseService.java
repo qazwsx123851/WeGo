@@ -1,5 +1,6 @@
 package com.wego.service;
 
+import com.wego.domain.expense.SplitCalculator;
 import com.wego.domain.permission.PermissionChecker;
 import com.wego.dto.request.CreateExpenseRequest;
 import com.wego.dto.request.UpdateExpenseRequest;
@@ -10,7 +11,6 @@ import com.wego.entity.ExpenseSplit;
 import com.wego.entity.GhostMember;
 import com.wego.entity.SplitType;
 import com.wego.entity.TripMember;
-import com.wego.exception.BusinessException;
 import com.wego.exception.ForbiddenException;
 import com.wego.exception.ResourceNotFoundException;
 import com.wego.exception.ValidationException;
@@ -27,11 +27,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -72,7 +72,7 @@ public class ExpenseService {
      * @contract
      *   - pre: tripId != null, request != null, userId != null
      *   - pre: user has edit permission on trip
-     *   - pre: for CUSTOM split type, split amounts must equal total
+     *   - pre: the shares can be divided as asked (SplitCalculator#split)
      *   - post: Expense and ExpenseSplits are persisted
      *   - post: an expense in another currency than the trip's has today's rate fixed on it
      *           (exchangeRate), so what it comes to in the trip's currency does not move
@@ -84,7 +84,8 @@ public class ExpenseService {
      * @return The created expense response
      * @throws ForbiddenException if user has no edit permission
      * @throws ResourceNotFoundException if trip not found
-     * @throws BusinessException if split amounts are invalid
+     * @throws ValidationException if the payer or someone sharing is not on the trip, or the
+     *         shares cannot be divided as asked
      */
     @Transactional
     public ExpenseResponse createExpense(UUID tripId, CreateExpenseRequest request, UUID userId) {
@@ -105,11 +106,6 @@ public class ExpenseService {
             throw new ValidationException("INVALID_PAYER", "付款人不是行程成員");
         }
 
-        // Validate custom splits if applicable
-        if (request.getSplitType() == SplitType.CUSTOM) {
-            validateCustomSplits(request);
-        }
-
         // Create expense entity
         String currency = request.getCurrency() != null ? request.getCurrency() : trip.getBaseCurrency();
         Expense expense = Expense.builder()
@@ -127,10 +123,11 @@ public class ExpenseService {
                 .createdBy(userId)
                 .build();
 
-        expense = expenseRepository.save(expense);
+        // Worked out before anything is saved: shares that cannot be divided refuse the expense
+        List<SplitCalculator.Share> shares = sharesOf(expense, request.getSplits(), validParticipantIds);
 
-        // Create expense splits (reuse pre-computed validParticipantIds)
-        List<ExpenseSplit> splits = createExpenseSplits(expense, request, tripId, validParticipantIds);
+        expense = expenseRepository.save(expense);
+        List<ExpenseSplit> splits = rows(expense.getId(), shares);
         expenseSplitRepository.saveAll(splits);
 
         log.info("Created expense {} for trip {}", expense.getId(), tripId);
@@ -261,62 +258,11 @@ public class ExpenseService {
 
         expense.setUpdatedAt(Instant.now());
 
-        // Handle split type change
-        if (request.getSplitType() != null && request.getSplitType() != expense.getSplitType()) {
-            expense.setSplitType(request.getSplitType());
-
-            // Delete old splits and create new ones
-            expenseSplitRepository.deleteByExpenseId(expenseId);
-
-            CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
-                    .amount(expense.getAmount())
-                    .splitType(request.getSplitType())
-                    .splits(request.getSplits())
-                    .build();
-
-            List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
-            expenseSplitRepository.saveAll(newSplits);
-        } else if (expense.getSplitType() == SplitType.EQUAL
-                   && (request.getAmount() != null || hasSplits(request))) {
-            // Recalculate equal splits: among the people the request names, or, when it
-            // names none, among the people who share the expense now
-            List<CreateExpenseRequest.SplitRequest> participants;
-            if (hasSplits(request)) {
-                participants = request.getSplits();
-            } else {
-                participants = expenseSplitRepository.findByExpenseId(expenseId).stream()
-                        .map(s -> CreateExpenseRequest.SplitRequest.builder()
-                                .userId(s.getUserId())
-                                .build())
-                        .toList();
-            }
-
-            expenseSplitRepository.deleteByExpenseId(expenseId);
-
-            CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
-                    .amount(expense.getAmount())
-                    .splitType(SplitType.EQUAL)
-                    .splits(participants)
-                    .build();
-
-            List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
-            expenseSplitRepository.saveAll(newSplits);
-        } else if (request.getSplits() != null
-                   && (expense.getSplitType() == SplitType.CUSTOM
-                       || expense.getSplitType() == SplitType.PERCENTAGE
-                       || expense.getSplitType() == SplitType.SHARES)) {
-            // Recalculate non-EQUAL splits when new splits are provided, with or without
-            // a new amount (the shares are checked against the amount either way)
-            expenseSplitRepository.deleteByExpenseId(expenseId);
-
-            CreateExpenseRequest createRequest = CreateExpenseRequest.builder()
-                    .amount(expense.getAmount())
-                    .splitType(expense.getSplitType())
-                    .splits(request.getSplits())
-                    .build();
-
-            List<ExpenseSplit> newSplits = createExpenseSplits(expense, createRequest, expense.getTripId());
-            expenseSplitRepository.saveAll(newSplits);
+        Optional<List<CreateExpenseRequest.SplitRequest>> asked = sharesToReplaceWith(expense, request);
+        if (asked.isPresent()) {
+            replaceSplits(expense, asked.get());
+        } else if (request.getAmount() != null) {
+            rescaleSplits(expense);
         }
 
         expense = expenseRepository.save(expense);
@@ -382,164 +328,119 @@ public class ExpenseService {
     }
 
     /**
-     * Validates custom split amounts match the total expense amount.
+     * Which shares an update replaces the expense's shares with.
+     *
+     * @contract
+     *   - pre: expense still has the way of sharing it had before the update
+     *   - post: empty when the request does not say how to share
+     *   - post: another way of sharing: the shares the request names
+     *   - post: shared equally and people are named: those people
+     *   - post: shared any other way: the shares the request names, when it names any
+     *           (with or without a new amount; they are checked against the amount)
+     *   - post: shared equally and the amount changed while nobody is named: the people
+     *           who share it now
+     *   - post: expense has the way of sharing the request asks for
      */
-    private void validateCustomSplits(CreateExpenseRequest request) {
-        if (request.getSplits() == null || request.getSplits().isEmpty()) {
-            throw new BusinessException("INVALID_SPLITS", "Splits are required for CUSTOM split type");
+    private Optional<List<CreateExpenseRequest.SplitRequest>> sharesToReplaceWith(Expense expense, UpdateExpenseRequest request) {
+        if (request.getSplitType() != null && request.getSplitType() != expense.getSplitType()) {
+            expense.setSplitType(request.getSplitType());
+            return Optional.of(request.getSplits() != null ? request.getSplits() : List.of());
         }
-
-        BigDecimal totalSplit = request.getSplits().stream()
-                .map(s -> s.getAmount() != null ? s.getAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        if (totalSplit.compareTo(request.getAmount()) != 0) {
-            throw new BusinessException("INVALID_SPLITS",
-                    String.format("Split amounts (%s) do not match expense amount (%s)",
-                            totalSplit, request.getAmount()));
+        if (expense.getSplitType() != SplitType.EQUAL || hasSplits(request)) {
+            return Optional.ofNullable(request.getSplits());
         }
+        if (request.getAmount() == null) {
+            return Optional.empty();
+        }
+        return Optional.of(expenseSplitRepository.findByExpenseId(expense.getId()).stream()
+                .map(split -> CreateExpenseRequest.SplitRequest.builder().userId(split.getUserId()).build())
+                .toList());
     }
 
     /**
-     * Creates expense splits based on the split type.
-     *
      * @contract
-     *   - pre: expense != null, tripId != null
-     *   - pre: For CUSTOM: split amounts sum to expense total
-     *   - pre: For PERCENTAGE: percentages sum to 100%
-     *   - pre: All split userIds are valid trip members
-     *   - post: Returns list of ExpenseSplit entities
-     *   - throws: ValidationException if validation fails
+     *   - pre: the expense's amount changed and nobody said how to share the new amount
+     *   - post: the people who shared it keep their proportions and add up to the amount
+     *           (SplitCalculator#rescale); an expense nobody shared stays that way, and
+     *           shares that already add up to the amount are not touched
      */
-    private List<ExpenseSplit> createExpenseSplits(Expense expense, CreateExpenseRequest request, UUID tripId) {
-        return createExpenseSplits(expense, request, tripId, getAllValidParticipantIds(tripId));
-    }
-
-    private List<ExpenseSplit> createExpenseSplits(Expense expense, CreateExpenseRequest request, UUID tripId, Set<UUID> validParticipantIds) {
-        List<ExpenseSplit> splits = new ArrayList<>();
-
-        // Validate splits for CUSTOM and PERCENTAGE types
-        if (request.getSplits() != null && !request.getSplits().isEmpty()) {
-            validateSplitUserIds(request.getSplits(), validParticipantIds);
-
-            if (expense.getSplitType() == SplitType.CUSTOM) {
-                validateCustomSplitAmounts(request.getSplits(), expense.getAmount());
-            } else if (expense.getSplitType() == SplitType.PERCENTAGE) {
-                validatePercentageSplits(request.getSplits());
-            }
+    private void rescaleSplits(Expense expense) {
+        List<SplitCalculator.Share> current = expenseSplitRepository.findByExpenseId(expense.getId()).stream()
+                .map(split -> new SplitCalculator.Share(split.getUserId(), split.getAmount()))
+                .toList();
+        BigDecimal shared = current.stream().map(SplitCalculator.Share::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (current.isEmpty() || shared.compareTo(expense.getAmount()) == 0) {
+            return;
         }
-
-        switch (expense.getSplitType()) {
-            case EQUAL -> {
-                // Use selected participants if provided, otherwise fall back to all trip members
-                List<UUID> participantUserIds;
-                if (request.getSplits() != null && !request.getSplits().isEmpty()) {
-                    participantUserIds = request.getSplits().stream()
-                            .map(CreateExpenseRequest.SplitRequest::getUserId)
-                            .toList();
-                } else {
-                    // Include both real members and active ghost members
-                    List<UUID> memberIds = tripMemberRepository.findByTripId(tripId).stream()
-                            .map(TripMember::getUserId)
-                            .toList();
-                    List<UUID> ghostIds = ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId).stream()
-                            .map(GhostMember::getId)
-                            .toList();
-                    participantUserIds = new ArrayList<>(memberIds);
-                    participantUserIds.addAll(ghostIds);
-                }
-
-                if (participantUserIds.isEmpty()) {
-                    // If no members yet, create a single split for the payer
-                    splits.add(ExpenseSplit.builder()
-                            .expenseId(expense.getId())
-                            .userId(expense.getPaidBy())
-                            .amount(expense.getAmount())
-                            .build());
-                } else {
-                    BigDecimal splitAmount = expense.getAmount()
-                            .divide(BigDecimal.valueOf(participantUserIds.size()), 2, RoundingMode.HALF_UP);
-
-                    // Handle rounding remainder
-                    BigDecimal remainder = expense.getAmount()
-                            .subtract(splitAmount.multiply(BigDecimal.valueOf(participantUserIds.size())));
-
-                    for (int i = 0; i < participantUserIds.size(); i++) {
-                        BigDecimal amount = splitAmount;
-                        // Add remainder to first split
-                        if (i == 0) {
-                            amount = amount.add(remainder);
-                        }
-                        splits.add(ExpenseSplit.builder()
-                                .expenseId(expense.getId())
-                                .userId(participantUserIds.get(i))
-                                .amount(amount)
-                                .build());
-                    }
-                }
-            }
-            case CUSTOM -> {
-                if (request.getSplits() != null) {
-                    for (CreateExpenseRequest.SplitRequest splitReq : request.getSplits()) {
-                        splits.add(ExpenseSplit.builder()
-                                .expenseId(expense.getId())
-                                .userId(splitReq.getUserId())
-                                .amount(splitReq.getAmount())
-                                .build());
-                    }
-                }
-            }
-            case PERCENTAGE -> {
-                if (request.getSplits() != null) {
-                    for (CreateExpenseRequest.SplitRequest splitReq : request.getSplits()) {
-                        BigDecimal percentage = splitReq.getPercentage() != null
-                                ? splitReq.getPercentage() : BigDecimal.ZERO;
-                        BigDecimal amount = expense.getAmount()
-                                .multiply(percentage)
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                        splits.add(ExpenseSplit.builder()
-                                .expenseId(expense.getId())
-                                .userId(splitReq.getUserId())
-                                .amount(amount)
-                                .build());
-                    }
-                }
-            }
-            case SHARES -> {
-                if (request.getSplits() != null) {
-                    int totalShares = request.getSplits().stream()
-                            .mapToInt(s -> s.getShares() != null ? s.getShares() : 1)
-                            .sum();
-
-                    for (CreateExpenseRequest.SplitRequest splitReq : request.getSplits()) {
-                        int shares = splitReq.getShares() != null ? splitReq.getShares() : 1;
-                        BigDecimal amount = expense.getAmount()
-                                .multiply(BigDecimal.valueOf(shares))
-                                .divide(BigDecimal.valueOf(totalShares), 2, RoundingMode.HALF_UP);
-                        splits.add(ExpenseSplit.builder()
-                                .expenseId(expense.getId())
-                                .userId(splitReq.getUserId())
-                                .amount(amount)
-                                .build());
-                    }
-                }
-            }
-        }
-
-        return splits;
+        List<SplitCalculator.Share> rescaled = SplitCalculator.rescale(expense.getAmount(), current);
+        expenseSplitRepository.deleteByExpenseId(expense.getId());
+        expenseSplitRepository.saveAll(rows(expense.getId(), rescaled));
     }
 
     /**
-     * Validates that all split userIds are valid trip members.
-     *
      * @contract
-     *   - pre: splitRequests != null, tripId != null
-     *   - throws: ValidationException if any userId is not a trip member
+     *   - post: the expense's shares are the ones asked for; the ones it had are gone
+     *   - throws: ValidationException as {@link #sharesOf}; nothing is changed then
      */
-    private void validateSplitUserIds(List<CreateExpenseRequest.SplitRequest> splitRequests, UUID tripId) {
-        validateSplitUserIds(splitRequests, getAllValidParticipantIds(tripId));
+    private void replaceSplits(Expense expense, List<CreateExpenseRequest.SplitRequest> asked) {
+        List<SplitCalculator.Share> shares = sharesOf(expense, asked, getAllValidParticipantIds(expense.getTripId()));
+        expenseSplitRepository.deleteByExpenseId(expense.getId());
+        expenseSplitRepository.saveAll(rows(expense.getId(), shares));
     }
 
+    /**
+     * What each person owes of an expense.
+     *
+     * @contract
+     *   - pre: expense carries the trip, the amount, the way of sharing and the payer; it
+     *          need not be saved yet
+     *   - post: the shares add up to the expense's amount (SplitCalculator)
+     *   - post: shared equally with nobody named: everyone on the trip, placeholders
+     *           included; a trip with nobody yet: the payer alone
+     *   - throws: ValidationException when someone named is not on the trip, or the
+     *             shares cannot be divided as asked (SplitCalculator#split)
+     */
+    private List<SplitCalculator.Share> sharesOf(Expense expense, List<CreateExpenseRequest.SplitRequest> asked,
+                                                 Set<UUID> validParticipantIds) {
+        List<CreateExpenseRequest.SplitRequest> named = asked != null ? asked : List.of();
+        validateSplitUserIds(named, validParticipantIds);
+
+        List<SplitCalculator.Part> parts = named.stream()
+                .map(split -> new SplitCalculator.Part(split.getUserId(), split.getAmount(), split.getPercentage(), split.getShares()))
+                .toList();
+        if (parts.isEmpty() && expense.getSplitType() == SplitType.EQUAL) {
+            parts = everyoneOrThePayer(expense);
+        }
+        return SplitCalculator.split(expense.getSplitType(), expense.getAmount(), parts);
+    }
+
+    private static List<ExpenseSplit> rows(UUID expenseId, List<SplitCalculator.Share> shares) {
+        return shares.stream()
+                .map(share -> ExpenseSplit.builder()
+                        .expenseId(expenseId)
+                        .userId(share.personId())
+                        .amount(share.amount())
+                        .build())
+                .toList();
+    }
+
+    /** Everyone on the trip, members first and then the placeholders; the payer alone when there is nobody. */
+    private List<SplitCalculator.Part> everyoneOrThePayer(Expense expense) {
+        UUID tripId = expense.getTripId();
+        List<UUID> everyone = new ArrayList<>();
+        tripMemberRepository.findByTripId(tripId).forEach(member -> everyone.add(member.getUserId()));
+        ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId).forEach(ghost -> everyone.add(ghost.getId()));
+        if (everyone.isEmpty()) {
+            everyone.add(expense.getPaidBy());
+        }
+        return everyone.stream().map(SplitCalculator.Part::of).toList();
+    }
+
+    /**
+     * @contract
+     *   - throws: ValidationException INVALID_SPLIT_USER when someone named is neither a
+     *             member of the trip nor one of its placeholders
+     */
     private void validateSplitUserIds(List<CreateExpenseRequest.SplitRequest> splitRequests, Set<UUID> validIds) {
         for (CreateExpenseRequest.SplitRequest split : splitRequests) {
             if (split.getUserId() != null && !validIds.contains(split.getUserId())) {
@@ -563,47 +464,6 @@ public class ExpenseService {
         ghostMemberRepository.findByTripIdAndMergedToUserIdIsNull(tripId)
                 .forEach(g -> validIds.add(g.getId()));
         return validIds;
-    }
-
-    /**
-     * Validates that CUSTOM split amounts sum to the expense total.
-     *
-     * @contract
-     *   - pre: splitRequests != null, expenseAmount != null
-     *   - throws: ValidationException if amounts don't sum to total
-     */
-    private void validateCustomSplitAmounts(List<CreateExpenseRequest.SplitRequest> splitRequests, BigDecimal expenseAmount) {
-        BigDecimal totalSplitAmount = splitRequests.stream()
-                .map(s -> s.getAmount() != null ? s.getAmount() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Allow small rounding difference (up to 0.01)
-        if (totalSplitAmount.subtract(expenseAmount).abs().compareTo(new BigDecimal("0.01")) > 0) {
-            throw new ValidationException("SPLIT_AMOUNT_MISMATCH",
-                    String.format("分帳金額總和 (%s) 與支出金額 (%s) 不符",
-                            totalSplitAmount.setScale(2, RoundingMode.HALF_UP),
-                            expenseAmount.setScale(2, RoundingMode.HALF_UP)));
-        }
-    }
-
-    /**
-     * Validates that PERCENTAGE splits sum to 100%.
-     *
-     * @contract
-     *   - pre: splitRequests != null
-     *   - throws: ValidationException if percentages don't sum to 100
-     */
-    private void validatePercentageSplits(List<CreateExpenseRequest.SplitRequest> splitRequests) {
-        BigDecimal totalPercentage = splitRequests.stream()
-                .map(s -> s.getPercentage() != null ? s.getPercentage() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Allow small rounding difference (up to 0.01)
-        if (totalPercentage.subtract(new BigDecimal("100")).abs().compareTo(new BigDecimal("0.01")) > 0) {
-            throw new ValidationException("PERCENTAGE_SUM_INVALID",
-                    String.format("分帳百分比總和 (%s%%) 不等於 100%%",
-                            totalPercentage.setScale(2, RoundingMode.HALF_UP)));
-        }
     }
 
     /**
