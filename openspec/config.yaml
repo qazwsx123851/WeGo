@@ -61,7 +61,7 @@ context: |
   - DTOs: {Action}{Entity}Request / {Entity}Response
   - Routes use plural nouns (/trips/, /activities/)
   - Thymeleaf: always use ?. for null-safe, never mix @{} inside ${}, use #temporals for dates
-  - No hardcoded API keys, no System.out.println, no ignored exceptions
+  - Logging through @Slf4j; keys and settings come from environment variables (wego.*)
   - Service layer must not access HttpServletRequest
 
   ## Testing

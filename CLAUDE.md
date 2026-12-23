@@ -135,11 +135,9 @@ User ─┬─< TripMember >─── Trip ──< Activity, Expense, Document, 
 public TripResponse createTrip(CreateTripRequest request, User user) { }
 ```
 
-### 禁止事項
-- ❌ 硬編碼 API Key
-- ❌ 使用 `System.out.println`
-- ❌ 忽略例外
-- ❌ Service 層存取 HttpServletRequest
+### 其他規範
+- Service 層不存取 `HttpServletRequest`
+- 記錄用 `@Slf4j` 的 `log`；金鑰與設定從環境變數讀（`wego.*`）
 
 ---
 
