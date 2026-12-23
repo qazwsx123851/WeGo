@@ -167,16 +167,6 @@ GEMINI_API_KEY=
 > 完整參考: `~/.claude/skills/thymeleaf-spel.md`
 > 檢查工具: `/thymeleaf-check`
 
-### 五種表達式類型
-
-| 類型 | 語法 | 用途 | 範例 |
-|------|------|------|------|
-| Variable | `${...}` | 存取 model 屬性 | `${user.name}` |
-| Selection | `*{...}` | 配合 `th:object` | `*{name}` |
-| Message | `#{...}` | i18n 訊息 | `#{welcome.message}` |
-| **Link** | `@{...}` | URL 建構 | `@{/users/{id}(id=${user.id})}` |
-| Fragment | `~{...}` | 引用片段 | `~{fragments/header :: nav}` |
-
 ### 表達式不可混用（`${}` 裡不寫 `@{}`，會丟 EL1059E）
 
 ```html
