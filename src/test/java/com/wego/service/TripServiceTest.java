@@ -6,6 +6,7 @@ import com.wego.dto.request.CreateTripRequest;
 import com.wego.dto.request.UpdateTripRequest;
 import com.wego.dto.response.TripResponse;
 import com.wego.entity.Role;
+import com.wego.entity.Document;
 import com.wego.entity.Trip;
 import com.wego.entity.TripMember;
 import com.wego.entity.User;
@@ -39,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -97,6 +99,9 @@ class TripServiceTest {
 
     @Mock
     private StorageClient storageClient;
+
+    @Mock
+    private StorageCleanup storageCleanup;
 
     @Mock
     private SupabaseProperties supabaseProperties;
@@ -339,6 +344,31 @@ class TripServiceTest {
             verify(paymentRepository).deleteByTripId(tripId);
             verify(tripRepository).delete(trip);
             Announced.changed(events, tripId, TripArea.TRIP);
+        }
+
+        @Test
+        @DisplayName("the trip's files are left to StorageCleanup (after the commit), not removed inside the transaction")
+        void deleteTrip_filesAreRemovedAfterTheCommit() {
+            Trip trip = Trip.builder()
+                    .id(tripId)
+                    .title("Test")
+                    .startDate(LocalDate.now().plusDays(1))
+                    .endDate(LocalDate.now().plusDays(5))
+                    .ownerId(testUser.getId())
+                    .coverImageUrl("https://x.supabase.co/storage/v1/object/public/covers/covers/" + tripId + "/cover.jpg")
+                    .build();
+            when(tripRepository.findById(tripId)).thenReturn(Optional.of(trip));
+            when(permissionChecker.canDelete(tripId, testUser.getId())).thenReturn(true);
+            when(supabaseProperties.getStorageBucket()).thenReturn("documents");
+            when(supabaseProperties.getCoverImageBucket()).thenReturn("covers");
+            when(documentRepository.findByTripIdOrderByCreatedAtDesc(tripId))
+                    .thenReturn(List.of(Document.builder().tripId(tripId).fileName("ticket.pdf").build()));
+
+            tripService.deleteTrip(tripId, testUser.getId());
+
+            verify(storageCleanup).removeAfterCommit("documents", List.of(tripId + "/ticket.pdf"), tripId);
+            verify(storageCleanup).removeAfterCommit("covers", List.of("covers/" + tripId + "/cover.jpg"), tripId);
+            verifyNoInteractions(storageClient);
         }
 
         @Test

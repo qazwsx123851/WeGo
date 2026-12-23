@@ -32,7 +32,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -86,6 +85,7 @@ public class TripService {
     private final GhostMemberRepository ghostMemberRepository;
     private final PermissionChecker permissionChecker;
     private final StorageClient storageClient;
+    private final StorageCleanup storageCleanup;
     private final SupabaseProperties supabaseProperties;
     private final ApplicationEventPublisher events;
 
@@ -299,6 +299,8 @@ public class TripService {
      *   - pre: tripId != null, userId != null
      *   - pre: user must be OWNER
      *   - post: Trip and all related entities are deleted
+     *   - post: its files are removed after the commit (StorageCleanup); when the
+     *           transaction rolls back they stay
      *
      * @param tripId The trip ID
      * @param userId The requesting user ID
@@ -352,41 +354,15 @@ public class TripService {
         // 9. Finally delete the Trip itself
         tripRepository.delete(trip);
 
-        // 10. Async cleanup of storage files (non-blocking)
-        if (!storagePaths.isEmpty()) {
-            deleteStorageFilesAsync(supabaseProperties.getStorageBucket(), storagePaths, tripId);
-        }
-
-        // 11. Async cleanup of cover image (separate bucket)
-        if (coverImageUrl != null) {
-            String coverPath = extractStoragePath(coverImageUrl);
-            if (coverPath != null) {
-                deleteStorageFilesAsync(supabaseProperties.getCoverImageBucket(), List.of(coverPath), tripId);
-            }
+        // 10. The files go once this transaction has committed, off this thread
+        storageCleanup.removeAfterCommit(supabaseProperties.getStorageBucket(), storagePaths, tripId);
+        String coverPath = coverImageUrl == null ? null : extractStoragePath(coverImageUrl);
+        if (coverPath != null) {
+            storageCleanup.removeAfterCommit(supabaseProperties.getCoverImageBucket(), List.of(coverPath), tripId);
         }
 
         log.info("Deleted trip and all related data: {} by user: {}", tripId, userId);
         events.publishEvent(new TripChanged(tripId, TripArea.TRIP, userId));
-    }
-
-    /**
-     * Asynchronously deletes storage files after trip DB records are removed.
-     * Failures are logged but do not affect the caller.
-     */
-    @Async("transportExecutor")
-    public void deleteStorageFilesAsync(String bucket, List<String> paths, UUID tripId) {
-        int success = 0;
-        int failed = 0;
-        for (String path : paths) {
-            try {
-                storageClient.deleteFile(bucket, path);
-                success++;
-            } catch (Exception e) {
-                failed++;
-                log.warn("Failed to delete storage file {} for trip {}: {}", path, tripId, e.getMessage());
-            }
-        }
-        log.info("Async storage cleanup for trip {}: {} deleted, {} failed", tripId, success, failed);
     }
 
     /**

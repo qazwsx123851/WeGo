@@ -11,7 +11,8 @@
 
 - [x] 1.1 `BaseWebController#loadTrip`（:86）接住所有 `Exception` 回 `null`：資料庫錯誤也顯示成「找不到行程」。只接「找不到」與「沒權限」
   - 結果：只接 `ResourceNotFoundException` 與 `ForbiddenException`；其他例外走錯誤頁（500）。測試 `TodoWebControllerTest#listTodos_tripCannotBeRead`
-- [ ] 1.2 `TripService:362、369` 從類別裡呼叫自己的 `@Async deleteStorageFilesAsync`（:381）：不經過代理，實際在刪除的交易裡同步執行。搬到另一個 bean（和 5.1 的封面圖一起）
+- [x] 1.2 `TripService:362、369` 從類別裡呼叫自己的 `@Async deleteStorageFilesAsync`（:381）：不經過代理，實際在刪除的交易裡同步執行。搬到另一個 bean（和 5.1 的封面圖一起）
+  - 結果：新的 bean `StorageCleanup#removeAfterCommit`：交易提交後才交給 executor 刪檔，回滾就不刪。`TripService#deleteStorageFilesAsync` 拿掉。測試 `StorageCleanupTest`（5 個）、`TripServiceTest#deleteTrip_filesAreRemovedAfterTheCommit`
 - [ ] 1.3 Google Maps 的錯誤碼對不上：client 丟 `NO_ROUTE`、`NOT_FOUND`（`GoogleMapsClientImpl:303、319、533、601`），`DirectionApiController:192`、`PlaceApiController:317`、`GlobalExceptionHandler:218` 比對的是 `NO_ROUTE_FOUND`、`PLACE_NOT_FOUND`；`DirectionApiControllerTest:355` mock 了一個 client 從來不丟的代碼
 - [ ] 1.4 分攤的尾數：只有均分處理（`ExpenseService:423–535`）；依比例與依份數各自四捨五入，總和可能不等於金額
 - [ ] 1.5 自訂分攤驗證兩次、標準不同（`ExpenseService:392` 要完全相等、丟 `BusinessException`；`:580` 容許 0.01、丟 `ValidationException`）
