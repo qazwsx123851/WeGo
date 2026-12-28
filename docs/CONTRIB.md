@@ -338,7 +338,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 | 金額 | `~{fragments/ui/amount :: amount('expense-amount', 'amount', '金額', ${form.amount}, ${form.currency}, ~{::currencies})}`；送出的是不含千分位的值。事件 `wego-amount:change`。金額旁的幣別選單：`~{fragments/ui/amount :: currency('expense-currency', ${formView.currencies}, ${form.currency})}` |
 | 行程的起訖日 | `~{fragments/ui/date-range :: date-range('trip-dates', '日期', 'startDate', 'endDate', ${start}, ${end}, ${today}, true)}`；送出的欄位名稱與原生欄位相同。單一日期用 `text(type='date')` |
 | 可以排序的清單 | `<wego-sortable data-unit="站"><ol class="ui-route" data-sortable-list aria-label="第 1 天的路線">` 裡面放 `~{fragments/ui/list :: stop(id=…, name=…, sortable=true, …)}`；順序改變時是事件 `wego-sortable:change`（`detail.order`、`detail.id`、`detail.to`），存檔失敗就呼叫 `detail.revert()` 並發錯誤通知 |
-| 清單的一列 | `list :: expense`、`doc`、`todo`、`settle`；摘要卡 `total`、預算條 `budget` |
+| 清單的一列 | `list :: expense`、`doc`、`todo`、`settle`；摘要卡 `total`、預算條 `budget`；幾種幣別的總和 `sums`（view helper 給「每種幣別一個金額」的清單，不自己接成一個字串：接起來的字串在窄螢幕沒有地方斷行） |
 | 行程卡、頭像、標記 | `card :: pass`、`avatar`、`avatars`、`tag`；名字就寫在旁邊的頭像用 `beside-name(name, tone, size, ghost)`（裝飾用、不重複念名字；`ghost=true` 是還沒有帳號的人） |
 | 抽屜表單最後的「取消＋送出」 | `~{fragments/ui/sheet :: actions(cancelHref=${listHref}, cancelTestid='stop-cancel', saveLabel='加入路線', saveTestid='stop-save')}`；取消是回到底下那一頁的連結，沒有 JavaScript 也能用 |
 | 頁首 | `~{fragments/ui/page-header :: page-header('花費', ${trip.title}, @{/trips/{id}(id=${trip.id})}, '返回行程總覽', ~{::header-actions})}`；最上層的頁面 `backHref` 給 `null` |

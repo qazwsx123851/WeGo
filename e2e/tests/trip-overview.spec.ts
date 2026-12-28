@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, apiPost, createTripThroughApi, localDay } from '../fixtures/test-setup';
-import { appReady } from '../fixtures/page';
+import { appReady, linesOfEachAmount, sideways } from '../fixtures/page';
 
 /**
  * The overview of a trip (UI refactor 3.1): one page with three contents, by where the
@@ -25,6 +25,7 @@ import { appReady } from '../fixtures/page';
  * - E2E-OV-010: no inline styles, no inline handlers
  * - E2E-OV-011: demo: a trip on its second day; links stay in the demo; a write asks to sign in
  * - E2E-OV-012: demo: the assistant opens
+ * - E2E-OV-013: during: a day paid in four currencies: the sum breaks between two amounts, the page stays as wide as the screen
  */
 
 interface Me {
@@ -347,6 +348,27 @@ test.describe('Trip overview: the page', () => {
     // The date of the todo stays readable beside its long title
     await expect(page.getByTestId('trip-todo-row')).toContainText(localDay(-1).shown);
     await expect(page.getByTestId('trip-todo-row').locator('.ui-ov__line-end')).toBeInViewport();
+  });
+
+  // Found by the Bombadil campaign of 2026-12-27: it recorded expenses in a third currency
+  test('E2E-OV-013: a day paid in four currencies does not make the page scroll sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 740 });
+    const me = await signIn(page);
+    const tripId = await createTripThroughApi(page, { title: '東京五天', startOffset: -1, endOffset: 3, baseCurrency: 'JPY' });
+    for (const [amount, currency] of [[24088, 'JPY'], [1200, 'TWD'], [58899, 'HKD'], [1234.5, 'USD']] as const) {
+      await addExpense(page, tripId, me, { description: '花費', amount, currency, category: 'OTHER', dayOffset: 0 });
+    }
+    await openOverview(page, tripId);
+
+    const spent = page.getByTestId('overview-spent');
+    const sum = spent.locator('.ui-row__amount');
+    await expect(sum).toHaveText('$1,234.50＋HK$58,899.00＋NT$1,200＋¥24,088');
+    expect(await sideways(page)).toBe(0);
+    expect(await linesOfEachAmount(sum)).toEqual([1, 1, 1, 1]);
+    // The figure stays inside its row, and what it is a figure of is still said beside it
+    const [row, figure] = [await spent.boundingBox(), await sum.boundingBox()];
+    expect(figure!.x + figure!.width).toBeLessThanOrEqual(row!.x + row!.width);
+    await expect(spent.locator('.ui-row__title')).toBeInViewport();
   });
 
   test('E2E-OV-010: no inline styles, no inline handlers', async ({ page }) => {

@@ -75,9 +75,10 @@ public class ExpenseViewHelper {
      * The expenses of a day.
      *
      * @param date 「04/10 週五」
-     * @param subtotal the day's amounts, one sum per currency: 「¥104,100」「¥4,500＋NT$1,200」
+     * @param subtotal the day's amounts, one sum per currency: 「¥104,100」, or 「¥4,500」 and
+     *                 「NT$1,200」, which the page joins with a plus (fragments/ui/list :: sums)
      */
-    public record Group(String date, String subtotal, List<Row> rows) {}
+    public record Group(String date, List<String> subtotal, List<Row> rows) {}
 
     /** The page: the summary and the expenses, newest day first. */
     public record Board(Summary summary, List<Group> groups, int count) {}
@@ -165,8 +166,8 @@ public class ExpenseViewHelper {
                 expense.getId() != null && expense.getId().equals(fresh));
     }
 
-    /** One sum per currency, joined: what was typed in, never converted. */
-    private String subtotal(List<ExpenseResponse> expenses, String base) {
+    /** One sum per currency: what was typed in, never converted. */
+    private List<String> subtotal(List<ExpenseResponse> expenses, String base) {
         Map<String, BigDecimal> sums = new LinkedHashMap<>();
         for (ExpenseResponse expense : expenses) {
             if (expense.getAmount() != null) {
@@ -175,7 +176,7 @@ public class ExpenseViewHelper {
         }
         return sums.entrySet().stream()
                 .map(sum -> MoneyFormat.format(sum.getValue(), sum.getKey()))
-                .collect(Collectors.joining("＋"));
+                .toList();
     }
 
     private Summary summary(TripResponse trip, SettlementResponse settlement, UUID viewer, boolean any) {

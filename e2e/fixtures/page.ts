@@ -39,3 +39,16 @@ export const pathAndQuery = (page: Page): string => {
   const url = new URL(page.url());
   return url.pathname + url.search;
 };
+
+/** How much wider than the window the page is: 0 when nothing scrolls sideways. */
+export const sideways = (page: Page): Promise<number> =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+/**
+ * How many lines each amount of a sum of several currencies stands on (fragments/ui/list ::
+ * sums): 「¥4,500＋NT$1,200」 may break between two amounts, never inside one. All ones when
+ * no amount is cut in two.
+ */
+export const linesOfEachAmount = (sums: Locator): Promise<number[]> =>
+  sums.locator('.ui-sum').evaluateAll((amounts) =>
+    amounts.map((amount) => new Set([...amount.getClientRects()].map((box) => Math.round(box.top))).size));

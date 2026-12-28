@@ -82,7 +82,7 @@
     <section th:each="group : ${board.groups}" class="exp-group" data-testid="expense-group">
         <div class="exp-group__head">
             <h2 class="exp-group__date" data-testid="expense-group-date" th:text="${group.date}">04/10 週五</h2>
-            <p class="exp-group__sum">小計 <span class="ui-num" data-testid="expense-group-subtotal" th:text="${group.subtotal}">¥104,100</span></p>
+            <p class="exp-group__sum">小計 <span class="ui-num ui-sums" data-testid="expense-group-subtotal"><th:block th:replace="~{fragments/ui/list :: sums(${group.subtotal})}"></th:block></span></p>
         </div>
         <ul class="ui-rows">
             <li th:each="row : ${group.rows}">

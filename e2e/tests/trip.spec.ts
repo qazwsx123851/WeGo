@@ -4,7 +4,7 @@ import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import {
   createTripThroughApi, getCSRFToken, joinTrip, localDay, setTripDates,
 } from '../fixtures/test-setup';
-import { appReady, path } from '../fixtures/page';
+import { appReady, path, sideways } from '../fixtures/page';
 
 /**
  * The trip list, and a trip's own form: making one, its settings, deleting it.
@@ -24,6 +24,7 @@ import { appReady, path } from '../fixtures/page';
  * - E2E-TRIP-010: all of it without JavaScript, where deleting asks on a page of its own
  * - E2E-TRIP-011: the members sheet shows who made the trip
  * - E2E-TRIP-012: the trip API refuses a request without a session
+ * - E2E-TRIP-013: a name and a trip's title with nowhere to break do not make the list scroll sideways
  */
 
 const PNG = Buffer.from(
@@ -111,6 +112,21 @@ test.describe('Trip list', () => {
     // Nothing wider than the screen
     await page.goto('/trips');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+
+  // Found by the Bombadil campaigns of 2026-12-27: it typed a name, then a title, without a space
+  test('E2E-TRIP-013: a name and a title with nowhere to break do not make the list scroll sideways', async ({ page }) => {
+    const name = 'W'.repeat(50);
+    const title = `${'Q'.repeat(60)}台北兩天`;
+    await page.setViewportSize({ width: 320, height: 740 });
+    await signIn(page, name);
+    await expect(page.getByTestId('trip-list-greeting')).toContainText(name);
+    expect(await sideways(page)).toBe(0);
+
+    await createTripThroughApi(page, { title, startOffset: 0, endOffset: 1 });
+    await page.goto('/trips');
+    await expect(cards(page)).toContainText(title);
+    expect(await sideways(page)).toBe(0);
   });
 
   test('E2E-TRIP-002: no trips yet: the empty state leads to the form', async ({ page }) => {

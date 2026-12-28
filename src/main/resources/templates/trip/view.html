@@ -211,7 +211,7 @@
                     <span class="ui-row__title">今天的花費</span>
                     <span class="ui-row__sub" th:text="${during.spentCount > 0} ? |${during.spentCount} 筆| : '今天還沒有記'">3 筆</span>
                 </span>
-                <span class="ui-row__end"><span class="ui-row__amount" th:text="${during.spent}">¥16,200</span></span>
+                <span class="ui-row__end"><span class="ui-row__amount ui-sums"><th:block th:replace="~{fragments/ui/list :: sums(${during.spent})}"></th:block></span></span>
             </a>
         </th:block>
 

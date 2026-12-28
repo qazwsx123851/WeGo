@@ -9,7 +9,7 @@ import {
   localDay,
   transitionOver,
 } from '../fixtures/test-setup';
-import { appReady, expectClosed, expectOpen, isSameDocument, markDocument, pathAndQuery } from '../fixtures/page';
+import { appReady, expectClosed, expectOpen, isSameDocument, linesOfEachAmount, markDocument, pathAndQuery } from '../fixtures/page';
 
 /**
  * The expense page (UI refactor 3.3, the trip's shared expenses): the summary, the expenses
@@ -39,6 +39,7 @@ import { appReady, expectClosed, expectOpen, isSameDocument, markDocument, pathA
  * - E2E-EXPENSE-016: the statistics open in the sheet at their own address: where the money went, each day, who paid
  * - E2E-EXPENSE-017: the chart of the days: a bar a day up to today, none for a day without spending, the average
  * - E2E-EXPENSE-018: demo: the sample trip's statistics
+ * - E2E-EXPENSE-019: a day paid in four currencies: its subtotal breaks between two amounts, the page stays as wide as the screen
  */
 
 interface Trip {
@@ -681,6 +682,22 @@ test.describe('Expense page', () => {
     expect(await sideways()).toBeLessThanOrEqual(0);
     const body = page.locator('#route-sheet-body');
     expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  // Found by the Bombadil campaign of 2026-12-27 (on the overview; the same sum stands here)
+  test('E2E-EXPENSE-019: a day paid in four currencies does not make the page scroll sideways', async ({ page }) => {
+    const { tripId, me } = await makeTrip(page);
+    for (const [amount, currency] of [[24088, 'JPY'], [1200, 'TWD'], [58899, 'HKD'], [1234.5, 'USD']] as const) {
+      await addExpenseThroughApi(page, tripId, { description: '花費', amount, currency, paidBy: me, dayOffset: 0 });
+    }
+    await page.setViewportSize({ width: 320, height: 740 });
+    await openExpenses(page, tripId);
+
+    const subtotal = page.getByTestId('expense-group-subtotal');
+    await expect(subtotal).toHaveText('$1,234.50＋HK$58,899.00＋NT$1,200＋¥24,088');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await linesOfEachAmount(subtotal)).toEqual([1, 1, 1, 1]);
+    await expect(page.getByTestId('expense-group-date')).toBeInViewport();
   });
 });
 

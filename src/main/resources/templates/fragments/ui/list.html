@@ -64,7 +64,16 @@
     settle — who pays whom.
       from, to (names), fromTone, toTone, amount 「¥12,400」, paid (true/false),
       note 「第 1 筆，共 3 筆」 (optional), action: a fragment with the button (標記已付／復原)
+
+    sums — the sums of a day paid in several currencies, 「¥4,500＋NT$1,200」.
+      parts     the amounts, one per currency (a list; one amount is written as it is)
+      A line breaks between two amounts and never inside one. It goes inside the element
+      that gives the figure its look, which gets the class ui-sums:
+        <span class="ui-row__amount ui-sums"><th:block th:replace="~{fragments/ui/list :: sums(${during.spent})}"></th:block></span>
 */-->
+
+<!--/* No white space between the parts: it would show as a gap in the figure */-->
+<th:block th:fragment="sums(parts)"><th:block th:each="part, at : ${parts}"><span class="ui-sum" th:text="${at.last} ? ${part} : |${part}＋|">¥4,500</span><wbr th:unless="${at.last}"></th:block></th:block>
 
 <li th:fragment="stop" class="ui-stop" data-sortable-item
     th:attr="data-id=${id}, data-name=${name}, data-line=${line} ?: 'other', data-testid=${testid},

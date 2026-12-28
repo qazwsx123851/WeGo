@@ -118,6 +118,7 @@
 }
 
 .exp-group__date {
+  flex: none;
   margin: 0;
   font: 700 var(--text-md) / 1.5 var(--f-cond);
   font-variant-numeric: tabular-nums;
@@ -129,7 +130,7 @@
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.5;
-  white-space: nowrap;
+  text-align: end;
 }
 
 .exp-group__sum > .ui-num {

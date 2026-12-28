@@ -163,3 +163,6 @@ my-video/
 
 # Visual baseline screenshots (regenerate with VISUAL_BASELINE=1, see e2e/tests/visual-baseline.spec.ts)
 e2e/tests/*-snapshots/
+
+# Bombadil campaigns: traces, the server's logs, the report (see e2e/bombadil/run.mjs)
+e2e/bombadil/out/

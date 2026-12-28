@@ -148,11 +148,12 @@ public class TripOverviewViewHelper {
      * @param stops how many stops today has
      * @param routeHref today's route
      * @param tickets the documents attached to today or to one of today's stops
-     * @param spent what was spent today: 「¥4,500」, 「¥4,500＋NT$320」 with more than one currency
+     * @param spent what was spent today, one sum per currency: 「¥4,500」, or 「¥4,500」 and
+     *              「NT$320」, which the page joins with a plus (fragments/ui/list :: sums)
      * @param spentCount how many expenses that is
      */
     public record During(int day, DayState state, String note, Stop now, Stop next, RouteText.Leg leg, int stops,
-                         String routeHref, List<Ticket> tickets, String spent, int spentCount) {}
+                         String routeHref, List<Ticket> tickets, List<String> spent, int spentCount) {}
 
     /** Who still pays whom. The tones are the avatar colours of the two people. */
     public record Debt(String from, int fromTone, String to, int toTone, String amount) {}
@@ -421,7 +422,7 @@ public class TripOverviewViewHelper {
      * Amounts are added per currency and never converted here: the figure is exactly what
      * was typed in, also when today's rate is not known.
      */
-    private String spent(List<ExpenseResponse> expenses, String baseCurrency) {
+    private List<String> spent(List<ExpenseResponse> expenses, String baseCurrency) {
         Map<String, BigDecimal> byCurrency = new LinkedHashMap<>();
         for (ExpenseResponse expense : expenses) {
             if (expense.getAmount() != null) {
@@ -430,11 +431,11 @@ public class TripOverviewViewHelper {
             }
         }
         if (byCurrency.isEmpty()) {
-            return MoneyFormat.format(BigDecimal.ZERO, baseCurrency);
+            return List.of(MoneyFormat.format(BigDecimal.ZERO, baseCurrency));
         }
         return byCurrency.entrySet().stream()
                 .map(entry -> MoneyFormat.format(entry.getValue(), entry.getKey()))
-                .collect(Collectors.joining("＋"));
+                .toList();
     }
 
     // ========== After ==========
