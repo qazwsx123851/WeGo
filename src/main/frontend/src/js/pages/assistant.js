@@ -19,6 +19,12 @@
  * - A failure is a message in the log that says what happened, with a way to ask again
  *   where asking again can help. The text is ours; the server's is not shown. What had
  *   arrived of a reply stays on the page.
+ * - On a phone the keyboard is the reader's to call: the field does not take the focus on
+ *   opening (fragments/assistant.html), sending a question folds the keyboard away so the
+ *   arriving answer gets the whole screen, and a question asked with a button leaves the
+ *   keyboard down. While it is up the panel stands in what is left of the window
+ *   (lib/keyboard.js, components/assistant.css); the log changes height with it, and when
+ *   its end was in view, its end stays in view.
  *
  * This file is the control: what the field, the buttons and the log do. What a reply
  * says is lib/assistant-reply.js, its elements lib/assistant-messages.js, sending and
@@ -27,6 +33,7 @@
 import { MAX_LENGTH, countState, limitNote, problemFor } from '../lib/assistant-reply.js';
 import { fillReply, problemMessage, replyMessage, userMessage, waitingMessage } from '../lib/assistant-messages.js';
 import { assistantAt } from '../lib/assistant-transport.js';
+import { typesOnScreen } from '../lib/keyboard.js';
 
 const ASKED_KEY = 'wego_demo_asked';
 
@@ -69,6 +76,25 @@ export function setupAssistant() {
 
   const usedUp = () => limit > 0 && asked >= limit;
 
+  // The log gets shorter and taller: the field grows, the keyboard comes and goes, the
+  // window is resized. When its end was in view before, its end is in view after.
+  let logHeight = log.clientHeight;
+  const keepEnd = () => {
+    const height = log.clientHeight;
+    if (height === logHeight) return;
+    const wasAtEnd = log.scrollHeight - log.scrollTop - logHeight < 24;
+    logHeight = height;
+    if (wasAtEnd) log.scrollTop = log.scrollHeight;
+  };
+  if ('ResizeObserver' in window) new ResizeObserver(keepEnd).observe(log);
+
+  // After asking a question: with hardware keys, stay in the field so typing goes on; on a
+  // touch screen, move focus to the log so the on-screen keyboard folds away over the reply.
+  const rest = () => {
+    if (!typesOnScreen()) input.focus();
+    else log.focus({ preventScroll: true });
+  };
+
   const refresh = () => {
     const length = input.value.length;
     if (count) {
@@ -76,13 +102,12 @@ export function setupAssistant() {
       count.dataset.state = countState(length);
     }
     // The field grows with what is typed, up to the height the stylesheet allows. The log
-    // gets shorter by as much: when its end was in view, it stays in view.
-    const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
+    // gets shorter by as much (`keepEnd` below)
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight}px`;
     // Nothing more can be asked: the note with the way to sign in takes the field's place
     form.hidden = usedUp();
-    if (atEnd) log.scrollTop = log.scrollHeight;
+    keepEnd();
     const blocked = sending || usedUp() || input.value.trim() === '';
     // Not `disabled`: a button that loses the focus it has leaves the sheet without one
     send.setAttribute('aria-disabled', String(blocked));
@@ -110,6 +135,7 @@ export function setupAssistant() {
     if (!again) {
       add(userMessage(question));
       input.value = '';
+      if (typesOnScreen() && document.activeElement === input) rest();
     }
     const waiting = add(waitingMessage());
     log.setAttribute('aria-busy', 'true');
@@ -179,7 +205,7 @@ export function setupAssistant() {
     const idea = event.target.closest('[data-chat-ask]');
     if (idea) {
       ask(idea.textContent);
-      input.focus();
+      rest();
       return;
     }
     const again = event.target.closest('[data-chat-again]');
@@ -189,7 +215,7 @@ export function setupAssistant() {
       const before = failed?.previousElementSibling;
       if (before?.dataset.state === 'partial') before.remove();
       failed?.remove();
-      input.focus();
+      rest();
       ask(lastQuestion, { again: true });
     }
   });

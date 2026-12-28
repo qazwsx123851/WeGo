@@ -189,7 +189,7 @@ com.wego
 |------|------|------|
 | 樣式 | `tokens.css` 是顏色、字級、圓角、陰影、動效的唯一來源；`components/` 一種元件一個檔案；Tailwind 4 的 `@theme` 引用 token | 模板不寫色碼、不寫 `dark:`；亮暗主題只重新定義 token |
 | 自訂元素（`elements/`） | `wego-sheet`、`wego-dialog`、`wego-menu`、`wego-toast-region`、`wego-nav`、`wego-segmented`、`wego-amount`、`wego-date-range`、`wego-sortable`、`wego-flap`。不使用 Shadow DOM，直接接在伺服器輸出的 HTML 上 | 一種浮動層只有一個實作；htmx 換進來的片段自動啟用 |
-| 共用工具（`lib/`） | 焦點與鍵盤（`focus`）、播報（`announce`）、動效（`motion`、`slide`）、抽屜的網址（`sheet-route`）、停靠的面板（`dock`）、片段的取得（`fragment`）、CSRF、上傳、功能開關（`features`）、即時更新（`live`、`sse`）、離線（`offline*`） | 沒有狀態的模組才可以被「需要時才下載」的進入點匯入，其餘透過 `WeGo.ui` |
+| 共用工具（`lib/`） | 焦點與鍵盤（`focus`）、播報（`announce`）、動效（`motion`、`slide`）、抽屜的網址（`sheet-route`）、停靠的面板（`dock`）、螢幕鍵盤留下的可見範圍（`keyboard`）、片段的取得（`fragment`）、CSRF、上傳、功能開關（`features`）、即時更新（`live`、`sse`）、離線（`offline*`） | 沒有狀態的模組才可以被「需要時才下載」的進入點匯入，其餘透過 `WeGo.ui` |
 | 頁面的行為（`pages/`） | 路線（排序、地圖）、花費、結算、待辦、文件（有進度的上傳）、助手（串流） | 以頁面的 `pageId` 啟用；頁面沒有 JavaScript 時仍然完整 |
 | 局部更新 | htmx 4：表單與連結上的 `hx-*` 屬性，伺服器回片段（`*-update`） | 不用 `hx-on:*`、`js:`（CSP）；不用 `location.reload()` |
 | 第三方套件 | htmx、Cally（日曆）、SortableJS、Leaflet，全部 npm 安裝、由 esbuild 打包 | 沒有 CDN；CSP 的腳本與連線都只允許本站 |

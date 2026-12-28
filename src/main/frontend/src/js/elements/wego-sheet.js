@@ -33,6 +33,10 @@
  * Focus moves to the element marked `data-sheet-focus` (the first field of a form), or
  * else to the panel itself so its title is read; it stays inside, and returns to the
  * button that opened the sheet (lib/focus.js). The body scrolls when the content is long.
+ * `data-sheet-focus="keys"` is a field that gets the focus only where typing needs no
+ * keyboard on the screen: on a phone that keyboard would cover half of what the sheet was
+ * opened to show (the assistant's conversation), so there the panel gets the focus and the
+ * keyboard comes when the field is touched.
  *
  * Docked (`data-dock` on the element, from 1280px; lib/dock.js): the panel stands beside
  * the page instead of over it. No scrim; the page is not switched off and scrolls; the
@@ -45,6 +49,7 @@
 import { confirm } from './wego-dialog.js';
 import { DOCK_FROM, hasUnsavedInput, isDocked } from '../lib/dock.js';
 import { fallbackFocus, focusableIn, hasOpenLayer, openLayer, returnTargetFor } from '../lib/focus.js';
+import { typesOnScreen } from '../lib/keyboard.js';
 import { run } from '../lib/motion.js';
 
 const SIDE_PANEL = '(min-width: 1024px)';
@@ -168,7 +173,7 @@ export class WegoSheet extends HTMLElement {
     }
 
     this.#returnTo = from;
-    this.#enter(this.querySelector('[data-sheet-focus]') ?? this.#panel);
+    this.#enter(this.#firstFocus() ?? this.#panel);
 
     if (this.#offset === null) this.#offset = this.#size() + CLEARANCE_PX;
     this.#moveTo(0, 0);
@@ -187,6 +192,12 @@ export class WegoSheet extends HTMLElement {
     this.#leave({ restoreFocus });
     this.#moveTo(this.#size() + CLEARANCE_PX, velocity);
     this.dispatchEvent(new CustomEvent('wego-sheet:close', { bubbles: true }));
+  }
+
+  /** The field that gets the focus on opening, if this sheet names one for this device. */
+  #firstFocus() {
+    const field = this.querySelector('[data-sheet-focus]');
+    return field?.dataset.sheetFocus === 'keys' && typesOnScreen() ? null : field;
   }
 
   /**

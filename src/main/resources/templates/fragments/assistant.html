@@ -13,6 +13,10 @@
 
     Without JavaScript the button is not shown: a conversation cannot work.
 
+    On a phone the field does not take the focus on opening (data-sheet-focus="keys",
+    js/elements/wego-sheet.js): the keyboard comes when it is touched, and the panel then
+    stands in what the keyboard leaves of the window (data-keyboard-fit, js/lib/keyboard.js).
+
     Test ids: chat-toggle, chat-panel, chat-close, chat-messages, chat-message-bot,
     chat-message-user, chat-message-error, chat-waiting, chat-again, chat-sources,
     chat-suggestions, chat-suggestion, chat-limit, chat-limit-signin, chat-form, chat-input,
@@ -26,6 +30,7 @@
 </button>
 
 <wego-sheet th:fragment="assistant(tripId, demo)" id="assistant" class="ui-assistant" hidden data-testid="chat-panel" data-dock
+            data-keyboard-fit
             th:attr="data-endpoint=${demo} ? @{/api/demo/chat} : @{/api/trips/{id}/chat(id=${tripId})}, data-limit=${demo} ? '3'">
     <div class="ui-sheet__scrim" data-sheet-close></div>
     <div class="ui-sheet__panel" role="dialog" aria-modal="true" tabindex="-1" aria-labelledby="assistant-title">
@@ -63,7 +68,7 @@
                 <label class="sr-only" for="chat-input">問助手</label>
                 <textarea class="ui-chat__input" id="chat-input" rows="1" maxlength="500" enterkeyhint="send"
                           placeholder="問吃什麼、怎麼走、下雨怎麼辦" aria-describedby="chat-char-count"
-                          data-chat-input data-sheet-focus data-testid="chat-input"></textarea>
+                          data-chat-input data-sheet-focus="keys" data-testid="chat-input"></textarea>
                 <div class="ui-chat__tools">
                     <button th:unless="${demo}" type="button" class="ui-chat__latest" aria-pressed="false"
                             data-chat-latest data-testid="chat-search-toggle">
