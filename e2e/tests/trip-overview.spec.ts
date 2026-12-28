@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, apiPost, createTripThroughApi, localDay } from '../fixtures/test-setup';
-import { appReady, linesOfEachAmount, sideways } from '../fixtures/page';
+import { appReady, expectAssistantFocus, linesOfEachAmount, sideways } from '../fixtures/page';
 
 /**
  * The overview of a trip (UI refactor 3.1): one page with three contents, by where the
@@ -440,6 +440,6 @@ test.describe('Trip overview in the demo trip', () => {
     await expect(toggle).toBeVisible();
     await toggle.click();
     await expect(page.getByTestId('chat-panel').getByRole('dialog')).toBeVisible();
-    await expect(page.getByTestId('chat-input')).toBeFocused();
+    await expectAssistantFocus(page);
   });
 });

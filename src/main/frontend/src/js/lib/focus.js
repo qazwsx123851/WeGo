@@ -72,17 +72,32 @@ function applyIsolation() {
   lockScroll(stack.length > 0);
 }
 
+let lockedX = 0;
+let lockedY = 0;
+
+function holdScroll() {
+  if (window.scrollX !== lockedX || window.scrollY !== lockedY) {
+    window.scrollTo(lockedX, lockedY);
+  }
+}
+
 /**
  * The page behind a layer does not scroll (components/base.css reads the attribute). Where
- * the scrollbar takes room, that room is kept, so the page does not jump sideways.
+ * the scrollbar takes room, that room is kept, so the page does not jump sideways. iOS
+ * WebKit may still scroll the document when a field inside a fixed sheet takes focus, so the
+ * scroll offset is held where it stood when the layer opened.
  */
 function lockScroll(locked) {
   const root = document.documentElement;
   if (locked === root.hasAttribute('data-layer-open')) return;
   if (locked) {
+    lockedX = window.scrollX;
+    lockedY = window.scrollY;
     root.style.setProperty('--scrollbar-gap', `${Math.max(0, window.innerWidth - root.clientWidth)}px`);
     root.setAttribute('data-layer-open', '');
+    window.addEventListener('scroll', holdScroll, { passive: true });
   } else {
+    window.removeEventListener('scroll', holdScroll);
     root.removeAttribute('data-layer-open');
     root.style.removeProperty('--scrollbar-gap');
   }

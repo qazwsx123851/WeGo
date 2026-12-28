@@ -8,6 +8,9 @@
  *   .ui-chat__ideas      questions to start with
  *   .ui-chat__limit      the demo's count of questions
  *   .ui-chat__form       the field with its tools
+ *
+ * While a keyboard covers part of the window (<html data-keyboard>, js/lib/keyboard.js)
+ * the panel is the part that can be seen, and the questions to start with make room.
  */
 
 /* A conversation needs scripts: without them there is no way in */
@@ -17,14 +20,90 @@
   }
 }
 
-/* Below 1024px the sheet keeps one height, whatever the conversation holds */
+/*
+ * Below 1024px the assistant fills the entire visible viewport (40px is the panel's
+ * overshoot skirt below bottom: 0 in sheet.css), giving the conversation full room before
+ * the keyboard is called and gliding smoothly along Apple's UIKeyboard curve when it comes.
+ */
+.ui-assistant {
+  --kb-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --kb-ms: 280ms;
+}
+
 .ui-assistant .ui-sheet__panel {
-  height: min(640px, 92%);
+  height: calc(100% + 40px);
+  max-height: none;
+  transition:
+    top var(--kb-ms) var(--kb-ease),
+    bottom var(--kb-ms) var(--kb-ease),
+    height var(--kb-ms) var(--kb-ease),
+    padding-bottom var(--kb-ms) var(--kb-ease);
+}
+
+@media (max-width: 1023px) {
+  .ui-assistant .ui-sheet__panel {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .ui-assistant .ui-sheet__head {
+    padding: calc(14px + env(safe-area-inset-top, 0px)) 12px 8px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .ui-assistant .ui-sheet__head::before {
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    width: 36px;
+    height: 4px;
+  }
 }
 
 @media (min-width: 1024px) {
   .ui-assistant .ui-sheet__panel {
     height: auto;
+  }
+}
+
+/*
+ * A keyboard is up. iOS does not make the window smaller: it slides the window up behind
+ * the keyboard until the field shows, and a panel at the window's bottom edge loses its
+ * head at the top. So the panel leaves the window's edges and stands in the part that can
+ * be seen, all of it: from --view-top down to the keyboard. 40px is the panel's room below
+ * its edge (sheet.css); the home indicator's room is the keyboard's now.
+ */
+html[data-keyboard] .ui-assistant .ui-sheet__panel {
+  bottom: var(--view-bottom, 0px);
+  height: calc(var(--view-height, 100%) + 40px);
+  max-height: none;
+  padding-bottom: 40px;
+}
+
+/* The window is being moved under the keyboard by a finger or panned: follow at once */
+html[data-keyboard='held'] .ui-assistant .ui-sheet__panel {
+  transition: none;
+}
+
+/*
+ * Where the window ends above or below the visible strip (Chrome on iOS keeps a strip for
+ * its own buttons above the keyboard), the page must never show in the gap: the panel's
+ * surface continues past both edges.
+ */
+html[data-keyboard] .ui-assistant {
+  box-shadow:
+    0 240px 0 var(--surface),
+    0 -240px 0 var(--surface);
+}
+
+@media (min-width: 1024px) {
+  /* The panel down the right edge: its top and bottom move, its height follows */
+  html[data-keyboard] .ui-assistant .ui-sheet__panel {
+    top: var(--view-top, 0px);
+    height: auto;
+    padding-bottom: 0;
+  }
+
+  html[data-keyboard] .ui-assistant {
+    box-shadow: none;
   }
 }
 
@@ -206,10 +285,55 @@
 }
 
 /* ---------- Questions to start with ---------- */
+/* The padding is room for a button's focus outline, which the clipping would cut */
 .ui-chat__ideas {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  max-height: 240px;
+  margin: -4px;
+  padding: 4px;
+  overflow: hidden;
+  transition:
+    max-height var(--t3) var(--ease-out),
+    margin var(--t3) var(--ease-out),
+    padding var(--t3) var(--ease-out),
+    opacity var(--t2) var(--ease),
+    visibility 0s;
+}
+
+/* On narrow phones, keep starter questions on one horizontal rail instead of two tall rows */
+@media (max-width: 639px) {
+  .ui-chat__ideas {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ui-chat__ideas::-webkit-scrollbar {
+    display: none;
+  }
+
+  .ui-chat__idea {
+    flex: none;
+    white-space: nowrap;
+  }
+}
+
+/*
+ * A keyboard is up: someone is typing a question of their own, and the room is the
+ * conversation's. They fold away (the negative margin takes the column's gap with them)
+ * and come back when the keyboard goes.
+ */
+html[data-keyboard] .ui-chat__ideas {
+  max-height: 0;
+  margin-block: -10px 0;
+  padding-block: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition-delay: 0s, 0s, 0s, 0s, var(--t3);
 }
 
 .ui-chat__idea {
@@ -249,7 +373,7 @@
 .ui-chat__form {
   display: grid;
   gap: 2px;
-  padding: 4px 8px 8px 14px;
+  padding: 4px 8px 6px 14px;
   border: 1px solid var(--line-ctl);
   border-radius: var(--r-card);
   background: var(--surface);
@@ -265,7 +389,7 @@
   width: 100%;
   min-height: 44px;
   max-height: 120px;
-  padding: 10px 0;
+  padding: 8px 0;
   border: 0;
   background: transparent;
   color: var(--ink);
@@ -273,6 +397,12 @@
   font-size: 16px;
   line-height: 1.5;
   resize: none;
+}
+
+@media (max-width: 1023px) {
+  html[data-keyboard] .ui-chat__input {
+    max-height: 92px;
+  }
 }
 
 /* The ring is the form's (above) */
@@ -291,13 +421,23 @@
 .ui-chat__tools {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
 }
 
 .ui-chat__count {
-  margin-left: auto;
   color: var(--ink-2);
   font-size: var(--text-xs);
+}
+
+/* Visibly quiet until 70% full, while remaining linked via aria-describedby */
+.ui-chat__count[data-state='normal'] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .ui-chat__count[data-state='warning'] {
@@ -316,6 +456,7 @@
   align-items: center;
   gap: 6px;
   min-height: 44px;
+  margin-right: auto;
   padding: 0 14px 0 10px;
   border: 1px solid var(--line-ctl);
   border-radius: var(--r-pill);
@@ -347,7 +488,9 @@
     animation: none;
   }
 
-  .ui-chat__idea {
+  .ui-chat__idea,
+  .ui-chat__ideas,
+  .ui-assistant .ui-sheet__panel {
     transition: none;
   }
 }

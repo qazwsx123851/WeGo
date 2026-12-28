@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext, toolMayBeRefused } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { createTestTodo, createTestTrip } from '../fixtures/test-setup';
-import { appReady, path } from '../fixtures/page';
+import { appReady, expectAssistantFocus, path } from '../fixtures/page';
 
 /**
  * The docked panel (UI refactor 4.4; design.md, 桌機面板停靠; js/lib/dock.js,
@@ -122,7 +122,7 @@ test.describe('Docked panel', () => {
     // The assistant docks the same way
     await page.getByTestId('chat-toggle').click();
     await expectBeside(page, 'assistant');
-    await expect(page.getByTestId('chat-input')).toBeFocused();
+    await expectAssistantFocus(page);
   });
 
   test('E2E-DOCK-002: at 1100px the same panel is over the page', async ({ page }) => {

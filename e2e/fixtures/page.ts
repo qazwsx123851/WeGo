@@ -10,6 +10,23 @@ import { expect, type Locator, type Page } from '@playwright/test';
  */
 export const appReady = (page: Page) => expect(page.locator('html')).toHaveAttribute('data-app-js', 'ready');
 
+/**
+ * True where typing brings up a keyboard on the screen (js/lib/keyboard.js asks the same
+ * question): the projects that stand in for a phone. There the assistant's field does not
+ * take the focus by itself.
+ */
+export const typesOnScreen = (page: Page): Promise<boolean> =>
+  page.evaluate(() => window.matchMedia('(hover: none) and (pointer: coarse)').matches);
+
+/**
+ * The assistant is open and ready: with keys the field has the focus; on a phone the panel
+ * has it, and the keyboard stays down until the field is touched.
+ */
+export async function expectAssistantFocus(page: Page): Promise<void> {
+  const target = (await typesOnScreen(page)) ? page.getByTestId('chat-panel').getByRole('dialog') : page.getByTestId('chat-input');
+  await expect(target).toBeFocused();
+}
+
 /** The sheet whose content has an address (fragments/ui/sheet :: route-sheet). */
 export const routeSheet = (page: Page): Locator => page.getByTestId('route-sheet');
 

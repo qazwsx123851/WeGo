@@ -27,6 +27,7 @@ import { setupDemo } from './lib/demo.js';
 import { setupShare } from './lib/share.js';
 import { setupFields } from './lib/field.js';
 import { openLayer } from './lib/focus.js';
+import { followKeyboard } from './lib/keyboard.js';
 import { setupLazyElements } from './lib/lazy-elements.js';
 import { setupLive } from './lib/live.js';
 import * as motion from './lib/motion.js';
@@ -71,6 +72,8 @@ setupCopy({ toast, setButtonState });
 setupSheetRoute();
 // After the elements are defined: the choice on 「我的」 is a <wego-segmented>
 setupTheme();
+// What a keyboard on the screen leaves of the window (the assistant stands in it)
+followKeyboard();
 // On the pages of a trip: the assistant's sheet
 setupAssistant();
 // The pages' own behaviour; each one runs on its page only (<html data-page>)

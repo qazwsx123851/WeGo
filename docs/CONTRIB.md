@@ -5,6 +5,7 @@
 > 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.2；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
+> - 2026-12-28: 助手在手機上跟著螢幕鍵盤 — iOS 的鍵盤不會讓視窗變矮、只會把視窗往上推，面板的標題因此被推出畫面。`js/lib/keyboard.js` 把「視窗還看得到的那一塊」寫在 `<html>`（`data-keyboard`、`--view-top`、`--view-bottom`、`--view-height`），助手的面板站在那一塊裡（`components/assistant.css`）；手機上打開助手不自動跳鍵盤（`data-sheet-focus="keys"`）。見「demo 行程」裡「助手與螢幕鍵盤」那一條
 > - 2026-12-08: 首頁右欄只放短片 — 範例行程的登機證卡移除（入口是看板上的「先看範例行程」），`HomeController` 不再準備 `sample`；≥ 1024px 兩欄等寬等高、在視窗中間，整頁最寬 1280px（`components/public.css` 的 `.home`、`.home-film`）。見「首頁的短片」
 > - 2026-12-08: 分享連結（ADR-011）— `ShareLink`、`ShareLinkService`、`ShareController`、`security/ShareViewerFilter`、`ShareAccess`、`ShareViewerPrincipal`、`js/lib/share.js`；建表 SQL 在 `docs/sql/share_links.sql`。見「分享連結：不登入、只能看的人」
 > - 2026-12-07: CI 縮短（原本一輪約 21 分鐘）— `e2e` job 分成五份同時跑（`a11y-1`、`a11y-2`、`rest-1`～`rest-3`），每份兩個 worker；`a11y.spec.ts` 原本一個案例掃完全部頁面，改成一個區塊一個案例（E2E-A11Y-011～034，掃的狀態不變）；E2E-A11Y-001／002 與 `A11Y_REPORT_ONLY`、`test:a11y:report` 移除（它們掃的頁面都在 011 之後的案例裡）；`build` job 的 Maven 從三次併成一次；`lint` job 移除（`checkstyle:check || true` 不會失敗，專案也沒有 checkstyle 規則）；只改文件的提交不跑 CI。分法與改了之後怎麼檢查見 `docs/testing-guide.md` 第 8 節
@@ -317,7 +318,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 
 | 要做什麼 | 寫法 |
 |----------|------|
-| 新增或編輯，不換頁 | `overlays` 區塊放 `~{fragments/ui/sheet :: sheet('add-stop', '新增一站', ~{::add-stop-form})}`；按鈕加 `data-sheet-open="add-stop"`；第一個欄位加 `data-sheet-focus`，取消鍵加 `data-sheet-close` |
+| 新增或編輯，不換頁 | `overlays` 區塊放 `~{fragments/ui/sheet :: sheet('add-stop', '新增一站', ~{::add-stop-form})}`；按鈕加 `data-sheet-open="add-stop"`；第一個欄位加 `data-sheet-focus`（寫成 `data-sheet-focus="keys"` 的話，只在不會跳出螢幕鍵盤的裝置上才給焦點：手機上焦點在面板，點了欄位才出鍵盤；助手用這個），取消鍵加 `data-sheet-close` |
 | 做了就回不去的動作先問一次 | `overlays` 區塊放 `~{fragments/ui/dialog :: confirm('delete-expense', '刪除這筆花費？', '…刪除後無法復原。', '刪除', true)}`；按鈕加 `data-dialog-open="delete-expense"`；回答是元素上的事件 `wego-dialog:close`（`detail.confirmed`） |
 | 腳本裡要問（原本的 `confirm()`） | `const ok = await WeGo.ui.confirm({ title: '移除小美？', message: '…', confirmLabel: '移除', danger: true })` |
 | 一列的「更多」動作 | `~{fragments/ui/menu :: menu('expense-menu', '更多動作', 'end', ~{::expense-menu-items})}`，項目是 `role="menuitem"` 的按鈕或連結；選了之後是事件 `wego-menu:select`（`detail.value`） |
@@ -482,6 +483,7 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 - 版面在 demo 頁面的最上面放「這是範例行程」的說明與註冊按鈕；不屬於範例行程但也傳 `demo=true` 的頁面傳 `demoNote=false`。
 - demo 行程的日期相對於今天：`demoDataProvider.on(viewerTime.today(request))` 回傳一份「今天是第 2 天」的資料（行程昨天出發、後天回程），所以 demo 的總覽固定是「旅途中」。不帶日期直接呼叫時用台北的今天。
 - 助手：行程的頁面在版面傳 `assistant=true`，版面就會掛上面板（`fragments/assistant :: assistant`），頁首片段會在最右邊放入口（`fragments/assistant :: entry`；自己寫頁首的總覽直接引用它）。demo 與正式是同一份模板與同一個模組（`js/pages/assistant.js`），差別只在面板上的 `data-endpoint` 與 `data-limit`。頁面不用載任何腳本。
+- 助手與螢幕鍵盤：iOS 的鍵盤蓋住視窗的下半、把視窗往上推（視窗本身不變矮；`interactive-widget=resizes-content` 只有 Android 認）。`js/lib/keyboard.js` 讀 `visualViewport`，在 `<html>` 上說看得到的是哪一塊：`data-keyboard`（`open`；手指拖著視窗時是 `held`，樣式那時不做轉場）與 `--view-top`、`--view-bottom`、`--view-height`。它不動任何元件：要站進那一塊的元件自己在樣式裡讀，目前只有助手（`html[data-keyboard] .ui-assistant …`：面板佔滿看得到的範圍，「可以這樣問」收起來）。iOS 要等鍵盤到位才回報新的高度，所以標了 `data-keyboard-fit` 的元件裡的欄位拿到焦點時，先用上一次量到的鍵盤（存在 `localStorage` 的 `wego_keyboard`）擺好，面板才會跟鍵盤一起動；1 秒內鍵盤沒有來（接了實體鍵盤）就收回，下次不再猜。判斷都在 `fitOf`、`keyboardState` 兩個純函式（`test/keyboard.test.js`）。E2E 沒有螢幕鍵盤：`chat.spec.ts` 的 `withKeyboard` 在頁面裡放一個照測試說的回報的 `visualViewport`（E2E-CHAT-016、017）；真的鍵盤動起來的樣子只能在手機上看。要讓別的抽屜也跟著鍵盤，在它的樣式裡讀同一組變數，並先在實機上看過
 - `templates/demo/` 已經不存在，不要再建。demo 的頁面要多顯示什麼，改正式模板（用 `isDemo` 判斷），不要複製一份。
 - demo 沒有新增與編輯用的頁面：`/demo/trip/activities/new` 這類網址回 404（`DemoWebController#noSuchDemoPage`）。
 
