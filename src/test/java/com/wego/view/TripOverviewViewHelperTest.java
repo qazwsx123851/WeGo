@@ -531,7 +531,7 @@ class TripOverviewViewHelperTest {
                     expense("320", "TWD", today), expense("90000", "JPY", today.minusDays(1))),
                     null, null, null)).during();
 
-            assertThat(during.spent()).isEqualTo("¥4,400＋NT$320");
+            assertThat(during.spent()).containsExactly("¥4,400", "NT$320");
             assertThat(during.spentCount()).isEqualTo(3);
         }
 
@@ -540,7 +540,7 @@ class TripOverviewViewHelperTest {
         void spent_nothing() {
             var during = at(today, NOON, List.of()).during();
 
-            assertThat(during.spent()).isEqualTo("¥0");
+            assertThat(during.spent()).containsExactly("¥0");
             assertThat(during.spentCount()).isZero();
         }
     }

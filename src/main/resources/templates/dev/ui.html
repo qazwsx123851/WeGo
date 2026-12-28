@@ -574,6 +574,19 @@
                 <li><a th:replace="~{fragments/ui/list :: expense(href='#rows', title='淺草寺周邊午餐：大黑家天婦羅，三個人一起吃', sub='小美付　04/10', amount='¥4,500', icon='food', line='food', testid='dev-expense-2')}"></a></li>
                 <li><a th:replace="~{fragments/ui/list :: expense(href='#rows', title='上野飯店兩晚', sub='大雄付　04/10', amount='¥48,000', icon='bed', line='stay', testid='dev-expense-3')}"></a></li>
             </ul>
+            <!--/* A day paid in several currencies: the sums break between two amounts, never inside one */-->
+            <ul class="ui-rows" aria-label="幾種幣別的總和">
+                <li>
+                    <a class="ui-row" data-line="accent" href="#rows" data-testid="dev-sums">
+                        <span class="ui-tile" aria-hidden="true"><svg th:replace="~{fragments/ui/icon :: icon('receipt', 20)}"></svg></span>
+                        <span class="ui-row__text">
+                            <span class="ui-row__title">今天的花費</span>
+                            <span class="ui-row__sub">4 筆</span>
+                        </span>
+                        <span class="ui-row__end"><span class="ui-row__amount ui-sums"><th:block th:replace="~{fragments/ui/list :: sums(${#strings.arraySplit('$1,234.50|HK$58,899.00|NT$1,200|¥24,088', '|')})}"></th:block></span></span>
+                    </a>
+                </li>
+            </ul>
             <ul class="ui-rows" aria-label="文件">
                 <li><a th:replace="~{fragments/ui/list :: doc(href='#rows', title='機票：TPE → NRT', sub='PDF　1.2 MB　小美上傳', icon='ticket', testid='dev-doc-1')}"></a></li>
                 <li><a th:replace="~{fragments/ui/list :: doc(href='#rows', title='上野飯店訂房確認', sub='PDF　340 KB　大雄上傳', icon='file', testid='dev-doc-2')}"></a></li>

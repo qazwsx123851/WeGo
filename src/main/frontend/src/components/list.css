@@ -4,6 +4,7 @@
  *   .ui-route, .ui-stop     a day's route: stops are stations, the way between them a line
  *   .ui-sort__*             the handle and the 上移／下移 buttons of <wego-sortable>
  *   .ui-rows, .ui-row       a list of things to open: expenses, documents
+ *   .ui-sums, .ui-sum       the sums of several currencies, and one of them
  *   .ui-summary             the figure a page is about, with what it is made of
  *   .ui-meter               how much of something is used (a budget, tasks done)
  *   .ui-todo                a task with its tick
@@ -294,7 +295,9 @@ wego-sortable[data-sorting] .ui-stop__leg {
 
 .ui-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto;
+  /* What stands at the end takes the room it needs, up to nearly half the row: past that
+     it wraps where it can (sums of several currencies), and the title keeps its place */
+  grid-template-columns: 40px minmax(0, 1fr) fit-content(45%);
   align-items: center;
   gap: 12px;
   width: 100%;
@@ -355,6 +358,17 @@ wego-sortable[data-sorting] .ui-stop__leg {
   color: var(--ink);
   font: 700 var(--text-xl) / 1.2 var(--f-cond);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The sums of several currencies (fragments/ui/list :: sums): a line breaks between two
+   amounts, never inside one, and the lines keep to the right edge */
+.ui-sums {
+  text-align: end;
+  white-space: normal;
+}
+
+.ui-sum {
   white-space: nowrap;
 }
 

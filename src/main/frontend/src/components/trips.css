@@ -4,6 +4,7 @@
  */
 .trips-hello {
   margin: 0;
+  overflow-wrap: anywhere;
   color: var(--ink-2);
   font-size: var(--text-md);
 }

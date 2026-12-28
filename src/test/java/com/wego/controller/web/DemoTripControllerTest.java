@@ -82,7 +82,7 @@ class DemoTripControllerTest {
         assertThat(overview.during().day()).isEqualTo(2);
         assertThat(overview.during().stops()).isEqualTo(7);
         assertThat(overview.during().spentCount()).isEqualTo(3);
-        assertThat(overview.during().spent()).isEqualTo("¥25,200");
+        assertThat(overview.during().spent()).containsExactly("¥25,200");
     }
 
     @Test

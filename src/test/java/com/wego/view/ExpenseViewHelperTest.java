@@ -125,7 +125,7 @@ class ExpenseViewHelperTest {
             assertThat(board.groups()).extracting(ExpenseViewHelper.Group::date).containsExactly("04/11 週六", "04/10 週五");
             assertThat(board.groups().get(1).rows()).extracting(ExpenseViewHelper.Row::title)
                     .containsExactly("晴空塔門票", "一蘭拉麵");
-            assertThat(board.groups().get(1).subtotal()).isEqualTo("¥13,800");
+            assertThat(board.groups().get(1).subtotal()).containsExactly("¥13,800");
         }
 
         @Test
@@ -171,7 +171,7 @@ class ExpenseViewHelperTest {
 
             ExpenseViewHelper.Group day = board(List.of(ramen, bubbleTea, soba), null, ming).groups().get(0);
 
-            assertThat(day.subtotal()).isEqualTo("¥6,000＋NT$1,200");
+            assertThat(day.subtotal()).containsExactly("¥6,000", "NT$1,200");
             assertThat(day.rows().get(1).amount()).isEqualTo("NT$1,200");
         }
 

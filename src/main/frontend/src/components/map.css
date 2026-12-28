@@ -70,6 +70,8 @@
 
 .route-map__body {
   display: none;
+  /* As wide as the card and no wider, whatever a stop is called */
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   padding: 0 10px 12px;
 }
@@ -151,6 +153,7 @@
 
 .route-map__missing {
   padding: 0 4px;
+  overflow-wrap: anywhere;
   color: var(--ink-2);
   font-size: var(--text-sm);
   line-height: 1.6;

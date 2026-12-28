@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { test, expect, prepareContext, toolMayBeRefused } from '../fixtures/test';
 import { authenticateTestUser, uniqueEmail } from '../fixtures/auth-helper';
 import { addStopThroughForm, createTripThroughApi, localDay } from '../fixtures/test-setup';
-import { appReady } from '../fixtures/page';
+import { appReady, sideways } from '../fixtures/page';
 
 /**
  * The map of the route page (UI refactor 4.5, 4.4.2): the day's stops where they are,
@@ -24,6 +24,7 @@ import { appReady } from '../fixtures/page';
  * - E2E-MAP-007: a stop's panel comes to stand in front of the map; the list does not move
  * - E2E-MAP-008: without JavaScript there is no map and the list has the page
  * - E2E-MAP-009: accessibility with the map on screen; what the keyboard reaches
+ * - E2E-MAP-010: a stop without a position whose name has nowhere to break does not widen the map
  */
 
 const WIDE = { width: 1280, height: 800 };
@@ -263,6 +264,23 @@ test.describe('Route map', () => {
     await expect(pins(page)).toHaveCount(3);
     await expect(said(page)).toBeHidden();
     await expect(page.getByTestId('route-map-retry')).toBeHidden();
+  });
+
+  // Found by the Bombadil campaign of 2026-12-27: it named a stop without a space
+  test('E2E-MAP-010: a stop without a position and with a name that cannot break does not widen the map', async ({ page }) => {
+    const name = `p4LLR84~:Xiqo/TFq-${'t5sm7dP=20}m317r4uE8X4sj77CFC1JB9bW'.repeat(2)}`;
+    await page.setViewportSize({ width: 320, height: 740 });
+    const tripId = await makeTrip(page, [
+      { name: '淺草寺', day: 1, latitude: 35.7148, longitude: 139.7967 },
+      { name, day: 1 },
+    ]);
+    await openRoute(page, tripId);
+    await toggle(page).click();
+
+    await expect(page.getByTestId('route-map-missing')).toContainText(name);
+    expect(await sideways(page)).toBe(0);
+    const [frame, card] = [await canvas(page).boundingBox(), await box(page).boundingBox()];
+    expect(frame!.x + frame!.width).toBeLessThanOrEqual(card!.x + card!.width);
   });
 
   test('E2E-MAP-006: a stop without a position is listed apart; a day with nothing to draw', async ({ page }) => {
