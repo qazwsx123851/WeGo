@@ -1,0 +1,9 @@
+{
+  "name": "wego-fuzz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bombadil, for the campaigns of e2e/bombadil (docs/testing-guide.md, section 13). A package of its own: the E2E suite, which decides whether a push is deployed, does not download it.",
+  "devDependencies": {
+    "@antithesishq/bombadil": "0.9.0"
+  }
+}

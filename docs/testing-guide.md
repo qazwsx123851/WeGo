@@ -1029,6 +1029,131 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 
 ---
 
+### 13. 隨機探索測試（Bombadil）
+
+> Playwright 的每個案例是一條寫好的路；Bombadil 不照腳本走，自己隨機點、打字、換寬度、上一頁、重新整理，同時一直檢查一組「不管怎麼走都要成立」的規則。兩者互補：**「每個流程至少走一次」由 Playwright 保證，Bombadil 找的是沒人想到要寫成案例的順序、寬度與輸入。**
+
+工具是 [Bombadil](https://github.com/antithesishq/bombadil)（`@antithesishq/bombadil`，版本釘死在 `e2e/bombadil/package.json`；1.0 之前每個小版本都可能改規格的寫法與 trace 的格式，升級時整輪重跑）。檔案都在 `e2e/bombadil/`。它有自己的 `package.json`：套件帶著三個平台的執行檔，約 50 MB，不該讓決定能不能部署的那條 CI 每次都下載。
+
+#### 13.1 怎麼跑
+
+```bash
+cd e2e
+npm ci --prefix bombadil         # 第一次：安裝 Bombadil（E2E 的套件也要裝好）
+npm run fuzz                     # 全部的區，共約 10 分鐘
+npm run fuzz -- --minutes 30     # 跑久一點
+npm run fuzz -- --zone owner     # 只跑一區（多區用逗號）
+npm run fuzz:check               # 每區 30 秒：改了規格之後確認它還載得起來
+```
+
+`run.mjs` 依序做這些事：
+
+1. 用 `e2e` profile（記憶體資料庫）在 **8089 埠**另開一台伺服器，不佔開發伺服器與 Playwright 用的 8080（換埠：`BOMBADIL_PORT`）。它和它們共用 `target/`，所以不要在它啟動的同時編譯或啟動另一台。CSS／JS 用提交的建置輸出，不重建：改了前端要先 `npm run build`。
+2. 備資料（`seed.setup.ts`，沿用 Playwright 的 fixtures）：每一區有自己的人與行程，行程裡已經有站點、花費、待辦、文件與不只一個人。
+3. 對規格做型別檢查（`spec/tsconfig.json`）。
+4. 一區一區跑（共用一個資料庫，所以不同時跑）。
+5. 出報告、關伺服器。結束碼：0 沒有違規、2 有違規、1 沒跑起來。
+
+**只能對這台自己開的伺服器跑。** Bombadil 會送出表單、刪掉它找得到的東西，絕對不要把它指向正式站或任何有真資料的環境。
+
+輸出在 `e2e/bombadil/out/<時間>/`（不進版控）：`report.md`、每一區的 log、伺服器的 log 與請求紀錄、有違規那幾輪的 trace（沒違規的 trace 很大，跑完就刪；要留用 `--keep-traces`）。
+
+#### 13.2 區
+
+一區是「某一種人看到的某一塊產品」。分區是因為隨機探索的時間會被最容易點到的頁面吃掉：不分區時，大半時間都耗在行程列表與建立行程的表單。
+
+| 區 | 誰 | 從哪裡開始 | 會做什麼 |
+|----|----|-----------|----------|
+| `owner` | 行程的建立者 | 自己的行程（東京五天） | 行程裡的所有讀寫；不刪這個行程 |
+| `global` | 另一個登入的人 | `/trips` | 行程列表（含第一次看到的介紹卡）、全站的花費與文件、個人資料；建立與刪除行程在這一區 |
+| `viewer` | 只能看的成員 | 別人的行程（京都三天） | 讀每一頁；自己的個人花費 |
+| `share` | 沒登入、拿著分享連結的人 | 分享連結 | 讀每一頁 |
+| `demo` | 沒登入的人 | `/demo/trip` | 範例行程；寫入都會被攔下 |
+| `public` | 沒登入的人 | `/` | 首頁 |
+
+每一區的點擊只留在自己的頁面（`zoneActions` 的 `stay`），並且不點會毀掉這一區起點的東西（`never`：登出、Google 登入、刪掉這一區的行程、Viewer 離開行程）。**這兩個設定只能用來讓探索留在該在的地方，不能用來躲掉一個違規。**
+
+#### 13.3 規則
+
+規則在 `spec/lib/properties.ts`，一個 `export` 一條，違規時報的就是 export 的名字。
+
+| 規則 | 依據 |
+|------|------|
+| `noUncaughtExceptions`、`noUnhandledPromiseRejections`、`noConsoleErrors` | Bombadil 內建：沒接住的例外、沒處理的 Promise、`console.error` |
+| `noPageFailsOnTheServer` | 整頁的回應不會是 5xx，不管是怎麼走到的 |
+| `whatAPageOffersLeadsToAPageThatIsThere` | 頁面上給的連結與按鈕不會通到不存在的頁面（4xx）。唯一的例外是上一頁、下一頁、重新整理：刪掉一筆花費之後按上一頁，回到它原本的網址，404 是對的。所以不用內建的 `noHttpErrorCodes`（它把每個 4xx 都算違規） |
+| `pageDoesNotScrollSideways` | `ui-design-guide.md` 第 4 節「頁面本身不能水平捲動」，在它換到的每一種寬度、它打進去的每一種字上檢查 |
+| `noRequestFailsOnTheServer` | htmx 與腳本自己送的請求沒有回 5xx（內建的那條只看整頁） |
+| `aFormAddressShowsItsSheet` | `CONTRIB.md`「抽屜有網址」：網址是表單的網址時，抽屜是開的，不管是點進來、重新整理還是按上一頁、下一頁來的 |
+| `todoProgressCountsTheList` | 待辦頁上方的「完成數/總數」跟清單一致 |
+| `expenseListCountsItsRows`、`personalListCountsItsRows` | 清單自己說有幾筆，就有幾列 |
+| `documentCountIsTheList` | 「N 份文件」等於清單的列數 |
+| `routeDayCountsItsStops` | 路線頁當天的「N 站」等於站點數 |
+| `personalTotalIsTheSumOfItsDays` | 個人花費的總額等於各天小計的和（每天容許 1 元的四捨五入） |
+| `settlementHeadingCountsWhatIsLeft`、`aPaymentIsBetweenTwoPeople` | 結算頁「還有 N 筆要付」等於卡片數；每一筆是從一個人付給另一個人、金額大於零 |
+| `aViewerIsShownNothingToWriteWith`、`aShareLinkShowsNothingToWriteWith`（只在那兩區） | 權限表：只能看的人在行程的頁面上看不到寫入的表單，也看不到通往表單的連結 |
+
+另外有一項不靠頁面的檢查：campaign 前後各用行程建立者的身分讀一次 `viewer`、`share` 兩區看的那個行程（站點、花費、待辦、文件、成員、結算）。那個行程沒有別人會動，所以前後不一樣就代表只能看的人改到了東西。
+
+**加一條規則時：**
+
+- 寫「不管怎麼走到這裡都成立」的事，不寫「做了甲之後出現乙」的腳本（那是 Playwright 的事）。
+- 每一條都要說依據：文件、畫面上的字、現有的測試，或一個平常的期待（「說有四筆就顯示四筆」）。沒有依據的不寫。
+- 盡量驗數值，不只驗「存在」「沒出錯」：總額等於明細的和、計數等於列數。
+- 頁面上分兩次換掉的兩塊（標頭的數字和底下的清單）用 `settles`（容許短暫不一致，三秒內要對回來），其餘用 `always`。
+- 規則管的東西不在這一頁時，規則成立。
+- 違規之後不可以為了讓它消失而把規則放寬、拿掉 export 或刪掉。先分清楚是程式的錯、規則寫錯，還是環境。
+
+動作在 `spec/lib/actions.ts`。內建的動作不會選 `<select>`、不會填日期與時間、不會放檔案，金額欄打進去的也幾乎都不是數字，所以有這些欄位的表單永遠送不過去；那裡補了這幾種欄位的值（從欄位自己的選項、`min`、`max` 讀）、清空欄位、上傳檔案、拖曳站點，以及打開收在 `<summary>` 底下的區塊（內建的動作不點 `<summary>`，所以「加一個還沒有帳號的人」這種摺起來的表單原本永遠不會出現）。
+
+另外有三種「引導」，都只是把某些動作的機率調高，其他動作在每個狀態仍然可能發生：
+
+- **還沒點過的先點**：這一輪還沒點過的控制項（以 `data-testid` 計）比點過的容易被選到。不這樣做，時間會耗在每一頁都有的導覽列上。
+- **把開著的表單填完、送出**：抽屜或對話框裡有表單時，優先點還不合格的欄位（必填而空著的、值被欄位拒絕的）並往裡面打字；必填的檔案欄直接給它一個檔案（它藏在標籤後面，沒有可以點的地方）；都合格了就優先點送出。一個抽屜有好幾個表單時（成員），選正在填的那一個，其次是還不合格的那一個。不這樣做，表單多半在送出之前就被別的點擊關掉，「存成功之後」的畫面幾乎看不到。
+- **回答正在問的問題**：確認對話框開著時，優先點它的兩個答案（取消或確定，機會一樣）。不這樣做，對話框多半被旁邊的點擊關掉，刪除永遠不會真的發生。
+
+#### 13.4 報告怎麼讀
+
+`report.md` 回答三個問題，都是從實際記錄到的東西算的：
+
+1. **有沒有違規**：哪條規則、哪一區、第幾個狀態、當時的網址、前一個動作、規則當時看到的數值，以及打開它的指令。
+2. **走到哪些路由**：`controller/web` 裡每一個 `@GetMapping`／`@PostMapping`，對照伺服器在各區實際回應的請求。分成「有回應」「從沒被要求過」「只被拒絕過」「本來就不期待」四類。最後一類（`coverage.mjs` 的 `NOT_EXPECTED`）每一項都要寫原因與它改由哪個 spec 測。
+3. **用到哪些控制項**：以 `data-testid` 計。「出現在畫面上但從沒被操作」和「從沒出現過」分開列，前者調權重或加動作，後者是沒有任何一區走得到的頁面。
+
+**走到不等於測到**：一頁被走過，只代表它在那些操作下守住了 13.3 的規則。某個功能的結果對不對，要有一條驗它的規則，或一個 Playwright 案例。
+
+伺服器紀錄裡的 5xx 也會列出來。串流（助手、即時更新）在瀏覽器先離開時，伺服器會記成 500，但瀏覽器收到的是 200；瀏覽器實際收到什麼由 `noRequestFailsOnTheServer` 判斷。
+
+#### 13.5 查一個違規
+
+```bash
+npm run fuzz:inspect -- bombadil/out/<時間>/<區>-<n>.bin   # 一步一步看：動作、前後的截圖、規則看到的值
+bombadil/node_modules/.bin/bombadil trace bombadil/out/<時間>/<區>-<n>.bin --state 200..215   # 在終端機裡看其中幾步
+```
+
+重播（`--reproduce`）與縮短（`shrink`）要用跟原本一樣的選項、對著狀態相同的伺服器，而這裡每次都是新的資料庫，所以實務上的做法是：從 trace 看出是哪幾步造成的，寫成一個固定的 Playwright 案例重現它。確定是程式的錯就修，那個案例留下來當回歸測試。
+
+#### 13.6 它走不到的
+
+| 什麼 | 為什麼 | 誰在測 |
+|------|--------|--------|
+| 兩個人同時操作、即時更新 | 一次只有一個瀏覽器、一個身分 | `live.spec.ts`、`member.spec.ts` |
+| 接受邀請、離開行程 | 需要第二個人，或做了這一區就沒有起點 | `member.spec.ts` |
+| 離線可讀 | Bombadil 會繞過 service worker | `offline.spec.ts` |
+| 真的 Google 登入、登出 | 會離開本站／結束它拿到的登入狀態 | `auth.spec.ts` |
+| WebKit、Firefox | 預設只開 Chromium（Firefox 的 BiDi 驅動還在實驗中） | `npm run test:engines` |
+| 第三方主機 | 它不能攔請求：地圖圖磚、天氣圖示、字型會打到真的主機 | — |
+
+還沒找到原因的一次違規（2026-12-27，十輪裡一次）：`noUnhandledPromiseRejections`，訊息是 `InvalidStateError: Transition was aborted because of invalid state. Page already revealed`，在連點確認對話框之後按上一頁回到花費頁時出現。本站讀過的換頁轉場 Promise 都有接（`js/page-transition.entry.js`），htmx 的轉場是關的；用 Playwright 快速點導覽列再按上一頁重現不出來。再出現時加 `--keep-traces` 留著 trace 查，不要把規則關掉。
+
+#### 13.7 在 GitHub 上跑
+
+`.github/workflows/fuzz.yml`，在 Actions 頁手動啟動（可以填總分鐘數與要跑的區）。報告會貼在那一次執行的摘要裡，`out/` 整個資料夾是 artifact。
+
+它不在 push 到 `main` 的那條 CI 裡，也不該放進去：那條全過才會部署，每次走法都不一樣的測試當關卡，會讓「能不能上線」變成看運氣。要每晚自動跑，照 workflow 檔開頭的說明加上 `schedule`。
+
+---
+
 ### 附錄：測試命名對照表
 
 | 測試 ID 前綴 | 模組 |
