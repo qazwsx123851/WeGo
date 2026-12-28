@@ -1,14 +1,15 @@
 /*
  * The name and the mark of the product: Plan Pin (templates/fragments/ui/brand.html).
  *
- *   .ui-mark    the mark: one cell of the departure board that is also a pin. Its lamp is
- *               the yellow dot; the seam of the flap runs through it. The same lamp sits
+ *   .ui-mark    the mark: a tilted split-flap departure cell (Plan) behind a sculpted
+ *               persimmon enamel pin and its glowing yuzu lamp (Pin). The same lamp sits
  *               between the two words on the landing page's board (flap.css, [data-lamp]).
  *   .ui-brand   the mark and the name side by side: the navigation from 1024px
  *
- * The mark keeps its colours in both themes (--brand, --brand-lit, --brand-seam, --signal):
- * it is a thing, like the board. The name is text and takes the colour of the text around
- * it. Size the pair with `font-size`; the mark follows.
+ * The mark keeps its object colours in both themes (--brand*, --signal, --flap-seam,
+ * --board-paper); in the dark theme --brand-flap-rim shifts to warm brass so the tilted
+ * cell lifts cleanly off dark surfaces. The name is text and takes the colour around it.
+ * Size the pair with `font-size`; the mark follows.
  *
  * static/favicon.svg is the same drawing with the light theme's values written in it (a
  * file on its own cannot read the tokens): change one, change the other.
@@ -20,21 +21,46 @@
   overflow: visible;
 }
 
-.ui-mark__cell {
-  fill: var(--brand);
+/* Back layer: tilted split-flap departure cell */
+.ui-mark__flap {
+  fill: var(--brand-flap);
+  stroke: var(--brand-flap-rim);
+  stroke-width: 1;
 }
 
-/* The upper flap catches the light */
-.ui-mark__lit {
-  fill: var(--brand-lit);
+.ui-mark__flap-lit {
+  fill: var(--brand-flap-lit);
+}
+
+.ui-mark__shade {
+  fill: var(--flap-seam);
+  fill-opacity: 0.42;
 }
 
 .ui-mark__seam {
+  fill: var(--flap-seam);
+}
+
+/* Front layer: sculpted persimmon enamel pin and yuzu signal lamp */
+.ui-mark__lip {
   fill: var(--brand-seam);
+}
+
+.ui-mark__pin {
+  fill: var(--brand);
+}
+
+.ui-mark__pin-lit {
+  fill: var(--brand-lit);
 }
 
 .ui-mark__lamp {
   fill: var(--signal);
+}
+
+.ui-mark__glint {
+  fill: var(--board-paper);
+  fill-opacity: 0.78;
 }
 
 .ui-brand {
@@ -48,7 +74,7 @@
   white-space: nowrap;
 }
 
-/* The name sits a little low beside the mark: the pin's point is below its middle */
+/* Optical alignment beside the layered flap and pin tip */
 .ui-brand__name {
-  padding-top: 0.06em;
+  padding-top: 0.04em;
 }

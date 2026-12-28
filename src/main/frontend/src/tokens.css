@@ -43,12 +43,15 @@
   --signal-soft: #FDF2CF;
   --on-signal: #1F1C18;
 
-  /* The mark (components/brand.css): a flap cell that is a pin. Its own red, deeper than
-     the accent so that the lamp (--signal) stands out on it, and red in both themes: the
-     mark is a thing, not a text colour. */
+  /* The mark (components/brand.css): a tilted split-flap departure cell behind a sculpted
+     persimmon enamel pin. Both keep their object colours across themes; the flap's rim shifts
+     to warm brass in the dark theme so the cell lifts off dark surfaces. */
   --brand: #C73318;
   --brand-lit: #DC4A2E;
   --brand-seam: #9E230D;
+  --brand-flap: #24201C;
+  --brand-flap-lit: #38322C;
+  --brand-flap-rim: #CFC4B2;
 
   /* Meaning. Danger is a camellia red and the warning a caramel amber: both stay clear of
      the persimmon, in hue and in lightness. */
@@ -170,6 +173,9 @@
   --brand: #CF3B1F;
   --brand-lit: #E05136;
   --brand-seam: #A32812;
+  --brand-flap: #26221D;
+  --brand-flap-lit: #3D362F;
+  --brand-flap-rim: rgb(242 193 68 / 0.38);
 
   --pos: #6AC496;
   --pos-soft: #163024;
