@@ -45,6 +45,13 @@
  * a dialog on top). One docked panel is open at a time: opening one closes the other. The
  * button that opens a docked panel closes it when pressed again. When the window crosses
  * 1280px with the panel open, it changes from one kind to the other where it stands.
+ *
+ * Full screen (`data-full` on the element, below 1024px; the assistant): a screen of its own
+ * instead of a sheet. It fades in where it stands; its head is not dragged (it has no
+ * `data-sheet-grab`) and there is no scrim to press, so its ✕ closes it (and Esc, for who has the key). Once it has arrived the page
+ * behind is not shown at all (`data-page-covered` on <html>, components/sheet.css): iOS moves
+ * the window under a finger or a keyboard whatever a page says, and then there is nothing to
+ * be seen moving. For the same reason a finger only scrolls what can scroll in the panel.
  */
 import { confirm } from './wego-dialog.js';
 import { DOCK_FROM, hasUnsavedInput, isDocked } from '../lib/dock.js';
@@ -56,6 +63,19 @@ const SIDE_PANEL = '(min-width: 1024px)';
 const CLOSE_AT = 0.35; // dragged further than this share of its height: close
 const FLICK = 0.5; // px per ms downwards: close, however short the drag
 const CLEARANCE_PX = 24; // how far past the edge "closed" is, so the shadow leaves too
+const FULL_TRAVEL_PX = 24; // full screen: how far it moves while it fades
+
+/** True when a finger moving on `target` scrolls something between it and `root`. */
+function scrollsWithin(target, root) {
+  for (let box = target; box instanceof Element && box !== root; box = box.parentElement) {
+    // The cursor and the selection are dragged in the field that has the focus
+    if (box === document.activeElement && box.matches('textarea, input')) return true;
+    const { overflowX, overflowY } = getComputedStyle(box);
+    if (/auto|scroll/.test(overflowY) && box.scrollHeight > box.clientHeight) return true;
+    if (/auto|scroll/.test(overflowX) && box.scrollWidth > box.clientWidth) return true;
+  }
+  return false;
+}
 
 export class WegoSheet extends HTMLElement {
   #panel = null;
@@ -64,6 +84,10 @@ export class WegoSheet extends HTMLElement {
   #returnTo = null;
   /** The width's media query, for a sheet that docks. */
   #dockMedia = null;
+  /** The width's media query, for a sheet that is a full screen below it. */
+  #sideMedia = null;
+  /** Where the page stood when the full screen covered it. */
+  #pageAt = null;
   #animation = null;
   /** Distance from the open position, in px, along the axis the sheet closes on. */
   #offset = null;
@@ -98,6 +122,11 @@ export class WegoSheet extends HTMLElement {
       this.#dockMedia = window.matchMedia(DOCK_FROM);
       this.#dockMedia.addEventListener('change', this.#onDockChange);
     }
+    if (this.hasAttribute('data-full')) {
+      this.#sideMedia = window.matchMedia(SIDE_PANEL);
+      this.#sideMedia.addEventListener('change', this.#onSideChange);
+      this.addEventListener('touchmove', this.#onTouchMove, { passive: false });
+    }
 
     if (renderedOpen) {
       // Already in place (components/sheet.css): take over where it stands, without a move
@@ -109,9 +138,12 @@ export class WegoSheet extends HTMLElement {
 
   disconnectedCallback() {
     this.#animation?.stop();
+    this.#uncoverPage();
     this.#leave({ restoreFocus: false });
     this.#dockMedia?.removeEventListener('change', this.#onDockChange);
     this.#dockMedia = null;
+    this.#sideMedia?.removeEventListener('change', this.#onSideChange);
+    this.#sideMedia = null;
   }
 
   get open() {
@@ -121,6 +153,11 @@ export class WegoSheet extends HTMLElement {
   /** True when the sheet stands beside the page at this width (lib/dock.js). */
   get docked() {
     return isDocked(this);
+  }
+
+  /** True when the sheet is a screen of its own at this width. */
+  get #full() {
+    return this.hasAttribute('data-full') && !window.matchMedia(SIDE_PANEL).matches;
   }
 
   /**
@@ -175,7 +212,7 @@ export class WegoSheet extends HTMLElement {
     this.#returnTo = from;
     this.#enter(this.#firstFocus() ?? this.#panel);
 
-    if (this.#offset === null) this.#offset = this.#size() + CLEARANCE_PX;
+    if (this.#offset === null) this.#offset = this.#away();
     this.#moveTo(0, 0);
     this.dispatchEvent(new CustomEvent('wego-sheet:open', { bubbles: true }));
   }
@@ -189,8 +226,10 @@ export class WegoSheet extends HTMLElement {
   close({ velocity = 0, restoreFocus = true } = {}) {
     if (!this.open) return;
     this.removeAttribute('data-open');
+    // The page first: the focus goes back to something on it
+    this.#uncoverPage();
     this.#leave({ restoreFocus });
-    this.#moveTo(this.#size() + CLEARANCE_PX, velocity);
+    this.#moveTo(this.#away(), velocity);
     this.dispatchEvent(new CustomEvent('wego-sheet:close', { bubbles: true }));
   }
 
@@ -261,8 +300,41 @@ export class WegoSheet extends HTMLElement {
     this.#enter(inside ?? (this.docked ? null : this.#panel));
   };
 
+  /** The window crossed the width where the full screen becomes a panel on the right. */
+  #onSideChange = () => {
+    if (!this.open) return;
+    if (this.#full) this.#coverPage();
+    else this.#uncoverPage();
+  };
+
+  /** Full screen: a finger scrolls what can scroll in the panel, and never the window. */
+  #onTouchMove = (event) => {
+    if (!this.#full || !event.cancelable || event.touches.length > 1) return;
+    if (!scrollsWithin(event.target, this)) event.preventDefault();
+  };
+
+  #coverPage() {
+    if (this.#pageAt) return;
+    this.#pageAt = { left: window.scrollX, top: window.scrollY };
+    document.documentElement.setAttribute('data-page-covered', '');
+  }
+
+  /** The page is shown again, where it was: a keyboard may have scrolled it meanwhile. */
+  #uncoverPage() {
+    if (!this.#pageAt) return;
+    document.documentElement.removeAttribute('data-page-covered');
+    window.scrollTo({ ...this.#pageAt, behavior: 'instant' });
+    this.#pageAt = null;
+  }
+
+  /** How far from its open position the panel is when closed. */
+  #away() {
+    return this.#full ? FULL_TRAVEL_PX : this.#size() + CLEARANCE_PX;
+  }
+
   /** The panel's extent along the closing axis: its height as a sheet, its width as a panel. */
   #size() {
+    if (this.#full) return FULL_TRAVEL_PX;
     return window.matchMedia(SIDE_PANEL).matches ? this.#panel.offsetWidth : this.#panel.offsetHeight;
   }
 
@@ -276,16 +348,21 @@ export class WegoSheet extends HTMLElement {
   #moveTo(target, velocity) {
     this.#animation?.stop();
     const opening = target === 0;
+    // A sheet lands with a little spring; a screen that fades in has nothing to spring from
+    const damping = this.#full ? 36 : 27;
     this.#animation = run({
       from: this.#offset,
       to: target,
       velocity,
       stiffness: opening ? 300 : 240,
-      damping: opening ? 27 : 30,
+      damping: opening ? damping : 30,
       onUpdate: (value) => this.#place(value),
       onDone: () => {
         this.#animation = null;
-        if (opening) return;
+        if (opening) {
+          if (this.#full) this.#coverPage();
+          return;
+        }
         // Off screen now: take it out of the page and forget the position
         this.hidden = true;
         this.#offset = null;

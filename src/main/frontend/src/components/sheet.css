@@ -8,6 +8,7 @@
  * From 1280px:  a sheet marked `data-dock` (the one with an address, the assistant) stands
  *               beside the page: no scrim, the page stays usable and gives the panel's
  *               width away (js/lib/dock.js).
+ * Below 1024px, marked `data-full` (the assistant): a screen of its own, see "Full screen".
  *
  * The script moves the panel through two custom properties on the element:
  *   --sheet-offset   px from the open position, along the axis it closes on
@@ -120,6 +121,55 @@ wego-sheet[open] {
 
 .ui-sheet__body > * {
   min-width: 0;
+}
+
+/*
+ * Full screen (below 1024px; from there on a `data-full` sheet is the panel on the right like
+ * any other). The panel is the window, edge to edge, and fades in where it stands: nothing
+ * to drag, no handle, no scrim, no room for a spring to overshoot into.
+ */
+@media not all and (min-width: 1024px) {
+  wego-sheet[data-full] .ui-sheet__scrim {
+    display: none;
+  }
+
+  wego-sheet[data-full] .ui-sheet__panel {
+    top: 0;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+    /* Opaque half-way: two pages of text seen through each other cannot be read */
+    opacity: calc(2 * var(--sheet-shown, 0));
+  }
+
+  wego-sheet[data-full] .ui-sheet__head {
+    z-index: 1;
+    padding: 8px 12px 8px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+    cursor: default;
+    touch-action: auto;
+  }
+
+  wego-sheet[data-full] .ui-sheet__head::before {
+    content: none;
+  }
+
+  /*
+   * It has arrived: the page behind is not shown at all (what lib/focus.js switched off is
+   * the page), and what is left behind the panel has the panel's colour. iOS moves the
+   * window under a finger or a keyboard; there is then nothing to be seen moving.
+   */
+  html[data-page-covered] body > [inert]:not([data-full]) {
+    visibility: hidden;
+  }
+
+  html[data-page-covered]:root,
+  html[data-page-covered]:root body {
+    background: var(--surface);
+  }
 }
 
 /* The actions of a form in a sheet: side by side, the main one on the right */

@@ -5,6 +5,7 @@
 > 介面重構在 2026-11-28 完成，這份文件寫的是現在的做法。做 UI 工作前先讀 [ui-design-guide.md](./ui-design-guide.md)（v3.2；第 11 節是一定要守的規則）。重構每一批做了什麼、為什麼，在 `openspec/changes/ui-refactor/`（`design.md`、`baseline.md`）。
 >
 > **變更日誌**:
+> - 2026-12-29: 助手在 1024px 以下是一整頁，不是底部抽屜 — `<wego-sheet data-full>`（淡入、不能拖、沒有遮罩；到位後背景的頁面不顯示：`<html data-page-covered>`）；點輸入框的焦點由 `js/lib/keyboard.js` 用 `preventScroll` 給，iOS 才不會推畫面；輸入列與對話用位移跟著鍵盤；viewport 改成 `interactive-widget=resizes-visual`。見「demo 行程」裡「助手與螢幕鍵盤」與「滿版的抽屜」兩條
 > - 2026-12-28: 助手在手機上跟著螢幕鍵盤 — iOS 的鍵盤不會讓視窗變矮、只會把視窗往上推，面板的標題因此被推出畫面。`js/lib/keyboard.js` 把「視窗還看得到的那一塊」寫在 `<html>`（`data-keyboard`、`--view-top`、`--view-bottom`、`--view-height`），助手的面板站在那一塊裡（`components/assistant.css`）；手機上打開助手不自動跳鍵盤（`data-sheet-focus="keys"`）。見「demo 行程」裡「助手與螢幕鍵盤」那一條
 > - 2026-12-08: 首頁右欄只放短片 — 範例行程的登機證卡移除（入口是看板上的「先看範例行程」），`HomeController` 不再準備 `sample`；≥ 1024px 兩欄等寬等高、在視窗中間，整頁最寬 1280px（`components/public.css` 的 `.home`、`.home-film`）。見「首頁的短片」
 > - 2026-12-08: 分享連結（ADR-011）— `ShareLink`、`ShareLinkService`、`ShareController`、`security/ShareViewerFilter`、`ShareAccess`、`ShareViewerPrincipal`、`js/lib/share.js`；建表 SQL 在 `docs/sql/share_links.sql`。見「分享連結：不登入、只能看的人」
@@ -165,7 +166,7 @@ JS 都寫在 `src/main/frontend/src/js/`（ES module），從 `app.entry.js` 匯
 | `htmx-setup.js` | htmx 與所有 htmx 請求共用的行為：CSRF 標頭、錯誤通知、登入過期的導向（規則見 ADR-004） |
 | `elements/wego-toast-region.js` | 通知區 `<wego-toast-region>`：伺服器訊息與腳本的 `toast({…})` 都顯示在這裡 |
 | `elements/wego-nav.js` | 導覽 `<wego-nav>`：指示片滑到被點的項目、手機上往下捲時收成圖示 |
-| `elements/wego-sheet.js` | 抽屜 `<wego-sheet>`：手機從底部升起（可往下拖）、1024px 以上是右側面板；新增與編輯用 |
+| `elements/wego-sheet.js` | 抽屜 `<wego-sheet>`：手機從底部升起（可往下拖）、1024px 以上是右側面板；新增與編輯用。標了 `data-full` 的（助手）在 1024px 以下是一整頁 |
 | `elements/wego-dialog.js` | 確認對話框 `<wego-dialog>`，以及給腳本用的 `confirm({…})`（取代 `window.confirm()`） |
 | `elements/wego-menu.js` | 選單 `<wego-menu>`：一顆按鈕打開幾個動作，方向鍵、Home／End、Esc |
 | `elements/wego-segmented.js` | 分段選擇與分頁 `<wego-segmented>`：一個 Tab 停駐點、方向鍵切換、指示片滑動 |
@@ -483,7 +484,12 @@ demo 用的是正式模板，資料來自 `DemoDataProvider`。demo 的 controll
 - 版面在 demo 頁面的最上面放「這是範例行程」的說明與註冊按鈕；不屬於範例行程但也傳 `demo=true` 的頁面傳 `demoNote=false`。
 - demo 行程的日期相對於今天：`demoDataProvider.on(viewerTime.today(request))` 回傳一份「今天是第 2 天」的資料（行程昨天出發、後天回程），所以 demo 的總覽固定是「旅途中」。不帶日期直接呼叫時用台北的今天。
 - 助手：行程的頁面在版面傳 `assistant=true`，版面就會掛上面板（`fragments/assistant :: assistant`），頁首片段會在最右邊放入口（`fragments/assistant :: entry`；自己寫頁首的總覽直接引用它）。demo 與正式是同一份模板與同一個模組（`js/pages/assistant.js`），差別只在面板上的 `data-endpoint` 與 `data-limit`。頁面不用載任何腳本。
-- 助手與螢幕鍵盤：iOS 的鍵盤蓋住視窗的下半、把視窗往上推（視窗本身不變矮；`interactive-widget=resizes-content` 只有 Android 認）。`js/lib/keyboard.js` 讀 `visualViewport`，在 `<html>` 上說看得到的是哪一塊：`data-keyboard`（`open`；手指拖著視窗時是 `held`，樣式那時不做轉場）與 `--view-top`、`--view-bottom`、`--view-height`。它不動任何元件：要站進那一塊的元件自己在樣式裡讀，目前只有助手（`html[data-keyboard] .ui-assistant …`：面板佔滿看得到的範圍，「可以這樣問」收起來）。iOS 要等鍵盤到位才回報新的高度，所以標了 `data-keyboard-fit` 的元件裡的欄位拿到焦點時，先用上一次量到的鍵盤（存在 `localStorage` 的 `wego_keyboard`）擺好，面板才會跟鍵盤一起動；1 秒內鍵盤沒有來（接了實體鍵盤）就收回，下次不再猜。判斷都在 `fitOf`、`keyboardState` 兩個純函式（`test/keyboard.test.js`）。E2E 沒有螢幕鍵盤：`chat.spec.ts` 的 `withKeyboard` 在頁面裡放一個照測試說的回報的 `visualViewport`（E2E-CHAT-016、017）；真的鍵盤動起來的樣子只能在手機上看。要讓別的抽屜也跟著鍵盤，在它的樣式裡讀同一組變數，並先在實機上看過
+- 滿版的抽屜：`<wego-sheet data-full>` 在 1024px 以下是一整頁（`components/sheet.css` 的「Full screen」），目前只有助手。它淡入、不能拖（標題列不加 `data-sheet-grab`）、沒有遮罩，只有 ✕ 與 Esc 能關。到位後 `<html>` 有 `data-page-covered`，背景的頁面（`lib/focus.js` 設成 `inert` 的那些）是 `visibility: hidden`、底色換成面板的顏色：iOS 會在手指或鍵盤底下移動整個視窗，擋不完，所以讓後面沒有東西可以看到。關閉時先恢復頁面與它的捲動位置，再把焦點還回去（藏著的元素拿不到焦點）
+- 助手與螢幕鍵盤：鍵盤蓋住視窗的下半，視窗本身不變矮（`fragments/head.html` 的 `interactive-widget=resizes-visual`；不用 `resizes-content`，Safari 27.3 的實作會讓頁面滑動，WebKit bug 332686）。`js/lib/keyboard.js` 讀 `visualViewport`，在 `<html>` 上說看得到的是哪一塊：`data-keyboard`（`open`；視窗只是被移動時是 `held`，樣式那時不做轉場）與 `--view-top`、`--view-bottom`、`--view-height`；要在變化前後量東西的腳本用 `aroundView()`。它不動任何元件，目前只有助手讀這些值
+  - 標了 `data-keyboard-fit` 的元件裡的欄位，點擊不交給瀏覽器：在 `touchend` 取消，由腳本 `focus({ preventScroll: true })`。iOS 自己給焦點時一定會把視窗推到欄位在正中間，不管欄位是不是本來就看得到（WebKit 的 `_zoomToRevealFocusedElement` 只有 `preventScroll` 會略過）
+  - iOS 要等鍵盤到位才回報高度，所以先照上一次量到的（`localStorage` 的 `wego_keyboard`）移動；第一次用估計值（直放的手機：視窗高度的 45%），量到之後修正。1 秒內鍵盤沒有來（接了實體鍵盤）就收回，下次不再猜
+  - 1024px 以下，助手的輸入列（`.ui-chat__dock`）疊在對話的下緣上面，對話在最後留出它的高度（`--dock-height`，`js/pages/assistant.js` 的 `fit`）。鍵盤出來時沒有任何方塊改變大小：輸入列用 `transform` 往上移，對話捲到新的結尾、再用同樣的時長與曲線（`--t-keyboard`、`--ease-keyboard`）滑過去（`glide`）。iOS 的輸入游標是系統畫在頁面上面的，只在選取改變或有東西捲動時重算位置，所以輸入列到位後讓欄位原地捲 1px 再捲回來（`placeCursor`）
+  - 判斷都在 `fitOf`、`keyboardState`（`test/keyboard.test.js`）。E2E 沒有螢幕鍵盤：`chat.spec.ts` 的 `withKeyboard` 在頁面裡放一個照測試說的回報的 `visualViewport`（E2E-CHAT-016、017）；真的鍵盤動起來的樣子只能在手機上看
 - `templates/demo/` 已經不存在，不要再建。demo 的頁面要多顯示什麼，改正式模板（用 `isDemo` 判斷），不要複製一份。
 - demo 沒有新增與編輯用的頁面：`/demo/trip/activities/new` 這類網址回 404（`DemoWebController#noSuchDemoPage`）。
 

@@ -22,9 +22,10 @@
  * - On a phone the keyboard is the reader's to call: the field does not take the focus on
  *   opening (fragments/assistant.html), sending a question folds the keyboard away so the
  *   arriving answer gets the whole screen, and a question asked with a button leaves the
- *   keyboard down. While it is up the panel stands in what is left of the window
- *   (lib/keyboard.js, components/assistant.css); the log changes height with it, and when
- *   its end was in view, its end stays in view.
+ *   keyboard down. The dock with the field slides up onto the keyboard and back
+ *   (components/assistant.css, lib/keyboard.js). When the end of the conversation was in
+ *   view, it moves with the dock and stays in view; when it was not, the messages stay
+ *   where they are.
  *
  * This file is the control: what the field, the buttons and the log do. What a reply
  * says is lib/assistant-reply.js, its elements lib/assistant-messages.js, sending and
@@ -33,7 +34,9 @@
 import { MAX_LENGTH, countState, limitNote, problemFor } from '../lib/assistant-reply.js';
 import { fillReply, problemMessage, replyMessage, userMessage, waitingMessage } from '../lib/assistant-messages.js';
 import { assistantAt } from '../lib/assistant-transport.js';
-import { typesOnScreen } from '../lib/keyboard.js';
+import { aroundView, placeCursor, typesOnScreen } from '../lib/keyboard.js';
+import { animate } from '../lib/motion.js';
+import { prefersReducedMotion } from '../lib/reduced-motion.js';
 
 const ASKED_KEY = 'wego_demo_asked';
 
@@ -57,6 +60,8 @@ export function setupAssistant() {
   const sheet = document.getElementById('assistant');
   if (!sheet) return;
   const log = sheet.querySelector('[data-chat-log]');
+  const thread = sheet.querySelector('[data-chat-thread]');
+  const dock = sheet.querySelector('[data-chat-dock]');
   const form = sheet.querySelector('[data-chat-form]');
   const input = sheet.querySelector('[data-chat-input]');
   const send = sheet.querySelector('[data-chat-send]');
@@ -65,7 +70,7 @@ export function setupAssistant() {
   const note = sheet.querySelector('[data-chat-limit]');
   const signIn = sheet.querySelector('[data-chat-signin]');
   const latest = sheet.querySelector('[data-chat-latest]');
-  if (!log || !form || !input || !send) return;
+  if (!log || !thread || !dock || !form || !input || !send) return;
 
   const endpoint = sheet.dataset.endpoint;
   const limit = Number(sheet.dataset.limit) || 0;
@@ -76,23 +81,74 @@ export function setupAssistant() {
 
   const usedUp = () => limit > 0 && asked >= limit;
 
-  // The log gets shorter and taller: the field grows, the keyboard comes and goes, the
-  // window is resized. When its end was in view before, its end is in view after.
-  let logHeight = log.clientHeight;
-  const keepEnd = () => {
-    const height = log.clientHeight;
-    if (height === logHeight) return;
-    const wasAtEnd = log.scrollHeight - log.scrollTop - logHeight < 24;
-    logHeight = height;
-    if (wasAtEnd) log.scrollTop = log.scrollHeight;
+  // How far the log can be scrolled. Not from `scrollHeight`: messages that are being moved
+  // (`glide`) count in that where they are drawn, not where they will be
+  const endOf = () => Math.max(0, thread.offsetHeight - log.clientHeight);
+  const toEnd = () => {
+    log.scrollTop = endOf();
   };
-  if ('ResizeObserver' in window) new ResizeObserver(keepEnd).observe(log);
+
+  // The room for messages gets smaller and larger: the field grows, the keyboard comes and
+  // goes, the window is resized. The dock's height is the room the log leaves for it at its
+  // end (components/assistant.css). When the end was in view before, it is in view after.
+  const roomAtEnd = () => parseFloat(getComputedStyle(thread).paddingBottom) || 0;
+  let logHeight = log.clientHeight;
+  let room = roomAtEnd();
+  const fit = () => {
+    sheet.style.setProperty('--dock-height', `${dock.offsetHeight}px`);
+    const height = log.clientHeight;
+    const now = roomAtEnd();
+    if (height === logHeight && now === room) return;
+    const below = thread.offsetHeight - now + room - log.scrollTop - logHeight;
+    logHeight = height;
+    room = now;
+    if (below < 24) toEnd();
+  };
+  if ('ResizeObserver' in window) {
+    const sizes = new ResizeObserver(fit);
+    sizes.observe(log);
+    sizes.observe(dock);
+  }
+
+  // What was scrolled by at once is moved there with the dock: same start, duration, curve
+  let gliding = null;
+  const glide = (by) => {
+    const { transitionDuration, transitionTimingFunction } = getComputedStyle(dock);
+    const duration = parseFloat(transitionDuration) * 1000;
+    // Part of the way of a move that is still running is left
+    const left = gliding ? new DOMMatrixReadOnly(getComputedStyle(thread).transform).m42 : 0;
+    gliding?.cancel();
+    gliding = null;
+    if (!duration || prefersReducedMotion() || Math.abs(by + left) < 1) return;
+    const move = animate(
+      thread,
+      [{ transform: `translateY(${by + left}px)` }, { transform: 'translateY(0)' }],
+      { duration, easing: transitionTimingFunction }
+    );
+    gliding = move;
+    move.onfinish = () => {
+      if (gliding === move) gliding = null;
+    };
+  };
+  aroundView(() => {
+    if (!sheet.open) return undefined;
+    const before = log.scrollTop;
+    return ({ moving }) => {
+      fit();
+      if (!moving) glide(log.scrollTop - before);
+    };
+  });
+  // The dock has arrived, and the field in it
+  dock.addEventListener('transitionend', (event) => {
+    if (event.target === dock && event.propertyName === 'transform' && document.activeElement === input) placeCursor(input);
+  });
 
   // After asking a question: with hardware keys, stay in the field so typing goes on; on a
-  // touch screen, move focus to the log so the on-screen keyboard folds away over the reply.
+  // touch screen, move focus to the log so the on-screen keyboard folds away over the reply
+  // (without an outline: nobody went there with a key).
   const rest = () => {
     if (!typesOnScreen()) input.focus();
-    else log.focus({ preventScroll: true });
+    else log.focus({ preventScroll: true, focusVisible: false });
   };
 
   const refresh = () => {
@@ -101,13 +157,11 @@ export function setupAssistant() {
       count.textContent = `${length}/${MAX_LENGTH}`;
       count.dataset.state = countState(length);
     }
-    // The field grows with what is typed, up to the height the stylesheet allows. The log
-    // gets shorter by as much (`keepEnd` below)
+    // The field grows with what is typed, up to the height the stylesheet allows
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight}px`;
     // Nothing more can be asked: the note with the way to sign in takes the field's place
     form.hidden = usedUp();
-    keepEnd();
     const blocked = sending || usedUp() || input.value.trim() === '';
     // Not `disabled`: a button that loses the focus it has leaves the sheet without one
     send.setAttribute('aria-disabled', String(blocked));
@@ -118,11 +172,13 @@ export function setupAssistant() {
     }
     if (signIn) signIn.hidden = !usedUp();
     if (ideas && usedUp()) ideas.hidden = true;
+    fit();
   };
 
   const add = (item, { top = false } = {}) => {
-    log.appendChild(item);
-    log.scrollTop = top ? Math.max(0, item.offsetTop - 8) : log.scrollHeight;
+    thread.appendChild(item);
+    if (top) log.scrollTop = Math.max(0, item.offsetTop - 8);
+    else toEnd();
     return item;
   };
 
@@ -197,6 +253,12 @@ export function setupAssistant() {
     ask(input.value);
   });
 
+  // On a phone, pressing a button beside the field would take the focus from it, and the
+  // keyboard away: switching on the latest information while typing must not
+  dock.addEventListener('mousedown', (event) => {
+    if (typesOnScreen() && document.activeElement === input && event.target.closest('button')) event.preventDefault();
+  });
+
   latest?.addEventListener('click', () => {
     latest.setAttribute('aria-pressed', String(latest.getAttribute('aria-pressed') !== 'true'));
   });
@@ -224,7 +286,8 @@ export function setupAssistant() {
   const openers = () => document.querySelectorAll('[data-sheet-open="assistant"]');
   sheet.addEventListener('wego-sheet:open', () => {
     for (const opener of openers()) opener.setAttribute('aria-expanded', 'true');
-    log.scrollTop = log.scrollHeight;
+    fit();
+    toEnd();
     if (usedUp()) signIn?.focus();
   });
   sheet.addEventListener('wego-sheet:close', () => {
