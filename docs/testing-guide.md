@@ -919,7 +919,7 @@ demo 的 controller 測試要實際渲染模板，並確認頁面上沒有 `/tri
 | `member.spec.ts` | E2E-MEM | 成員、邀請、角色、合併（兩個瀏覽器 context） |
 | `across-trips.spec.ts` | E2E-ALL | 全站花費、全站文件 |
 | `profile.spec.ts` | E2E-PROFILE | 我的 |
-| `chat.spec.ts` | E2E-CHAT | 助手：串流、退回一次送出、錯誤、額度、螢幕鍵盤出現時面板的位置（鍵盤是模擬的） |
+| `chat.spec.ts` | E2E-CHAT | 助手：串流、退回一次送出、錯誤、額度、手機上是一整頁（背景不顯示、不能拖）、螢幕鍵盤出現時輸入列與對話的位置（鍵盤是模擬的） |
 | `live.spec.ts` | E2E-LIVE | 別人修改時即時更新（兩個瀏覽器） |
 | `share.spec.ts` | E2E-SHARE | 分享連結：開啟與複製、沒登入的人每一頁都能看、寫入被擋下、停止後失效（兩個瀏覽器 context，其中一個沒有登入） |
 | `offline.spec.ts` | E2E-OFFLINE | 離線可讀（只跑 Chromium；唯一打開 service worker 的 spec） |

@@ -27,13 +27,15 @@ import { appReady, expectAssistantFocus, typesOnScreen } from '../fixtures/page'
  * - E2E-CHAT-008: the latest information: the switch, and the sources of a reply
  * - E2E-CHAT-009: a reply is text, whatever it contains
  * - E2E-CHAT-010: the demo trip: three questions, then the way to sign in
- * - E2E-CHAT-011: on a phone it is a sheet from the bottom; nothing scrolls sideways
+ * - E2E-CHAT-011: on a phone it is the whole screen; nothing scrolls sideways
  * - E2E-CHAT-012: the real endpoint answers one way or the other, and the field is usable again
  * - E2E-CHAT-013: a streamed reply is on the page as it arrives, and read out once, when complete
  * - E2E-CHAT-014: a reply that stops half-way stays, marked; asking again replaces it
  * - E2E-CHAT-015: without a stream (turned off, or no such address) the plain endpoint answers
- * - E2E-CHAT-016: a keyboard on the screen: the panel stands in what it leaves of the window
- * - E2E-CHAT-017: a keyboard seen before is followed from the moment the field gets the focus
+ * - E2E-CHAT-016: a keyboard on the screen: the field stands on it, the head stays, the end of
+ *   the conversation stays in view
+ * - E2E-CHAT-017: the field moves the moment it is tapped, and back when the question is sent
+ * - E2E-CHAT-018: on a phone the page behind is not shown, nothing is dragged, the ✕ closes
  *
  * No project has a keyboard on its screen. E2E-CHAT-016 and 017 put a window in the page
  * that says what an iPhone's says (`withKeyboard`); what the page makes of those readings
@@ -131,19 +133,18 @@ async function withKeyboard(page: Page): Promise<Keyboard> {
       [top, height, event] as const);
 }
 
-/** Where the panel stands in the window, once it has stopped moving. */
-async function standing(page: Page): Promise<{ top: number; bottom: number }> {
-  const read = () => panel(page).evaluate((box) => {
-    const { top, bottom } = box.getBoundingClientRect();
-    // The panel's last 40px are room below its edge (components/sheet.css)
-    return { top: Math.round(top), bottom: Math.round(bottom) - 40 };
-  });
+/** Where the head begins and the field ends in the window, once they have stopped moving. */
+async function standing(page: Page): Promise<{ head: number; field: number }> {
+  const read = () => panel(page).evaluate((box) => ({
+    head: Math.round(box.querySelector('.ui-sheet__head')!.getBoundingClientRect().top),
+    field: Math.round(box.querySelector('.ui-chat__form')!.getBoundingClientRect().bottom),
+  }));
   let last = await read();
   await expect.poll(async () => {
     const before = last;
     await page.waitForTimeout(120);
     last = await read();
-    return last.top === before.top && last.bottom === before.bottom;
+    return last.head === before.head && last.field === before.field;
   }).toBe(true);
   return last;
 }
@@ -507,7 +508,7 @@ test.describe('Assistant', () => {
     await expect(log(page)).not.toContainText('Demo 對話次數');
   });
 
-  test('E2E-CHAT-011: on a phone it is a sheet from the bottom; nothing scrolls sideways', async ({ page }) => {
+  test('E2E-CHAT-011: on a phone it is the whole screen; nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openTrip(page, '/expenses');
     await answer(page, (route) =>
@@ -522,14 +523,14 @@ test.describe('Assistant', () => {
     expect(toggle!.x + toggle!.width).toBeLessThanOrEqual(390);
 
     await openAssistant(page);
-    // It comes up from below the screen: measured once it has arrived
+    // Measured once it has arrived
     const top = async () => Math.round((await panel(page).boundingBox())!.y);
     await expect.poll(top).toBeLessThan(400);
     await expect.poll(async () => { const first = await top(); await page.waitForTimeout(120); return (await top()) - first; }).toBe(0);
     const sheet = await panel(page).boundingBox();
     expect(sheet!.width).toBe(390);
     expect(Math.round(sheet!.y)).toBe(0);
-    expect(Math.round(sheet!.y + sheet!.height)).toBeGreaterThanOrEqual(844);
+    expect(Math.round(sheet!.height)).toBe(844);
 
     for (const id of ['chat-close', 'chat-send', 'chat-search-toggle', 'chat-input']) {
       const box = await page.getByTestId(id).boundingBox();
@@ -707,7 +708,7 @@ test.describe('Assistant', () => {
     expect(asks).toEqual(['plain']);
   });
 
-  test('E2E-CHAT-016: a keyboard on the screen: the panel stands in what it leaves of the window', async ({ page }) => {
+  test('E2E-CHAT-016: a keyboard on the screen: the field stands on it, the head stays', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const keyboard = await withKeyboard(page);
     await openTrip(page);
@@ -717,59 +718,73 @@ test.describe('Assistant', () => {
     const root = page.locator('html');
     const within = async (id: string, from: number, to: number) => {
       const box = (await page.getByTestId(id).boundingBox())!;
-      expect(box.y, id).toBeGreaterThanOrEqual(from);
-      expect(box.y + box.height, id).toBeLessThanOrEqual(to);
+      expect(Math.round(box.y), id).toBeGreaterThanOrEqual(from);
+      expect(Math.round(box.y + box.height), id).toBeLessThanOrEqual(to);
     };
 
     await openAssistant(page);
     await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
     const resting = await standing(page);
-    expect(resting).toEqual({ top: 0, bottom: 844 });
+    expect(resting).toEqual({ head: 0, field: 828 });
     await expect(page.getByTestId('chat-suggestions')).toBeVisible();
 
-    // The keyboard comes up: the window is moved up behind it as far as it goes, and 400px
-    // of it can be seen. The panel is those 400px, its head and its field included.
-    await keyboard(444, 400);
+    // The keyboard covers the lower 444px; the window stays where it is
+    await keyboard(0, 400);
     await expect(root).toHaveAttribute('data-keyboard', 'open');
-    expect(await standing(page)).toEqual({ top: 444, bottom: 844 });
-    for (const id of ['chat-close', 'chat-input', 'chat-send']) await within(id, 444, 844);
+    expect(await standing(page)).toEqual({ head: 0, field: 392 });
+    for (const id of ['chat-close', 'chat-input', 'chat-send']) await within(id, 0, 400);
     // The questions to start with make room for the conversation, which is still all there
     await expect(page.getByTestId('chat-suggestions')).toBeHidden();
-    await within('chat-message-bot', 444, 844);
+    await within('chat-message-bot', 0, 400);
 
-    // The window was moved only as far as the field needed: the panel is still what is seen
-    await keyboard(380, 400);
-    expect(await standing(page)).toEqual({ top: 380, bottom: 780 });
-    // A finger moves the window under the keyboard: followed without a transition
-    await keyboard(444, 400, 'scroll');
+    // Should the browser move the window under the keyboard all the same, head and field are
+    // where the reader can see them, at once
+    await keyboard(200, 400, 'scroll');
     await expect(root).toHaveAttribute('data-keyboard', 'held');
-    expect(await panel(page).evaluate((box) => parseFloat(getComputedStyle(box).transitionDuration))).toBe(0);
-    expect(await standing(page)).toEqual({ top: 444, bottom: 844 });
+    expect(await page.locator('.ui-chat__dock').evaluate((box) => parseFloat(getComputedStyle(box).transitionDuration))).toBe(0);
+    expect(await standing(page)).toEqual({ head: 200, field: 592 });
+    await keyboard(444, 400, 'scroll');
+    expect(await standing(page)).toEqual({ head: 444, field: 836 });
+    await keyboard(0, 844);
+    await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
+    expect(await standing(page)).toEqual(resting);
 
     // A conversation longer than the room it has: its end is in view, and stays in view
-    // when the keyboard goes and comes back
-    for (const question of ['第一題', '第二題', '第三題', '第四題']) {
+    // when the keyboard comes and goes
+    for (const question of ['第一題', '第二題', '第三題', '第四題', '第五題']) {
       const before = await replies(page).count();
       await field(page).fill(question);
       await field(page).press('Enter');
       await expect(replies(page)).toHaveCount(before + 1);
     }
-    // Sending on a phone folded the keyboard away; bring it up to test going and coming back
-    await field(page).focus();
-    await keyboard(444, 400);
-    expect(await standing(page)).toEqual({ top: 444, bottom: 844 });
-    const fromEnd = () => log(page).evaluate((box) => Math.round(box.scrollHeight - box.scrollTop - box.clientHeight));
+    const last = replies(page).last();
+    // px between the last message and what stands under it
+    const gap = async () => {
+      const message = (await last.boundingBox())!;
+      const dock = (await page.locator('.ui-chat__dock').boundingBox())!;
+      return Math.round(dock.y - message.y - message.height);
+    };
+    await log(page).evaluate((box) => box.scrollTo(0, box.scrollHeight));
     expect(await log(page).evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
-    await expect.poll(fromEnd).toBeLessThanOrEqual(1);
-
+    await expect.poll(gap).toBe(8);
+    await field(page).focus();
+    await keyboard(0, 400);
+    expect(await standing(page)).toEqual({ head: 0, field: 392 });
+    await expect.poll(gap).toBe(8);
+    await field(page).blur();
     await keyboard(0, 844);
-    await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
     expect(await standing(page)).toEqual(resting);
-    await expect.poll(fromEnd).toBeLessThanOrEqual(1);
-    await keyboard(444, 400);
-    expect(await standing(page)).toEqual({ top: 444, bottom: 844 });
-    await expect.poll(fromEnd).toBeLessThanOrEqual(1);
-    await within('chat-input', 444, 844);
+    await expect.poll(gap).toBe(8);
+
+    // Someone reading further up stays where they are
+    await log(page).evaluate((box) => box.scrollTo(0, 40));
+    await field(page).focus();
+    await keyboard(0, 400);
+    expect(await standing(page)).toEqual({ head: 0, field: 392 });
+    expect(await log(page).evaluate((box) => Math.round(box.scrollTop))).toBe(40);
+    await field(page).blur();
+    await keyboard(0, 844);
+    expect(await standing(page)).toEqual(resting);
 
     // A page zoomed with two fingers shows less of the window too: not a keyboard
     await page.evaluate(() => (window as unknown as { __zoom: (scale: number) => void }).__zoom(2));
@@ -777,9 +792,19 @@ test.describe('Assistant', () => {
     await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
   });
 
-  test('E2E-CHAT-017: a keyboard seen before is followed from the moment the field gets the focus', async ({ page }) => {
+  test('E2E-CHAT-017: the field moves the moment it is tapped, and back when the question is sent', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const keyboard = await withKeyboard(page);
+    // How the field gets its focus: iOS slides the window up unless it is by script, with this
+    await page.addInitScript(() => {
+      const given: unknown[] = [];
+      Object.assign(window, { __given: given });
+      const focus = HTMLTextAreaElement.prototype.focus;
+      HTMLTextAreaElement.prototype.focus = function (options) {
+        given.push(options?.preventScroll ?? false);
+        focus.call(this, options);
+      };
+    });
     await openTrip(page);
     // Only where typing brings a keyboard up; with keys the field has the focus from the start
     test.skip(!(await typesOnScreen(page)), 'no keyboard on the screen here');
@@ -788,51 +813,102 @@ test.describe('Assistant', () => {
 
     await openAssistant(page);
     const resting = await standing(page);
-
-    // The first time nothing is known: the panel waits for the window to say
-    await field(page).focus();
     await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
-    await keyboard(444, 400);
+
+    // The first time nothing is known: it moves by an estimate (45% of 844), then to the measure
+    await field(page).tap();
+    await expect(field(page)).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { __given: unknown[] }).__given)).toEqual([true]);
     await expect(root).toHaveAttribute('data-keyboard', 'open');
+    expect(await root.evaluate((html) => html.style.getPropertyValue('--view-bottom'))).toBe('380px');
+    await keyboard(0, 400);
+    expect(await standing(page)).toEqual({ head: 0, field: 392 });
     expect(await kept()).toEqual({ covered: 444, width: 390 });
 
-    // The focus leaves: the panel goes back at once, while the window still says "keyboard"
-    await field(page).blur();
-    await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
-    await keyboard(200, 400, 'scroll');
-    await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
-    await keyboard(0, 844);
-    expect(await standing(page)).toEqual(resting);
+    // Switching on the latest information does not take the keyboard away
+    await page.getByTestId('chat-search-toggle').tap();
+    await expect(page.getByTestId('chat-search-toggle')).toHaveAttribute('aria-pressed', 'true');
+    await expect(field(page)).toBeFocused();
 
-    // The second time the panel moves into the unobscured upper band right away (top is still 0);
-    // if iOS subsequently pans offsetTop to 444, it hands over without a jump (`held`)
-    await field(page).focus();
-    await expect(root).toHaveAttribute('data-keyboard', 'open');
-    expect(await root.evaluate((html) => html.style.getPropertyValue('--view-height'))).toBe('400px');
-    expect(await standing(page)).toEqual({ top: 0, bottom: 400 });
-    await keyboard(444, 400);
-    await expect(root).toHaveAttribute('data-keyboard', 'held');
-    expect(await standing(page)).toEqual({ top: 444, bottom: 844 });
-
-    // Sending a question on a phone folds the keyboard away so the answer gets the whole screen
+    // Sending folds the keyboard away: the field goes back at once, while the window still
+    // says "keyboard"
     await answer(page, (route) => route.fulfill(reply('好。')));
     await field(page).fill('送出後收起鍵盤');
-    await field(page).press('Enter');
+    await page.getByTestId('chat-send').tap();
     await expect(log(page)).toBeFocused();
     await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
+    expect(await standing(page)).toEqual(resting);
     await keyboard(0, 844);
     expect(await standing(page)).toEqual(resting);
 
-    // Third focus, when no keyboard comes (one with keys is attached): goes back and forgets the guess
-    await field(page).focus();
-    await expect(root).toHaveAttribute('data-keyboard', 'open');
+    // The second time it is known: right at once
+    await field(page).tap();
+    expect(await root.evaluate((html) => html.style.getPropertyValue('--view-bottom'))).toBe('444px');
+    expect(await standing(page)).toEqual({ head: 0, field: 392 });
+
+    // No keyboard comes (one with keys is attached): back, and no guess the next time
     await expect(root).not.toHaveAttribute('data-keyboard', /.*/, { timeout: 3000 });
     expect(await standing(page)).toEqual(resting);
-    expect(await kept()).toBeNull();
+    expect(await kept()).toEqual({ covered: 0, width: 390 });
     await field(page).blur();
-    await field(page).focus();
+    await field(page).tap();
     await page.waitForTimeout(200);
     await expect(root).not.toHaveAttribute('data-keyboard', /.*/);
+  });
+
+  test('E2E-CHAT-018: on a phone the page behind is not shown, nothing is dragged, the close button closes', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 700 });
+    await openTrip(page);
+    const root = page.locator('html');
+    const heading = page.locator('main').getByRole('heading').first();
+    await expect(heading).toBeVisible();
+
+    await openAssistant(page);
+    await expect(root).toHaveAttribute('data-page-covered', '');
+    await expect(heading).toBeHidden();
+    await expect(page.getByTestId('chat-panel').locator('.ui-sheet__scrim')).toBeHidden();
+
+    // Pulling the head down moves nothing
+    const head = (await page.locator('.ui-assistant .ui-sheet__head').boundingBox())!;
+    await page.mouse.move(120, head.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(120, head.y + 320, { steps: 6 });
+    expect(await standing(page)).toEqual({ head: 0, field: 684 });
+    await page.mouse.up();
+    expect(await standing(page)).toEqual({ head: 0, field: 684 });
+
+    // A finger scrolls what can scroll in the panel, and nothing else: the page's own answer
+    // to a moving finger is taken away everywhere but there
+    const refused = (selector: string) => page.locator(selector).first().evaluate((box) => {
+      const move = new Event('touchmove', { bubbles: true, cancelable: true });
+      Object.defineProperty(move, 'touches', { value: [{}] });
+      box.dispatchEvent(move);
+      return move.defaultPrevented;
+    });
+    expect(await refused('.ui-assistant .ui-sheet__title')).toBe(true);
+    expect(await refused('.ui-chat__thread')).toBe(true);
+    // The row of questions is wider than the screen
+    expect(await refused('.ui-chat__idea')).toBe(false);
+    await answer(page, (route) => route.fulfill(reply(Array.from({ length: 30 }, (_, i) => `第 ${i + 1} 行。`).join('\n'))));
+    await field(page).fill('給我一個很長的回答');
+    await field(page).press('Enter');
+    await expect(replies(page)).toHaveCount(2);
+    expect(await refused('.ui-chat__thread')).toBe(false);
+
+    // A question on top of it (js/elements/wego-dialog.js) does not hide it
+    await page.evaluate(() => {
+      void (window as unknown as { WeGo: { ui: { confirm: (o: object) => Promise<boolean> } } }).WeGo.ui.confirm({ title: '測試', confirmLabel: '好' });
+    });
+    await expect(page.getByRole('alertdialog').or(page.getByRole('dialog', { name: '測試' }))).toBeVisible();
+    await expect(page.locator('.ui-assistant .ui-sheet__title')).toBeVisible();
+    await expect(heading).toBeHidden();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('chat-close').click();
+    await expect(root).not.toHaveAttribute('data-page-covered', /.*/);
+    await expect(heading).toBeVisible();
+    await expect(panel(page)).toBeHidden();
+    await expect(entry(page)).toBeFocused();
   });
 });
 

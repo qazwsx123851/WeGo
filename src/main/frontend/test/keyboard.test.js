@@ -24,18 +24,33 @@ test('a page zoomed with two fingers shows less of the window for another reason
   assert.deepEqual(fitOf({ ...FULL, height: 336, scale: 2 }), CLOSED);
 });
 
-test('without a keyboard seen before, the panel waits for the window to say', () => {
+test('a phone\'s first keyboard is estimated, and measured when it is there', () => {
   const state = keyboardState();
-  assert.equal(state.coming(FULL, 0), null);
-  // On the way up the window is moved, not yet shorter: nothing to show
-  assert.equal(state.measured({ ...FULL, top: 120 }, 100), null);
-  assert.deepEqual(state.measured(UP, 400, true), { open: true, top: 333, bottom: 0, height: 339 });
+  // 45% of 672
+  assert.deepEqual(state.coming(FULL, 0), { open: true, top: 0, bottom: 302, height: 370 });
+  assert.equal(state.measured(FULL, 50), null);
+  assert.deepEqual(state.measured({ ...FULL, height: 339 }, 400, true), { open: true, top: 0, bottom: 333, height: 339 });
   assert.deepEqual(state.known, { covered: 333, width: 393 });
+  // The next time it is known
+  state.going(1000);
+  state.measured(FULL, 1400);
+  assert.deepEqual(state.coming(FULL, 5000), { open: true, top: 0, bottom: 333, height: 339 });
+});
+
+test('where nothing says how tall the first keyboard will be, the window is waited for', () => {
+  const state = keyboardState();
+  // A tablet: its keyboard covers a much smaller share
+  const tablet = { ...FULL, windowWidth: 820, windowHeight: 1100, height: 1100 };
+  assert.equal(state.coming(tablet, 0), null);
+  // On the way up the window is moved, not yet shorter: nothing to show
+  assert.equal(state.measured({ ...tablet, top: 120 }, 100), null);
+  assert.deepEqual(state.measured({ ...tablet, height: 760 }, 400, true), { open: true, top: 0, bottom: 340, height: 760 });
+  assert.deepEqual(state.known, { covered: 340, width: 820 });
 });
 
 test('a keyboard seen before is shown in the unobscured upper part the moment the field gets the focus', () => {
   const state = keyboardState({ covered: 333, width: 393 });
-  // Before iOS pans offsetTop (top is still 0), the rising keyboard covers the bottom 333px
+  // The focus does not move the window, so the keyboard will cover the bottom 333px
   assert.deepEqual(state.coming(FULL, 0), { open: true, top: 0, bottom: 333, height: 339 });
   // The window still says "none" while the keyboard is on its way: the guess stands
   assert.equal(state.measured(FULL, 50), null);
@@ -92,8 +107,13 @@ test('no keyboard came (one with keys is attached): the guess is taken back, and
   const state = keyboardState({ covered: 333, width: 393 });
   assert.ok(state.coming(FULL, 0).open);
   assert.deepEqual(state.settled(FULL), CLOSED);
-  assert.equal(state.known, null);
+  assert.deepEqual(state.known, { covered: 0, width: 393 });
   assert.equal(state.coming(FULL, 5000), null);
+  // Nor on the next page, which only knows what was kept
+  assert.equal(keyboardState(state.known).coming(FULL, 0), null);
+  // The one with keys is gone again: the keyboard on the screen is seen, and expected from then on
+  assert.deepEqual(state.measured({ ...FULL, height: 339 }, 5400, true), { open: true, top: 0, bottom: 333, height: 339 });
+  assert.deepEqual(state.known, { covered: 333, width: 393 });
 });
 
 test('the wait ending with the keyboard up changes nothing', () => {
